@@ -83,7 +83,7 @@ const HeroStage = await loadComponent("../app/home-shell/hero-stage.js", {
   "./game-screenshots": () => null,
   "./hero-images.mjs": { getHeroImageProps: () => heroImageProps },
   "./shared": { getDialogLinkProps: () => ({}) },
-});
+}, staticHooks);
 const HomeHero = await loadComponent("../app/home-shell/home-hero.js", {
   "./artwork-delivery": { useArtworkDelivery: () => undefined },
   "./game-navigation": { useGameNavigation: () => null },
@@ -275,6 +275,14 @@ test("restoring an imported edition keeps the category and revision-free badge s
 test("hero stays actionable while unrelated sources and version preferences restore", () => {
   const versions = [{ key: "catalog:sky", game }];
   savedIdentity = "sky";
+  preferredVersion = { group: game.target, key: "catalog:sky", versionKeys: JSON.stringify([["catalog:sky", null]]) };
+  assert.equal(slideFor(versions, false, { loadingSources: true }).props.actionsReady, true);
+  preferredVersion.waitingForPreferredSource = true;
+  const waiting = slideFor(versions, false, { loadingSources: true });
+  assert.equal(waiting.props.actionsReady, false);
+  assert.match(renderToStaticMarkup(waiting), />Loading play options…<\/div>/);
+  assert.equal(slideFor(versions).props.actionsReady, true);
+  preferredVersion = null;
   assert.match(renderToStaticMarkup(slideFor(versions, true)), />Continue<\/a>/);
   savedIdentity = undefined;
   const checking = renderToStaticMarkup(slideFor(versions));
@@ -285,6 +293,26 @@ test("hero stays actionable while unrelated sources and version preferences rest
   const choosing = renderToStaticMarkup(slideFor(restored));
   assert.match(choosing, /<select/);
   assert.match(choosing, />Continue<\/a>/);
+});
+
+test("client navigation restores a newly mounted provisional hero before paint", async () => {
+  const commits = [], prepared = [];
+  const ref = { current: null };
+  const Stage = await loadComponent("../app/home-shell/hero-stage.js", {
+    "./initial-actions.mjs": { prepareInitialActions: (container) => prepared.push(container) },
+    "./artwork-delivery": { useArtworkDelivery: () => undefined },
+    "./hero-images.mjs": { getHeroImageProps: () => ({}) },
+  }, { useRef: () => ref, useLayoutEffect: (effect) => commits.push(effect) });
+  const first = { dataset: { prepared: "true" } };
+  Stage({ featuredGame: game, actionsReady: false, initialActions: { group: "sky" } });
+  ref.current = first;
+  commits.shift()();
+  assert.deepEqual(prepared, [], "honor the already prepared first-paint controls");
+  const next = { dataset: {} };
+  Stage({ featuredGame: { ...game, target: "lure" }, actionsReady: false, initialActions: { group: "lure" } });
+  ref.current = next;
+  commits.shift()();
+  assert.deepEqual(prepared, [next]);
 });
 
 test("imports offer Play during save reconciliation and retain access/reconnection actions", () => {

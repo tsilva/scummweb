@@ -1480,24 +1480,12 @@ button.nav-icon-link {
 .hero-actions-placeholder {
   position: absolute;
   inset: 0 auto auto 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-  width: 26rem;
-  max-width: 100%;
+  display: flex;
+  align-items: center;
   height: var(--hero-action-height);
   pointer-events: none;
   opacity: 0;
   animation: hero-actions-reveal 300ms step-end forwards;
-}
-
-.hero-actions-placeholder span {
-  border-radius: 0.15rem;
-  background: rgba(85, 170, 85, 0.16);
-}
-
-.hero-actions-placeholder span + span {
-  background: rgba(229, 226, 225, 0.08);
 }
 
 .hero-stage-library .hero-actions > .start-fresh-button,

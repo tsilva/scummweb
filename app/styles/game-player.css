@@ -281,12 +281,6 @@
     right: 0.6rem;
   }
 
-  .hero-actions-placeholder {
-    width: 100%;
-    height: var(--hero-action-height);
-    gap: 0.6rem;
-  }
-
   .hero-stage-library .hero-actions > .launch-button,
   .hero-stage-library .hero-actions > .secondary-button {
     width: 100%;

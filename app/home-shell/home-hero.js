@@ -7,7 +7,7 @@ import HeroStage from "./hero-stage";
 import { getHeroPreloadImages, HERO_PRELOAD_AHEAD } from "./hero-images.mjs";
 import { preloadHeroWindow, disposeHeroPreload } from "./hero-preload.mjs";
 import { useArtworkDelivery } from "./artwork-delivery";
-import { chooseGameVersion, getGameFamilyKey, readPreferredGameVersion, rememberGameVersion } from "../game-versions.mjs";
+import { chooseGameVersion, getGameFamilyKey, readChosenVersion, readPreferredGameVersion, rememberGameVersion } from "../game-versions.mjs";
 import { orderHeroGroups } from "./hero-order.mjs";
 import { buildGameExitHref } from "./hero-selection.mjs";
 import { useGameNavigation } from "./game-navigation";
@@ -40,15 +40,18 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
   const version = chooseGameVersion(currentSlide.versions, chosen?.group === currentSlide.id ? chosen.key : null);
   useLayoutEffect(() => {
     const preferred = readPreferredGameVersion(currentSlide.versions, currentSlide.id);
-    setChosen({ group: currentSlide.id, key: preferred.key, versionKeys });
+    const remembered = readChosenVersion(currentSlide.id);
+    setChosen({ group: currentSlide.id, key: preferred.key, versionKeys,
+      waitingForPreferredSource: remembered?.startsWith("source:") && preferred.key !== remembered });
   }, [currentSlide.id, versionKeys, navigationId]);
-  const actionsReady = !loadingSources && !pendingSourceGroups.includes(currentSlide.id)
-    && chosen?.group === currentSlide.id && chosen.versionKeys === versionKeys;
+  const restoringSources = loadingSources || pendingSourceGroups.includes(currentSlide.id);
+  const actionsReady = chosen?.group === currentSlide.id && chosen.versionKeys === versionKeys
+    && (!restoringSources || (!chosen.waitingForPreferredSource && version.status !== "checking"));
   const initialActions = initialActionState(currentSlide.id, version, currentSlide.versions);
   const initialActionsKey = JSON.stringify(initialActions);
   useLayoutEffect(() => {
-    if (actionsReady) rememberInitialActions(JSON.parse(initialActionsKey));
-  }, [actionsReady, initialActionsKey]);
+    if (actionsReady && !restoringSources) rememberInitialActions(JSON.parse(initialActionsKey));
+  }, [actionsReady, initialActionsKey, restoringSources]);
   useLayoutEffect(() => {
     if (actionsReady && navigationId && document.documentElement.hasAttribute("data-dpad-navigation") &&
       document.activeElement?.matches(".poster-card")) focusHeroAction();

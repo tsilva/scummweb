@@ -1,6 +1,8 @@
 import { ChevronDown } from "lucide-react";
+import { useLayoutEffect, useRef } from "react";
 import { preload } from "react-dom";
 import { HeroPrivacyControls } from "../../lib/privacy-consent/controls";
+import { readCachedSave } from "../browser-save-cache.mjs";
 import LaunchButton from "../launch-button";
 import GameHeroScene from "../game-player/GameHeroScene";
 import HeroScrollCue from "./hero-scroll-cue";
@@ -8,7 +10,7 @@ import GameScreenshots from "./game-screenshots";
 import { getHeroImageProps } from "./hero-images.mjs";
 import { useArtworkDelivery } from "./artwork-delivery";
 import { getDialogLinkProps } from "./shared";
-import { initialActionsMarkup } from "./initial-actions.mjs";
+import { initialActionsMarkup, prepareInitialActions } from "./initial-actions.mjs";
 
 export default function HeroStage({
   carouselProps,
@@ -26,6 +28,12 @@ export default function HeroStage({
   onLaunch,
   notice,
 }) {
+  const initialContainer = useRef(null);
+  const initialState = !actionsReady && initialActions ? JSON.stringify(initialActions) : null;
+  useLayoutEffect(() => {
+    const container = initialContainer.current;
+    if (container && container.dataset.prepared !== "true") prepareInitialActions(container, readCachedSave);
+  }, [initialState, isHomePage]);
   const selectedVersion = versions.find(({ key }) => key === selectedVersionKey) || versions[0];
   const versionLabel = selectedVersion?.label || featuredGame.badge || "Included version";
   const hasMultipleVersions = versions.length > 1;
@@ -51,12 +59,12 @@ export default function HeroStage({
           </div> : null
         }>
           <div className="hero-launch">
-            {!actionsReady && initialActions && <div className="hero-actions hero-initial-actions"
-              data-initial-actions={JSON.stringify(initialActions)}
+            {initialState && <div className="hero-actions hero-initial-actions" ref={initialContainer}
+              key={`${isHomePage}:${initialState}`} data-initial-actions={initialState}
               data-entry-point={isHomePage ? "hero" : "game_detail"}
               suppressHydrationWarning dangerouslySetInnerHTML={{ __html: initialActionsMarkup }} />}
-            {!actionsReady && <div className="hero-actions-placeholder" role="status" aria-label="Loading play options">
-              <span /><span />
+            {!actionsReady && <div className="hero-actions-placeholder" role="status">
+              Loading play options…
             </div>}
             <div className="hero-actions" data-ready={actionsReady ? undefined : "false"}>
               {!sourceVersion && sourceAction ? (
