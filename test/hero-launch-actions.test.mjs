@@ -172,7 +172,9 @@ test("the license row stays present without an active link when an edition has n
 });
 
 test("catalog slideshow offers Continue with the resume URL after a player save", () => {
+  preferredVersion = { group: game.target, key: "catalog:sky", versionKeys: JSON.stringify([["catalog:sky", null]]) };
   const slide = slideFor([{ key: "catalog:sky", game }]);
+  preferredVersion = null;
   savedIdentity = "sky";
   const html = renderToStaticMarkup(slide);
   assert.match(html, /href="\/beneath-a-steel-sky\/play\?launch_from=hero#continue">Continue<\/a>/);
@@ -260,7 +262,8 @@ test("restoring an imported edition keeps the category and revision-free badge s
   const options = { isHomePage: false, groups: [{ key: game.target, game: included.game,
     versions: [included, imported] }] };
   for (const key of [null, imported.key]) {
-    preferredVersion = key ? { group: game.target, key } : null;
+    preferredVersion = key ? { group: game.target, key,
+      versionKeys: JSON.stringify([[included.key, null], [imported.key, imported.status]]) } : null;
     const html = renderToStaticMarkup(slideFor([included], false, key ? options : {
       ...options, groups: [{ ...options.groups[0], versions: [included] }],
     }));
@@ -279,14 +282,25 @@ test("hero stays actionable while unrelated sources and version preferences rest
   assert.equal(slideFor(versions, false, { loadingSources: true }).props.actionsReady, true);
   preferredVersion.waitingForPreferredSource = true;
   const waiting = slideFor(versions, false, { loadingSources: true });
-  assert.equal(waiting.props.actionsReady, false);
-  assert.match(renderToStaticMarkup(waiting), /href="\/beneath-a-steel-sky\/play\?edition=included&amp;launch_from=hero#continue">Open included version<\/a>/);
+  assert.equal(waiting.props.actionsReady, true);
+  assert.equal(waiting.props.includedEdition, true);
+  assert.match(renderToStaticMarkup(waiting), /href="\/beneath-a-steel-sky\/play\?launch_from=hero&amp;edition=included#continue">Continue<\/a>/);
+  assert.match(renderToStaticMarkup(waiting), />Start from beginning<\/a>/);
+  savedIdentity = null;
+  assert.match(renderToStaticMarkup(waiting), /edition=included">Play<\/a>/);
+  assert.match(renderToStaticMarkup(waiting), /href="#library">Browse Games<\/a>/);
+  preferredVersion.cachedVersions = [{ key: "source:floppy", label: "DOS · Floppy", status: "checking" }];
+  const multiple = renderToStaticMarkup(slideFor(versions, false, { loadingSources: true }));
+  assert.match(multiple, /<select[^>]+aria-label="Game version"/);
+  assert.match(multiple, /<option value="catalog:sky" selected="">/);
+  assert.match(multiple, /<option value="source:floppy" disabled="">DOS · Floppy<\/option>/);
   blockedTarget = "sky";
-  assert.match(renderToStaticMarkup(waiting), /aria-busy="true">Updating saved games…<\/button>/);
+  assert.match(renderToStaticMarkup(waiting), /aria-busy="true" aria-label="Updating saved games">Updating…<\/button>/);
   assert.doesNotMatch(renderToStaticMarkup(waiting), /edition=included/);
   blockedTarget = null;
   assert.equal(slideFor(versions).props.actionsReady, true);
   preferredVersion = null;
+  savedIdentity = "sky";
   assert.match(renderToStaticMarkup(slideFor(versions, true)), />Continue<\/a>/);
   savedIdentity = undefined;
   const checking = renderToStaticMarkup(slideFor(versions));

@@ -9,7 +9,7 @@ import { cancelBrowserSaveQueries } from "./browser-saves.mjs";
 import useCloudSave from "./dropbox/use-cloud-save";
 
 export default function LaunchButton({ game: bundledGame, version, entryPoint, onLaunch, browseHref, primaryOnly = false,
-  helpId }) {
+  helpId, includedEdition = false }) {
   const router = useRouter();
   const game = version?.game ?? bundledGame;
   const unavailable = !version && game.importRequired;
@@ -20,7 +20,9 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const cloudSave = useCloudSave(game);
   const canContinue = canPlay && (slot != null || cloudSave);
   const updating = useSaveLaunchBlock(game, canPlay);
-  const href = entryPoint ? `${game.playHref}?launch_from=${entryPoint}` : game.playHref;
+  const query = [entryPoint && `launch_from=${entryPoint}`, includedEdition && "edition=included"].filter(Boolean).join("&");
+  const separator = game.playHref?.includes("?") ? "&" : "?";
+  const href = query ? `${game.playHref}${separator}${query}` : game.playHref;
 
   function beginLaunch() {
     if (canPlay) launchFeedback.show(game);

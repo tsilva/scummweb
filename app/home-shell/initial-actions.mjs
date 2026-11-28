@@ -34,6 +34,17 @@ export function rememberInitialActions(state) {
   try { window.localStorage.setItem(`scummweb.hero-actions.v1:${state.group}`, JSON.stringify(state)); } catch {}
 }
 
+export function readRememberedLaunchVersions(group) {
+  try {
+    const cached = JSON.parse(window.localStorage.getItem(`scummweb.hero-actions.v1:${group}`));
+    if (cached?.schema === 2 && cached.group === group && cached.runtimeVersion === runtime.version && Array.isArray(cached.versions)) {
+      return cached.versions.filter(version => typeof version?.key === "string" && version.key.startsWith("source:"))
+        .map(({ key, label }) => ({ key, label: typeof label === "string" ? label : undefined, status: "checking" }));
+    }
+  } catch { /* Current versions remain usable without the cache. */ }
+  return [];
+}
+
 // This subtree is opaque to React: the head script can fill it before paint,
 // then React removes it when the real, fully restored controls take over.
 export const initialActionsMarkup = "";
@@ -46,6 +57,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       try { return storage?.getItem(key) ?? null; } catch { return null; }
     }
     let state = JSON.parse(container.dataset.initialActions);
+    const included = container.dataset.included === "true" && !state.source && !state.unavailable;
     const hash = window.location.hash || "";
     if (hash.startsWith("#slide=") && decodeURIComponent(hash.slice(7)) !== state.group) return;
     const remembered = stored(`scummweb.version:${state.group}`);
@@ -53,10 +65,10 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
     try { cached = JSON.parse(stored(`scummweb.hero-actions.v1:${state.group}`)); } catch {}
     const cacheMatches = cached?.schema === state.schema && cached.group === state.group
       && cached.runtimeVersion === state.runtimeVersion;
-    if (remembered && remembered !== state.version) {
+    if (!included && remembered && remembered !== state.version) {
       if (!cacheMatches || (cached.version !== remembered && cached.preference !== remembered)) return;
       state = cached;
-    } else if (cacheMatches && cached.version === state.version && Array.isArray(cached.versions)
+    } else if (cacheMatches && (included || cached.version === state.version) && Array.isArray(cached.versions)
       && cached.versions.length > state.versions.length
       && state.versions.every(({ key }) => cached.versions.some((version) => version?.key === key))) {
       // The catalog copy can stay selected while imported versions restore.
@@ -71,7 +83,8 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       ? readSave(state.game, storage, namespace) : null;
     if (save && state.source && (!state.game.engineId || state.nativeIdentity)
       && JSON.stringify(state.nativeIdentity) !== JSON.stringify([save.engineId, save.gameId, save.extra || ""])) return;
-    const href = state.playHref + (state.playHref.includes("?") ? "&" : "?") + "launch_from=" + container.dataset.entryPoint;
+    const href = state.playHref + (state.playHref.includes("?") ? "&" : "?") + "launch_from=" + container.dataset.entryPoint +
+      (included ? "&edition=included" : "");
     // Copy the server's actual controls so layout changes have one source of
     // truth. Only this opaque subtree changes before React takes over.
     container.innerHTML = container.parentElement.querySelector('.hero-actions[data-ready="false"]').innerHTML;
@@ -143,7 +156,6 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       chooser.setAttribute("aria-hidden", "true");
       chooser.innerHTML = "";
     }
-    if (state.source) container.dataset.waitingForFile = "true";
     container.dataset.prepared = "true";
     if (!state.unavailable && !state.source && window.navigator?.locks?.query) {
       const edition = getEdition(namespace, state.game.target);

@@ -280,9 +280,10 @@ When save storage is busy, the game's launch button shows **Updating…** and
 becomes available once storage is ready. Exiting a game flushes pending writes
 before the player releases its save locks.
 
-While ScummWEB checks a remembered import, **Open included version** opens the
-bundled edition and resumes its latest valid save if available. The link leaves
-the remembered import and its save files in place.
+While ScummWEB checks a remembered import, **Play** and **Continue** use the
+included edition. An imported version can be selected once its files are
+verified. Playing the included edition during this check leaves the remembered
+import and its save files in place.
 
 On the destination device, add the matching game edition and choose **Import
 saves** in **Transfer saves**. Select ordinary ScummVM files or a ZIP. Original

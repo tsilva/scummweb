@@ -11,7 +11,7 @@ import { chooseGameVersion, getGameFamilyKey, readChosenVersion, readPreferredGa
 import { orderHeroGroups } from "./hero-order.mjs";
 import { buildGameExitHref } from "./hero-selection.mjs";
 import { useGameNavigation } from "./game-navigation";
-import { initialActionState, rememberInitialActions } from "./initial-actions.mjs";
+import { initialActionState, readRememberedLaunchVersions, rememberInitialActions } from "./initial-actions.mjs";
 import { focusHeroAction } from "./directional-navigation";
 
 const SLIDE_DURATION_MS = 8000;
@@ -42,20 +42,28 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
     const preferred = readPreferredGameVersion(currentSlide.versions, currentSlide.id);
     const remembered = readChosenVersion(currentSlide.id);
     setChosen({ group: currentSlide.id, key: preferred.key, versionKeys,
+      cachedVersions: readRememberedLaunchVersions(currentSlide.id),
       waitingForPreferredSource: remembered?.startsWith("source:") && preferred.key !== remembered });
   }, [currentSlide.id, versionKeys, navigationId]);
   const restoringSources = loadingSources || pendingSourceGroups.includes(currentSlide.id);
-  const actionsReady = chosen?.group === currentSlide.id && chosen.versionKeys === versionKeys
+  const selectionReady = chosen?.group === currentSlide.id && chosen.versionKeys === versionKeys;
+  const actionsReady = selectionReady
     && (!restoringSources || (!chosen.waitingForPreferredSource && version.status !== "checking"));
-  const initialActions = initialActionState(currentSlide.id, version, currentSlide.versions);
+  const includedFallback = !actionsReady && currentSlide.versions.find(({ game, source }) => !source && !game.importRequired && game.playHref);
+  const shownVersion = includedFallback || version;
+  const controlsReady = actionsReady || (selectionReady && Boolean(includedFallback));
+  const versions = includedFallback && selectionReady && chosen.cachedVersions?.length
+    ? [...currentSlide.versions, ...chosen.cachedVersions.filter(({ key }) => !currentSlide.versions.some(copy => copy.key === key))]
+    : currentSlide.versions;
+  const initialActions = initialActionState(currentSlide.id, shownVersion, versions);
   const initialActionsKey = JSON.stringify(initialActions);
   useLayoutEffect(() => {
     if (actionsReady && !restoringSources) rememberInitialActions(JSON.parse(initialActionsKey));
   }, [actionsReady, initialActionsKey, restoringSources]);
   useLayoutEffect(() => {
-    if (actionsReady && navigationId && document.documentElement.hasAttribute("data-dpad-navigation") &&
+    if (controlsReady && navigationId && document.documentElement.hasAttribute("data-dpad-navigation") &&
       document.activeElement?.matches(".poster-card")) focusHeroAction();
-  }, [actionsReady, navigationId]);
+  }, [controlsReady, navigationId]);
   const preloadedImages = useRef(new Map());
   const [rotation, setRotation] = useState(null);
   const rotationPaused = rotation?.routeKey === routeKey ? rotation.paused : null;
@@ -179,13 +187,14 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
           </button>
         </div>
       ) : null}
-      featuredGame={{ ...version.game, genre: currentSlide.game.genre ?? version.game.genre }}
-      actionsReady={actionsReady}
+      featuredGame={{ ...shownVersion.game, genre: currentSlide.game.genre ?? shownVersion.game.genre }}
+      actionsReady={controlsReady}
+      includedEdition={Boolean(includedFallback)}
       initialActions={initialActions}
-      sourceAction={version.source ? undefined : version.action}
-      sourceVersion={version.source ? version : undefined}
-      versions={currentSlide.versions}
-      selectedVersionKey={version.key}
+      sourceAction={shownVersion.source ? undefined : shownVersion.action}
+      sourceVersion={shownVersion.source ? shownVersion : undefined}
+      versions={versions}
+      selectedVersionKey={shownVersion.key}
       onVersionChange={(key) => {
         setChosen({ group: currentSlide.id, key, versionKeys });
         rememberGameVersion(currentSlide.id, key);

@@ -459,7 +459,7 @@ test("mobile hero keeps its initial game through hydration and honors explicit s
   assert.equal((await mount({ selected: queenId })).result.props.featuredGame.target, queen.target);
 });
 
-test("launch options stay hidden until the remembered copy and its save identity settle", async () => {
+test("included launch controls stay available while the remembered copy and its save identity settle", async () => {
   const hooks = [], effects = [], remembered = new Map([[versions.getGameFamilyKey(sky), "source:floppy"]]);
   let cursor = 0;
   const Hero = await component("home-hero", {
@@ -483,7 +483,7 @@ test("launch options stay hidden until the remembered copy and its save identity
     "./game-navigation": { useGameNavigation: () => null },
   }, { navigator: { language: "en" } });
   const groupKey = versions.getGameFamilyKey(sky);
-  const catalog = { key: "catalog:sky", game: sky };
+  const catalog = { key: "catalog:sky", game: { ...sky, playHref: "/beneath-a-steel-sky/play" } };
   const imported = { key: "source:floppy", source: { id: "floppy" },
     game: { ...sky, saveVersionId: "floppy" }, status: "available" };
   function render({ copies = [catalog], loadingSources = false, pendingSourceGroups = [] } = {}) {
@@ -496,13 +496,18 @@ test("launch options stay hidden until the remembered copy and its save identity
     return { beforeLayout, settled: Hero(props) };
   }
   let view = render({ loadingSources: true });
-  assert.equal(view.beforeLayout.props.actionsReady, false, "server defaults must not flash");
-  assert.equal(view.settled.props.actionsReady, false);
+  assert.equal(view.beforeLayout.props.includedEdition, true);
+  assert.equal(view.settled.props.actionsReady, true);
+  assert.equal(view.settled.props.includedEdition, true);
+  assert.equal(remembered.get(groupKey), imported.key);
   view = render({ copies: [catalog, { ...imported, status: "checking" }], pendingSourceGroups: [groupKey] });
-  assert.equal(view.settled.props.actionsReady, false, "the provisional catalog save must stay hidden");
+  assert.equal(view.settled.props.actionsReady, true);
+  assert.equal(view.settled.props.includedEdition, true);
+  assert.equal(view.settled.props.featuredGame.saveVersionId, undefined);
   view = render({ copies: [catalog, imported] });
   assert.equal(view.beforeLayout.props.actionsReady, false, "a changed copy list cannot expose the previous selection");
   assert.equal(view.settled.props.actionsReady, true);
+  assert.equal(view.settled.props.includedEdition, false);
   assert.equal(view.settled.props.featuredGame.saveVersionId, "floppy");
   view = render({ copies: [catalog, imported], pendingSourceGroups: [versions.getGameFamilyKey(queen)] });
   assert.equal(view.settled.props.actionsReady, true, "unrelated source checks must not delay play");

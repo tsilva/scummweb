@@ -134,6 +134,31 @@ test("first paint keeps the chooser when the catalog copy stays selected", t => 
   assert.equal(f.license.href, "https://example.test/launcher/notices/sky.txt");
 });
 
+test("first paint uses included controls and keeps cached editions while an import is checked", t => {
+  const f = fixture(t);
+  const imported = { key: "source:floppy", label: "DOS · Floppy" };
+  f.container.dataset.included = "true";
+  f.values.set("scummweb.version:sky:sky:full", imported.key);
+  prepareInitialActions(f.container, () => null);
+  assert.equal(f.primary.textContent, "Play");
+  assert.equal(f.primary.href, "/beneath-a-steel-sky/play?launch_from=game_detail&edition=included");
+  assert.equal(f.browse.hidden, false);
+
+  const cached = { ...descriptor(), version: imported.key, source: true,
+    game: { ...game, saveVersionId: "floppy" }, versions: [{ key: catalog.key, label: "DOS · CD" }, imported] };
+  f.values.set("scummweb.hero-actions.v1:sky:sky:full", JSON.stringify(cached));
+  prepareInitialActions(f.container, (identity, storage, namespace) => {
+    assert.equal(identity.saveVersionId, undefined);
+    assert.equal(namespace, "");
+    return { slot: 1 };
+  });
+  assert.equal(f.primary.textContent, "Continue");
+  assert.equal(f.primary.href, "/beneath-a-steel-sky/play?launch_from=game_detail&edition=included#continue");
+  assert.equal(f.options.length, 2);
+  assert.equal(f.options[0].selected, true);
+  assert.equal(f.values.get("scummweb.version:sky:sky:full"), imported.key);
+});
+
 test("first-paint import instructions follow the selected copy's availability", t => {
   const f = fixture(t, { ...descriptor(), unavailable: true });
   prepareInitialActions(f.container, () => null);

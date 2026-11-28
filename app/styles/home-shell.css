@@ -1410,8 +1410,9 @@ button.nav-icon-link {
   min-height: var(--hero-action-height);
 }
 
-/* Reserve every action slot while browser saves and imported copies restore. */
-.hero-actions[data-ready="false"] {
+/* Included games have usable server controls until the head script prepares the first paint. */
+.hero-actions[data-ready="false"]:not([data-included]),
+.hero-launch:has(> .hero-initial-actions[data-prepared="true"]) > .hero-actions[data-ready="false"] {
   visibility: hidden;
 }
 
@@ -1427,9 +1428,7 @@ button.nav-icon-link {
   visibility: visible;
 }
 
-.hero-launch:has(.hero-initial-actions[data-prepared="true"]) > .hero-actions-placeholder:not([data-included]),
-.hero-launch:has(.hero-initial-actions[data-prepared="true"]:not([data-waiting-for-file])) > .hero-actions-placeholder,
-.hero-launch:has(> .hero-actions-placeholder[data-included]) > .hero-initial-actions[data-waiting-for-file] {
+.hero-launch:has(> .hero-initial-actions[data-prepared="true"]) > .hero-actions-placeholder {
   display: none;
 }
 

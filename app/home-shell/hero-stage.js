@@ -4,7 +4,6 @@ import { preload } from "react-dom";
 import { HeroPrivacyControls } from "../../lib/privacy-consent/controls";
 import { readCachedSave } from "../browser-save-cache.mjs";
 import LaunchButton from "../launch-button";
-import useSaveLaunchBlock from "../use-save-launch-block";
 import GameHeroScene from "../game-player/GameHeroScene";
 import HeroScrollCue from "./hero-scroll-cue";
 import GameScreenshots from "./game-screenshots";
@@ -18,6 +17,7 @@ export default function HeroStage({
   controls,
   featuredGame,
   actionsReady = true,
+  includedEdition = false,
   initialActions,
   isHomePage = false,
   isInitialSlide = true,
@@ -31,12 +31,10 @@ export default function HeroStage({
 }) {
   const initialContainer = useRef(null);
   const initialState = !actionsReady && initialActions ? JSON.stringify(initialActions) : null;
-  const includedGame = !actionsReady && versions.find(({ game, source }) => !source && !game.importRequired && game.playHref)?.game;
-  const updatingIncludedSaves = useSaveLaunchBlock(includedGame || featuredGame, Boolean(includedGame));
   useLayoutEffect(() => {
     const container = initialContainer.current;
     if (container && container.dataset.prepared !== "true") prepareInitialActions(container, readCachedSave);
-  }, [initialState, isHomePage]);
+  }, [initialState, includedEdition, isHomePage]);
   const selectedVersion = versions.find(({ key }) => key === selectedVersionKey) || versions[0];
   const versionLabel = selectedVersion?.label || featuredGame.badge || "Included version";
   const hasMultipleVersions = versions.length > 1;
@@ -63,19 +61,14 @@ export default function HeroStage({
         }>
           <div className="hero-launch">
             {initialState && <div className="hero-actions hero-initial-actions" ref={initialContainer}
-              key={`${isHomePage}:${initialState}`} data-initial-actions={initialState}
+              key={`${isHomePage}:${includedEdition}:${initialState}`} data-initial-actions={initialState}
+              data-included={includedEdition || undefined}
               data-entry-point={isHomePage ? "hero" : "game_detail"}
               suppressHydrationWarning dangerouslySetInnerHTML={{ __html: initialActionsMarkup }} />}
-            {!actionsReady && <div className="hero-actions-placeholder" data-included={Boolean(includedGame) || undefined}>
-              {includedGame ? updatingIncludedSaves ? (
-                <button className="launch-button launch-button-pending" type="button" disabled aria-busy="true">Updating saved games…</button>
-              ) : (
-                <a className="launch-button" href={`${includedGame.playHref}?edition=included&launch_from=${isHomePage ? "hero" : "game_detail"}#continue`}>
-                  Open included version
-                </a>
-              ) : <span role="status">Loading play options…</span>}
+            {!actionsReady && !includedEdition && <div className="hero-actions-placeholder" role="status">
+              Loading play options…
             </div>}
-            <div className="hero-actions" data-ready={actionsReady ? undefined : "false"}>
+            <div className="hero-actions" data-ready={actionsReady ? undefined : "false"} data-included={includedEdition || undefined}>
               {!sourceVersion && sourceAction ? (
                 <>
                   <button type="button" className="launch-button" title={sourceAction.label}
@@ -86,7 +79,8 @@ export default function HeroStage({
                 </>
               ) : <LaunchButton key={sourceVersion?.key} game={featuredGame} version={sourceVersion}
                 entryPoint={isHomePage ? "hero" : "game_detail"} helpId="hero-file-access-help"
-                onLaunch={onLaunch} browseHref={browseHref} primaryOnly={hasMultipleVersions} />}
+                includedEdition={includedEdition} onLaunch={includedEdition ? undefined : onLaunch}
+                browseHref={browseHref} primaryOnly={hasMultipleVersions} />}
               <div className="hero-version-control" data-reserved={!hasMultipleVersions || undefined}
                 aria-hidden={!hasMultipleVersions || undefined}>
                 {hasMultipleVersions && <label className="library-select">
@@ -94,7 +88,8 @@ export default function HeroStage({
                   <span className="hero-version-value" aria-hidden="true">{versionLabel}</span>
                   <select value={selectedVersionKey} aria-label="Game version" title={versionLabel}
                     onChange={(event) => onVersionChange(event.target.value)}>
-                    {versions.map((version, index) => <option key={version.key} value={version.key}>
+                    {versions.map((version, index) => <option key={version.key} value={version.key}
+                      disabled={version.status === "checking" || undefined}>
                       {version.label || `Version ${index + 1}`}
                     </option>)}
                   </select>
