@@ -181,7 +181,7 @@ test("catalog slideshow offers Continue with the resume URL after a player save"
   savedIdentity = null;
   const fresh = renderToStaticMarkup(slide);
   assert.match(fresh, /href="\/beneath-a-steel-sky\/play\?launch_from=hero">Play<\/a>/);
-  assert.doesNotMatch(fresh, /#continue|Start from beginning/);
+  assert.doesNotMatch(fresh, /href="[^"?]+\?launch_from=hero#continue"|Start from beginning/);
   assert.match(fresh, /class="secondary-button browse-games-button" href="#library">Browse Games<\/a>/);
 });
 
@@ -280,7 +280,11 @@ test("hero stays actionable while unrelated sources and version preferences rest
   preferredVersion.waitingForPreferredSource = true;
   const waiting = slideFor(versions, false, { loadingSources: true });
   assert.equal(waiting.props.actionsReady, false);
-  assert.match(renderToStaticMarkup(waiting), />Loading play options…<\/div>/);
+  assert.match(renderToStaticMarkup(waiting), /href="\/beneath-a-steel-sky\/play\?edition=included&amp;launch_from=hero#continue">Open included version<\/a>/);
+  blockedTarget = "sky";
+  assert.match(renderToStaticMarkup(waiting), /aria-busy="true">Updating saved games…<\/button>/);
+  assert.doesNotMatch(renderToStaticMarkup(waiting), /edition=included/);
+  blockedTarget = null;
   assert.equal(slideFor(versions).props.actionsReady, true);
   preferredVersion = null;
   assert.match(renderToStaticMarkup(slideFor(versions, true)), />Continue<\/a>/);

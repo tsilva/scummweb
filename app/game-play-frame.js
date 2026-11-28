@@ -31,6 +31,10 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
     if (zip === undefined) return;
     const controller = new AbortController();
     const select = (value) => setSelection({ ...value, zip });
+    if (zip === null && !game.importRequired && new URLSearchParams(window.location.search).get("edition") === "included") {
+      select({ bundled: true });
+      return () => controller.abort();
+    }
     const pending = getSelectedGamePresentation();
     if (pending && getGameFamilyKey(pending) === getGameFamilyKey(game)) {
       select({ game: pending, loadArchive: createSelectedGameArchiveLoader() });

@@ -4,6 +4,7 @@ import { preload } from "react-dom";
 import { HeroPrivacyControls } from "../../lib/privacy-consent/controls";
 import { readCachedSave } from "../browser-save-cache.mjs";
 import LaunchButton from "../launch-button";
+import useSaveLaunchBlock from "../use-save-launch-block";
 import GameHeroScene from "../game-player/GameHeroScene";
 import HeroScrollCue from "./hero-scroll-cue";
 import GameScreenshots from "./game-screenshots";
@@ -30,6 +31,8 @@ export default function HeroStage({
 }) {
   const initialContainer = useRef(null);
   const initialState = !actionsReady && initialActions ? JSON.stringify(initialActions) : null;
+  const includedGame = !actionsReady && versions.find(({ game, source }) => !source && !game.importRequired && game.playHref)?.game;
+  const updatingIncludedSaves = useSaveLaunchBlock(includedGame || featuredGame, Boolean(includedGame));
   useLayoutEffect(() => {
     const container = initialContainer.current;
     if (container && container.dataset.prepared !== "true") prepareInitialActions(container, readCachedSave);
@@ -63,8 +66,14 @@ export default function HeroStage({
               key={`${isHomePage}:${initialState}`} data-initial-actions={initialState}
               data-entry-point={isHomePage ? "hero" : "game_detail"}
               suppressHydrationWarning dangerouslySetInnerHTML={{ __html: initialActionsMarkup }} />}
-            {!actionsReady && <div className="hero-actions-placeholder" role="status">
-              Loading play options…
+            {!actionsReady && <div className="hero-actions-placeholder" data-included={Boolean(includedGame) || undefined}>
+              {includedGame ? updatingIncludedSaves ? (
+                <button className="launch-button launch-button-pending" type="button" disabled aria-busy="true">Updating saved games…</button>
+              ) : (
+                <a className="launch-button" href={`${includedGame.playHref}?edition=included&launch_from=${isHomePage ? "hero" : "game_detail"}#continue`}>
+                  Open included version
+                </a>
+              ) : <span role="status">Loading play options…</span>}
             </div>}
             <div className="hero-actions" data-ready={actionsReady ? undefined : "false"}>
               {!sourceVersion && sourceAction ? (

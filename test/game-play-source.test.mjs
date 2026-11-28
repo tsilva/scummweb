@@ -93,7 +93,7 @@ test("reopened copies retain their save namespace and legacy saves remain explic
 });
 
 await swc.loadBindings();
-async function player({ game = tentacle, sources = [], remembered = null, pending = null, readError = false, delayRead = false, hash = "" } = {}) {
+async function player({ game = tentacle, sources = [], remembered = null, pending = null, readError = false, delayRead = false, search = "", hash = "" } = {}) {
   const url = new URL("../app/game-play-frame.js", import.meta.url);
   const { code } = await swc.transform(await readFile(url, "utf8"), {
     filename: url.pathname, swcrc: false, configFile: false, module: { type: "commonjs" },
@@ -102,7 +102,7 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
   const module = { exports: {} }, states = [], effects = [];
   let cursor = 0, reads = 0;
   const settled = Promise.withResolvers(), sourceRead = Promise.withResolvers();
-  const window = { location: new URL(`https://example.test${game.playHref}${hash}`),
+  const window = { location: new URL(`https://example.test${game.playHref}${search}${hash}`),
     history: { replaceState(data, title, href) { window.location = new URL(href, window.location); } } };
   function Archive() {}
   function Remote() {}
@@ -209,6 +209,21 @@ test("bundled games and in-memory handoffs preserve explicit launch selection", 
   const wrong = await player({ pending: sky });
   assert.notEqual(wrong.render().type, wrong.Archive, "a different game's handoff is never consumed");
   wrong.cleanup();
+});
+
+test("the included-edition recovery link bypasses a pending import and a remembered copy", async () => {
+  const search = "?edition=included";
+  const app = await player({ game: sky, search, hash: "#continue", pending: { ...sky, saveVersionId: "own-copy" },
+    remembered: "source:own-copy", delayRead: true });
+  assert.equal(app.render(), "bundled");
+  assert.equal(app.reads(), 0);
+  assert.equal(app.window.location.hash, "#continue");
+  app.cleanup();
+
+  const importOnly = await player({ game: tentacle, search, sources: [source()] });
+  assert.equal(importOnly.render().type, importOnly.Archive);
+  assert.equal(importOnly.reads(), 1);
+  importOnly.cleanup();
 });
 
 test("direct ZIP fragments take precedence over bundled defaults and resolve again when removed", async () => {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bucketGames, checkGameSource, localGame, remoteGame, requestGameSourceAccess } from "../app/game-sources.mjs";
+import { bucketGames, checkGameSource, localGame, readGameSources, remoteGame, requestGameSourceAccess } from "../app/game-sources.mjs";
 
 test("availability checks read file metadata only with existing permission", async () => {
   const file = new File(["test"], "adventure.zip");
@@ -80,6 +80,34 @@ test("permission failures and unreadable sources are not falsely marked missing"
     }, { name: "game.zip", kind: "zip" });
     assert.equal(await checkGameSource(source), expected, name);
   }
+});
+
+test("stalled library reads time out, abort transactions and close late connections", async (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "indexedDB", previous);
+    else delete globalThis.indexedDB;
+  });
+  let request, closed = 0, aborted = 0;
+  Object.defineProperty(globalThis, "indexedDB", { configurable: true, value: { open: () => (request = {}) } });
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const lateOpen = assert.rejects(readGameSources([]), { name: "TimeoutError" });
+  t.mock.timers.tick(8000);
+  await lateOpen;
+  request.result = { close() { closed++; }, transaction() { assert.fail("Expired opens must never start a read"); } };
+  request.onsuccess();
+  assert.equal(closed, 1);
+
+  const pendingRead = assert.rejects(readGameSources([]), { name: "TimeoutError" });
+  request.result = { close() { closed++; }, transaction(_store, mode) {
+    assert.equal(mode, "readonly");
+    return { objectStore: () => ({ getAll: () => ({}) }), abort() { aborted++; this.onabort(); } };
+  } };
+  request.onsuccess();
+  t.mock.timers.tick(8000);
+  await pendingRead;
+  assert.equal(aborted, 1);
+  assert.equal(closed, 2);
 });
 
 test("explicit access requests run immediately and validate the ZIP after approval", async () => {

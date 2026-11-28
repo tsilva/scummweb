@@ -1,6 +1,8 @@
 import { bucketStorageKey, bucketZipUrl, checkGameZip, readSavedBucket } from "./game-bucket-sources.mjs";
 import { localGameArchiveKind, validateLocalGameArchive } from "./local-game-selection.mjs";
 
+const libraryReadTimeoutMs = 8000;
+
 export function remoteGame(url, game) {
   const name = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
   if (!name.toLowerCase().endsWith(".zip")) throw new Error("Enter a public HTTPS link to a game ZIP.");
@@ -61,28 +63,41 @@ export async function requestGameSourceAccess(source) {
 }
 
 async function withGameStore(mode, operation) {
-  const db = await new Promise((resolve, reject) => {
-    const request = indexedDB.open("scummweb.game-library", 1);
-    request.onupgradeneeded = () => request.result.createObjectStore("games", { keyPath: "id" });
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
+  let db, transaction, timer, expired = false;
   try {
     return await new Promise((resolve, reject) => {
-      const transaction = db.transaction("games", mode);
-      let request;
-      transaction.onabort = () => reject(transaction.error);
-      transaction.oncomplete = () => resolve(request?.result);
-      try {
-        request = operation(transaction.objectStore("games"));
-      } catch (error) {
-        // A synchronous clone/write failure must not commit earlier operations.
-        reject(error);
-        transaction.abort();
+      const open = indexedDB.open("scummweb.game-library", 1);
+      open.onerror = () => reject(open.error);
+      open.onupgradeneeded = () => {
+        if (expired) open.transaction.abort();
+        else open.result.createObjectStore("games", { keyPath: "id" });
+      };
+      open.onsuccess = () => {
+        if (expired) { open.result.close(); return; }
+        db = open.result;
+        try {
+          transaction = db.transaction("games", mode);
+          let request;
+          transaction.onabort = () => reject(transaction.error);
+          transaction.oncomplete = () => resolve(request?.result);
+          request = operation(transaction.objectStore("games"));
+        } catch (error) {
+          // A synchronous clone/write failure must not commit earlier operations.
+          reject(error);
+          transaction?.abort();
+        }
+      };
+      if (mode === "readonly") {
+        timer = setTimeout(() => {
+          expired = true;
+          reject(new DOMException("Reading the game library timed out.", "TimeoutError"));
+          try { transaction?.abort(); } catch { /* The read may have just finished. */ }
+        }, libraryReadTimeoutMs);
       }
     });
   } finally {
-    db.close();
+    clearTimeout(timer);
+    db?.close();
   }
 }
 

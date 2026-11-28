@@ -160,7 +160,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       try {
         saved = await readGameSources(catalog, officialUrl);
       } catch {
-        if (active) showNotice("Could not load saved games from this browser.");
+        if (active) showNotice("Could not load imported games from this browser.");
       }
       if (!active) return;
       const sourcesById = new Map(saved.map((source) => [source.id, source]));

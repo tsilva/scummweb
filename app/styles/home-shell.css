@@ -1427,7 +1427,9 @@ button.nav-icon-link {
   visibility: visible;
 }
 
-.hero-launch:has(.hero-initial-actions[data-prepared="true"]) > .hero-actions-placeholder {
+.hero-launch:has(.hero-initial-actions[data-prepared="true"]) > .hero-actions-placeholder:not([data-included]),
+.hero-launch:has(.hero-initial-actions[data-prepared="true"]:not([data-waiting-for-file])) > .hero-actions-placeholder,
+.hero-launch:has(> .hero-actions-placeholder[data-included]) > .hero-initial-actions[data-waiting-for-file] {
   display: none;
 }
 
@@ -1482,10 +1484,15 @@ button.nav-icon-link {
   inset: 0 auto auto 0;
   display: flex;
   align-items: center;
+  max-width: 100%;
   height: var(--hero-action-height);
-  pointer-events: none;
+  visibility: hidden;
   opacity: 0;
-  animation: hero-actions-reveal 300ms step-end forwards;
+  animation: hero-fallback-reveal 300ms step-end forwards;
+}
+
+@keyframes hero-fallback-reveal {
+  to { opacity: 1; visibility: visible; }
 }
 
 .hero-stage-library .hero-actions > .start-fresh-button,

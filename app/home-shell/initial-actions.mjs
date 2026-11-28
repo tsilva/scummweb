@@ -143,6 +143,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       chooser.setAttribute("aria-hidden", "true");
       chooser.innerHTML = "";
     }
+    if (state.source) container.dataset.waitingForFile = "true";
     container.dataset.prepared = "true";
     if (!state.unavailable && !state.source && window.navigator?.locks?.query) {
       const edition = getEdition(namespace, state.game.target);
