@@ -58,6 +58,7 @@ export function installRotatingAutosaves(scope, FS, savePath, params) {
   const enabled = params.get("dropbox") === "true" && params.get("hostPlayer") === "1"
     && !params.has("agentSaveScope") && !params.has("saveQuery");
   let waitingForNativeStartup = false;
+  let waitingForSkyRestore = false;
   const managesAutosaves = () => enabled && scope.__scummwebSaveStatus?.supported === true;
   const canCapture = () => managesAutosaves() && !waitingForNativeStartup
     && scope.__scummwebReadyState?.state === "ready";
@@ -87,6 +88,7 @@ export function installRotatingAutosaves(scope, FS, savePath, params) {
   function finishNativeStartup() {
     if (!waitingForNativeStartup) return;
     waitingForNativeStartup = false;
+    waitingForSkyRestore = false;
     landsOfLoreSlot = -1;
     retryLandsOfLore = undefined;
     clearOverlay();
@@ -119,6 +121,7 @@ export function installRotatingAutosaves(scope, FS, savePath, params) {
     find(name) { return available().find(entry => entry.name === name)?.record; },
     canCapture,
     managesAutosaves,
+    waitingForSkyRestore: () => waitingForSkyRestore,
     due() {
       if (!waitingForNativeStartup && scope.__scummwebReadyState?.state === "ready") clearOverlay();
       return canCapture() && Date.now() >= due;
@@ -156,7 +159,8 @@ export function installRotatingAutosaves(scope, FS, savePath, params) {
 
       // Some engines present a frame before reading the startup slot.
       const landsOfLore = identity.engineId === "kyra" && identity.gameId === "lol";
-      const finishAtGameplay = landsOfLore || identity.engineId === "drascula" || identity.engineId === "lure";
+      waitingForSkyRestore = identity.engineId === "sky";
+      const finishAtGameplay = waitingForSkyRestore || landsOfLore || identity.engineId === "drascula" || identity.engineId === "lure";
       waitingForNativeStartup = finishAtGameplay || identity.engineId === "scumm" ||
         (identity.engineId === "agos" && (identity.gameId === "elvira1" || identity.gameId === "elvira2"));
       if (finishAtGameplay) {

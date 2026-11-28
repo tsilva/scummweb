@@ -727,6 +727,7 @@ function installRotatingAutosaves(scope, FS, savePath, params) {
   const enabled = params.get("dropbox") === "true" && params.get("hostPlayer") === "1"
     && !params.has("agentSaveScope") && !params.has("saveQuery");
   let waitingForNativeStartup = false;
+  let waitingForSkyRestore = false;
   const managesAutosaves = () => enabled && scope.__scummwebSaveStatus?.supported === true;
   const canCapture = () => managesAutosaves() && !waitingForNativeStartup
     && scope.__scummwebReadyState?.state === "ready";
@@ -756,6 +757,7 @@ function installRotatingAutosaves(scope, FS, savePath, params) {
   function finishNativeStartup() {
     if (!waitingForNativeStartup) return;
     waitingForNativeStartup = false;
+    waitingForSkyRestore = false;
     landsOfLoreSlot = -1;
     retryLandsOfLore = undefined;
     clearOverlay();
@@ -788,6 +790,7 @@ function installRotatingAutosaves(scope, FS, savePath, params) {
     find(name) { return available().find(entry => entry.name === name)?.record; },
     canCapture,
     managesAutosaves,
+    waitingForSkyRestore: () => waitingForSkyRestore,
     due() {
       if (!waitingForNativeStartup && scope.__scummwebReadyState?.state === "ready") clearOverlay();
       return canCapture() && Date.now() >= due;
@@ -825,7 +828,8 @@ function installRotatingAutosaves(scope, FS, savePath, params) {
 
       // Some engines present a frame before reading the startup slot.
       const landsOfLore = identity.engineId === "kyra" && identity.gameId === "lol";
-      const finishAtGameplay = landsOfLore || identity.engineId === "drascula" || identity.engineId === "lure";
+      waitingForSkyRestore = identity.engineId === "sky";
+      const finishAtGameplay = waitingForSkyRestore || landsOfLore || identity.engineId === "drascula" || identity.engineId === "lure";
       waitingForNativeStartup = finishAtGameplay || identity.engineId === "scumm" ||
         (identity.engineId === "agos" && (identity.gameId === "elvira1" || identity.gameId === "elvira2"));
       if (finishAtGameplay) {
@@ -956,10 +960,10 @@ function editionLockName(edition) {
   return `${saveLockName}:edition:${edition}`;
 }
 
-function saveLaunchBlocked(snapshot, edition) {
-  const lockName = edition && editionLockName(edition);
+function saveLaunchBlocked(snapshot, edition, rootLock = saveLockName, editionPrefix = editionLockName("")) {
+  const lockName = edition && editionPrefix + edition;
   return [...(snapshot?.held || []), ...(snapshot?.pending || [])].some(({ name, mode }) =>
-    name === lockName || (name === saveLockName && (!edition || mode === "exclusive")));
+    name === lockName || (name === rootLock && (!edition || mode === "exclusive")));
 }
 
 async function waitForSaveSession(openSession, { timeoutMs = 5000, retryMs = 100 } = {}) {
@@ -2632,8 +2636,8 @@ const showGrabHint=()=>{grabHint.classList.add(visibleHintClass)};
 const hideGrabHint=()=>{grabHint.classList.remove(visibleHintClass)};
 const hasLaunchOutput=()=>Boolean(launchPattern&&output&&launchPattern.test(output.value||""));
 const hasRenderableGameFrame=()=>{if(globalThis.__scummwebNativeFrames||!readyFrameContext||!canvas.width||!canvas.height)return false;try{readyFrameContext.clearRect(0,0,readyFrameSampleSize,readyFrameSampleSize);readyFrameContext.drawImage(canvas,0,0,readyFrameSampleSize,readyFrameSampleSize);const{data}=readyFrameContext.getImageData(0,0,readyFrameSampleSize,readyFrameSampleSize);let brightSampleCount=0;for(let offset=0;offset<data.length;offset+=4){if(data[offset+3]===0)continue;const brightness=data[offset]+data[offset+1]+data[offset+2];if(brightness<=24)continue;brightSampleCount+=1;if(brightSampleCount>=48)return true}}catch{}return false};
-const setGameRunning=reason=>{if(gameRunning)return false;gameRunning=true;if(launchPollTimer){window.clearInterval(launchPollTimer);launchPollTimer=0}if(readyFramePollTimer){window.clearTimeout(readyFramePollTimer);readyFramePollTimer=0}readyFramePollStartedAt=0;emitGameReady(reason);stopObservingFrame();return true};
-const scheduleReadySignal=()=>{if(gameRunning)return false;markAwaitingFrame();if(hasRenderableGameFrame()){if(setGameRunning("rendered-frame-detected"))syncCursorPrompt();return true}if(readyFramePollTimer)return false;if(!readyFramePollStartedAt){readyFramePollStartedAt=Date.now()}const checkReadyFrame=()=>{readyFramePollTimer=0;if(gameRunning)return;if(hasRenderableGameFrame()){if(setGameRunning("rendered-frame-detected"))syncCursorPrompt();return}if(Date.now()-readyFramePollStartedAt>=readyFrameTimeoutMs){if(setGameRunning("rendered-frame-timeout"))syncCursorPrompt();return}readyFramePollTimer=window.setTimeout(checkReadyFrame,readyFramePollIntervalMs)};readyFramePollTimer=window.setTimeout(checkReadyFrame,readyFramePollIntervalMs);return true};
+const setGameRunning=reason=>{if(gameRunning||globalThis.__scummwebAutosaves?.waitingForSkyRestore())return false;gameRunning=true;if(launchPollTimer){window.clearInterval(launchPollTimer);launchPollTimer=0}if(readyFramePollTimer){window.clearTimeout(readyFramePollTimer);readyFramePollTimer=0}readyFramePollStartedAt=0;emitGameReady(reason);stopObservingFrame();return true};
+const scheduleReadySignal=()=>{if(gameRunning)return false;markAwaitingFrame();if(hasRenderableGameFrame()&&setGameRunning("rendered-frame-detected")){syncCursorPrompt();return true}if(readyFramePollTimer)return false;if(!readyFramePollStartedAt){readyFramePollStartedAt=Date.now()}const checkReadyFrame=()=>{readyFramePollTimer=0;if(gameRunning)return;if(hasRenderableGameFrame()&&setGameRunning("rendered-frame-detected")){syncCursorPrompt();return}if(Date.now()-readyFramePollStartedAt>=readyFrameTimeoutMs&&setGameRunning("rendered-frame-timeout")){syncCursorPrompt();return}readyFramePollTimer=window.setTimeout(checkReadyFrame,readyFramePollIntervalMs)};readyFramePollTimer=window.setTimeout(checkReadyFrame,readyFramePollIntervalMs);return true};
 const scheduleGameRunning=()=>{if(gameRunning)return false;markLaunchDetected();if(launchPollTimer){window.clearInterval(launchPollTimer);launchPollTimer=0}return scheduleReadySignal()};
 const syncCursorPrompt=()=>{if(!gameRunning&&hasLaunchOutput())scheduleGameRunning();if(gameRunning&&hoverActive){showBrowserCursor();showGrabHint();return}hideGrabHint();allowGameCursor()};
 const acceptGameFrame=(presentation="canvas")=>{
@@ -2641,7 +2645,8 @@ const acceptGameFrame=(presentation="canvas")=>{
   if(!hasLaunchOutput())return false;
   canvas.dataset.scummwebPresentation=presentation;
   markLaunchDetected();
-  if(setGameRunning("rendered-frame-detected"))syncCursorPrompt();
+  if(!setGameRunning("rendered-frame-detected"))return false;
+  syncCursorPrompt();
   return true;
 };
 globalThis.__scummwebOnGameFrame=()=>{
@@ -2841,6 +2846,10 @@ for (const method of ["print", "printErr"]) {
   Module[method] = function (...args) {
     print.apply(this, args);
     const line = String(args[0]);
+    // ScummVM's debugger can catch a fatal restore error before JS sees an exception.
+    if (line.startsWith("ERROR:") && globalThis.__scummwebAutosaves?.waitingForSkyRestore()) {
+      reportScummvmBootError("runtime-abort", null, line);
+    }
     if (/Game data path does not exist|Couldn't identify game|No game data was found|ScummVM could not find any game/i.test(line)) {
       reportScummvmBootError("game-detection");
       if (isLocalGame && method === "print" && line.startsWith("WARNING: ScummVM could not find any game")) {

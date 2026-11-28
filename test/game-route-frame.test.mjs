@@ -997,6 +997,11 @@ test("exit waits for a checkpoint and then the save flush before removing the fr
   const flush = Promise.withResolvers();
   const saves = [];
   player.frame.contentWindow.scummwebPlayerControls = {
+    setSettings(settings) {
+      assert.equal(settings.volume, 0);
+      assert.notEqual(player.overlay.bootStatusText, "Exiting game…");
+      saves.push("mute");
+    },
     saveOnExit() { saves.push("checkpoint"); return checkpoint.promise; },
   };
   player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
@@ -1010,10 +1015,10 @@ test("exit waits for a checkpoint and then the save flush before removing the fr
   assert.equal(player.overlay.bootStatusText, "Exiting game…");
   assert.equal(player.overlay.archiveBytes, undefined);
   assert.deepEqual(player.exits, []);
-  assert.deepEqual(saves, ["checkpoint"]);
+  assert.deepEqual(saves, ["mute", "checkpoint"]);
   checkpoint.resolve();
   await new Promise(setImmediate);
-  assert.deepEqual(saves, ["checkpoint", "flush"]);
+  assert.deepEqual(saves, ["mute", "checkpoint", "flush"]);
   assert.deepEqual(player.exits, []);
   flush.resolve();
   await exit;

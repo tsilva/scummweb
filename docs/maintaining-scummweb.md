@@ -856,10 +856,13 @@ The startup watchdog reports slow launches while retaining the runtime frame
 and prepared game files. Timeout reports include the pending startup step
 as `startup_waiting_for`, without adding game file or save details. Frame
 navigation recovery continues while ZIP preparation finishes. A late,
-validated ready signal clears only that timeout and cancels its
-watchdog; other startup failures remain visible. The player shows **Exiting game…**
-while it finishes saving and returns to the launcher. Exiting during startup
-cancels the launch.
+validated ready signal clears that timeout and cancels its watchdog. With
+**Continue** in Beneath a Steel Sky, the control panel drawn during an autosave
+restore does not count as gameplay. A fatal restore error opens a replacement
+player with fresh game files and tries the next eligible save.
+
+The player mutes game audio before showing **Exiting game…**, finishes saving,
+and returns to the launcher. Exiting during startup cancels the launch.
 
 If the browser loses the game's WebGL context during launch or play, the player
 offers **Restart game**. Restarting flushes completed save writes, tears down

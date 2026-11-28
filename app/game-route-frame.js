@@ -232,6 +232,9 @@ export default function GameRouteFrame({
     if (exitStarted.current) return;
     exitStarted.current = true;
     const player = frameRef.current?.contentWindow;
+    // Saving can take several frames. Keep the runtime running without audio.
+    try { player?.scummwebPlayerControls?.setSettings?.({ volume: 0 }); }
+    catch { /* An unavailable player must not prevent exiting. */ }
     const flushPlayHistory = stopPlayHistory.current?.();
     // Remove every overlay control before fullscreen teardown or navigation can wait.
     flushSync(() => setIsExiting(true));

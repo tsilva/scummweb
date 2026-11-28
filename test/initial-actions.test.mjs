@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
 import { initialActionState, initialActionsScript, prepareInitialActions } from "../app/home-shell/initial-actions.mjs";
+import { captureFilesystem, restoreSaveGroups } from "../app/save-backups/filesystem.mjs";
+import { encodeAutosave } from "../web-shell/rotating-autosaves.mjs";
 
 const game = { target: "sky", engineId: "sky", gameId: "sky", playHref: "/beneath-a-steel-sky/play",
   infoHref: "/launcher/notices/sky.txt" };
@@ -14,6 +16,7 @@ function fixture(t, state = descriptor()) {
   function node() {
     return { textContent: "", hidden: false, attributes: {}, classList: { add() {}, toggle() {} },
       remove() { this.removed = true; },
+      getAttribute(key) { return this.attributes[key] ?? this[key] ?? null; },
       setAttribute(key, value) { this.attributes[key] = value; },
       removeAttribute(key) { delete this.attributes[key]; if (key === "href") delete this.href; } };
   }
@@ -60,6 +63,17 @@ test("no indexed save shows Play immediately with no restart link", t => {
   assert.equal(f.chooser.attributes["data-reserved"], "true");
   assert.equal(f.chooser.attributes["aria-hidden"], "true");
   assert.equal(f.chooser.innerHTML, "");
+});
+
+test("blocked browser storage still shows the included game's Play action", t => {
+  const f = fixture(t);
+  Object.defineProperty(window, "localStorage", {
+    get() { throw new DOMException("Storage access denied", "SecurityError"); },
+  });
+  prepareInitialActions(f.container, () => assert.fail("cannot read saves without storage"));
+  assert.equal(f.container.dataset.prepared, "true");
+  assert.equal(f.primary.href, "/beneath-a-steel-sky/play?launch_from=game_detail");
+  assert.equal(f.primary.textContent, "Play");
 });
 
 test("first-paint actions reserve the license row for editions without a safe readme link", t => {
@@ -173,11 +187,26 @@ test("changed native identity in an unrecognized import requires reconciliation"
   assert.equal(f.container.dataset.prepared, undefined);
 });
 
-test("the standalone head script runs without a React bundle or imported closures", t => {
+test("the standalone head script recognizes autosaves and respects a pending save lock", async t => {
   const f = fixture(t);
+  const checkpoint = encodeAutosave({
+    target: "sky", engineId: "sky", gameId: "sky", extra: "", slot: 1, savedAt: 25,
+    files: [{ name: "SKY-VM.001", data: Uint8Array.of(1, 2, 3) }],
+  });
+  restoreSaveGroups(f.storage, [{
+    edition: "catalog-sky", matches: () => false,
+    files: [{ path: ".scummweb-autosave.1", data: new TextEncoder().encode(checkpoint), modifiedAt: 25 }],
+  }], captureFilesystem(f.storage).revision, "[scummvm]\n");
+  f.storage.setItem("scummweb.continue.v1:catalog:sky",
+    JSON.stringify({ schemaVersion: 1, target: "sky", engineId: "sky", gameId: "sky", supported: true, saves: [] }));
+  f.container.isConnected = true;
+  let pending = [{ name: "scummweb-saves:edition:catalog-sky", mode: "exclusive" }];
+  window.navigator = { locks: { query: async () => ({ pending }) } };
+  let checkAgain;
   let onMutation, disconnected = false;
   runInNewContext(initialActionsScript, {
     window, URL, URLSearchParams, atob, DataView, Uint8Array, TextDecoder,
+    setTimeout(callback) { checkAgain = callback; },
     document: { querySelector: () => f.container, documentElement: {}, addEventListener() {} },
     MutationObserver: class {
       constructor(callback) { onMutation = callback; }
@@ -185,9 +214,17 @@ test("the standalone head script runs without a React bundle or imported closure
     },
   });
   onMutation();
-  assert.equal(f.primary.textContent, "Play");
+  assert.equal(f.primary.textContent, "Continue");
+  assert.match(f.primary.href, /#continue$/);
   assert.equal(f.container.dataset.prepared, "true");
   assert.equal(disconnected, true);
+  await new Promise(setImmediate);
+  assert.equal(f.primary.textContent, "Updating…");
+  assert.equal(f.primary.href, undefined);
+  pending = [];
+  await checkAgain();
+  assert.equal(f.primary.textContent, "Continue");
+  assert.match(f.primary.attributes.href, /#continue$/);
 });
 
 test("first-paint launch and restart no longer carry the retired URL flag", t => {

@@ -11,10 +11,10 @@ export function editionLockName(edition) {
   return `${saveLockName}:edition:${edition}`;
 }
 
-export function saveLaunchBlocked(snapshot, edition) {
-  const lockName = edition && editionLockName(edition);
+export function saveLaunchBlocked(snapshot, edition, rootLock = saveLockName, editionPrefix = editionLockName("")) {
+  const lockName = edition && editionPrefix + edition;
   return [...(snapshot?.held || []), ...(snapshot?.pending || [])].some(({ name, mode }) =>
-    name === lockName || (name === saveLockName && (!edition || mode === "exclusive")));
+    name === lockName || (name === rootLock && (!edition || mode === "exclusive")));
 }
 
 export async function waitForSaveSession(openSession, { timeoutMs = 5000, retryMs = 100 } = {}) {

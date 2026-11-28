@@ -8,7 +8,7 @@ function readGameSaveTree(game, storage, namespace) {
 // Also serialized for the small pre-paint reader.
 // Only indexed, complete files in the selected edition can offer Continue.
 export function readCachedSave(game, storage, namespace = "", {
-  includeContents = false, readTree = readGameSaveTree, autosavesOnly = false,
+  includeContents = false, readTree = readGameSaveTree, autosavesOnly = false, parseCheckpoint = parseAutosave,
 } = {}) {
   try {
     if (namespace === null) return null;
@@ -29,7 +29,7 @@ export function readCachedSave(game, storage, namespace = "", {
       try {
         const bytes = storage.getBytes ? storage.getBytes(file.dataKey)
           : Uint8Array.from(atob(storage.getItem(file.dataKey) || ""), char => char.charCodeAt(0));
-        const candidate = parseAutosave(new TextDecoder().decode(bytes));
+        const candidate = parseCheckpoint(new TextDecoder().decode(bytes));
         if (candidate && candidate.target === index.target && candidate.engineId === index.engineId
           && candidate.gameId === index.gameId && candidate.extra === (index.extra || "")
           && (!checkpoint || candidate.savedAt > checkpoint.savedAt)) checkpoint = candidate;

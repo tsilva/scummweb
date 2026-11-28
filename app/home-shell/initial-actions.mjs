@@ -38,15 +38,19 @@ export function rememberInitialActions(state) {
 // then React removes it when the real, fully restored controls take over.
 export const initialActionsMarkup = "";
 
-export function prepareInitialActions(container, readSave) {
+export function prepareInitialActions(container, readSave, getEdition = editionKey, isLaunchBlocked = saveLaunchBlocked) {
   try {
-    const storage = window.localStorage;
+    let storage;
+    try { storage = window.localStorage; } catch {}
+    function stored(key) {
+      try { return storage?.getItem(key) ?? null; } catch { return null; }
+    }
     let state = JSON.parse(container.dataset.initialActions);
     const hash = window.location.hash || "";
     if (hash.startsWith("#slide=") && decodeURIComponent(hash.slice(7)) !== state.group) return;
-    const remembered = storage.getItem(`scummweb.version:${state.group}`);
+    const remembered = stored(`scummweb.version:${state.group}`);
     let cached;
-    try { cached = JSON.parse(storage.getItem(`scummweb.hero-actions.v1:${state.group}`)); } catch {}
+    try { cached = JSON.parse(stored(`scummweb.hero-actions.v1:${state.group}`)); } catch {}
     const cacheMatches = cached?.schema === state.schema && cached.group === state.group
       && cached.runtimeVersion === state.runtimeVersion;
     if (remembered && remembered !== state.version) {
@@ -61,9 +65,9 @@ export function prepareInitialActions(container, readSave) {
     if (typeof state.playHref !== "string" || !state.playHref.startsWith("/")
       || new URL(state.playHref, window.location.origin).origin !== window.location.origin) return;
     const namespace = state.game.saveVersionId
-      ? state.game.saveNamespace || storage.getItem(`scummweb.save-namespace.v1:${state.game.saveVersionId}`) : "";
+      ? state.game.saveNamespace || stored(`scummweb.save-namespace.v1:${state.game.saveVersionId}`) : "";
     if (namespace && !/^version-[a-f0-9]{64}$/.test(namespace)) return;
-    const save = state.canContinue && !state.unavailable && !state.access && !state.locate
+    const save = storage && state.canContinue && !state.unavailable && !state.access && !state.locate
       ? readSave(state.game, storage, namespace) : null;
     if (save && state.source && (!state.game.engineId || state.nativeIdentity)
       && JSON.stringify(state.nativeIdentity) !== JSON.stringify([save.engineId, save.gameId, save.extra || ""])) return;
@@ -141,13 +145,13 @@ export function prepareInitialActions(container, readSave) {
     }
     container.dataset.prepared = "true";
     if (!state.unavailable && !state.source && window.navigator?.locks?.query) {
-      const edition = editionKey(namespace, state.game.target);
+      const edition = getEdition(namespace, state.game.target);
       const label = primary.textContent;
       const primaryHref = primary.getAttribute("href");
       const checkLocks = async () => {
         const snapshot = await window.navigator.locks.query().catch(() => null);
         if (!container.isConnected) return;
-        const updating = saveLaunchBlocked(snapshot, edition);
+        const updating = isLaunchBlocked(snapshot, edition);
         primary.classList.toggle("launch-button-pending", updating);
         primary.textContent = updating ? "Updating…" : label;
         for (const [link, availableHref] of [[primary, primaryHref], [restart, href]]) {
@@ -173,19 +177,21 @@ export function prepareInitialActions(container, readSave) {
 export const initialActionsScript = `(() => {
   const layout = ${JSON.stringify({ editionDirectory, saveDirectory })};
   const editionKey = ${editionKey.toString()};
-  const saveLockName = ${JSON.stringify(saveLockName)};
-  const editionLockName = ${editionLockName.toString()};
   const saveLaunchBlocked = ${saveLaunchBlocked.toString()};
   const readSaveTree = ${readSaveTree.toString()};
   const parseAutosave = ${parseAutosave.toString()};
   const readCachedSave = ${readCachedSave.toString()};
   const readGameTree = (game, storage, namespace) => readSaveTree(storage, editionKey(namespace, game.target), namespace, layout);
-  const readSave = (game, storage, namespace) => readCachedSave(game, storage, namespace, { readTree: readGameTree });
+  const readSave = (game, storage, namespace) => readCachedSave(game, storage, namespace, {
+    readTree: readGameTree, parseCheckpoint: parseAutosave
+  });
+  const isLaunchBlocked = (snapshot, edition) => saveLaunchBlocked(snapshot, edition,
+    ${JSON.stringify(saveLockName)}, ${JSON.stringify(editionLockName(""))});
   const prepare = ${prepareInitialActions.toString()};
   const observer = new MutationObserver(() => {
     const container = document.querySelector('[data-initial-actions]');
     if (!container?.parentElement.querySelector('.hero-actions[data-ready="false"]')?.nextElementSibling) return;
-    prepare(container, readSave);
+    prepare(container, readSave, editionKey, isLaunchBlocked);
     observer.disconnect();
   });
   observer.observe(document.documentElement, { childList: true, subtree: true });

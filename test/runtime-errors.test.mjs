@@ -8,6 +8,7 @@ const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((
 const earlyErrors = scripts.find((script) => script.includes("var reportScummvmBootError"));
 const initializer = scripts.find((script) => script.includes("var Module={preRun:"));
 const localErrors = scripts.find((script) => script.includes("function reportRuntimeError(error)"));
+const frameObserver = scripts.find((script) => script.includes("const acceptGameFrame="));
 const scummwebLoadingStatus = html.match(/ id=status>([^<]+)</)[1];
 
 function shell({ local = false, inline = false } = {}) {
@@ -150,4 +151,36 @@ test("reports Wasm aborts during startup only", () => {
   running.context.__scummwebReadyState = { state: "ready" };
   running.context.Module.onAbort("Wasm aborted");
   assert.deepEqual(running.reports, []);
+});
+
+test("Sky's control-panel frame leaves a native restore failure eligible for retry", () => {
+  const { context, reports } = shell({ local: true });
+  let restoring = true;
+  Object.assign(context, {
+    __scummwebAutosaves: { waitingForSkyRestore: () => restoring },
+    canvas: { dataset: {} },
+    gameRunning: false,
+    hoverActive: false,
+    launchPollTimer: 0,
+    readyFramePollTimer: 0,
+    readyFramePollStartedAt: 0,
+    hasLaunchOutput: () => true,
+    markLaunchDetected() {},
+    emitGameReady: (reason) => { context.__scummwebReadyState = { state: "ready", reason }; },
+    stopObservingFrame() {},
+    hideGrabHint() {},
+    allowGameCursor() {},
+  });
+  const frameCode = frameObserver.slice(frameObserver.indexOf("const setGameRunning="),
+    frameObserver.indexOf("stopObservingFrame=observeCanvasPresentation"));
+  runInNewContext(frameCode, context);
+  assert.equal(context.__scummwebOnGameFrame(), false);
+  assert.equal(context.__scummwebReadyState, undefined);
+  context.Module.print("ERROR: Restore failed! Savegame size mismatch");
+  assert.equal(reports.length, 1);
+  assert.equal(reports[0].stage, "runtime-abort");
+
+  restoring = false;
+  assert.equal(context.__scummwebOnGameFrame(), true);
+  assert.equal(context.__scummwebReadyState.state, "ready");
 });

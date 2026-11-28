@@ -37,6 +37,10 @@ test("rotation keeps three independent checkpoints and restores the newest intac
   assert.equal(resumed.scope.__scummwebHasIntroCheckpoint("SKY-VM.SAV"), true);
   assert.equal(Buffer.from(files.get("/tmp/scummweb-intro/SKY-VM.001")).toString(), "third");
   assert.equal(files.get(path + "/SKY-VM.001"), "manual bytes");
+  assert.equal(resumed.checkpoint.waitingForSkyRestore(), true);
+  assert.equal(resumed.checkpoint.due(), false);
+  resumed.scope.__scummwebReportGameplayStarted();
+  assert.equal(resumed.checkpoint.waitingForSkyRestore(), false);
   assert.equal(resumed.checkpoint.due(), true);
   assert.equal(resumed.scope.__scummwebHasIntroCheckpoint, undefined);
   const tried = ordered[1].split("/").at(-1);
