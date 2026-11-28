@@ -7,7 +7,7 @@ import SettingsPanel from "./home-shell/settings-panel";
 import DirectionalNavigation from "./home-shell/directional-navigation";
 import DashboardNav from "./home-shell/dashboard-nav";
 import GalleryOrientation from "./home-shell/GalleryOrientation";
-import { getGamesOrigin } from "../lib/site-config.mjs";
+import { getGamesOrigin, SCUMMVM_OFFICIAL_SITE_URL } from "../lib/site-config.mjs";
 import { artworkDelivery, artworkStorage } from "../lib/artwork-storage.mjs";
 import { homeArtworkDelivery } from "./home-shell/initial-artwork.mjs";
 import assetConfig from "../lib/scummvm-shell-assets";
@@ -17,14 +17,13 @@ const repositoryUrl = "https://github.com/tsilva/scummweb";
 export default function HomeShell({
   catalog,
   featuredGame,
-  logoSrc,
   pageMode = "game",
   scummvmVersion,
-  scummvmOfficialSite,
   sourceInfoDate,
   children,
 }) {
   const isHomePage = pageMode === "home";
+  const logoSrc = getVersionedSiteAssetPath("/logo-nav.png");
   const BrandLink = isHomePage ? "a" : Link;
   const LibraryLink = pageMode === "compatibility" ? Link : "a";
   const libraryHeading = "Game Library";
@@ -63,7 +62,7 @@ export default function HomeShell({
           <div className="nav-links" aria-label="Main">
             <LibraryLink className="nav-library-link" href={pageMode === "compatibility" ? "/#library" : "#library"}>Library</LibraryLink>
             <Link href="/compatibility" prefetch={isHomePage ? false : undefined} aria-current={pageMode === "compatibility" ? "page" : undefined}>Compatibility</Link>
-            <a href={scummvmOfficialSite} rel="noreferrer" target="_blank">
+            <a href={SCUMMVM_OFFICIAL_SITE_URL} rel="noreferrer" target="_blank">
               ScummVM
             </a>
           </div>

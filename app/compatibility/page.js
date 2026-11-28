@@ -1,8 +1,7 @@
 import compatibility from "../../data/game-compatibility.json";
 import { buildCompatibilityPageEntries } from "../../lib/game-compatibility.mjs";
-import { SCUMMVM_OFFICIAL_SITE_URL } from "../../lib/site-config.mjs";
 import { buildAbsoluteUrl, buildHomeMetadata } from "../../lib/seo.mjs";
-import { getRecognizedGameLibrary, getVersionedSiteAssetPath } from "../game-library";
+import { getRecognizedGameLibrary } from "../game-library";
 import { getHomeShellData } from "../game-page-data";
 import HomeShell from "../home-shell";
 import CompatibilityView from "./compatibility-view";
@@ -27,11 +26,10 @@ export default function CompatibilityPage() {
   const entries = buildCompatibilityPageEntries(compatibility.entries, getRecognizedGameLibrary());
   const { catalog, scummvmVersion, sourceInfoDate } = getHomeShellData();
 
-  return <HomeShell catalog={catalog} pageMode="compatibility" logoSrc={getVersionedSiteAssetPath("/logo-nav.png")}
-    scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate} scummvmOfficialSite={SCUMMVM_OFFICIAL_SITE_URL}>
+  return <HomeShell catalog={catalog} pageMode="compatibility" scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate}>
     <section className="compatibility-page" aria-labelledby="compatibility-page-title">
       <CompatibilityView entries={entries} recordedOn={compatibility.recordedOn}
-        upstreamReference={compatibility.upstreamReference} standalone />
+        upstreamReference={compatibility.upstreamReference} />
     </section>
   </HomeShell>;
 }

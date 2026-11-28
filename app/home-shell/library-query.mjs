@@ -1,4 +1,4 @@
-import { compareGameTitles } from "../../lib/game-title-sort.mjs";
+import { createGameTitleComparator } from "../../lib/game-title-sort.mjs";
 import { isDemoGame } from "../game-versions.mjs";
 import { featuredDemoRanks } from "./featured-demo-order.mjs";
 
@@ -71,6 +71,7 @@ export function queryLibrary(items, query) {
   const result = items.filter(({ game }) => !genre || libraryGenre(game) === genre);
   const [field, direction] = query.sort.split("-");
   const sign = direction === "desc" ? -1 : 1;
+  const compareGameTitles = createGameTitleComparator();
   return result.sort((a, b) => {
     if (field === "featured") {
       const rank = featuredRank(a) - featuredRank(b);

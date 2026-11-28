@@ -1,39 +1,34 @@
 import {
-  findGameBySlug,
   findGameByTarget,
   getGameStaticParams as buildStaticParams,
   getScummvmVersionLabel,
   getSourceInfoDate,
 } from "../lib/catalog.mjs";
-import { getGameLibrary, getRecognizedGameLibrary, getSourceInfo } from "./game-library";
-import { getGamePresentation } from "./game-presentation";
-import {
-  buildGameMetadata,
-  buildPlayRouteMetadata,
-} from "./seo";
+import { getGameLibrary, getRecognizedGameLibrary, getSourceInfo } from "./game-library.js";
+import { getGamePresentation } from "./game-presentation.js";
+import { buildGameMetadata, buildPlayRouteMetadata } from "../lib/seo.mjs";
 
-function pickFeaturedGame(catalog) {
-  if (catalog.length === 0) {
-    return null;
-  }
-
-  return catalog[Math.floor(Math.random() * catalog.length)];
+let gamesBySlug;
+function presentedGamesBySlug() {
+  return gamesBySlug ??= new Map(getRecognizedGameLibrary().map((game) => [game.slug, game]));
 }
 
 export function getGameStaticParams({ playableOnly = false } = {}) {
-  const games = playableOnly ? getGameLibrary().games : getRecognizedGameLibrary();
+  const games = playableOnly ? getGameLibrary().games : [...presentedGamesBySlug().values()];
   return buildStaticParams(games);
 }
 
 export function getPresentedGameBySlug(gameSlug) {
-  const games = getRecognizedGameLibrary();
-  const game = findGameBySlug(games, gameSlug);
+  return presentedGamesBySlug().get(gameSlug) ?? null;
+}
 
-  if (!game) {
-    return null;
-  }
-
-  return game;
+export function getGameRouteMetadata(gameSlug, { play = false } = {}) {
+  const game = getPresentedGameBySlug(gameSlug);
+  if (game) return play ? buildPlayRouteMetadata(game) : buildGameMetadata(game);
+  return {
+    title: "Game Not Found | ScummWEB",
+    ...(play && { robots: { index: false, follow: false } }),
+  };
 }
 
 export function getPresentedGameByTarget(target) {
@@ -47,27 +42,13 @@ export function getPresentedGameByTarget(target) {
   return getGamePresentation(game);
 }
 
-export function getHomeShellData(options = {}) {
-  const {
-    featuredGameSlug = null,
-    featuredGameTarget = null,
-    randomize = false,
-  } = options;
+export function getHomeShellData({ featuredGameSlug } = {}) {
   const { games, primaryTarget } = getGameLibrary();
   const sourceInfo = getSourceInfo();
-
-  if (games.length === 0) {
-    throw new Error("No installed game metadata found");
-  }
-
   const catalog = games.map((game) => getGamePresentation(game));
   const featuredGame = featuredGameSlug
     ? getPresentedGameBySlug(featuredGameSlug)
-    : featuredGameTarget
-      ? catalog.find((game) => game.target === featuredGameTarget) || null
-    : randomize
-      ? pickFeaturedGame(catalog)
-    : catalog.find((game) => game.target === primaryTarget) || catalog[0];
+    : findGameByTarget(catalog, primaryTarget) || catalog[0];
 
   if (!featuredGame) {
     return null;
@@ -80,9 +61,3 @@ export function getHomeShellData(options = {}) {
     scummvmVersion: getScummvmVersionLabel(sourceInfo),
   };
 }
-
-export function getGameOpenGraphImageUrl(game) {
-  return buildGameMetadata(game).openGraph.images[0].url;
-}
-
-export { buildGameMetadata, buildPlayRouteMetadata };

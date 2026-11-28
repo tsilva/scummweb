@@ -1,14 +1,5 @@
 import { notFound } from "next/navigation";
-import { SCUMMVM_OFFICIAL_SITE_URL } from "../../lib/site-config.mjs";
-import {
-  getVersionedSiteAssetPath,
-} from "../game-library";
-import {
-  buildGameMetadata,
-  getGameStaticParams,
-  getHomeShellData,
-  getPresentedGameBySlug,
-} from "../game-page-data";
+import { getGameRouteMetadata, getGameStaticParams, getHomeShellData } from "../game-page-data";
 import HomeShell from "../home-shell";
 
 export const dynamic = "force-static";
@@ -19,16 +10,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }) {
-  const { gameSlug } = await params;
-  const game = getPresentedGameBySlug(gameSlug);
-
-  if (!game) {
-    return {
-      title: "Game Not Found | ScummWEB",
-    };
-  }
-
-  return buildGameMetadata(game);
+  return getGameRouteMetadata((await params).gameSlug);
 }
 
 export default async function GameLandingPage({ params }) {
@@ -41,16 +23,5 @@ export default async function GameLandingPage({ params }) {
     notFound();
   }
 
-  return (
-    <>
-      <HomeShell
-        catalog={shellData.catalog}
-        featuredGame={shellData.featuredGame}
-        logoSrc={getVersionedSiteAssetPath("/logo-nav.png")}
-        scummvmVersion={shellData.scummvmVersion}
-        scummvmOfficialSite={SCUMMVM_OFFICIAL_SITE_URL}
-        sourceInfoDate={shellData.sourceInfoDate}
-      />
-    </>
-  );
+  return <HomeShell {...shellData} />;
 }

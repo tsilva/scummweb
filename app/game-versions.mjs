@@ -149,12 +149,26 @@ export function groupGameVersions(items) {
       if (!graphicsByPlatform.has(game.platform)) graphicsByPlatform.set(game.platform, new Set());
       graphicsByPlatform.get(game.platform).add(game.graphics);
     }
-    const labels = group.versions.map(({ game }) => formatVersionLabel(game, {
-      showGraphics: graphicsByPlatform.get(game.platform)?.size > 1,
-    }));
+    const copiesByLabel = new Map();
+    const labels = group.versions.map(({ game }) => {
+      const label = formatVersionLabel(game, {
+        showGraphics: graphicsByPlatform.get(game.platform)?.size > 1,
+      });
+      if (label) {
+        const copies = copiesByLabel.get(label);
+        if (copies) copies.total += 1;
+        else copiesByLabel.set(label, { total: 1, numbered: 0 });
+      }
+      return label;
+    });
     group.versions = group.versions.map((version, index) => {
       const label = labels[index];
-      const copy = labels.slice(0, index + 1).filter((value) => value === label).length;
+      const copies = copiesByLabel.get(label);
+      let versionLabel = label || `Version ${index + 1}`;
+      if (copies?.total > 1) {
+        copies.numbered += 1;
+        versionLabel = `${label} · Copy ${copies.numbered}`;
+      }
       return { ...version,
         game: {
           ...version.game,
@@ -162,8 +176,7 @@ export function groupGameVersions(items) {
           mobileSummary: group.game.mobileSummary,
           ...(!version.game.importRequired && { badge: label || null, mobileBadge: label || null }),
         },
-        label: !label ? `Version ${index + 1}` : labels.filter((value) => value === label).length > 1
-          ? `${label} · Copy ${copy}` : label,
+        label: versionLabel,
       };
     });
   }

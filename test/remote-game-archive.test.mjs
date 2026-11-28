@@ -77,6 +77,17 @@ test("unknown, incomplete, empty, split-directory and multiple-game archives sta
   ]) assert.equal(getArchiveGamePresentation(files), null);
 });
 
+test("ZIP recognition preserves the historical and FLAC Queen signatures and their precedence", () => {
+  const historical = ["queen.1", 190787021, 501481959];
+  const flac = ["queen.1c", 97380030, 2505654023];
+  const original = getArchiveGamePresentation([historical]);
+  const revised = getArchiveGamePresentation([flac]);
+  assert.equal(original.displayTitle, "Flight of the Amazon Queen");
+  assert.equal(revised.gameId, "queen");
+  assert.deepEqual(getArchiveGamePresentation([historical, flac]), original);
+  assert.equal(getArchiveGamePresentation([[flac[0], flac[1], historical[2]]]), null);
+});
+
 test("range inspection reads the ZIP directory before the full download and reuses existing metadata", async (t) => {
   const bytes = await makeZip();
   let readBytes = 0;
@@ -126,7 +137,8 @@ test("saved official ZIP links use the current host for HEAD, range reads and do
   assert.equal(fetch.mock.callCount(), requests);
 });
 
-test("hosts ignoring ranges cancel the probe and download once for identification and launch", async (t) => {
+test("hosts ignoring ranges download once and reopen fresh files from cache after transfer", async (t) => {
+  installGameZipCache(t);
   const bytes = await makeZip();
   let canceled = false;
   let downloads = 0;
@@ -142,8 +154,13 @@ test("hosts ignoring ranges cancel the probe and download once for identificatio
   assert.equal(canceled, true);
   assert.equal(downloading, true);
   assert.equal(archive.game.target, "sky");
-  await archive.loadArchive();
-  await archive.loadArchive();
+  const initial = await archive.loadArchive();
+  const transferred = structuredClone(initial, { transfer: initial.map(({ data }) => data.buffer) });
+  assert.ok(initial.every(({ data }) => data.byteLength === 0));
+  const reopened = await archive.loadArchive();
+  assert.deepEqual(await Promise.all(reopened.map(async ({ path, blob }) => ({
+    path, data: new Uint8Array(await blob.arrayBuffer()),
+  }))), transferred);
   assert.equal(downloads, 1);
 });
 

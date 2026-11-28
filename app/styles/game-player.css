@@ -68,9 +68,7 @@
 
   .nav-cluster-left,
   .nav-actions,
-  .nav-links,
-  .footer-links,
-  .footer-tools {
+  .nav-links {
     width: 100%;
   }
 
@@ -93,20 +91,9 @@
     letter-spacing: 0.16em;
   }
 
-  .nav-links,
-  .footer-links,
-  .footer-tools {
+  .nav-links {
     justify-content: flex-start;
   }
-
-  .hero-inner {
-    padding-top: 12rem;
-  }
-
-  .hero-metadata {
-    grid-template-columns: 1fr;
-  }
-
 }
 
 @media (max-width: 640px) {
@@ -127,7 +114,6 @@
   }
 
   .dashboard-nav,
-  .hero-inner,
   .content-band,
   .site-footer {
     padding-left: max(1rem, env(safe-area-inset-left));
@@ -197,94 +183,12 @@
     height: 2.75rem;
   }
 
-  .hero-stage {
-    min-height: 48rem;
-  }
-
-  .hero-backdrop-image {
-    transform: none;
-  }
-
-  .hero-gradient {
-    background: linear-gradient(
-      180deg,
-      rgba(19, 19, 19, 0.08) 0%,
-      rgba(19, 19, 19, 0.56) 58%,
-      var(--surface) 100%
-    );
-  }
-
-  .hero-stage.tone-sky .hero-backdrop::after {
-    background:
-      linear-gradient(180deg, rgba(7, 12, 10, 0.18), rgba(7, 12, 10, 0.54)),
-      linear-gradient(
-        135deg,
-        rgba(16, 33, 26, 0.22) 0%,
-        rgba(21, 40, 45, 0.42) 55%,
-        rgba(21, 40, 45, 0.18) 100%
-      );
-  }
-
-  .hero-stage.tone-dreamweb .hero-backdrop::after {
-    background:
-      linear-gradient(180deg, rgba(7, 12, 10, 0.18), rgba(7, 12, 10, 0.58)),
-      linear-gradient(
-        135deg,
-        rgba(15, 30, 24, 0.28) 0%,
-        rgba(16, 40, 39, 0.48) 42%,
-        rgba(11, 17, 21, 0.3) 100%
-      );
-  }
-
-  .hero-stage.tone-default .hero-backdrop::after {
-    background:
-      linear-gradient(180deg, rgba(7, 12, 10, 0.18), rgba(7, 12, 10, 0.54)),
-      linear-gradient(
-        135deg,
-        rgba(18, 28, 21, 0.22) 0%,
-        rgba(14, 20, 20, 0.4) 100%
-      );
-  }
-
-  .hero-copy {
-    min-height: 32rem;
-  }
-
-  .hero-copy h1 {
-    font-size: clamp(3rem, 15vw, 4.4rem);
-  }
-
-  .hero-actions {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-rows: repeat(2, 3.4rem);
-    height: 7.8rem;
-    width: 100%;
-  }
-
   .hero-actions > .launch-button {
-    grid-column: 1 / -1;
     max-width: none;
   }
 
   .hero-actions > .secondary-button {
     min-width: 0;
-    width: auto;
-    padding-inline: 0.75rem;
-    font-size: 0.85rem;
-  }
-
-  .project-notice-links {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-
-  .project-notice-panel {
-    padding: 1.3rem;
-  }
-
-  .project-notice-dismiss {
-    width: 100%;
   }
 
   .launch-button,
@@ -295,28 +199,10 @@
   .secondary-button {
     backdrop-filter: none;
   }
-
-  .spotlight-card {
-    flex-direction: column;
-  }
-
-  .spotlight-media {
-    width: 100%;
-    min-height: 8rem;
-  }
-
 }
 
 /* Static mobile showcase; desktop keeps the carousel and reserved text areas. */
 @media (max-width: 48rem) {
-  .hero-desktop-copy {
-    display: none;
-  }
-
-  .hero-mobile-copy {
-    display: inline;
-  }
-
   html {
     --mobile-nav-height: calc(3.75rem + env(safe-area-inset-top));
     scrollbar-width: none;
@@ -385,111 +271,6 @@
 
   .hero-stage.hero-stage-library {
     --hero-action-height: 3.5rem;
-    --hero-gutter: 1rem;
-  }
-
-  .hero-stage-library .hero-inner {
-    padding-top: var(--mobile-nav-height);
-  }
-
-  .hero-stage-library .hero-inner::before {
-    content: "";
-    flex: 1 0 clamp(3rem, 10svh, 5rem);
-  }
-
-  /* Keep the actions anchored while the title wraps to its natural height. */
-  .hero-stage-library .hero-inner::after {
-    flex: 0 0 clamp(0.75rem, 7svh, 3.25rem);
-  }
-
-  .hero-stage-library .hero-backdrop {
-    inset: var(--mobile-nav-height) 0 0;
-  }
-
-  .hero-stage-library .hero-backdrop-image {
-    --artwork-position: var(--hero-image-mobile-position, 75% top);
-  }
-
-  .hero-stage.hero-stage-library .hero-backdrop::after {
-    background: none;
-  }
-
-  .hero-stage-library .hero-gradient {
-    background: linear-gradient(180deg,
-      transparent 18%, rgba(17, 17, 17, 0.12) 32%,
-      rgba(17, 17, 17, 0.78) 60%, rgba(17, 17, 17, 0.96) 80%, var(--surface) 100%);
-  }
-
-  .hero-stage-library .hero-copy {
-    min-height: 0;
-    width: 100%;
-    max-width: 100%;
-    margin-block: 0;
-  }
-
-  .hero-stage-library .hero-kicker {
-    font-size: 0.68rem;
-    letter-spacing: 0.2em;
-    text-shadow: 0 1px 5px #000;
-  }
-
-  .hero-stage-library .hero-copy h1 {
-    --hero-title-fit: none;
-    display: block;
-    height: auto;
-    margin-top: 0.85rem;
-    font-family: var(--font-body), sans-serif;
-    font-size: clamp(1.85rem, 7.8vw, 2.4rem);
-    font-weight: 750;
-    line-height: 1.06;
-    letter-spacing: -0.035em;
-    text-transform: none;
-    text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
-  }
-
-  .hero-stage-library .hero-title-text {
-    line-height: inherit;
-    overflow-wrap: break-word;
-  }
-
-  .hero-stage-library .hero-mobile-facts {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    height: 1.4em;
-    margin: 0.85rem 0 0;
-    color: var(--ink-muted);
-    font-size: 0.85rem;
-    line-height: 1.4;
-  }
-
-  .hero-mobile-facts > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hero-mobile-facts .hero-edition {
-    flex-shrink: 0;
-    max-width: 50%;
-    padding: 0 0.35rem;
-  }
-
-  .hero-mobile-facts:empty {
-    display: none;
-  }
-
-  .hero-stage-library .hero-summary {
-    height: auto;
-    margin-top: 0.75rem;
-    font-size: 0.95rem;
-    line-height: 1.5;
-  }
-
-  .hero-stage-library .hero-launch {
-    min-height: 0;
-    margin-top: 1.1rem;
   }
 
   .hero-version-value {
@@ -500,11 +281,6 @@
     right: 0.6rem;
   }
 
-  .hero-stage-library .hero-actions {
-    height: auto;
-    gap: 0.6rem;
-  }
-
   .hero-actions-placeholder {
     width: 100%;
     height: var(--hero-action-height);
@@ -513,7 +289,6 @@
 
   .hero-stage-library .hero-actions > .launch-button,
   .hero-stage-library .hero-actions > .secondary-button {
-    flex: none;
     width: 100%;
     min-height: var(--hero-action-height);
     height: var(--hero-action-height);
@@ -527,7 +302,6 @@
     background: #43bf3a;
   }
 
-  .hero-stage-library .hero-facts,
   .hero-stage-library .hero-carousel-controls {
     display: none;
   }

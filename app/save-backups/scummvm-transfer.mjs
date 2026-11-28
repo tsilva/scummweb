@@ -1,8 +1,7 @@
-import { identifySet, readBackup } from "./backups.mjs";
+import { identifySet, maxSaveFiles, maxSaveZipBytes, readBackupEntries, withSaveZip } from "./backups.mjs";
 import { safePath } from "./filesystem.mjs";
 import { editionKey, matchesLegacySave } from "../../web-shell/save-editions.mjs";
 
-const maxBytes = 64 * 1024 * 1024, maxFiles = 4096;
 const ignored = /^(?:timestamps|scummvm\.ini|desktop\.ini|thumbs\.db|\.ds_store)$/i;
 const slug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "game";
 const identity = (destination) => destination.fingerprint ? `edition-${destination.fingerprint}` : destination.key.replace(":", "-");
@@ -18,7 +17,7 @@ export async function exportScummvmSaves(sets) {
   sets = [...unique.values()];
   const files = sets.flatMap(({ files }) => files);
   if (!files.length) throw new Error("There are no saved games to export yet.");
-  if (sets.length > 1000 || files.length > maxFiles || files.reduce((total, { data }) => total + data.length, 0) > maxBytes - 1024 * 1024) {
+  if (sets.length > 1000 || files.length > maxSaveFiles || files.reduce((total, { data }) => total + data.length, 0) > maxSaveZipBytes - 1024 * 1024) {
     throw new Error("This collection exceeds the 64 MiB save limit.");
   }
   const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
@@ -65,50 +64,47 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
   const selected = choice && { ...choice, ...(!choice.namespace && choice.key !== "shared" && { isolated: true }) };
   const files = [], names = new Set();
   let total = 0, entriesSeen = 0;
-  async function add(path, data, modifiedAt) {
+  function add(path, data, modifiedAt) {
     if (!safePath(path) || names.has(path.toLowerCase())) throw new Error("Invalid or duplicate save filename.");
     names.add(path.toLowerCase());
     if (ignored.test(path.split("/").at(-1)) || path.split("/").some((part) => part === "__MACOSX")) return;
-    if (files.length >= maxFiles || !data.length || (total += data.length) > maxBytes - 1024 * 1024) {
+    if (files.length >= maxSaveFiles || !data.length || (total += data.length) > maxSaveZipBytes - 1024 * 1024) {
       throw new Error("Choose nonempty save files totaling less than 63 MiB.");
     }
     files.push({ path, data, modifiedAt: Number.isFinite(modifiedAt) && modifiedAt >= 0 ? modifiedAt : 0 });
   }
   inputs = Array.from(inputs);
-  if (!inputs.length || inputs.length > maxFiles || inputs.reduce((sum, file) => sum + file.size, 0) > maxBytes) {
+  if (!inputs.length || inputs.length > maxSaveFiles || inputs.reduce((sum, file) => sum + file.size, 0) > maxSaveZipBytes) {
     throw new Error("Choose save files or a ZIP totaling 64 MiB or less.");
   }
   for (const input of inputs) {
     const signature = new Uint8Array(await input.slice(0, 4).arrayBuffer());
     if (signature[0] === 0x50 && signature[1] === 0x4b && signature[2] === 3 && signature[3] === 4) {
-      const { ZipReader, BlobReader, Uint8ArrayWriter } = await import("@zip.js/zip.js");
-      const reader = new ZipReader(new BlobReader(input), { useWebWorkers: false });
-      try {
+      const backup = await withSaveZip(input, async (archiveEntries, read) => {
         const entries = [];
         let expanded = 0;
-        for await (const entry of reader.getEntriesGenerator()) {
-          if (++entriesSeen > maxFiles + 1000 || entry.encrypted || entry.symlink || !safePath(entry.filename.replace(/\/$/, ""))) {
+        for await (const entry of archiveEntries) {
+          if (++entriesSeen > maxSaveFiles + 1000 || entry.encrypted || entry.symlink || !safePath(entry.filename.replace(/\/$/, ""))) {
             throw new Error("This ZIP contains unsupported entries.");
           }
           expanded += entry.uncompressedSize;
-          if (!Number.isSafeInteger(expanded) || expanded > maxBytes) throw new Error("This ZIP exceeds 64 MiB when unpacked.");
-          if (!entry.directory) entries.push(entry);
+          if (!Number.isSafeInteger(expanded) || expanded > maxSaveZipBytes) throw new Error("This ZIP exceeds 64 MiB when unpacked.");
+          entries.push(entry);
         }
         // Cloud archives remain usable for deliberate recovery. Desktop exports
         // use native filenames and require no application manifest.
-        if (entries.some(({ filename }) => filename === "manifest.json")) {
+        if (entries.some(({ filename, directory }) => filename === "manifest.json" && !directory)) {
           if (inputs.length !== 1) throw new Error("Import a ScummWEB backup separately from other save files.");
-          return readBackup(input);
+          return readBackupEntries(entries, read);
         }
         for (const entry of entries) {
-          const data = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true,
-            onprogress: (loaded) => { if (loaded > maxBytes) throw new Error("Save file is too large."); } });
-          if (data.length !== entry.uncompressedSize) throw new Error("A save file has an invalid size.");
-          await add(entry.filename, data, entry.lastModDate?.getTime() || 0);
+          if (entry.directory) continue;
+          add(entry.filename, await read(entry, "A save file has an invalid size."), entry.lastModDate?.getTime() || 0);
         }
-      } finally { await reader.close(); }
+      });
+      if (backup) return backup;
     } else {
-      await add(input.name, new Uint8Array(await input.arrayBuffer()), input.lastModified || 0);
+      add(input.name, new Uint8Array(await input.arrayBuffer()), input.lastModified || 0);
     }
   }
   if (!files.length) throw new Error("No save files were found.");

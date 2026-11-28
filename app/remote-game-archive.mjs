@@ -1,4 +1,3 @@
-import { getArchiveGamePresentation } from "./archive-game-presentation.mjs";
 import { gameZipFetchUrl, normalizeGameZipUrl, readCachedGameArchive, readRemoteGameArchive, validateGameArchiveResponse } from "./game-bucket.mjs";
 import { ArchiveError, maxArchiveSize, scanGameZipReader } from "./local-game-archive.mjs";
 
@@ -68,25 +67,32 @@ export async function inspectRemoteGameArchive(url, { signal } = {}) {
 
 export async function prepareRemoteGameArchive(url, { signal, onDownloading, onProgress } = {}) {
   const zipUrl = normalizeGameZipUrl(url);
+  signal?.throwIfAborted();
+  const { getArchiveGamePresentation } = await import("./archive-game-presentation.mjs");
+  const openArchive = (launchSignal, progress) => readRemoteGameArchive(zipUrl, { signal: launchSignal, onProgress: progress });
+  function withPreparedFiles(game, files) {
+    return {
+      game,
+      async loadArchive(launchSignal, progress) {
+        launchSignal?.throwIfAborted();
+        if (!files) return openArchive(launchSignal, progress);
+        const prepared = files;
+        files = null; // The first player can transfer ownership of these buffers.
+        return prepared;
+      },
+    };
+  }
   let cachedGame = null;
   const cachedFiles = await readCachedGameArchive(zipUrl, {
     signal, onProgress, onEntries: (entries) => { cachedGame = getArchiveGamePresentation(entries); },
   });
-  if (cachedFiles) {
-    return {
-      game: cachedGame,
-      loadArchive: async (launchSignal) => {
-        launchSignal?.throwIfAborted();
-        return cachedFiles;
-      },
-    };
-  }
+  if (cachedFiles) return withPreparedFiles(cachedGame, cachedFiles);
   try {
     const files = await inspectRemoteGameArchive(zipUrl, { signal });
     signal?.throwIfAborted();
     return {
       game: getArchiveGamePresentation(files),
-      loadArchive: (launchSignal, onProgress) => readRemoteGameArchive(zipUrl, { signal: launchSignal, onProgress }),
+      loadArchive: openArchive,
     };
   } catch (error) {
     signal?.throwIfAborted();
@@ -99,12 +105,6 @@ export async function prepareRemoteGameArchive(url, { signal, onDownloading, onP
       signal, onProgress, onEntries: (entries) => { game = getArchiveGamePresentation(entries); },
     });
     signal?.throwIfAborted();
-    return {
-      game,
-      loadArchive: async (launchSignal) => {
-        launchSignal?.throwIfAborted();
-        return files;
-      },
-    };
+    return withPreparedFiles(game, files);
   }
 }

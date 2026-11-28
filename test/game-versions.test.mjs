@@ -173,10 +173,19 @@ test("unknown fields are hidden and structured or legacy metadata is normalized"
   assert.equal(formatVersionLabel(getVersionMetadata({}, "Game (CD Windows-Linux-DOS).zip")), "Windows / Linux / DOS · CD");
 });
 
-test("duplicate copies use short suffixes and keep source identities and actions", () => {
-  const copies = [imported("one", "Discworld (CD DOS).zip"), imported("two", "Discworld (CD DOS).zip")];
+test("interleaved copies keep their numbering, edition badges, and launch sources", () => {
+  const copies = [
+    imported("one", "Discworld (DOS VGA).zip"),
+    imported("amiga", "Discworld (Amiga VGA).zip"),
+    imported("unlabeled", "Discworld.zip"),
+    imported("two", "Discworld (DOS).zip"),
+    imported("also-unlabeled", "Discworld.zip"),
+  ];
   const versions = libraryItems([], copies)[0].versions;
-  assert.deepEqual(versions.map(({ label }) => label), ["DOS · CD · Copy 1", "DOS · CD · Copy 2"]);
+  assert.deepEqual(versions.map(({ label }) => label), ["DOS · Copy 1", "Amiga", "Version 3", "DOS · Copy 2", "Version 5"]);
+  const badges = ["DOS", "Amiga", null, "DOS", null];
+  assert.deepEqual(versions.map(({ game }) => game.badge), badges);
+  assert.deepEqual(versions.map(({ game }) => game.mobileBadge), badges);
   for (let i = 0; i < versions.length; i++) {
     assert.equal(versions[i].source, copies[i].source);
     assert.equal(versions[i].action, copies[i].action);

@@ -16,16 +16,19 @@ export function getSelectedGamePresentation() {
   return selectedArchive?.game ?? null;
 }
 
-export async function openSelectedGameArchive(signal, onProgress) {
-  // Let React cancel any superseded effect before taking the selection.
-  await Promise.resolve();
-  signal.throwIfAborted();
-  const archive = selectedArchive;
-  selectedArchive = undefined;
-  if (!archive) {
-    throw new ArchiveError("Choose a game from the Library to play it here.");
-  }
-  return archive.loadArchive(signal, onProgress);
+export function createSelectedGameArchiveLoader() {
+  let loadArchive;
+  return async (signal, onProgress) => {
+    // Let React cancel any superseded effect before taking the selection.
+    await Promise.resolve();
+    signal.throwIfAborted();
+    if (!loadArchive) {
+      loadArchive = selectedArchive?.loadArchive;
+      selectedArchive = undefined;
+      if (!loadArchive) throw new ArchiveError("Choose a game from the Library to play it here.");
+    }
+    return loadArchive(signal, onProgress);
+  };
 }
 
 export function validateGameZip(file, archiveLimit = maxArchiveSize) {

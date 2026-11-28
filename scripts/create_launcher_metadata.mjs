@@ -15,18 +15,10 @@ async function loadMetadataOverrides() {
       new URL("../launcher-game-overrides.json", import.meta.url),
       "utf8"
     );
-    const parsed = JSON.parse(overridesText);
-
-    if (!parsed || typeof parsed !== "object") {
-      return {};
-    }
-
-    return parsed.byTarget && typeof parsed.byTarget === "object" ? parsed.byTarget : {};
+    const overrides = JSON.parse(overridesText)?.byTarget;
+    return overrides && typeof overrides === "object" ? overrides : {};
   } catch (error) {
-    if (error?.code === "ENOENT") {
-      return {};
-    }
-
+    if (error?.code === "ENOENT") return {};
     throw error;
   }
 }
@@ -66,32 +58,17 @@ async function stageNotice(gamePath, gameId) {
     if (error.code !== "ENOENT") throw error;
   }
 
-  const noticePatterns = [/readme/i, /license/i, /copying/i];
   const noticePriority = [
-    [/^readme(?:\.[^.]+)?$/i, 0],
-    [/readme/i, 1],
-    [/^license(?:-original)?(?:\.[^.]+)?$/i, 2],
-    [/^copying(?:\.[^.]+)?$/i, 3],
-    [/license/i, 4],
-    [/copying/i, 5],
+    /^readme(?:\.[^.]+)?$/i, /readme/i,
+    /^license(?:-original)?(?:\.[^.]+)?$/i, /^copying(?:\.[^.]+)?$/i,
+    /license/i, /copying/i,
   ];
   const configuredNotice = catalogPackages.games.find((game) => game.gameId === gameId)?.noticeFile;
-  const noticeEntry = entries
-    .filter((entry) => entry.isFile() && noticePatterns.some((pattern) => pattern.test(entry.name)))
-    .sort((left, right) => {
-      const leftPriority =
-        noticePriority.find(([pattern]) => pattern.test(left.name))?.[1] ?? Number.MAX_SAFE_INTEGER;
-      const rightPriority =
-        noticePriority.find(([pattern]) => pattern.test(right.name))?.[1] ?? Number.MAX_SAFE_INTEGER;
-
-      if (leftPriority !== rightPriority) {
-        return leftPriority - rightPriority;
-      }
-
-      return left.name.localeCompare(right.name);
-    })[0];
-
-  const noticeFile = configuredNotice ?? noticeEntry?.name;
+  const noticeFile = configuredNotice ?? entries.flatMap((entry) => {
+    if (!entry.isFile()) return [];
+    const priority = noticePriority.findIndex((pattern) => pattern.test(entry.name));
+    return priority < 0 ? [] : [{ name: entry.name, priority }];
+  }).sort((left, right) => left.priority - right.priority || left.name.localeCompare(right.name))[0]?.name;
   if (noticeFile && entries.length) {
     await fs.mkdir(path.dirname(noticeDestination), { recursive: true });
     const bytes = await fs.readFile(path.join(absoluteGamePath, noticeFile));

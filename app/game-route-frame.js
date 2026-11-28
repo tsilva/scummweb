@@ -66,6 +66,10 @@ const catalogArchiveLimits = {
   sword25: { archiveLimit: 900 * MIB, expandedLimit: 900 * MIB, timeoutMs: 900_000 },
 };
 
+function getFramePath(url) {
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 function getSafeHref(href) {
   if (!href) {
     return "/";
@@ -78,7 +82,7 @@ function getSafeHref(href) {
       return "/";
     }
 
-    return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
+    return getFramePath(resolvedUrl);
   } catch {
     return "/";
   }
@@ -103,8 +107,7 @@ function getNormalizedFrameHref(href) {
   }
 
   try {
-    const resolvedUrl = new URL(href, window.location.href);
-    return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
+    return getFramePath(new URL(href, window.location.href));
   } catch {
     return null;
   }
@@ -116,15 +119,6 @@ function getCatalogBootErrorDetail(message) {
     .replace(/\b(?:[a-z][a-z\d+.-]*:\/\/|data:|blob:)[^\s"'<>]+/gi, "[url]")
     .replace(/(?:[a-z]:\\|\/)[^\s"'<>]+/gi, "[path]")
     .trim() || undefined;
-}
-
-function buildSaveSlotSrc(src, target, slot, { seedIntro = false } = {}) {
-  const resolvedUrl = new URL(src, window.location.href);
-  if (seedIntro) {
-    resolvedUrl.searchParams.set("skipIntroTarget", target);
-  }
-  resolvedUrl.hash = ["-x", String(slot), target].join(" ");
-  return `${resolvedUrl.pathname}${resolvedUrl.search}${resolvedUrl.hash}`;
 }
 
 function focusGameCanvas(frame) {
@@ -183,10 +177,10 @@ export default function GameRouteFrame({
   const [archiveError, setArchiveError] = useState("");
   const [archiveProgress, setArchiveProgress] = useState(null);
   const [graphicsRecovery, setGraphicsRecovery] = useState(null);
-  const [launchAttempt, setLaunchAttempt] = useState(0);
+  const [launchAttempt, setLaunchAttempt] = useState({});
   const [launchAnalytics] = useState(() => createGameLaunchAnalytics(catalogLaunch ? game?.slug : null));
-  const [frameSrc, setFrameSrc] = useState(null);
-  const [archiveFrameDocument, setArchiveFrameDocument] = useState(null);
+  const [frame, setFrame] = useState(null);
+  const { src: frameSrc = null, document: archiveFrameDocument = null } = frame ?? {};
   const [isResuming, setIsResuming] = useState(false);
   const [exitHref, setExitHref] = useState("/");
   const [readySignal, setReadySignal] = useState(null);
@@ -194,7 +188,6 @@ export default function GameRouteFrame({
   const [nativeIntroFrameHref, setNativeIntroFrameHref] = useState(null);
   const [compatibilityWarnings, setCompatibilityWarnings] = useState([]);
   const [skipIntroConsumed, setSkipIntroConsumed] = useState(false);
-  const [catalogIntroLaunch, setCatalogIntroLaunch] = useState(null);
   const [remoteToolbarOpen, setRemoteToolbarOpen] = useState(false);
   const [commandOpen, setCommandOpen] = useState(false);
   const [commandSending, setCommandSending] = useState(false);
@@ -257,7 +250,7 @@ export default function GameRouteFrame({
     }
     if (flushPlayHistory) await flushPlayHistory;
     // Release this frame's save locks before revealing the launcher again.
-    flushSync(() => setFrameSrc(null));
+    flushSync(() => setFrame(null));
     const destination = getSafeHref(href);
     if (catalogLaunch) window.location.replace(destination);
     else router.replace(destination);
@@ -272,12 +265,11 @@ export default function GameRouteFrame({
     // Dispose of the lost context and release this frame's save session.
     // A fresh launch also prepares files again for ZIP-based games.
     flushSync(() => {
-      setFrameSrc(null);
-      setArchiveFrameDocument(null);
+      setFrame(null);
       setArchiveError(null);
       setReadySignal(null);
       setGraphicsRecovery(null);
-      setLaunchAttempt((attempt) => attempt + 1);
+      setLaunchAttempt(({ intro }) => ({ intro }));
     });
   }
 
@@ -288,7 +280,7 @@ export default function GameRouteFrame({
     if (showBootOverlay || waitingForLandscape) setGameMenuOpen(false);
   }, [frameSrc, showBootOverlay, waitingForLandscape]);
   const showSkipIntroBottomAction =
-    (canSkipNativeIntro || (Boolean(skipIntro) && bootState.showSkipIntroButton)) &&
+    (canSkipNativeIntro || bootState.showSkipIntroButton) &&
     !isExiting && !gameplayStarted && !showBootOverlay && !waitingForLandscape;
   const mobileControlsReady =
     !isExiting && immersiveMode.isMobileViewport && !waitingForLandscape && bootState.hasBootCompleted && !hasBootFailed &&
@@ -416,12 +408,18 @@ export default function GameRouteFrame({
       excluded.push(rejected);
       url.searchParams.set("excludeAutosaves", excluded.join(","));
       url.searchParams.delete("launchRetry");
-      frameBoot.ready = true; // Fence late messages from the discarded player.
+      frameBoot.ready = frameBoot.retrying = true;
       archiveBoot.stop();
       archiveBoot.resetReceiver();
-      setArchiveFrameDocument(null);
       setArchiveError(null);
-      setFrameSrc(`${url.pathname}${url.search}${url.hash}`);
+      const retrySrc = getFramePath(url);
+      if (frameBoot.archiveTransferred) {
+        // The old frame owns the transferred buffers and must release its save session.
+        setFrame(null);
+        setLaunchAttempt(attempt => ({ ...attempt, retrySrc }));
+      } else {
+        setFrame({ src: retrySrc });
+      }
       return true;
     }
 
@@ -479,158 +477,129 @@ export default function GameRouteFrame({
       });
     }
 
-    function handleMessage(event) {
-      if (event.origin !== window.location.origin || frameBoot.graphicsLost) {
-        return;
-      }
-      if (event.data?.type === "scummvm-graphics-lost") {
-        if (frameSrc && event.source === frameRef.current?.contentWindow &&
-            typeof event.data.href === "string" && getNormalizedFrameHref(event.data.href) === frameSrc) {
-          reportBootError("webgl-context-lost");
-          frameBoot.graphicsLost = true;
-          archiveBoot.stop();
-          launchAnalytics.fail("startup_error");
-          setGraphicsRecovery("lost");
-        }
-        return;
-      }
-      if (event.data?.type === "scummweb:compatibility-warning") {
-        const { href, message } = event.data;
-        if (frameSrc && event.source === frameRef.current?.contentWindow &&
-            typeof href === "string" && getNormalizedFrameHref(href) === frameSrc &&
-            typeof message === "string" && message.trim()) {
-          setCompatibilityWarnings((current) => current.includes(message) ? current : [...current, message]);
-        }
-        return;
-      }
-      if (event.data?.type === "scummvm-open-game-menu") {
-        if (frameBoot.ready && event.source === frameRef.current?.contentWindow) handleGameMenuClick(event.data.page);
-        return;
-      }
-      if (event.data?.type === "scummvm-boot-error") {
-        if (event.source && event.source === frameRef.current?.contentWindow &&
-            typeof event.data.href === "string" && getNormalizedFrameHref(event.data.href) === frameSrc) {
-          if (!retryAutosave()) reportBootError(event.data.stage, event.data);
-        }
-        return;
-      }
-      if (event.data?.type === "scummweb:saves-listed" && event.source === frameRef.current?.contentWindow) {
-        void reportDropboxSave(event.source, game, event.data.persisted ? event.data.saveChange : undefined);
-        if (new URL(frameSrc, window.location.href).searchParams.get("continue") === "1") {
-          setIsResuming(Number.isInteger(event.data.latestSlot));
-        }
-        window.dispatchEvent(new Event("scummweb:saves-changed"));
-        return;
-      }
-      if (event.data?.type === "scummweb:save-storage-error" && event.source === frameRef.current?.contentWindow) {
-        const warning = "Could not store the latest save on this device. Your previous saves are retained.";
-        setCompatibilityWarnings(current => current.includes(warning) ? current : [...current, warning]);
-        return;
-      }
+    function matchesFrameSrc(href) {
+      return frameSrc && typeof href === "string" && getNormalizedFrameHref(href) === frameSrc;
+    }
 
-      if (event.data?.type === "scummweb:save-session-busy" && event.source === frameRef.current?.contentWindow) {
-        archiveBoot.stop();
-        // A lock can appear after following a launch link. Return to the
-        // launch controls, which stay disabled until the lock is released.
-        void navigateHome(getExitHrefFromSrc(frameSrc || src));
-        return;
-      }
+    function addWarning(message) {
+      setCompatibilityWarnings((current) => current.includes(message) ? current : [...current, message]);
+    }
 
-      if (loadArchive && event.source === frameRef.current?.contentWindow) {
-        if (event.data?.type === "scummweb:local-game-ready") {
-          archiveBoot.receive(event.source);
+    function handleMessage({ origin, source, data }) {
+      if (origin !== window.location.origin || frameBoot.graphicsLost || frameBoot.retrying || !data) return;
+
+      const frame = frameRef.current;
+      const iframeWindow = frame?.contentWindow;
+      if (!iframeWindow || source !== iframeWindow) return;
+
+      switch (data.type) {
+        case "scummvm-graphics-lost":
+          if (matchesFrameSrc(data.href)) {
+            reportBootError("webgl-context-lost");
+            frameBoot.graphicsLost = true;
+            archiveBoot.stop();
+            launchAnalytics.fail("startup_error");
+            setGraphicsRecovery("lost");
+          }
           return;
-        }
-
-        if (event.data?.type === "scummweb:local-game-status") {
-          if (event.data.status === "running") {
+        case "scummweb:compatibility-warning":
+          if (matchesFrameSrc(data.href) && typeof data.message === "string" && data.message.trim()) addWarning(data.message);
+          return;
+        case "scummvm-open-game-menu":
+          if (frameBoot.ready) handleGameMenuClick(data.page);
+          return;
+        case "scummvm-boot-error":
+          if (matchesFrameSrc(data.href) && !retryAutosave()) reportBootError(data.stage, data);
+          return;
+        case "scummweb:saves-listed":
+          void reportDropboxSave(iframeWindow, game, data.persisted ? data.saveChange : undefined);
+          if (new URL(frameSrc, window.location.href).searchParams.get("continue") === "1") {
+            setIsResuming(Number.isInteger(data.latestSlot));
+          }
+          window.dispatchEvent(new Event("scummweb:saves-changed"));
+          return;
+        case "scummweb:save-storage-error":
+          addWarning("Could not store the latest save on this device. Your previous saves are retained.");
+          return;
+        case "scummweb:save-session-busy":
+          archiveBoot.stop();
+          // A lock can appear after following a launch link. Return to the
+          // launch controls, which stay disabled until the lock is released.
+          void navigateHome(getExitHrefFromSrc(frameSrc || src));
+          return;
+        case "scummweb:local-game-ready":
+          if (loadArchive) archiveBoot.receive(iframeWindow);
+          return;
+        case "scummweb:local-game-status":
+          if (!loadArchive) return;
+          if (data.status === "running") {
             archiveBoot.finish();
             if (!catalogLaunch) {
               setReadySignal((current) => current ?? { href: frameSrc, reason: "archive-running" });
             }
           } else {
-            if (event.data.status === "undetected") reportBootError("game-detection");
-            archiveBoot.fail(event.data.status);
+            if (data.status === "undetected") reportBootError("game-detection");
+            archiveBoot.fail(data.status);
           }
           return;
-        }
-      }
-
-      if (event.data?.type === "scummvm-intro-availability") {
-        if (frameSrc && event.source === frameRef.current?.contentWindow &&
-            event.data.source === SCUMMWEB_FRAME_MESSAGE_SOURCE &&
-            getNormalizedFrameHref(event.data.href) === frameSrc) {
-          setNativeIntroFrameHref(event.data.available === true ? frameSrc : null);
-        }
-        return;
-      }
-
-      if (event.data?.type === "scummvm-ready" || event.data?.type === "scummvm-gameplay-started") {
-        const iframeWindow = frameRef.current?.contentWindow;
-        const expectedFrameHref = getNormalizedFrameHref(loadArchive ? frameSrc : frameRef.current?.src || frameSrc);
-        const messageFrameHref = getNormalizedFrameHref(event.data?.href);
-
-        if (
-          event.data?.source !== SCUMMWEB_FRAME_MESSAGE_SOURCE ||
-          event.data?.target !== target ||
-          !iframeWindow ||
-          event.source !== iframeWindow ||
-          !expectedFrameHref ||
-          !messageFrameHref ||
-          messageFrameHref !== expectedFrameHref
-        ) {
-          return;
-        }
-
-        if (event.data.type === "scummvm-gameplay-started") {
-          setGameplayFrameHref(messageFrameHref);
-          return;
-        }
-
-        if (event.data.reason === "rendered-frame-timeout" && retryAutosave()) return;
-        archiveBoot.finish();
-        const detectedGame = iframeWindow.__scummwebSaveStatus;
-        setReadySignal({
-          detectedGame: detectedGame?.engineId && detectedGame?.gameId
-            ? { engineId: detectedGame.engineId, gameId: detectedGame.gameId }
-            : null,
-          href: messageFrameHref,
-          reason: event.data?.reason || null,
-          reportedAt: event.data?.emittedAt || null,
-        });
-
-        if (event.data.reason === "rendered-frame-detected") {
-          window.performance?.mark?.("scummweb:game-ready");
-          launchAnalytics.confirm();
-          const filesystem = filesystemContext(event.data.filesystem);
-          if (!frameBoot.saveOpenRecoveryReported && filesystem?.step === "save-open" &&
-              filesystem.open_attempts === 2 && filesystem.first_open_error_name === "UnknownError" &&
-              !filesystem.retry_open_error_name && filesystem.first_open_ms !== undefined &&
-              filesystem.retry_open_ms !== undefined) {
-            frameBoot.saveOpenRecoveryReported = true;
-            captureStartupReport("ScummVM recovered from a save database open failure", {
-              stage: "save-open-recovered", level: "info", filesystem,
-            });
+        case "scummvm-intro-availability":
+          if (frameSrc && data.source === SCUMMWEB_FRAME_MESSAGE_SOURCE &&
+              getNormalizedFrameHref(data.href) === frameSrc) {
+            setNativeIntroFrameHref(data.available === true ? frameSrc : null);
           }
-        } else if (event.data.reason === "rendered-frame-timeout") {
-          launchAnalytics.fail("first_frame_timeout");
+          return;
+        case "scummvm-exit":
+          if (Number.isFinite(data.status) && data.status !== 0) {
+            if (retryAutosave()) return;
+            reportBootError("runtime-exit", { status: data.status });
+            launchAnalytics.fail("startup_error");
+          }
+          void navigateHome(data.href || "/");
+          return;
+        case "scummvm-ready":
+        case "scummvm-gameplay-started":
+          break;
+        default:
+          return;
+      }
+
+      const expectedHref = getNormalizedFrameHref(loadArchive ? frameSrc : frame.src || frameSrc);
+      const messageHref = getNormalizedFrameHref(data.href);
+      if (data.source !== SCUMMWEB_FRAME_MESSAGE_SOURCE || data.target !== target ||
+          !expectedHref || messageHref !== expectedHref) return;
+      if (data.type === "scummvm-gameplay-started") {
+        setGameplayFrameHref(messageHref);
+        return;
+      }
+
+      if (data.reason === "rendered-frame-timeout" && retryAutosave()) return;
+      archiveBoot.finish();
+      const detectedGame = iframeWindow.__scummwebSaveStatus;
+      setReadySignal({
+        detectedGame: detectedGame?.engineId && detectedGame?.gameId
+          ? { engineId: detectedGame.engineId, gameId: detectedGame.gameId }
+          : null,
+        href: messageHref,
+        reason: data.reason || null,
+        reportedAt: data.emittedAt || null,
+      });
+
+      if (data.reason === "rendered-frame-detected") {
+        window.performance?.mark?.("scummweb:game-ready");
+        launchAnalytics.confirm();
+        const filesystem = filesystemContext(data.filesystem);
+        if (!frameBoot.saveOpenRecoveryReported && filesystem?.step === "save-open" &&
+            filesystem.open_attempts === 2 && filesystem.first_open_error_name === "UnknownError" &&
+            !filesystem.retry_open_error_name && filesystem.first_open_ms !== undefined &&
+            filesystem.retry_open_ms !== undefined) {
+          frameBoot.saveOpenRecoveryReported = true;
+          captureStartupReport("ScummVM recovered from a save database open failure", {
+            stage: "save-open-recovered", level: "info", filesystem,
+          });
         }
-        return;
+      } else if (data.reason === "rendered-frame-timeout") {
+        launchAnalytics.fail("first_frame_timeout");
       }
-
-      if (event.data?.type !== "scummvm-exit" || event.source !== frameRef.current?.contentWindow) {
-        return;
-      }
-
-      if (
-        event.source === frameRef.current?.contentWindow &&
-        Number.isFinite(event.data.status) && event.data.status !== 0
-      ) {
-        if (retryAutosave()) return;
-        reportBootError("runtime-exit", { status: event.data.status });
-        launchAnalytics.fail("startup_error");
-      }
-      navigateHome(event.data.href || "/");
     }
 
     window.addEventListener("message", handleMessage);
@@ -671,8 +640,10 @@ export default function GameRouteFrame({
         if (!shell.includes("<head>")) throw new Error("Invalid ScummVM shell.");
         if (!needsRetry()) return;
         const baseHref = retryUrl.href.replaceAll("&", "&amp;").replaceAll('"', "&quot;");
-        setArchiveFrameDocument(shell.replace("<head>", `<head><base href="${baseHref}">`));
-        setFrameSrc(`${retryUrl.pathname}${retryUrl.search}${retryUrl.hash}`);
+        setFrame({
+          src: getFramePath(retryUrl),
+          document: shell.replace("<head>", `<head><base href="${baseHref}">`),
+        });
       } catch {
         if (needsRetry()) setArchiveError("Could not load ScummVM. Select Exit game and try again.");
       }
@@ -686,6 +657,7 @@ export default function GameRouteFrame({
 
   useEffect(() => {
     const controller = new AbortController();
+    const { intro: catalogIntroLaunch, retrySrc } = launchAttempt;
     setReadySignal(null);
     setGameplayFrameHref(null);
     setNativeIntroFrameHref(null);
@@ -693,66 +665,61 @@ export default function GameRouteFrame({
     setArchiveProgress(null);
     setArchivePrepared(false);
     archiveStartup.reset();
-    setSkipIntroConsumed(catalogIntroLaunch !== null);
+    setSkipIntroConsumed(Boolean(catalogIntroLaunch));
+
+    function buildLaunchSrc(isolatedSave) {
+      if (catalogLaunch) launchAnalytics.start();
+      const launchHash = window.location.hash;
+      const isContinue = launchHash === "#continue";
+      const requested = catalogLaunch ? /^#(seed|slot)=(\d{1,9})$/.exec(launchHash) : null;
+      const requestedSlot = requested ? Number(requested[2]) : null;
+      const introLaunch = catalogLaunch ? catalogIntroLaunch || (launchHash === "#skip-intro" ? intro : null) : null;
+      if (introLaunch) setSkipIntroConsumed(true);
+      const seeded = requested?.[1] === "seed" && requestedSlot === intro?.slot;
+      const slot = requested?.[1] === "slot" ? requestedSlot : null;
+      const skipLaunch = introLaunch || (seeded ? intro : null);
+      if (catalogLaunch || isContinue) setIsResuming(isContinue || (!introLaunch && (slot !== null || seeded)));
+
+      const shellUrl = skipLaunch
+        ? new URL(buildSkipIntroLaunchSrc(src, target, skipLaunch, window.location.href), window.location.origin)
+        : new URL(src, slot === null ? window.location.origin : window.location.href);
+      // A catalog Skip Intro restart takes precedence over Continue.
+      if (!skipLaunch) {
+        if (slot !== null) shellUrl.hash = `-x ${slot} ${target}`;
+        else if (isContinue) shellUrl.searchParams.set("continue", "1");
+      }
+      const exitTo = catalogLaunch && new URLSearchParams(window.location.search).get("exitTo");
+      if (exitTo) shellUrl.searchParams.set("exitTo", getSafeHref(exitTo));
+      if (target && !game?.saveNamespace) shellUrl.searchParams.set("catalogSaveTarget", target);
+      shellUrl.searchParams.set("hostCompatibilityWarning", "1");
+      shellUrl.searchParams.set("hostPlayer", "1");
+      // The hosted shell uses this parameter for local rotating save checkpoints.
+      shellUrl.searchParams.set("dropbox", "true");
+      if (progressVersion && progressRevision && !isolatedSave) {
+        shellUrl.searchParams.set("telemetry", "1");
+      }
+      return withGameTelemetry(getFramePath(shellUrl), window.location.href);
+    }
 
     async function openGame() {
       try {
-        const isolatedSave = new URLSearchParams(window.location.search).has("agentSaveScope");
-        if (!isolatedSave && hasDropboxLaunchState(dropboxDestination)) {
-          await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
-        }
-        if (controller.signal.aborted) return;
-        let launchSrc = src;
-        if (window.location.hash === "#continue") {
-          const resumeUrl = new URL(launchSrc, window.location.origin);
-          resumeUrl.searchParams.set("continue", "1");
-          launchSrc = `${resumeUrl.pathname}${resumeUrl.search}${resumeUrl.hash}`;
-          setIsResuming(true);
-        }
-        if (catalogLaunch) {
-          launchAnalytics.start();
-          const launchHash = window.location.hash;
-          const requested = /^#(seed|slot)=(\d{1,9})$/.exec(launchHash);
-          const requestedSlot = requested ? Number(requested[2]) : null;
-          const introLaunch = catalogIntroLaunch || (launchHash === "#skip-intro" ? intro : null);
-          if (introLaunch) setSkipIntroConsumed(true);
-          const seeded = introLaunch?.strategy === "save-slot" || (requested?.[1] === "seed" && requestedSlot === intro?.slot);
-          const explicitSlot = requested?.[1] === "slot" || seeded ? requestedSlot : null;
-          const slot = introLaunch?.strategy === "save-slot" ? introLaunch.slot : explicitSlot;
+        let launchSrc = retrySrc;
+        if (!launchSrc) {
+          const isolatedSave = new URLSearchParams(window.location.search).has("agentSaveScope");
+          if (!isolatedSave && hasDropboxLaunchState(dropboxDestination)) {
+            await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
+          }
           if (controller.signal.aborted) return;
-          setIsResuming(launchHash === "#continue" || (!introLaunch && slot !== null));
-          if (introLaunch?.strategy === "boot-param") {
-            launchSrc = buildSkipIntroLaunchSrc(src, target, introLaunch, window.location.href);
-          } else if (slot !== null) {
-            launchSrc = buildSaveSlotSrc(src, target, slot, { seedIntro: seeded });
-          }
-          const exitTo = new URLSearchParams(window.location.search).get("exitTo");
-          if (exitTo) {
-            const shellUrl = new URL(launchSrc, window.location.origin);
-            shellUrl.searchParams.set("exitTo", getSafeHref(exitTo));
-            launchSrc = `${shellUrl.pathname}${shellUrl.search}${shellUrl.hash}`;
-          }
+          launchSrc = buildLaunchSrc(isolatedSave);
         }
-        const shellUrl = new URL(launchSrc, window.location.origin);
-        if (target && !game?.saveNamespace) shellUrl.searchParams.set("catalogSaveTarget", target);
-        shellUrl.searchParams.set("hostCompatibilityWarning", "1");
-        shellUrl.searchParams.set("hostPlayer", "1");
-        // The hosted shell uses this parameter for local rotating save checkpoints.
-        shellUrl.searchParams.set("dropbox", "true");
-        if (progressVersion && progressRevision && !isolatedSave) {
-          shellUrl.searchParams.set("telemetry", "1");
-        }
-        launchSrc = withGameTelemetry(`${shellUrl.pathname}${shellUrl.search}${shellUrl.hash}`, window.location.href);
+        // Start loading ScummVM while the archive downloads or opens.
+        if (loadArchive) window.performance?.mark?.("scummweb:runtime-requested");
+        setFrame({ src: launchSrc });
         if (loadArchive) {
-          // Load/compile ScummVM while the archive downloads or opens. The
-          // handoff below supports either side becoming ready first.
-          window.performance?.mark?.("scummweb:runtime-requested");
-          setFrameSrc(launchSrc);
           await archiveStartup.prepare(loadArchive, controller.signal, setArchiveProgress);
           if (controller.signal.aborted) return;
           setArchivePrepared(true);
         }
-        if (!loadArchive) setFrameSrc(launchSrc);
       } catch (error) {
         if (controller.signal.aborted) return;
         launchAnalytics.fail("startup_error");
@@ -762,7 +729,7 @@ export default function GameRouteFrame({
 
     void openGame();
     return () => { controller.abort(); };
-  }, [archiveStartup, catalogIntroLaunch, catalogLaunch, dropboxDestination, game, intro, launchAnalytics, launchAttempt, loadArchive, progressRevision, progressVersion, src, target]);
+  }, [archiveStartup, catalogLaunch, dropboxDestination, game, intro, launchAnalytics, launchAttempt, loadArchive, progressRevision, progressVersion, src, target]);
 
   useEffect(() => {
     if (!currentReadySignal || !dropboxEnabled() || new URL(window.location.href).searchParams.has("agentSaveScope")) return;
@@ -985,12 +952,11 @@ export default function GameRouteFrame({
     setCompatibilityWarnings([]);
     setSkipIntroConsumed(true);
     if (catalogArchiveUrl) {
-      setFrameSrc(null);
-      setArchiveFrameDocument(null);
-      setCatalogIntroLaunch(skipIntro);
+      setFrame(null);
+      setLaunchAttempt({ intro: skipIntro });
       return;
     }
-    setFrameSrc((currentSrc) => buildSkipIntroLaunchSrc(currentSrc, target, skipIntro, window.location.href));
+    setFrame((current) => ({ src: buildSkipIntroLaunchSrc(current?.src ?? null, target, skipIntro, window.location.href) }));
   }
 
   const remoteMouseReady = !showBootOverlay && !showSkipIntroBottomAction && game?.engineId !== "adl";
@@ -1035,7 +1001,7 @@ export default function GameRouteFrame({
   const showFullscreenControl =
     immersiveMode.canFullscreen && (!immersiveMode.isTouchMobile || !immersiveMode.isFullscreen) && bootState.hasBootPresentationCompleted;
   const showGameMenuButton =
-    bootState.showGameMenuButton && !hasBootFailed && !waitingForLandscape;
+    bootState.hasBootPresentationCompleted && !hasBootFailed && !waitingForLandscape;
   const keyboardAction = showCommandInput && !showCommandForm ? (
     <button
       aria-controls="game-route-command"

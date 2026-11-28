@@ -1,24 +1,6 @@
-.compatibility-modal {
-  width: min(58rem, calc(100% - 2rem));
-  max-width: none;
-  max-height: calc(100dvh - 2rem);
-  padding: 0;
-  border: 1px solid var(--ghost-border);
-  background: var(--surface-lowest);
-  color: var(--ink);
-  box-shadow: 0 40px 96px #0009;
-  overflow: hidden;
-}
-
-.compatibility-modal::backdrop {
-  background: rgba(6, 10, 7, 0.82);
-  backdrop-filter: blur(18px);
-}
-
 .compatibility-panel {
   display: flex;
   flex-direction: column;
-  max-height: calc(100dvh - 2rem - 2px);
   padding: 2rem;
 }
 
@@ -27,12 +9,6 @@
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
-}
-
-.compatibility-heading h2 {
-  margin: 0;
-  font-size: clamp(1.4rem, 4vw, 2rem);
-  letter-spacing: -0.04em;
 }
 
 .compatibility-kicker {
@@ -137,10 +113,6 @@
   background: var(--surface-lowest);
 }
 
-.compatibility-page .compatibility-page-panel {
-  max-height: none;
-}
-
 .compatibility-page .compatibility-results {
   max-height: none;
   overflow: visible;
@@ -164,8 +136,7 @@
 @media (max-width: 600px) {
   .compatibility-search input { font-size: 1rem; }
   .compatibility-filters button { min-height: 2.75rem; }
-  .compatibility-modal { width: calc(100% - 1rem); max-height: calc(100dvh - 1rem); }
-  .compatibility-panel { padding: 1rem; max-height: calc(100dvh - 1rem - 2px); }
+  .compatibility-panel { padding: 1rem; }
   .compatibility-results > ul > li { flex-direction: column; gap: 0.6rem; }
   .compatibility-game-status { display: flex; align-items: center; }
   .compatibility-filters { gap: 0.3rem; }
@@ -173,7 +144,5 @@
 }
 
 @media (max-height: 600px) {
-  .compatibility-modal { overflow-y: auto; }
-  .compatibility-panel { max-height: none; }
   .compatibility-results { flex-shrink: 0; min-height: 10rem; max-height: 50dvh; }
 }

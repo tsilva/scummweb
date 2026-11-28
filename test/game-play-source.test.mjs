@@ -135,7 +135,7 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
         return sources;
       } };
       if (name === "./local-game-archive.mjs") return {
-        getSelectedGamePresentation: () => pending, openSelectedGameArchive: loadPending,
+        getSelectedGamePresentation: () => pending, createSelectedGameArchiveLoader: () => loadPending,
       };
       throw new Error(`Unexpected import ${name}`);
     },

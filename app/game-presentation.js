@@ -66,9 +66,13 @@ const importedAdventureGames = [
   },
 ];
 
+function numberedScreenshots(slug, count = 3, extension = "png") {
+  return Array.from({ length: count }, (_, index) => `/launcher/${slug}-shot-${index + 1}.${extension}`);
+}
+
 function bundledGameplayGallery(slug, edition, scenes, extension = "png") {
   return {
-    screenshots: scenes.map((_, index) => `/launcher/${slug}-shot-${index + 1}.${extension}`),
+    screenshots: numberedScreenshots(slug, scenes.length, extension),
     sources: {
       screenshots: scenes.map((scene) => ({
         kind: "gameplay",
@@ -119,538 +123,292 @@ const bundledArtworkByTarget = {
   },
 };
 
-const artByTarget = {
-  "mage-demo": {
-    ...retroGameArtwork["ags:mage"],
-    heroImageMobilePosition: "50% center",
-    title: "Mage's Initiation: Reign of the Elements (Demo)",
-    year: "2013",
+function bundledDemoArtwork(familyId, year, overrides) {
+  const artwork = retroGameArtwork[familyId];
+  return {
+    ...artwork,
+    title: `${artwork.title} (Demo)`,
+    year,
     language: "en",
+    ...overrides,
+  };
+}
+
+function featuredClassicArtwork(slug, { coverRevision = 1, heroAsLandscape = false } = {}) {
+  const heroImage = `/launcher/${slug}-scummweb-generated-2026-11-05-r1-hero.webp`;
+  const posterImage = `/launcher/${slug}-scummweb-generated-2026-11-05-r${coverRevision}-cover.webp`;
+  return {
+    heroImage,
+    heroImagePosition: "80% 38%",
+    landscapeImage: heroAsLandscape ? heroImage : `/launcher/${slug}-cover.webp`,
+    posterImage,
+    spotlightImage: posterImage,
+  };
+}
+
+const artByTarget = {
+  "mage-demo": bundledDemoArtwork("ags:mage", "2013", {
+    heroImageMobilePosition: "50% center",
     summary: "Play as Fire Mage D’arc in Himalaya Studios’ 2013 Kickstarter demo. Explore the Mage’s Tower and try its puzzles, spellbook, and combat system.",
     screenshotSourceTitle: "Mage's Initiation: Reign of the Elements",
-  },
-  "bbvs-loogie-demo": {
-    ...retroGameArtwork["bbvs:bbvs"],
+  }),
+  "bbvs-loogie-demo": bundledDemoArtwork("bbvs:bbvs", "1995", {
     heroImageMobilePosition: "79% -4vh",
     title: "MTV's Beavis and Butt-Head in Hock-A-Loogie (Demo)",
-    year: "1995",
-    language: "en",
     genre: "Arcade comedy",
     category: "Action & arcade",
     summary: "Choose Beavis or Butt-Head and rack up hits from the roof of Highland High in the Hock-A-Loogie mini-game from Virtual Stupidity.",
     screenshotSourceTitle: "MTV's Beavis and Butt-Head in Virtual Stupidity",
-  },
-  "slater-demo": {
-    ...retroGameArtwork["sci:slater"],
+  }),
+  "slater-demo": bundledDemoArtwork("sci:slater", "1993", {
     heroImageMobilePosition: "83% -5vh",
-    title: "Slater & Charlie Go Camping (Demo)",
-    year: "1993",
-    language: "en",
     summary: "Join two dinosaurs outside a sporting-goods shop as they get ready to go camping. Click the characters for animations, or follow along as the story text lights up.",
-  },
-  "msastrochicken-demo": {
-    ...retroGameArtwork["sci:msastrochicken"],
+  }),
+  "msastrochicken-demo": bundledDemoArtwork("sci:msastrochicken", "1991", {
     heroImageMobilePosition: "77% -8vh",
-    title: "Ms. Astro Chicken (Demo)",
-    year: "1991",
-    language: "en",
     summary: "Fly Ms. Astro Chicken over a scrolling landscape and steer clear of dogs, windmills, and hunters in Sierra’s Space Quest arcade spin-off.",
-  },
-  "funseeker-demo": {
-    ...retroGameArtwork["sci:funseeker"],
+  }),
+  "funseeker-demo": bundledDemoArtwork("sci:funseeker", "1989", {
     heroImageMobilePosition: "100% -8vh",
-    title: "Fun Seeker's Guide to Eastern Madera County (Demo)",
-    year: "1989",
-    language: "en",
     summary: "Leaf through Sierra’s tongue-in-cheek guide to Eastern Madera County, from a fiberglass talking bear to the mountain getaway of Bass Lake.",
-  },
-  "maniac-demo": {
-    ...retroGameArtwork["scumm:maniac"],
+  }),
+  "maniac-demo": bundledDemoArtwork("scumm:maniac", "1987", {
     heroImageMobilePosition: "81% -9vh",
-    title: "Maniac Mansion (Demo)",
-    year: "1987",
-    language: "en",
     summary: "Try the original Commodore 64 preview of Dr. Fred’s mansion. Explore the grounds in the hands-on demo or watch the self-running tour.",
-  },
-  "newkid-demo": {
-    ...retroGameArtwork["mohawk:newkid"],
+  }),
+  "newkid-demo": bundledDemoArtwork("mohawk:newkid", "1993", {
     heroImageMobilePosition: "80% -9vh",
-    title: "The New Kid on the Block (Demo)",
-    year: "1993",
-    language: "en",
     summary: "A boy challenges his own shadow in an animated poem by Jack Prelutsky. Read along or explore both interactive pages.",
-  },
-  "ruff-demo": {
-    ...retroGameArtwork["mohawk:ruff"],
+  }),
+  "ruff-demo": bundledDemoArtwork("mohawk:ruff", "1994", {
     heroImageMobilePosition: "95% -7vh",
-    title: "Ruff's Bone (Demo)",
-    year: "1994",
-    language: "en",
     summary: "Join Ruff in the yard as he waits for his Sunday bone. Explore the animated story page or read along in English or Spanish.",
-  },
-  "arthur-demo": {
-    ...retroGameArtwork["mohawk:arthur"],
+  }),
+  "arthur-demo": bundledDemoArtwork("mohawk:arthur", "1992", {
     heroImageMobilePosition: "86% -9vh",
     title: "Arthur's Teacher Trouble (Demo)",
-    year: "1992",
-    language: "en",
     summary: "Follow Arthur and Mr. Ratburn on the first day of school. Explore the animated hallway or read the story page in English or Spanish.",
-  },
-  "grandma-demo": {
-    ...retroGameArtwork["mohawk:grandma"],
+  }),
+  "grandma-demo": bundledDemoArtwork("mohawk:grandma", "1992", {
     heroImageMobilePosition: "84% -9vh",
-    title: "Just Grandma and Me (Demo)",
-    year: "1992",
-    language: "en",
     summary: "Set out for the beach with Little Critter and Grandma in this animated storybook preview. Choose English, Japanese or Spanish.",
-  },
-  "arthurbday-demo": {
-    ...retroGameArtwork["mohawk:arthurbday"],
+  }),
+  "arthurbday-demo": bundledDemoArtwork("mohawk:arthurbday", "1994", {
     heroImageMobilePosition: "78% -9vh",
-    title: "Arthur's Birthday (Demo)",
-    year: "1994",
-    language: "en",
     summary: "Join Arthur in the kitchen as he makes birthday invitations. Read the animated page in English or Spanish and click the calendar to see it come to life.",
-  },
-  "tortoise-demo": {
-    ...retroGameArtwork["mohawk:tortoise"],
+  }),
+  "tortoise-demo": bundledDemoArtwork("mohawk:tortoise", "1993", {
     heroImageMobilePosition: "81% -9vh",
-    title: "Aesop's Fables: The Tortoise and the Hare (Demo)",
-    year: "1993",
-    language: "en",
     summary: "Open the first page of this animated fable, in English or Spanish. Follow the highlighted words or click the scenery to see the characters come to life.",
-  },
-  "farm-demo": {
-    ...retroGameArtwork["scumm:farm"],
+  }),
+  "farm-demo": bundledDemoArtwork("scumm:farm", "1995", {
     heroImageMobilePosition: "76% -9vh",
-    title: "Let's Explore the Farm (Demo)",
-    year: "1995",
-    language: "en",
     summary: "Visit a red barn with Buzzy, meet the farm animals, and learn about them in an illustrated glossary.",
-  },
-  "airport-demo": {
-    ...retroGameArtwork["scumm:airport"],
+  }),
+  "airport-demo": bundledDemoArtwork("scumm:airport", "1995", {
     heroImageMobilePosition: "82% -9vh",
-    title: "Let's Explore the Airport (Demo)",
-    year: "1995",
-    language: "en",
     summary: "Join Buzzy at the boarding gate and step inside an airplane to explore the passenger cabin.",
-  },
-  "bluesbirthday-demo": {
-    ...retroGameArtwork["scumm:bluesbirthday"],
+  }),
+  "bluesbirthday-demo": bundledDemoArtwork("scumm:bluesbirthday", "1998", {
     heroImageMobilePosition: "73% -15vh",
-    title: "Blue's Clues: Blue's Birthday Adventure (Demo)",
-    year: "1998",
-    language: "en",
     summary: "Search the farm with Blue and Steve for a clue about what Blue wants to eat at her birthday party.",
-  },
-  "bluesabctime-demo": {
-    ...retroGameArtwork["scumm:bluesabctime"],
+  }),
+  "bluesabctime-demo": bundledDemoArtwork("scumm:bluesabctime", "1998", {
     heroImageMobilePosition: "68% -8vh",
-    title: "Blue's ABC Time Activities (Demo)",
-    year: "1998",
-    language: "en",
     summary: "Match picture bubbles to finish a rhyme with Blue and Slippery Soap.",
-  },
-  "thinkerk-demo": {
-    ...retroGameArtwork["scumm:thinkerk"],
+  }),
+  "thinkerk-demo": bundledDemoArtwork("scumm:thinkerk", "1997", {
     heroImageMobilePosition: "58% -10vh",
-    title: "Big Thinkers! Kindergarten (Demo)",
-    year: "1997",
-    language: "en",
     summary: "Join Ben and Becky Brightly in the backyard for bird counting, hide-and-seek, and mazes.",
-  },
-  "thinker1-demo": {
-    ...retroGameArtwork["scumm:thinker1"],
+  }),
+  "thinker1-demo": bundledDemoArtwork("scumm:thinker1", "1997", {
     heroImageMobilePosition: "55% -9vh",
-    title: "Big Thinkers! 1st Grade (Demo)",
-    year: "1997",
-    language: "en",
     summary: "Join Ben and Becky Brightly in their activity room and put together a picture puzzle.",
-  },
-  "brstorm-demo": {
-    ...retroGameArtwork["scumm:brstorm"],
+  }),
+  "brstorm-demo": bundledDemoArtwork("scumm:brstorm", "1993", {
     heroImageMobilePosition: "78% top",
-    title: "Bear Stormin' (Demo)",
-    year: "1993",
-    language: "en",
     summary: "Fly Fatty Bear’s biplane past obstacles and collect balloons to refuel.",
-  },
-  "football-demo": {
-    ...retroGameArtwork["scumm:football"],
+  }),
+  "football-demo": bundledDemoArtwork("scumm:football", "1999", {
     heroImageMobilePosition: "54% -18vh",
-    title: "Backyard Football (Demo)",
-    year: "1999",
-    language: "en",
     summary: "Call plays for the 49ers against the Humongous Melonheads in a short exhibition game.",
-  },
-  "fbear-demo": {
-    ...retroGameArtwork["scumm:fbear"],
+  }),
+  "fbear-demo": bundledDemoArtwork("scumm:fbear", "1993", {
     heroImageMobilePosition: "65% -25vh",
-    title: "Fatty Bear's Birthday Surprise (Demo)",
-    year: "1993",
-    language: "en",
-  },
-  "spyozon-demo": {
-    ...retroGameArtwork["scumm:spyozon"],
+  }),
+  "spyozon-demo": bundledDemoArtwork("scumm:spyozon", "2001", {
     heroImageMobilePosition: "60% -25vh",
     title: "Spy Fox 3: Operation Ozone (Demo)",
-    year: "2001",
-    language: "en",
-  },
-  "puttmoon-demo": {
-    ...retroGameArtwork["scumm:puttmoon"],
+  }),
+  "puttmoon-demo": bundledDemoArtwork("scumm:puttmoon", "1993", {
     heroImageMobilePosition: "90% -25vh",
-    title: "Putt-Putt Goes to the Moon (Demo)",
-    year: "1993",
-    language: "en",
     summary: "Explore lunar craters and their animated surprises with Putt-Putt.",
-  },
-  "puttrace-demo": {
-    ...retroGameArtwork["scumm:puttrace"],
+  }),
+  "puttrace-demo": bundledDemoArtwork("scumm:puttrace", "1998", {
     heroImageMobilePosition: "80% -25vh",
-    title: "Putt-Putt Enters the Race (Demo)",
-    year: "1998",
-    language: "en",
     summary: "Take Putt-Putt and Pep for a spin around Cartown as they prepare for the big race.",
-  },
-  "pajama3-demo": {
-    ...retroGameArtwork["scumm:pajama3"],
+  }),
+  "pajama3-demo": bundledDemoArtwork("scumm:pajama3", "2000", {
     heroImageMobilePosition: "65% -25vh",
-    title: "Pajama Sam 3: You Are What You Eat From Your Head To Your Feet (Demo)",
-    year: "2000",
-    language: "en",
     shortTitle: "Pajama Sam 3 (Demo)",
     summary: "Join Sam in the sweets’ jail, meet Florette and inspect clues to their escape.",
-  },
-  "freddi4-demo": {
-    ...retroGameArtwork["scumm:freddi4"],
+  }),
+  "freddi4-demo": bundledDemoArtwork("scumm:freddi4", "1999", {
     heroImageMobilePosition: "65% -25vh",
-    title: "Freddi Fish 4: The Case of the Hogfish Rustlers of Briny Gulch (Demo)",
-    year: "1999",
-    language: "en",
     shortTitle: "Freddi Fish 4 (Demo)",
     summary: "Explore Briny Gulch with Freddi and Luther, follow the canyon paths and meet fast-talking wheel-nut seller Gill Barker.",
-  },
-  "freddi3-demo": {
-    ...retroGameArtwork["scumm:freddi3"],
+  }),
+  "freddi3-demo": bundledDemoArtwork("scumm:freddi3", "1998", {
     heroImageMobilePosition: "65% -25vh",
-    title: "Freddi Fish 3: The Case of the Stolen Conch Shell (Demo)",
-    year: "1998",
-    language: "en",
     shortTitle: "Freddi Fish 3 (Demo)",
     summary: "Explore a tropical reef with Freddi and Luther, meet Pelican Sam and investigate a net blocking their path.",
-  },
-  "lsl7-demo": {
-    ...retroGameArtwork["sci:lsl7"],
+  }),
+  "lsl7-demo": bundledDemoArtwork("sci:lsl7", "1996", {
     heroImageMobilePosition: "58% -8vh",
-    title: "Leisure Suit Larry 7: Love for Sail! (Demo)",
-    year: "1996",
-    language: "en",
     summary: "Join Larry aboard a luxury cruise ship, watch the original tour or jump into a playable Liar's Dice game.",
-  },
-  "phantasmagoria-demo": {
-    ...retroGameArtwork["sci:phantasmagoria"],
+  }),
+  "phantasmagoria-demo": bundledDemoArtwork("sci:phantasmagoria", "1995", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Phantasmagoria (Demo)",
-    year: "1995",
-    language: "en",
-  },
-  "lighthouse-demo": {
-    ...retroGameArtwork["sci:lighthouse"],
+  }),
+  "lighthouse-demo": bundledDemoArtwork("sci:lighthouse", "1996", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Lighthouse: The Dark Being (Demo)",
-    year: "1996",
-    language: "en",
-  },
-  "shivers-demo": {
-    ...retroGameArtwork["sci:shivers"],
+  }),
+  "shivers-demo": bundledDemoArtwork("sci:shivers", "1995", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Shivers (Demo)",
-    year: "1995",
-    language: "en",
-  },
-  "torin-demo": {
-    ...retroGameArtwork["sci:torin"],
+  }),
+  "torin-demo": bundledDemoArtwork("sci:torin", "1995", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Torin's Passage (Demo)",
-    year: "1995",
-    language: "en",
-  },
-  "nebular-demo": {
-    ...retroGameArtwork["mads:nebular"],
+  }),
+  "nebular-demo": bundledDemoArtwork("mads:nebular", "1992", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Rex Nebular and the Cosmic Gender Bender (Demo)",
-    year: "1992",
-    language: "en",
-  },
-  "tucker-demo": {
-    ...retroGameArtwork["tucker:tucker"],
+  }),
+  "tucker-demo": bundledDemoArtwork("tucker:tucker", "1996", {
     heroImageMobilePosition: "83% -20vh",
-    title: "Bud Tucker in Double Trouble (Demo)",
-    year: "1996",
-    language: "en",
     studio: "Merit Studios (Europe)",
-  },
-  "scalpel-demo": {
-    ...retroGameArtwork["sherlock:scalpel"],
+  }),
+  "scalpel-demo": bundledDemoArtwork("sherlock:scalpel", "1992", {
     heroImageMobilePosition: "82% -8vh",
-    title: "The Lost Files of Sherlock Holmes: The Case of the Serrated Scalpel (Demo)",
-    year: "1992",
-    language: "en",
     shortTitle: "Sherlock Holmes: The Serrated Scalpel (Demo)",
-  },
-  "rtz-demo": {
-    ...retroGameArtwork["made:rtz"],
+  }),
+  "rtz-demo": bundledDemoArtwork("made:rtz", "1993", {
     heroImageMobilePosition: "78% -8vh",
-    title: "Return to Zork (Demo)",
-    year: "1993",
-    language: "en",
     studio: "Infocom / Activision",
-  },
-  "tony-demo": {
-    ...retroGameArtwork["tony:tony"],
+  }),
+  "tony-demo": bundledDemoArtwork("tony:tony", "1997", {
     heroImageMobilePosition: "88% -8vh",
-    title: "Tony Tough and the Night of Roasted Moths (Demo)",
-    year: "1997",
-    language: "en",
     shortTitle: "Tony Tough (Demo)",
     studio: "Nayma Software",
-  },
-  "touche-demo": {
-    ...retroGameArtwork["touche:touche"],
+  }),
+  "touche-demo": bundledDemoArtwork("touche:touche", "1995", {
     heroImageMobilePosition: "78% -8vh",
-    title: "Touché: The Adventures of the Fifth Musketeer (Demo)",
-    year: "1995",
-    language: "en",
     shortTitle: "Touché (Demo)",
-  },
-  "pajama2-demo": {
-    ...retroGameArtwork["scumm:pajama2"],
+  }),
+  "pajama2-demo": bundledDemoArtwork("scumm:pajama2", "1998", {
     heroImageMobilePosition: "75% -8vh",
-    title: "Pajama Sam 2: Thunder and Lightning Aren't so Frightening (Demo)",
-    year: "1998",
-    language: "en",
     shortTitle: "Pajama Sam 2 (Demo)",
-  },
-  "freddi2-demo": {
-    ...retroGameArtwork["scumm:freddi2"],
+  }),
+  "freddi2-demo": bundledDemoArtwork("scumm:freddi2", "1996", {
     heroImageMobilePosition: "65% -25vh",
-    title: "Freddi Fish 2: The Case of the Haunted Schoolhouse (Demo)",
-    year: "1996",
-    language: "en",
     shortTitle: "Freddi Fish 2 (Demo)",
-  },
-  "putttime-demo": {
-    ...retroGameArtwork["scumm:putttime"],
+  }),
+  "putttime-demo": bundledDemoArtwork("scumm:putttime", "1997", {
     heroImageMobilePosition: "65% -30vh",
-    title: "Putt-Putt Travels Through Time (Demo)",
-    year: "1997",
-    language: "en",
-  },
-  "puttzoo-demo": {
-    ...retroGameArtwork["scumm:puttzoo"],
+  }),
+  "puttzoo-demo": bundledDemoArtwork("scumm:puttzoo", "1995", {
     heroImageMobilePosition: "80% -30vh",
-    title: "Putt-Putt Saves the Zoo (Demo)",
-    year: "1995",
-    language: "en",
-  },
-  "lol-demo": {
-    ...retroGameArtwork["kyra:lol"],
+  }),
+  "lol-demo": bundledDemoArtwork("kyra:lol", "1993", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Lands of Lore: The Throne of Chaos (Demo)",
-    year: "1993",
-    language: "en",
     shortTitle: "Lands of Lore (Demo)",
-  },
-  "kyra2-demo": {
-    ...retroGameArtwork["kyra:kyra2"],
+  }),
+  "kyra2-demo": bundledDemoArtwork("kyra:kyra2", "1993", {
     heroImageMobilePosition: "80% -8vh",
-    title: "The Legend of Kyrandia: Hand of Fate (Demo)",
-    year: "1993",
-    language: "en",
-  },
-  "simon2": {
-    ...retroGameArtwork["agos:simon2"],
+  }),
+  "simon2": bundledDemoArtwork("agos:simon2", "1995", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Simon the Sorcerer II: The Lion, the Wizard and the Wardrobe (Demo)",
     shortTitle: "Simon the Sorcerer II (Demo)",
-    year: "1995",
-    language: "en",
-  },
-  "simon1-demo": {
-    ...retroGameArtwork["agos:simon1"],
+  }),
+  "simon1-demo": bundledDemoArtwork("agos:simon1", "1993", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Simon the Sorcerer (Demo)",
-    year: "1993",
-    language: "en",
-  },
-  "toon-demo": {
-    ...retroGameArtwork["toon:toon"],
+  }),
+  "toon-demo": bundledDemoArtwork("toon:toon", "1996", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Toonstruck (Demo)",
-    year: "1996",
-    language: "en",
-  },
-  "neverhood-demo": {
-    ...retroGameArtwork["neverhood:neverhood"],
+  }),
+  "neverhood-demo": bundledDemoArtwork("neverhood:neverhood", "1996", {
     heroImageMobilePosition: "80% -8vh",
-    title: "The Neverhood (Demo)",
-    year: "1996",
-    language: "en",
-  },
-  "spyfox-demo": {
-    ...retroGameArtwork["scumm:spyfox"],
+  }),
+  "spyfox-demo": bundledDemoArtwork("scumm:spyfox", "1997", {
     heroImageMobilePosition: "85% -8vh",
-    title: "Spy Fox in \"Dry Cereal\" (Demo)",
-    year: "1997",
-    language: "en",
-  },
-  "pajama-demo": {
-    ...retroGameArtwork["scumm:pajama"],
+  }),
+  "pajama-demo": bundledDemoArtwork("scumm:pajama", "1996", {
     heroImageMobilePosition: "75% -8vh",
-    title: "Pajama Sam: No Need to Hide When It's Dark Outside (Demo)",
     shortTitle: "Pajama Sam (Demo)",
-    year: "1996",
-    language: "en",
-  },
-  "freddi-demo": {
-    ...retroGameArtwork["scumm:freddi"],
+  }),
+  "freddi-demo": bundledDemoArtwork("scumm:freddi", "1994", {
     heroImageMobilePosition: "90% -35vh",
-    title: "Freddi Fish and the Case of the Missing Kelp Seeds (Demo)",
     shortTitle: "Freddi Fish (Demo)",
-    year: "1994",
-    language: "en",
-  },
-  "puttputt-demo": {
-    ...retroGameArtwork["scumm:puttputt"],
+  }),
+  "puttputt-demo": bundledDemoArtwork("scumm:puttputt", "1992", {
     heroImageMobilePosition: "100% -30vh",
-    title: "Putt-Putt Joins the Parade (Demo)",
-    year: "1992",
-    language: "en",
-  },
-  "technobabylon-demo": {
-    ...retroGameArtwork["ags:technobabylon"],
+  }),
+  "technobabylon-demo": bundledDemoArtwork("ags:technobabylon", "2015", {
     heroImageMobilePosition: "80% -8vh",
-    title: "Technobabylon (Demo)",
-    year: "2015",
-    language: "en",
-  },
-  "primordia-demo": {
-    ...retroGameArtwork["ags:primordia"],
+  }),
+  "primordia-demo": bundledDemoArtwork("ags:primordia", "2012", {
     heroImageMobilePosition: "90% -20vh",
-    title: "Primordia (Demo)",
-    year: "2012",
-    language: "en",
-  },
-  "geminirue-demo": {
-    ...retroGameArtwork["ags:geminirue"],
+  }),
+  "geminirue-demo": bundledDemoArtwork("ags:geminirue", "2011", {
     heroImageMobilePosition: "100% top",
-    title: "Gemini Rue (Demo)",
-    year: "2011",
-    language: "en",
-  },
-  "myst-demo": {
-    ...retroGameArtwork["mohawk:myst"],
-    title: "Myst (Demo)",
+  }),
+  "myst-demo": bundledDemoArtwork("mohawk:myst", "1993", {
     media: "CD",
-    year: "1993",
-    language: "en",
     summary: "Explore the mysterious library in an interactive preview of Cyan’s island adventure.",
-  },
-  "sq6-demo": {
-    ...retroGameArtwork["sci:sq6"],
+  }),
+  "sq6-demo": bundledDemoArtwork("sci:sq6", "1995", {
     heroImageMobilePosition: "90% -20vh",
-    title: "Space Quest 6: Roger Wilco in the Spinal Frontier (Demo)",
     shortTitle: "Space Quest 6 (Demo)",
     media: "CD",
-    year: "1995",
-    language: "en",
     summary: "Roger Wilco faces a fresh set of puzzles in a standalone science-fiction comedy adventure.",
-  },
-  "freddypharkas-demo": {
-    ...retroGameArtwork["sci:freddypharkas"],
-    title: "Freddy Pharkas: Frontier Pharmacist (Demo)",
+  }),
+  "freddypharkas-demo": bundledDemoArtwork("sci:freddypharkas", "1993", {
     platform: "windows",
     media: "CD",
-    year: "1993",
-    language: "en",
     summary: "Help former gunslinger Freddy Pharkas save the frontier town of Coarsegold while working as its pharmacist.",
-  },
-  "gk1-demo": {
-    ...retroGameArtwork["sci:gk1"],
-    title: "Gabriel Knight: Sins of the Fathers (Demo)",
-    year: "1993",
-    language: "en",
+  }),
+  "gk1-demo": bundledDemoArtwork("sci:gk1", "1993", {
     summary: "Investigate mysterious murders in New Orleans as writer Gabriel Knight uncovers his family's supernatural legacy.",
-  },
-  "gob3-demo": {
-    ...retroGameArtwork["gob:gob3"],
+  }),
+  "gob3-demo": bundledDemoArtwork("gob:gob3", "1993", {
     heroImageMobilePosition: "100% top",
-    title: "Goblins Quest 3 (Demo)",
-    year: "1993",
-    language: "en",
     summary: "Help Blount and his parrot Chump solve surreal puzzles aboard a sinking ship.",
-  },
-  "gob2-demo": {
-    ...retroGameArtwork["gob:gob2"],
+  }),
+  "gob2-demo": bundledDemoArtwork("gob:gob2", "1992", {
     heroImageMobilePosition: "80% top",
-    title: "Gobliins 2: The Prince Buffoon (Demo)",
-    year: "1992",
-    language: "en",
     summary: "Use Fingus and Winkle's contrasting skills to overcome obstacles and rescue a kidnapped prince.",
-  },
-  "gob1-demo": {
-    ...retroGameArtwork["gob:gob1"],
-    title: "Gobliiins (Demo)",
-    year: "1991",
-    language: "en",
+  }),
+  "gob1-demo": bundledDemoArtwork("gob:gob1", "1991", {
     summary: "Coordinate three goblins with different abilities to solve magical puzzles and cure their king.",
-  },
-  "dw-demo": {
-    ...retroGameArtwork["tinsel:dw"],
+  }),
+  "dw-demo": bundledDemoArtwork("tinsel:dw", "1995", {
     heroImageMobilePosition: "100% top",
-    title: "Discworld (Demo)",
-    year: "1995",
-    language: "en",
     summary: "Meet the inept wizard Rincewind and solve puzzles around the eccentric Unseen University.",
-  },
-  "sword2-demo": {
-    ...retroGameArtwork["sword2:sword2"],
-    title: "Broken Sword II: The Smoking Mirror (Demo)",
-    year: "1997",
-    language: "en",
+  }),
+  "sword2-demo": bundledDemoArtwork("sword2:sword2", "1997", {
     summary: "Explore the docks as George Stobbart and follow clues in a mystery of smugglers and stolen artefacts.",
-  },
-  "sword1-demo": {
-    ...retroGameArtwork["sword1:sword1"],
-    title: "Broken Sword: The Shadow of the Templars (Demo)",
-    year: "1996",
-    language: "en",
+  }),
+  "sword1-demo": bundledDemoArtwork("sword1:sword1", "1996", {
     summary: "Join George Stobbart and Nicole Collard as a Paris bombing leads to a conspiracy involving the Knights Templar.",
-  },
-  "dig-demo": {
-    ...retroGameArtwork["scumm:dig"],
-    title: "The Dig (Demo)",
-    year: "1995",
-    language: "en",
+  }),
+  "dig-demo": bundledDemoArtwork("scumm:dig", "1995", {
     summary: "Explore an alien world as Commander Boston Low and uncover the secrets of its ancient technology.",
-  },
-  "samnmax-demo": {
-    ...retroGameArtwork["scumm:samnmax"],
-    title: "Sam & Max Hit the Road (Demo)",
-    year: "1993",
-    language: "en",
+  }),
+  "samnmax-demo": bundledDemoArtwork("scumm:samnmax", "1993", {
     heroImageMobilePosition: "88% top",
     summary: "Join freelance police Sam and Max on a comic road trip to track down a missing carnival Bigfoot.",
-  },
-  "ft-demo": {
-    ...retroGameArtwork["scumm:ft"],
-    title: "Full Throttle (Demo)",
-    year: "1995",
-    language: "en",
+  }),
+  "ft-demo": bundledDemoArtwork("scumm:ft", "1995", {
     summary: "Play three segments of Ben’s adventure: the Kickstand bar, a biker road duel, and the Cavefish hideout.",
-  },
+  }),
   draci: {
     ...retroGameArtwork["draci:draci"],
     studio: "NoSense",
@@ -699,12 +457,7 @@ const artByTarget = {
       badge: "Shareware",
     }];
   })),
-  "pegasus-demo": {
-    ...retroGameArtwork["pegasus:pegasus"],
-    title: "The Journeyman Project: Pegasus Prime (Demo)",
-    year: "1997",
-    language: "en",
-  },
+  "pegasus-demo": bundledDemoArtwork("pegasus:pegasus", "1997"),
   "castlemaster-demo": {
     genre: "First-person fantasy adventure",
     category: "Fantasy",
@@ -831,11 +584,7 @@ const artByTarget = {
     heroImage: "/launcher/sfinx-scummweb-generated-2026-11-05-r1-hero.webp",
     heroImagePosition: "80% 38%",
     posterImage: "/launcher/sfinx-scummweb-generated-2026-11-05-r1-cover.webp",
-    screenshots: [
-      "/launcher/sfinx-shot-1.webp",
-      "/launcher/sfinx-shot-2.webp",
-      "/launcher/sfinx-shot-3.webp",
-    ],
+    screenshots: numberedScreenshots("sfinx", 3, "webp"),
   },
   "monkey-demo": {
     eyebrow: "Lucasfilm Games Demo",
@@ -848,16 +597,8 @@ const artByTarget = {
     year: "1990",
     badge: "English DOS EGA demo",
     tag: "Playable Demo",
-    heroImage: "/launcher/monkey-demo-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/monkey-demo-scummweb-generated-2026-11-05-r1-hero.webp",
-    posterImage: "/launcher/monkey-demo-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/monkey-demo-scummweb-generated-2026-11-05-r1-cover.webp",
-    screenshots: [
-      "/launcher/monkey-demo-shot-1.png",
-      "/launcher/monkey-demo-shot-2.png",
-      "/launcher/monkey-demo-shot-3.png",
-    ],
+    ...featuredClassicArtwork("monkey-demo", { heroAsLandscape: true }),
+    screenshots: numberedScreenshots("monkey-demo"),
     tone: "tone-default",
   },
   sky: {
@@ -871,35 +612,19 @@ const artByTarget = {
     year: "1994",
     badge: "CD Release",
     tag: "Industrial noir",
-    heroImage: "/launcher/sky-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
+    ...featuredClassicArtwork("sky", { coverRevision: 2 }),
     screenshots: [
       "/launcher/bass-gameplay-shot-walkway.png",
       "/launcher/bass-gameplay-shot-travelco.png",
       "/launcher/bass-gameplay-shot-garden.png",
     ],
     sources: {
-      screenshots: [
-        {
-          kind: "gameplay",
-          url: "https://www.scummvm.org/data/screenshots/sky/sky/sky_dos_en_1_2_full.png",
-          page: "https://www.scummvm.org/screenshots/revolution/sky:sky/",
-        },
-        {
-          kind: "gameplay",
-          url: "https://www.scummvm.org/data/screenshots/sky/sky/sky_dos_en_1_4_full.png",
-          page: "https://www.scummvm.org/screenshots/revolution/sky:sky/",
-        },
-        {
-          kind: "gameplay",
-          url: "https://www.scummvm.org/data/screenshots/sky/sky/sky_dos_en_1_5_full.png",
-          page: "https://www.scummvm.org/screenshots/revolution/sky:sky/",
-        },
-      ],
+      screenshots: [2, 4, 5].map((number) => ({
+        kind: "gameplay",
+        url: `https://www.scummvm.org/data/screenshots/sky/sky/sky_dos_en_1_${number}_full.png`,
+        page: "https://www.scummvm.org/screenshots/revolution/sky:sky/",
+      })),
     },
-    landscapeImage: "/launcher/sky-cover.webp",
-    posterImage: "/launcher/sky-scummweb-generated-2026-11-05-r2-cover.webp",
-    spotlightImage: "/launcher/sky-scummweb-generated-2026-11-05-r2-cover.webp",
     tone: "tone-sky",
   },
   "dreamweb-cd": {
@@ -913,16 +638,8 @@ const artByTarget = {
     year: "1994",
     badge: "CD Edition",
     tag: "Rain-soaked dystopia",
-    heroImage: "/launcher/dreamweb-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/dreamweb-cover.webp",
-    posterImage: "/launcher/dreamweb-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/dreamweb-scummweb-generated-2026-11-05-r1-cover.webp",
-    screenshots: [
-      "/launcher/dreamweb-shot-1.png",
-      "/launcher/dreamweb-shot-2.png",
-      "/launcher/dreamweb-shot-3.png",
-    ],
+    ...featuredClassicArtwork("dreamweb"),
+    screenshots: numberedScreenshots("dreamweb"),
     tone: "tone-dreamweb",
   },
   queen: {
@@ -936,16 +653,8 @@ const artByTarget = {
     year: "1995",
     badge: "Talkie CD",
     tag: "Pulp expedition",
-    heroImage: "/launcher/queen-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/queen-cover.webp",
-    posterImage: "/launcher/queen-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/queen-scummweb-generated-2026-11-05-r1-cover.webp",
-    screenshots: [
-      "/launcher/queen-shot-1.png",
-      "/launcher/queen-shot-2.png",
-      "/launcher/queen-shot-3.png",
-    ],
+    ...featuredClassicArtwork("queen"),
+    screenshots: numberedScreenshots("queen"),
     tone: "tone-default",
   },
   lure: {
@@ -959,11 +668,7 @@ const artByTarget = {
     year: "1992",
     badge: "Freeware VGA",
     tag: "Castle conspiracy",
-    heroImage: "/launcher/lure-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/lure-cover.webp",
-    posterImage: "/launcher/lure-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/lure-scummweb-generated-2026-11-05-r1-cover.webp",
+    ...featuredClassicArtwork("lure"),
     screenshots: retroGameArtwork["lure:lure"].screenshots,
     tone: "tone-default",
   },
@@ -978,11 +683,7 @@ const artByTarget = {
     year: "1996",
     badge: "English Freeware",
     tag: "Spanish cult comedy",
-    heroImage: "/launcher/drascula-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/drascula-cover.webp",
-    posterImage: "/launcher/drascula-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/drascula-scummweb-generated-2026-11-05-r1-cover.webp",
+    ...featuredClassicArtwork("drascula"),
     screenshots: retroGameArtwork["drascula:drascula"].screenshots,
     tone: "tone-default",
   },
@@ -997,11 +698,7 @@ const artByTarget = {
     year: "1992",
     badge: "Amiga Freeware",
     tag: "Multi-hero heist",
-    heroImage: "/launcher/nippon-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/nippon-cover.webp",
-    posterImage: "/launcher/nippon-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/nippon-scummweb-generated-2026-11-05-r1-cover.webp",
+    ...featuredClassicArtwork("nippon"),
     screenshots: retroGameArtwork["parallaction:nippon"].screenshots,
     tone: "tone-default",
   },
@@ -1017,16 +714,8 @@ const artByTarget = {
     year: "2008",
     badge: "Freeware Fan Game",
     tag: "Templar return",
-    heroImage: "/launcher/sword25-scummweb-generated-2026-11-05-r1-hero.webp",
-    heroImagePosition: "80% 38%",
-    landscapeImage: "/launcher/sword25-cover.webp",
-    posterImage: "/launcher/sword25-scummweb-generated-2026-11-05-r1-cover.webp",
-    spotlightImage: "/launcher/sword25-scummweb-generated-2026-11-05-r1-cover.webp",
-    screenshots: [
-      "/launcher/sword25-shot-1.png",
-      "/launcher/sword25-shot-2.png",
-      "/launcher/sword25-shot-3.png",
-    ],
+    ...featuredClassicArtwork("sword25"),
+    screenshots: numberedScreenshots("sword25"),
     tone: "tone-default",
   },
 };

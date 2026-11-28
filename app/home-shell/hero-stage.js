@@ -2,7 +2,6 @@ import { ChevronDown } from "lucide-react";
 import { preload } from "react-dom";
 import { HeroPrivacyControls } from "../../lib/privacy-consent/controls";
 import LaunchButton from "../launch-button";
-import SourceLaunchActions from "./source-launch-actions";
 import GameHeroScene from "../game-player/GameHeroScene";
 import HeroScrollCue from "./hero-scroll-cue";
 import GameScreenshots from "./game-screenshots";
@@ -60,10 +59,7 @@ export default function HeroStage({
               <span /><span />
             </div>}
             <div className="hero-actions" data-ready={actionsReady ? undefined : "false"}>
-              {sourceVersion ? (
-                <SourceLaunchActions key={sourceVersion.key} version={sourceVersion} onLaunch={onLaunch}
-                  helpId="hero-file-access-help" showAccessHelp={false} browseHref={browseHref} primaryOnly={hasMultipleVersions} />
-              ) : sourceAction ? (
+              {!sourceVersion && sourceAction ? (
                 <>
                   <button type="button" className="launch-button" title={sourceAction.label}
                     disabled={sourceAction.disabled} onClick={sourceAction.onClick}>
@@ -71,8 +67,9 @@ export default function HeroStage({
                   </button>
                   {browseHref && <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a>}
                 </>
-              ) : <LaunchButton game={featuredGame} entryPoint={isHomePage ? "hero" : "game_detail"}
-                label="Play" onLaunch={onLaunch} browseHref={browseHref} primaryOnly={hasMultipleVersions} />}
+              ) : <LaunchButton key={sourceVersion?.key} game={featuredGame} version={sourceVersion}
+                entryPoint={isHomePage ? "hero" : "game_detail"} helpId="hero-file-access-help"
+                onLaunch={onLaunch} browseHref={browseHref} primaryOnly={hasMultipleVersions} />}
               <div className="hero-version-control" data-reserved={!hasMultipleVersions || undefined}
                 aria-hidden={!hasMultipleVersions || undefined}>
                 {hasMultipleVersions && <label className="library-select">

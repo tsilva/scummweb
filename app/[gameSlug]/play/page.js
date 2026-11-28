@@ -3,11 +3,7 @@ import { getGamesOrigin } from "../../../lib/site-config.mjs";
 import { artworkDelivery } from "../../../lib/artwork-storage.mjs";
 import { buildVersionedAssetPath } from "../../asset-paths";
 import { catalogZipUrl } from "../../game-bucket.mjs";
-import {
-  buildPlayRouteMetadata,
-  getGameStaticParams,
-  getPresentedGameBySlug,
-} from "../../game-page-data";
+import { getGameRouteMetadata, getGameStaticParams, getPresentedGameBySlug } from "../../game-page-data";
 import GameRouteFrame from "../../game-route-frame";
 import GamePlayFrame from "../../game-play-frame";
 import { getGameLibrary } from "../../game-library";
@@ -22,20 +18,7 @@ export function generateStaticParams() {
 }
 
 export async function generateMetadata({ params }) {
-  const { gameSlug } = await params;
-  const game = getPresentedGameBySlug(gameSlug);
-
-  if (!game) {
-    return {
-      title: "Game Not Found | ScummWEB",
-      robots: {
-        index: false,
-        follow: false,
-      },
-    };
-  }
-
-  return buildPlayRouteMetadata(game);
+  return getGameRouteMetadata((await params).gameSlug, { play: true });
 }
 
 export default async function GamePlayRoutePage({ params }) {

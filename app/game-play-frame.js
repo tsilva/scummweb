@@ -7,7 +7,7 @@ import GameBootOverlay from "./game-player/GameBootOverlay";
 import { checkGameSource, readGameSources } from "./game-sources.mjs";
 import { getMatchingGameSources, getSourceGamePresentation, prepareGameSourcePlayer } from "./game-play-source.mjs";
 import { chooseGameVersion, getGameFamilyKey, getVersionMetadata, readChosenVersion } from "./game-versions.mjs";
-import { getSelectedGamePresentation, openSelectedGameArchive } from "./local-game-archive.mjs";
+import { createSelectedGameArchiveLoader, getSelectedGamePresentation } from "./local-game-archive.mjs";
 import { getRecognizedGames } from "./recognized-games.mjs";
 import { withGameTelemetry } from "./game-player/telemetry.mjs";
 import { loadArtworkStorage } from "../lib/artwork-storage.mjs";
@@ -33,7 +33,7 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
     const select = (value) => setSelection({ ...value, zip });
     const pending = getSelectedGamePresentation();
     if (pending && getGameFamilyKey(pending) === getGameFamilyKey(game)) {
-      select({ game: pending, loadArchive: openSelectedGameArchive });
+      select({ game: pending, loadArchive: createSelectedGameArchiveLoader() });
       return () => controller.abort();
     }
     if (zip !== null) {
@@ -75,7 +75,7 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
     if (getGameFamilyKey(selectedGame) !== getGameFamilyKey(game)) return false;
     const destination = `${game.playHref}${resume ? "#continue" : ""}`;
     window.history.replaceState(null, "", withGameTelemetry(destination, window.location.href));
-    setSelection({ game: selectedGame, loadArchive: openSelectedGameArchive, zip: null });
+    setSelection({ game: selectedGame, loadArchive: createSelectedGameArchiveLoader(), zip: null });
     return true;
   }
 

@@ -5,47 +5,69 @@ import { beginGameLaunch } from "./game-player/immersive-mode.mjs";
 import useLaunchFeedback from "./game-player/useLaunchFeedback";
 import useBrowserSave from "./use-browser-save";
 import useSaveLaunchBlock from "./use-save-launch-block";
-import LaunchPending from "./launch-pending";
 import { cancelBrowserSaveQueries } from "./browser-saves.mjs";
 import useCloudSave from "./dropbox/use-cloud-save";
 
-export default function LaunchButton({ game, entryPoint, label = "Play", continueLabel = "Continue", className = "", onLaunch, browseHref, primaryOnly = false }) {
+export default function LaunchButton({ game: bundledGame, version, entryPoint, onLaunch, browseHref, primaryOnly = false,
+  helpId }) {
   const router = useRouter();
-  const launchFeedback = useLaunchFeedback();
-  const classes = ["launch-button", className].filter(Boolean).join(" ");
-  const slot = useBrowserSave(game, !game.importRequired);
+  const game = version?.game ?? bundledGame;
+  const unavailable = !version && game.importRequired;
+  const needsAccess = version?.action.needsAccess;
+  const canPlay = !unavailable && !version?.locate && !needsAccess;
+  const launchFeedback = useLaunchFeedback({ showBundledTags: !version });
+  const slot = useBrowserSave(game, !unavailable);
   const cloudSave = useCloudSave(game);
-  const canContinue = slot != null || cloudSave;
-  const updating = useSaveLaunchBlock(game, !game.importRequired);
+  const canContinue = canPlay && (slot != null || cloudSave);
+  const updating = useSaveLaunchBlock(game, canPlay);
   const href = entryPoint ? `${game.playHref}?launch_from=${entryPoint}` : game.playHref;
-  const launch = (event) => {
+
+  function beginLaunch() {
+    if (canPlay) launchFeedback.show(game);
+    cancelBrowserSaveQueries();
+    onLaunch?.();
+    if (canPlay) beginGameLaunch();
+  }
+
+  function launchBundled(event) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
     if (updating) return;
-    launchFeedback.show(game);
-    cancelBrowserSaveQueries();
-    onLaunch?.();
-    beginGameLaunch();
+    beginLaunch();
     router.push(event.currentTarget.getAttribute("href"));
-  };
-
-  if (game.importRequired) {
-    return <>
-      <button type="button" className={`${classes} game-unavailable`} disabled>Game not included</button>
-      {browseHref && <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a>}
-    </>;
   }
 
-  return (
-    <>
-      {updating ? <LaunchPending className={className} /> : <a className={classes} href={canContinue ? `${href}#continue` : href} onClick={launch}>
-        {canContinue ? continueLabel : label}
-      </a>}
-      {!primaryOnly && (canContinue ? (
-        <a className="secondary-button start-fresh-button" href={updating ? undefined : href}
-          aria-disabled={updating || undefined} onClick={launch}>Start from beginning</a>
-      ) : browseHref ? <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a> : null)}
-      {launchFeedback.overlay}
-    </>
-  );
+  function launchSource(action) {
+    if (updating) return;
+    beginLaunch();
+    try {
+      return Promise.resolve(action()).then((navigated) => {
+        if (canPlay && !navigated) launchFeedback.dismiss();
+      }, () => launchFeedback.dismiss());
+    } catch (error) {
+      launchFeedback.dismiss();
+      throw error;
+    }
+  }
+
+  const label = canContinue ? "Continue" : "Play";
+  const primary = version ? <button type="button" className="launch-button" disabled={version.action.disabled}
+    aria-describedby={needsAccess ? helpId : undefined}
+    onClick={() => { void launchSource(canContinue ? version.action.onContinue : version.action.onClick); }}>
+    {version.locate ? version.locateLabel : needsAccess ? "Allow file access" : label}
+  </button> : unavailable ? <button type="button" className="launch-button game-unavailable" disabled>Game not included</button>
+    : <a className="launch-button" href={canContinue ? `${href}#continue` : href} onClick={launchBundled}>{label}</a>;
+
+  return <>
+    {updating ? <button type="button" className="launch-button launch-button-pending"
+      disabled aria-busy="true" aria-label="Updating saved games">Updating…</button> : primary}
+    {canContinue && !primaryOnly && (version
+      ? <button type="button" className="secondary-button start-fresh-button" disabled={updating || version.action.disabled}
+        onClick={() => { void launchSource(version.action.onClick); }}>Start from beginning</button>
+      : <a className="secondary-button start-fresh-button" href={updating ? undefined : href}
+        aria-disabled={updating || undefined} onClick={launchBundled}>Start from beginning</a>)}
+    {!canContinue && browseHref && (version || unavailable || !primaryOnly)
+      && <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a>}
+    {!unavailable && launchFeedback.overlay}
+  </>;
 }

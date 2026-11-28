@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { buildGameMetadata, buildGameStructuredData, buildHomeMetadata, buildHomeStructuredData } from "../seo";
+import { buildGameMetadata, buildGameStructuredData, buildHomeMetadata, buildHomeStructuredData } from "../../lib/seo.mjs";
 import SeoJsonLd from "../seo-json-ld";
 
 export default function BrowseMetadata({ game, catalog, isHomePage }) {

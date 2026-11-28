@@ -151,20 +151,6 @@ export function dedupeHotspotItems(items, candidate, options = {}) {
   return nextItems;
 }
 
-export function findRoomHotspot(map, label) {
-  const normalizedLabel = normalizeHotspotLabel(label).toLowerCase();
-
-  if (!normalizedLabel || !Array.isArray(map?.items)) {
-    return null;
-  }
-
-  return (
-    map.items.find((entry) => entry.normalizedLabel.toLowerCase() === normalizedLabel) ||
-    map.items.find((entry) => normalizeHotspotLabel(entry.label).toLowerCase() === normalizedLabel) ||
-    null
-  );
-}
-
 export function detectCursorBox(rawSample, options = {}) {
   const width = Number(rawSample?.width || 0);
   const height = Number(rawSample?.height || 0);

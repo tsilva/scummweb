@@ -6,8 +6,8 @@ import { ensureSaveStorage, openLegacyRecoveryStorage } from "../../web-shell/sa
 import { readIncompleteSaveWrites } from "./incomplete-writes.mjs";
 
 export { saveLockName };
-const maxBytes = 64 * 1024 * 1024;
-const maxFiles = 4096;
+export const maxSaveZipBytes = 64 * 1024 * 1024;
+export const maxSaveFiles = 4096;
 const rootFamilies = [
   ["sky", /^SKY-VM\./i], ["queen", /^queen\./i], ["lure", /^lure\./i],
   ["drascula", /^drascula\./i], ["dreamweb-cd", /^DREAMWEB\./i],
@@ -81,7 +81,7 @@ export async function getActiveSaveSets(storage, destinations, { includeDeleted 
 export async function exportBackup(sets, { cloud } = {}) {
   if (!sets.length) throw new Error("There are no saved games to export yet.");
   const files = sets.flatMap((set) => set.files);
-  if (sets.length > 1000 || files.length > maxFiles || files.reduce((total, file) => total + file.data.length, 0) > maxBytes - 1024 * 1024) {
+  if (sets.length > 1000 || files.length > maxSaveFiles || files.reduce((total, file) => total + file.data.length, 0) > maxSaveZipBytes - 1024 * 1024) {
     throw new Error("This collection exceeds the 64 MiB save-backup limit.");
   }
   const { ZipWriter, BlobWriter, Uint8ArrayReader, TextReader } = await import("@zip.js/zip.js");
@@ -117,32 +117,41 @@ function validateDestination(value) {
     fingerprint: value.fingerprint || null, ...(!value.namespace && value.isolated === true && { isolated: true }) };
 }
 
-export async function readBackup(file, { withManifest = false } = {}) {
-  if (!file || file.size > maxBytes) throw new Error("Choose a save backup ZIP of 64 MiB or less.");
+export async function withSaveZip(file, inspect) {
   const { ZipReader, BlobReader, Uint8ArrayWriter } = await import("@zip.js/zip.js");
   const reader = new ZipReader(new BlobReader(file), { useWebWorkers: false });
+  async function read(entry, invalidSize) {
+    const data = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true,
+      onprogress: (loaded) => { if (loaded > maxSaveZipBytes) throw new Error("Save file is too large."); } });
+    if (data.length !== entry.uncompressedSize) throw new Error(invalidSize);
+    return data;
+  }
+  try { return await inspect(reader.getEntriesGenerator(), read); }
+  finally { await reader.close(); }
+}
+
+export async function readBackup(file, { withManifest = false } = {}) {
+  if (!file || file.size > maxSaveZipBytes) throw new Error("Choose a save backup ZIP of 64 MiB or less.");
+  return withSaveZip(file, (entries, read) => readBackupEntries(entries, read, withManifest));
+}
+
+export async function readBackupEntries(archiveEntries, read, withManifest = false) {
   try {
     const entries = new Map();
     let total = 0;
-    let count = 0;
-    for await (const entry of reader.getEntriesGenerator()) {
-      if (++count > maxFiles + 1) throw new Error("This backup contains too many files.");
+    for await (const entry of archiveEntries) {
+      if (entries.size > maxSaveFiles) throw new Error("This backup contains too many files.");
       if (!safePath(entry.filename) || entries.has(entry.filename) || entry.directory || entry.encrypted || entry.symlink) {
         throw new Error("This backup contains unsupported or duplicate entries.");
       }
       total += entry.uncompressedSize;
-      if (!Number.isSafeInteger(total) || total > maxBytes) throw new Error("This backup exceeds 64 MiB when unpacked.");
+      if (!Number.isSafeInteger(total) || total > maxSaveZipBytes) throw new Error("This backup exceeds 64 MiB when unpacked.");
       entries.set(entry.filename, entry);
     }
     const manifestEntry = entries.get("manifest.json");
     if (!manifestEntry || manifestEntry.uncompressedSize > 1024 * 1024) throw new Error("Choose a ScummWEB save backup ZIP.");
-    async function read(entry) {
-      const data = await entry.getData(new Uint8ArrayWriter(), { checkSignature: true,
-        onprogress: (loaded) => { if (loaded > maxBytes) throw new Error("Save file is too large."); } });
-      if (data.length !== entry.uncompressedSize) throw new Error("A backup file has an invalid size.");
-      return data;
-    }
-    const manifest = JSON.parse(new TextDecoder().decode(await read(manifestEntry)));
+    const readBackupFile = (entry) => read(entry, "A backup file has an invalid size.");
+    const manifest = JSON.parse(new TextDecoder().decode(await readBackupFile(manifestEntry)));
     if (manifest.format !== "scummweb-save-backup" || manifest.version !== 1) throw new Error("This save backup format is not supported.");
     if (!Array.isArray(manifest.sets) || !manifest.sets.length || manifest.sets.length > 1000) throw new Error("Invalid save sets in backup.");
     const referenced = new Set(["manifest.json"]);
@@ -151,7 +160,7 @@ export async function readBackup(file, { withManifest = false } = {}) {
       const destination = validateDestination(item.destination);
       // Cloud history can record deletion of the last file after a merge.
       const cloudSnapshot = manifest.cloud?.format === "scummweb-cloud-snapshot" && manifest.cloud.version === 1;
-      if (!Array.isArray(item.files) || (!item.files.length && !cloudSnapshot) || item.files.length > maxFiles) throw new Error("Invalid files in backup.");
+      if (!Array.isArray(item.files) || (!item.files.length && !cloudSnapshot) || item.files.length > maxSaveFiles) throw new Error("Invalid files in backup.");
       const names = new Set();
       const files = [];
       for (const fileInfo of item.files) {
@@ -167,7 +176,7 @@ export async function readBackup(file, { withManifest = false } = {}) {
         }
         names.add(path.toLowerCase());
         referenced.add(fileInfo.entry);
-        const data = await read(entry);
+        const data = await readBackupFile(entry);
         if (await digest(data) !== fileInfo.sha256) throw new Error("A save file failed its integrity check.");
         files.push({ path, data, modifiedAt: fileInfo.modifiedAt });
       }
@@ -179,7 +188,7 @@ export async function readBackup(file, { withManifest = false } = {}) {
   } catch (error) {
     if (error instanceof SyntaxError) throw new Error("This backup has an invalid manifest.");
     throw error;
-  } finally { await reader.close(); }
+  }
 }
 
 export function matchDestination(set, destinations) {

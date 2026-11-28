@@ -97,6 +97,20 @@ test("cloud archives can still be deliberately imported for recovery", async () 
   assert.equal((await readSaveImport([await exportBackup([original])], destinations))[0].hash, original.hash);
 });
 
+test("the desktop import accepts directory entries only in the native ZIP format", async () => {
+  async function withDirectory(name, text) {
+    const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false, level: 0 });
+    await writer.add("desktop/", undefined, { directory: true });
+    await writer.add(name, new TextReader(text));
+    return writer.close();
+  }
+
+  const [native] = await readSaveImport([await withDirectory("desktop/queen.s01", "progress")], destinations);
+  assert.equal(native.files[0].path, "queen.s01");
+  await assert.rejects(readSaveImport([await withDirectory("manifest.json", "{}")], destinations),
+    { message: "This backup contains unsupported or duplicate entries." });
+});
+
 
 test("duplicate installations of one edition export as current and recovery without filename collisions", async () => {
   const sourceDestinations = await getSaveDestinations([], ["one", "two"].map((id) => ({ id, name: "Same Game.zip", fingerprint: "c".repeat(64) })));

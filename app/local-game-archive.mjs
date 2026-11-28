@@ -1,4 +1,7 @@
-import { ArchiveError, maxArchiveSize, maxExpandedSize, maxGameEntries, maxLocalGameSize, validateGameZip, validateLocalGameArchive } from "./local-game-selection.mjs";
+import {
+  ArchiveError, localGameArchiveKind, maxArchiveSize, maxExpandedSize, maxGameEntries, maxLocalGameSize,
+  validateGameZip, validateLocalGameArchive,
+} from "./local-game-selection.mjs";
 
 export * from "./local-game-selection.mjs";
 
@@ -56,24 +59,26 @@ async function withGameZipEntries(source, useEntries, { expandedLimit = maxExpan
   }
 }
 
+function zipFileMetadata(entries) {
+  return entries.map(({ path, entry }) => [path, entry.uncompressedSize, entry.signature]);
+}
+
 // Inspect a seekable ZIP without extracting any game data.
 export function scanGameZipReader(reader, options) {
-  return withGameZipEntries(reader, (entries) =>
-    entries.map(({ path, entry }) => [path, entry.uncompressedSize, entry.signature]), options);
+  return withGameZipEntries(reader, zipFileMetadata, options);
 }
 
 export async function scanLocalGameArchive(file) {
   validateLocalGameArchive(file);
-  if (/\.iso$/i.test(file.name)) {
+  if (localGameArchiveKind(file) === "iso") {
     const { scanGameIso } = await import("./local-game-iso.mjs");
     return scanGameIso(file);
   }
-  return withZipEntries(file, (entries) => entries.map(({ path, entry }) =>
-    [path, entry.uncompressedSize, entry.signature]), localZipLimits);
+  return withZipEntries(file, zipFileMetadata, localZipLimits);
 }
 
 export async function readLocalGameArchive(file, options = {}) {
-  if (/\.iso$/i.test(file.name)) {
+  if (localGameArchiveKind(file) === "iso") {
     const { openGameIso } = await import("./local-game-iso.mjs");
     return openGameIso(file, options);
   }
@@ -91,7 +96,7 @@ export async function readGameArchiveBytes(bytes, { archiveLimit = maxArchiveSiz
 function extractGameFiles({ signal, onEntries }) {
   return (entries) => {
     signal?.throwIfAborted();
-    onEntries?.(entries.map(({ path, entry }) => [path, entry.uncompressedSize, entry.signature]));
+    onEntries?.(zipFileMetadata(entries));
     return unpackGameEntries(entries, signal);
   };
 }
@@ -140,7 +145,7 @@ function requiresFileBackedZip(file, totalSize) {
 }
 
 export async function openLocalGameArchive(file, signal, onProgress) {
-  if (/\.iso$/i.test(file.name)) {
+  if (localGameArchiveKind(file) === "iso") {
     const { openGameIso } = await import("./local-game-iso.mjs");
     return openGameIso(file, { signal });
   }

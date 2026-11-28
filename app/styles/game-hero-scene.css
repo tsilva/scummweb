@@ -23,10 +23,6 @@ html:has(.game-route-boot-overlay.is-visible) {
   color: #f8f2d8;
 }
 
-.hero-stage.hero-stage-library:has(.game-hero-scene) {
-  min-height: 0;
-}
-
 .game-hero-artwork,
 .game-hero-shade {
   position: absolute;
@@ -45,6 +41,7 @@ html:has(.game-route-boot-overlay.is-visible) {
   object-position: var(--artwork-position);
   transform: none;
   filter: none;
+  pointer-events: none;
 }
 
 .game-hero-shade {
@@ -69,10 +66,10 @@ html:has(.game-route-boot-overlay.is-visible) {
 }
 
 .game-hero-scene .game-hero-copy .game-hero-title {
-  --hero-title-fit: none;
   display: block;
   width: 100%;
   min-width: min-content;
+  max-width: 100%;
   height: auto;
   margin: 0;
   font-family: var(--font-body), sans-serif;
@@ -84,6 +81,8 @@ html:has(.game-route-boot-overlay.is-visible) {
 }
 
 .game-hero-title .hero-title-text {
+  display: block;
+  width: 100%;
   line-height: inherit;
   overflow-wrap: normal;
 }
@@ -139,6 +138,7 @@ html:has(.game-route-boot-overlay.is-visible) {
 }
 
 .game-hero-scene .hero-launch {
+  position: relative;
   min-height: 0;
   margin: 0;
 }
@@ -157,7 +157,9 @@ html:has(.game-route-boot-overlay.is-visible) {
 .game-hero-scene > .hero-footer {
   position: absolute;
   inset: auto 0 0;
+  width: 100%;
   max-width: none;
+  margin-inline: auto;
   padding-block: 0.5rem;
   padding-inline-start: var(--scene-start-inset);
   padding-inline-end: var(--hero-controls-inset);
@@ -358,6 +360,7 @@ html:has(.game-route-boot-overlay.is-visible) {
   .game-hero-scene .game-hero-copy { width: min(100%, 36rem); }
   .game-hero-scene .game-hero-copy .game-hero-title { font-size: clamp(1.85rem, 8.2vw, 3.5rem); }
   .game-hero-scene.has-long-title .game-hero-copy .game-hero-title { font-size: clamp(1.55rem, 6.6vw, 2.5rem); }
+  .hero-stage-library .game-hero-title { text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
   .game-hero-meta { margin-top: 0.8rem; }
   .game-hero-summary { margin-top: 0.8rem; }
   .game-hero-action-slot { margin-top: 1.25rem; }

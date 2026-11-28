@@ -33,20 +33,9 @@ allowed_engine_ids = {
     "parallaction",
     "sword25",
 }
-section_overrides = {
-    section_name: {
-        "subtitles": "true",
-    }
-    for section_name in (
-        "drascula",
-        "dreamweb-cd",
-        "lure",
-        "monkey-demo",
-        "nippon-amiga",
-        "queen",
-        "sky",
-        "sword25",
-    )
+subtitled_targets = {
+    "drascula", "dreamweb-cd", "lure", "monkey-demo",
+    "nippon-amiga", "queen", "sky", "sword25",
 }
 seen_game_ids = set()
 
@@ -72,35 +61,21 @@ for line in lines:
 
 def normalize_section_lines(section_name, section_lines, game_id):
     normalized_path = f"path=/games/{game_id}"
-    overrides = section_overrides.get(section_name, {})
-    override_lines = {f"{key}={value}" for key, value in overrides.items()}
+    force_subtitles = section_name in subtitled_targets
+    subtitles_line = "subtitles=true"
     normalized_lines = []
     found_path = False
-    seen_keys = set()
+    found_subtitles = False
     trailing_blank_lines = 0
 
     for line in section_lines:
-        if line == "":
-            trailing_blank_lines += 1
-            normalized_lines.append(line)
-            continue
-
-        trailing_blank_lines = 0
-
+        trailing_blank_lines = trailing_blank_lines + 1 if not line else 0
         if line.startswith("path="):
-            normalized_lines.append(normalized_path)
+            line = normalized_path
             found_path = True
-            seen_keys.add("path")
-            continue
-
-        if "=" in line:
-            key, _ = line.split("=", 1)
-            normalized_key = key.strip()
-            seen_keys.add(normalized_key)
-            if normalized_key in overrides:
-                normalized_lines.append(f"{normalized_key}={overrides[normalized_key]}")
-                continue
-
+        elif force_subtitles and "=" in line and line.split("=", 1)[0].strip() == "subtitles":
+            line = subtitles_line
+            found_subtitles = True
         normalized_lines.append(line)
 
     if not found_path:
@@ -109,30 +84,41 @@ def normalize_section_lines(section_name, section_lines, game_id):
     if trailing_blank_lines:
         normalized_lines = normalized_lines[:-trailing_blank_lines]
 
-    for key, value in overrides.items():
-        if key not in seen_keys:
-            normalized_lines.append(f"{key}={value}")
+    if force_subtitles:
+        if not found_subtitles:
+            normalized_lines.append(subtitles_line)
+        compacted_lines = []
+        for line in normalized_lines:
+            if line == subtitles_line and compacted_lines and not compacted_lines[-1]:
+                compacted_lines.pop()
+            compacted_lines.append(line)
+        normalized_lines = compacted_lines
 
-    compacted_lines = []
-    for line in normalized_lines:
-        if line in override_lines and compacted_lines and compacted_lines[-1] == "":
-            compacted_lines.pop()
-        compacted_lines.append(line)
-
-    normalized_lines = compacted_lines
     normalized_lines.extend([""] * trailing_blank_lines)
-
     return normalized_lines
 
 
-pruned_paths = []
+def configure_launcher(lines):
+    setting = "gui_return_to_launcher_at_exit="
+    for index, line in enumerate(lines):
+        if line.startswith(setting):
+            lines[index] = setting + "false"
+            return
+    lines.append(setting + "false")
+
+
+pruned_paths = set()
 kept_lines = []
+configured_launcher = False
 
 for section in sections:
     name = section["name"]
     values = section["values"]
 
     if not name or name == "scummvm":
+        if name == "scummvm" and not configured_launcher:
+            configure_launcher(section["lines"])
+            configured_launcher = True
         kept_lines.extend(section["lines"])
         continue
 
@@ -165,38 +151,12 @@ for section in sections:
         kept_lines.extend(normalize_section_lines(name, section["lines"], game_id))
         continue
 
-    if game_path == "/games":
-        pruned_paths.append("")
-    elif game_path.startswith("/games/"):
-        pruned_paths.append(game_path.removeprefix("/games/"))
+    if game_path.startswith("/games/"):
+        pruned_paths.add(game_path.removeprefix("/games/"))
 
-updated_lines = kept_lines
+ini_path.write_text("\n".join(kept_lines).rstrip() + "\n")
 
-try:
-    section_start = updated_lines.index("[scummvm]")
-except ValueError:
-    section_start = -1
-
-if section_start != -1:
-    section_end = next(
-        (
-            index
-            for index in range(section_start + 1, len(updated_lines))
-            if updated_lines[index].startswith("[") and updated_lines[index].endswith("]")
-        ),
-        len(updated_lines),
-    )
-
-    for index in range(section_start + 1, section_end):
-        if updated_lines[index].startswith("gui_return_to_launcher_at_exit="):
-            updated_lines[index] = "gui_return_to_launcher_at_exit=false"
-            break
-    else:
-        updated_lines.insert(section_end, "gui_return_to_launcher_at_exit=false")
-
-ini_path.write_text("\n".join(updated_lines).rstrip() + "\n")
-
-for relative_path in sorted(set(pruned_paths)):
+for relative_path in sorted(pruned_paths):
     if not relative_path:
         continue
 

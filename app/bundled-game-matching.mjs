@@ -7,8 +7,12 @@ export function gameDataFiles(files) {
     && !/(?:^|\/)dvd-cover\.zip$/i.test(name))
     .map(([name, size, crc]) => [name.replaceAll("\\", "/").toLowerCase(), size, crc]);
   // Ignore enclosing folders even when a README sits outside the game folder.
-  while (data.length && data.every(([name]) => name.includes("/") && name.split("/")[0] === data[0][0].split("/")[0])) {
-    for (const file of data) file[0] = file[0].slice(file[0].indexOf("/") + 1);
+  const firstPath = data[0]?.[0] ?? "";
+  for (let slash = firstPath.lastIndexOf("/"); slash >= 0; slash = firstPath.slice(0, slash).lastIndexOf("/")) {
+    const prefix = firstPath.slice(0, slash + 1);
+    if (!data.every(([name]) => name.startsWith(prefix))) continue;
+    for (const file of data) file[0] = file[0].slice(prefix.length);
+    break;
   }
   return data.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
 }

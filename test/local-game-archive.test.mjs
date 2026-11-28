@@ -1,7 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BlobReader, BlobWriter, Uint8ArrayReader, ZipWriter } from "@zip.js/zip.js";
-import { maxExpandedSize, maxLocalGameSize, openLocalGameZip, openPreparedGameArchive, readLocalGameArchive, scanLocalGameArchive, validateGameZip } from "../app/local-game-archive.mjs";
+import { createSelectedGameArchiveLoader, getSelectedGamePresentation, selectGameArchive } from "../app/local-game-selection.mjs";
+import {
+  maxExpandedSize, maxLocalGameSize, openLocalGameZip, openPreparedGameArchive, readGameArchiveBytes,
+  readLocalGameArchive, scanGameZipReader, scanLocalGameArchive, validateGameZip,
+} from "../app/local-game-archive.mjs";
+
+test("a player can reopen its selected archive without consuming a newer navigation's selection", async () => {
+  const sky = { target: "sky" };
+  const queen = { target: "queen" };
+  selectGameArchive(async () => [{ path: "sky.dnr", data: Uint8Array.of(1) }], sky);
+  const loadSky = createSelectedGameArchiveLoader();
+  const cancelled = new AbortController();
+  const abandoned = loadSky(cancelled.signal);
+  cancelled.abort();
+  await assert.rejects(abandoned, { name: "AbortError" });
+  assert.equal(getSelectedGamePresentation(), sky);
+
+  const { signal } = new AbortController();
+  const files = await loadSky(signal);
+  structuredClone(files, { transfer: [files[0].data.buffer] });
+  assert.equal(getSelectedGamePresentation(), null);
+  selectGameArchive(async () => [{ path: "queen.1" }], queen);
+  assert.deepEqual(await loadSky(signal), [{ path: "sky.dnr", data: Uint8Array.of(1) }]);
+  assert.equal(getSelectedGamePresentation(), queen);
+  assert.deepEqual(await createSelectedGameArchiveLoader()(signal), [{ path: "queen.1" }]);
+});
 
 async function gameZip(paths) {
   const writer = new ZipWriter(new BlobWriter());
@@ -28,11 +53,19 @@ test("prepared installations keep file offsets, paths, identities and current sa
   }
 });
 
-test("a wrapped game keeps its file layout under the detected game directory", async () => {
+test("scanning and extracting a wrapped ZIP use the same file paths and metadata", async () => {
   const zip = await gameZip(["Demo/000.lfl", "Demo/audio/track.ogg", "__MACOSX/._Demo"]);
-  const files = await readLocalGameArchive(zip);
+  const metadata = [["000.lfl", 3, 0x55bc801d], ["audio/track.ogg", 3, 0x55bc801d]];
+  assert.deepEqual(await scanLocalGameArchive(zip), metadata);
+  assert.deepEqual(await scanGameZipReader(new BlobReader(zip)), metadata);
 
-  assert.deepEqual(files, [
+  const received = [];
+  const onEntries = (entries) => received.push(entries);
+  const local = await readLocalGameArchive(zip, { onEntries });
+  const downloaded = await readGameArchiveBytes(new Uint8Array(await zip.arrayBuffer()), { onEntries });
+  assert.deepEqual(received, [metadata, metadata]);
+  assert.deepEqual(downloaded, local);
+  assert.deepEqual(local, [
     { path: "000.lfl", data: Uint8Array.of(1, 2, 3) },
     { path: "audio/track.ogg", data: Uint8Array.of(1, 2, 3) },
   ]);

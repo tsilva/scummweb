@@ -47,14 +47,12 @@ async function loadComponent(path, imports = {}, hooks = saveHooks, globals = {}
       if (name.endsWith("/useLaunchFeedback")) return imports[name] || (() => ({ show() {}, dismiss() {}, overlay: null }));
       if (name.endsWith("/use-cloud-save")) return imports[name] || (() => false);
       if (name.endsWith("/use-save-launch-block")) return useSaveLaunchBlock;
-      if (name.endsWith("/launch-pending")) return LaunchPending;
       return imports[name] || {};
     },
   });
   return compiled.exports.default;
 }
 
-const LaunchPending = await loadComponent("../app/launch-pending.js");
 const useBrowserSave = (game) => savedIdentity === undefined ? undefined
   : savedIdentity === (game.saveVersionId || game.target) ? 0 : null;
 const useSaveLaunchBlock = (game, enabled) => enabled && game.target === blockedTarget;
@@ -62,10 +60,6 @@ const LaunchButton = await loadComponent("../app/launch-button.js", {
   "next/navigation": { useRouter: () => ({ push() {} }) },
   "./game-player/immersive-mode.mjs": { beginGameLaunch: () => false },
   "./use-browser-save": useBrowserSave, "./browser-saves.mjs": { cancelBrowserSaveQueries() {} },
-});
-const SourceLaunchActions = await loadComponent("../app/home-shell/source-launch-actions.js", {
-  "../game-player/immersive-mode.mjs": { beginGameLaunch: () => false },
-  "../use-browser-save": useBrowserSave, "../browser-saves.mjs": { cancelBrowserSaveQueries() {} },
 });
 const SharedHeroScene = await loadComponent("../app/game-player/GameHeroScene.js", {
   "../asset-paths": { getVersionedSiteAssetPath: (path) => path },
@@ -84,15 +78,11 @@ const HeroStage = await loadComponent("../app/home-shell/hero-stage.js", {
   "../game-versions.mjs": { formatVersionLabel, getVersionMetadata },
   "./initial-actions.mjs": { initialActionsMarkup: "" },
   "../launch-button": LaunchButton,
-  "../launch-pending": LaunchPending,
-  "./source-launch-actions": SourceLaunchActions,
   "./decorative-image": () => null,
   "./shell-icon": () => null,
-  "./hero-title": ({ children }) => children,
   "./game-screenshots": () => null,
   "./hero-images.mjs": { getHeroImageProps: () => heroImageProps },
-  "./hero-title-fit.mjs": { fitHeroTitle() {} },
-  "./shared": { getGameDialogId: () => "game-test", getHeroImageStyle: () => ({}), getDialogLinkProps: () => ({}) },
+  "./shared": { getDialogLinkProps: () => ({}) },
 });
 const HomeHero = await loadComponent("../app/home-shell/home-hero.js", {
   "./artwork-delivery": { useArtworkDelivery: () => undefined },
@@ -203,9 +193,10 @@ test("imported slideshow shares save-aware actions and never reuses another vers
   assert.equal(slide.props.sourceVersion, version);
   savedIdentity = version.key;
   assert.match(renderToStaticMarkup(slide), />Continue<\/button>/);
-  const view = SourceLaunchActions({ version });
-  view.props.children[1].props.onClick();
-  view.props.children[2].props.onClick();
+  const view = LaunchButton({ version });
+  const [continueAction, restartAction] = view.props.children;
+  continueAction.props.onClick();
+  restartAction.props.onClick();
   assert.deepEqual(clicks, ["continue", "fresh"]);
   savedIdentity = "source:other";
   const fresh = renderToStaticMarkup(slide);
@@ -222,6 +213,7 @@ test("file reconnection takes precedence over Continue in the slideshow", () => 
   assert.match(html, />Allow file access<\/button>/);
   assert.match(html, /aria-describedby="hero-file-access-help"/);
   assert.equal((html.match(/id="hero-file-access-help"/g) || []).length, 1);
+  assert.match(html, /Allow access in the browser prompt/);
   assert.doesNotMatch(html, />Continue|Start from beginning/);
   assert.match(html, /href="#library">Browse Games<\/a>/);
   version.action.needsAccess = false;
@@ -298,9 +290,9 @@ test("hero stays actionable while unrelated sources and version preferences rest
 test("imports offer Play during save reconciliation and retain access/reconnection actions", () => {
   savedIdentity = undefined;
   const version = { key: "source:zip", game, action: { onClick() {}, onContinue() {} } };
-  assert.match(renderToStaticMarkup(SourceLaunchActions({ version })), />Play<\/button>/);
+  assert.match(renderToStaticMarkup(LaunchButton({ version })), />Play<\/button>/);
   version.action.needsAccess = true;
-  assert.match(renderToStaticMarkup(SourceLaunchActions({ version })), />Allow file access<\/button>/);
+  assert.match(renderToStaticMarkup(LaunchButton({ version })), />Allow file access<\/button>/);
   assert.match(renderToStaticMarkup(LaunchButton({ game: { ...game, importRequired: true } })), />Game not included/);
 });
 
@@ -311,7 +303,7 @@ test("blocked save storage disables launch until Continue can read the saved gam
   blockedTarget = game.target;
   try {
     const included = renderToStaticMarkup(LaunchButton(catalog));
-    const imported = renderToStaticMarkup(SourceLaunchActions({ version }));
+    const imported = renderToStaticMarkup(LaunchButton({ version }));
     for (const html of [included, imported]) {
       assert.match(html, /launch-button-pending[^>]*disabled="" aria-busy="true"[^>]*>Updating…<\/button>/);
       assert.doesNotMatch(html, /href="[^"]*\/play|>Continue</);
@@ -323,7 +315,7 @@ test("blocked save storage disables launch until Continue can read the saved gam
     blockedTarget = null;
   }
   assert.match(renderToStaticMarkup(LaunchButton(catalog)), /href="[^"]*#continue">Continue<\/a>/);
-  assert.match(renderToStaticMarkup(SourceLaunchActions({ version })), />Continue<\/button>/);
+  assert.match(renderToStaticMarkup(LaunchButton({ version })), />Continue<\/button>/);
 });
 
 test("save hook reads cached slots synchronously with a hydration-safe Play fallback", async () => {
@@ -388,16 +380,17 @@ test("catalog launches keep the document and request mobile fullscreen within th
 
 test("source file-access and locate actions do not request fullscreen", async () => {
   const calls = [];
-  const SourceActions = await loadComponent("../app/home-shell/source-launch-actions.js", {
-    "../use-browser-save": () => null,
-    "../browser-saves.mjs": { cancelBrowserSaveQueries() {} },
-    "../game-player/immersive-mode.mjs": { beginGameLaunch() { calls.push("fullscreen"); } },
+  const SourceActions = await loadComponent("../app/launch-button.js", {
+    "next/navigation": { useRouter: () => ({}) },
+    "./use-browser-save": () => null,
+    "./browser-saves.mjs": { cancelBrowserSaveQueries() {} },
+    "./game-player/immersive-mode.mjs": { beginGameLaunch() { calls.push("fullscreen"); } },
   });
   for (const status of [{}, { locate: true }, { needsAccess: true }]) {
     calls.length = 0;
     const component = SourceActions({ version: { game, locate: status.locate,
       action: { needsAccess: status.needsAccess, onClick() { calls.push("action"); } } } });
-    component.props.children[1].props.onClick();
+    component.props.children[0].props.onClick();
     assert.deepEqual(calls, status.locate || status.needsAccess ? ["action"] : ["fullscreen", "action"]);
   }
 });
@@ -405,20 +398,21 @@ test("source file-access and locate actions do not request fullscreen", async ()
 
 test("source launch feedback appears before asynchronous preparation and clears on failure", async () => {
   const calls = [];
-  const SourceActions = await loadComponent("../app/home-shell/source-launch-actions.js", {
-    "../use-browser-save": () => null,
-    "../browser-saves.mjs": { cancelBrowserSaveQueries() {} },
-    "../game-player/useLaunchFeedback": () => ({
+  const SourceActions = await loadComponent("../app/launch-button.js", {
+    "next/navigation": { useRouter: () => ({}) },
+    "./use-browser-save": () => null,
+    "./browser-saves.mjs": { cancelBrowserSaveQueries() {} },
+    "./game-player/useLaunchFeedback": () => ({
       show(value) { assert.equal(value, game); calls.push("loading screen"); },
       dismiss() { calls.push("dismiss"); }, overlay: null,
     }),
-    "../game-player/immersive-mode.mjs": { beginGameLaunch() { calls.push("fullscreen"); } },
+    "./game-player/immersive-mode.mjs": { beginGameLaunch() { calls.push("fullscreen"); } },
   });
   for (const navigated of [true, false]) {
     calls.length = 0;
     const pending = Promise.withResolvers();
     const component = SourceActions({ version: { game, action: { onClick() { calls.push("prepare"); return pending.promise; } } } });
-    component.props.children[1].props.onClick();
+    component.props.children[0].props.onClick();
     assert.deepEqual(calls, ["loading screen", "fullscreen", "prepare"]);
     pending.resolve(navigated);
     await new Promise(setImmediate);
@@ -428,7 +422,7 @@ test("source launch feedback appears before asynchronous preparation and clears 
     calls.length = 0;
     const component = SourceActions({ version: { game, locate: status.locate,
       action: { needsAccess: status.needsAccess, onClick() { calls.push("access"); } } } });
-    component.props.children[1].props.onClick();
+    component.props.children[0].props.onClick();
     await new Promise(setImmediate);
     assert.deepEqual(calls, ["access"]);
   }

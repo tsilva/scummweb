@@ -134,6 +134,18 @@ test("release year sorting keeps unknown dates last in both directions and break
   assert.deepEqual(titles({ sort: "year-asc" }), ["Alpha", "Beta", "Zulu", "Unidentified"]);
 });
 
+test("equal title sort keys use ascending source keys in either direction", () => {
+  const roman = { title: "Adventure II", key: "source:10", game: { year: "1995" } };
+  const arabic = { title: "Adventure 2", key: "source:2", game: { year: "1995" } };
+  const other = { title: "Adventure 3", key: "source:1", game: { year: "1995" } };
+  const items = [roman, other, arabic];
+  for (const sort of ["name-asc", "year-desc"]) {
+    assert.deepEqual(queryLibrary(items, { sort }), [arabic, roman, other]);
+  }
+  assert.deepEqual(queryLibrary(items, { sort: "name-desc" }), [other, arabic, roman]);
+  assert.deepEqual(items, [roman, other, arabic]);
+});
+
 test("genre filtering covers catalog and imported games and supports unknown genres", () => {
   assert.deepEqual(titles({ genre: "Mystery" }), ["Beta", "Zulu"]);
   assert.deepEqual(titles({ genre: "Unknown" }), ["Unidentified"]);

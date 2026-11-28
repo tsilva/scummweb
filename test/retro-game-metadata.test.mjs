@@ -15,10 +15,11 @@ test("demos share hero and box art with their recognized full game and imported 
   const recognized = getRecognizedGamePresentations();
   let compared = 0;
   for (const game of catalog.games.filter(({ title }) => /\(Demo\)$/.test(title))) {
+    const demo = getGamePresentation({ ...game, displayTitle: game.title });
+    assert.equal(demo.title, game.title, `${game.target} must preserve the bundled demo title`);
     const title = game.title.replace(/\s*\(Demo\)$/, "");
     const full = recognized.find(({ displayTitle }) => displayTitle === title);
     if (!full) continue; // Standalone demos may have no recognized full-game entry.
-    const demo = getGamePresentation({ ...game, displayTitle: game.title });
     const imported = getImportedGamePresentation(`${title}.zip`);
     for (const field of ["heroImage", "posterImage"]) {
       assert.ok(demo[field], `${game.target} needs ${field}`);

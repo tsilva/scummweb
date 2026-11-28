@@ -45,6 +45,17 @@ export async function validateGameArchiveResponse(response, archiveLimit = maxAr
   }
 }
 
+async function unpackAndCacheZip(zipUrl, archive, { onEntries, ...options }) {
+  let entries;
+  const inspectOptions = { ...options, onEntries(value) { entries = value; onEntries?.(value); } };
+  const files = archive instanceof Blob
+    ? await readLocalGameArchive(new File([archive], "game.zip"), inspectOptions)
+    : await readGameArchiveBytes(archive, inspectOptions);
+  options.signal?.throwIfAborted();
+  cachePreparedGame(zipUrl, archive, files, entries);
+  return files;
+}
+
 export async function readCachedGameArchive(zipUrl, { signal, onEntries, onProgress, archiveLimit = maxArchiveSize, expandedLimit } = {}) {
   signal?.throwIfAborted();
   const cached = await readCachedGameData(zipUrl, { waitForWrite: false });
@@ -57,13 +68,11 @@ export async function readCachedGameArchive(zipUrl, { signal, onEntries, onProgr
   }
   onProgress?.(null, { cached: true });
   try {
-    let entries;
-    const options = { archiveLimit, expandedLimit, signal, onEntries: (value) => { entries = value; onEntries?.(value); } };
+    const options = { archiveLimit, expandedLimit, signal, onEntries };
     const files = manifest
       ? openPreparedGameArchive(archive, manifest, options)
-      : await readLocalGameArchive(new File([archive], "game.zip"), options);
+      : await unpackAndCacheZip(zipUrl, archive, options);
     signal?.throwIfAborted();
-    if (!manifest) cachePreparedGame(zipUrl, archive, files, entries);
     onProgress?.(100, { cached: true });
     return files;
   } catch (error) {
@@ -110,14 +119,5 @@ async function downloadGameArchive(zipUrl, { signal, onEntries, onProgress, arch
   const useBlob = (hasTotal ? total : archiveLimit) > maxExpandedSize;
   const archive = useBlob ? await download.blob() : new Uint8Array(await download.arrayBuffer());
   onProgress?.(100, { loaded: size, total: size });
-  let entries;
-  const options = {
-    archiveLimit, expandedLimit, signal, onEntries: (value) => { entries = value; onEntries?.(value); },
-  };
-  const files = useBlob
-    ? await readLocalGameArchive(new File([archive], "game.zip"), options)
-    : await readGameArchiveBytes(archive, options);
-  signal?.throwIfAborted();
-  cachePreparedGame(cacheUrl, archive, files, entries);
-  return files;
+  return unpackAndCacheZip(cacheUrl, archive, { archiveLimit, expandedLimit, signal, onEntries });
 }

@@ -51,7 +51,7 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
   }, [actionsReady, initialActionsKey]);
   useLayoutEffect(() => {
     if (actionsReady && navigationId && document.documentElement.hasAttribute("data-dpad-navigation") &&
-      document.activeElement?.matches(".poster-card, .landscape-card")) focusHeroAction();
+      document.activeElement?.matches(".poster-card")) focusHeroAction();
   }, [actionsReady, navigationId]);
   const preloadedImages = useRef(new Map());
   const [rotation, setRotation] = useState(null);

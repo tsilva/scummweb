@@ -13,6 +13,7 @@ import * as mobileControls from "../app/game-player/mobile-controls.mjs";
 import * as voiceCommands from "../app/game-player/voice-command.mjs";
 import * as controllerDevice from "../app/controller-device.mjs";
 import { GAME_LOADING_STATUS, gameLoadingStatus } from "../app/game-loading-status.mjs";
+import { encodeAutosave, installRotatingAutosaves } from "../web-shell/rotating-autosaves.mjs";
 
 const componentUrl = new URL("../app/game-route-frame.js", import.meta.url);
 const nativeRequire = createRequire(componentUrl);
@@ -132,11 +133,11 @@ for (const [message, mobile, installed] of [
   });
 }
 
-function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = false, catalog = true,
+function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = false, catalog = true, launchHash = "", exitTo,
   fetchShell = async () => ({ ok: true, text: async () => "<html><head></head><body></body></html>" }),
   agentSaveScope, storyMaps = {}, diagnosticsEnabled = true,
   skipIntro, visualViewport, virtualKeyboard, shellBottom = visualViewport?.height,
-  realBoot = false, game = { target: "sky", slug: "sky", engineId: "sky" },
+  realBoot = false, game = { target: "sky", slug: "sky", engineId: "sky" }, loadArchive, transferFiles = files => files,
   downloadDetails = { downloading: true, loaded: 12_400_000, total: 85_200_000 } } = {}) {
   const archive = Promise.withResolvers();
   const hooks = [];
@@ -157,12 +158,15 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
   let confirmations = 0;
   let bootCompleted = false;
   let eventProcessor;
-  const frame = {
-    contentDocument: { URL: "about:blank", getElementById: () => null },
-    contentWindow: { focus() {}, postMessage() {}, location: { replace(href) {
+  function createFrameWindow() {
+    return { focus() {}, postMessage() {}, location: { replace(href) {
       navigations.push(href);
       if (!stalledNavigation) frame.contentDocument.URL = href;
-    } } },
+    } } };
+  }
+  const frame = {
+    contentDocument: { URL: "about:blank", getElementById: () => null },
+    contentWindow: createFrameWindow(),
     addEventListener() {}, removeEventListener() {}, focus() {},
   };
   const shellProperties = new Map();
@@ -186,6 +190,8 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
   };
   const exits = [];
   window.location.replace = href => exits.push(href);
+  window.location.hash = launchHash;
+  if (exitTo) window.location.searchParams.set("exitTo", exitTo);
   if (agentSaveScope) window.location.searchParams.set("agentSaveScope", agentSaveScope);
   function memo(factory, deps) {
     const index = cursor++;
@@ -207,7 +213,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
   function Overlay() {}
   const module = { exports: {} };
   const bootModule = { exports: {} };
-  const archiveStartup = loadArchiveStartup(window, (receiver, files) => deliveries.push({ receiver, files }));
+  const archiveStartup = loadArchiveStartup(window, (receiver, files) => deliveries.push({ receiver, files: transferFiles(files) }));
   runInNewContext(code, {
     module, exports: module.exports, window, URL, URLSearchParams, AbortController,
     navigator: { virtualKeyboard }, HTMLElement: class {},
@@ -270,12 +276,12 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
         const { onProgress } = options;
         loadCount++;
         onProgress(13, downloadDetails);
-        return archive.promise;
+        return loadArchive ? loadArchive(options.signal) : archive.promise;
       } };
       if (name.endsWith("/GamePlayerControls")) return Controls;
       if (name.endsWith("/GameBootOverlay")) return Overlay;
       if (name.endsWith("/useBootState")) {
-        if (!realBoot) return { useBootState: () => ({
+        if (!realBoot) return { useBootState: ({ skipIntro }) => ({
           bootStatusText: GAME_LOADING_STATUS, hasBootCompleted: bootCompleted, hasBootFailed: false,
           showSkipIntroButton: Boolean(skipIntro),
         }) };
@@ -298,7 +304,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
   const props = {
     game, target: game.target, src: `/scummvm.html?localGame=1#${game.target}`,
     skipIntro,
-    ...(catalog ? { catalogArchiveUrl: "https://example.test/sky.zip" } : { loadArchive: () => archive.promise }),
+    ...(catalog ? { catalogArchiveUrl: "https://example.test/sky.zip" } : { loadArchive: loadArchive ?? (() => archive.promise) }),
   };
   function render(beforeEffects) {
     let attempts = 0;
@@ -323,6 +329,10 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
     get confirmations() { return confirmations; },
     get controls() { return children.find(({ type }) => type === Controls).props; },
     get overlay() { return children.find(({ type }) => type === Overlay).props; },
+    replaceFrameWindow() {
+      frame.contentDocument.URL = "about:blank";
+      frame.contentWindow = createFrameWindow();
+    },
     setBootCompleted() { bootCompleted = true; render(); },
     ready(origin = window.location.origin, source = frame.contentWindow) {
       for (const handler of [...messages]) handler({ origin, source, data: { type: "scummweb:local-game-ready" } });
@@ -367,6 +377,81 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
     },
     unmount() { for (const hook of hooks) hook?.cleanup?.(); },
   };
+}
+
+test("catalog and imported launches retain their Continue, Skip intro and explicit slot options", () => {
+  const saveIntro = { strategy: "save-slot", slot: 3, saveFiles: ["SKY-VM.003"] };
+  const bootIntro = { strategy: "boot-param", bootParam: 1 };
+  for (const [catalog, launchHash, skipIntro, options, hash] of [
+    [true, "#continue", saveIntro, "&continue=1&exitTo=%2F%23library", "#sky"],
+    [false, "#continue", null, "&continue=1", "#sky"],
+    [true, "#skip-intro", saveIntro, "&skipIntroTarget=sky&exitTo=%2F%23library", "#-x%203%20sky"],
+    [true, "#skip-intro", bootIntro, "&exitTo=%2F%23library", "#-b%201%20sky"],
+    [true, "#seed=3", saveIntro, "&skipIntroTarget=sky&exitTo=%2F%23library", "#-x%203%20sky"],
+    [true, "#seed=4", saveIntro, "&exitTo=%2F%23library", "#sky"],
+    [true, "#slot=0", saveIntro, "&exitTo=%2F%23library", "#-x%200%20sky"],
+  ]) {
+    const player = pendingArchivePlayer({ catalog, launchHash, skipIntro, exitTo: "/#library" });
+    player.render();
+    assert.equal(player.frame.contentDocument.URL,
+      `https://example.test/scummvm.html?localGame=1${options}&catalogSaveTarget=sky&hostCompatibilityWarning=1&hostPlayer=1&dropbox=true${hash}`,
+      `${catalog ? "catalog" : "imported"} ${launchHash}`);
+    player.unmount();
+  }
+});
+
+for (const catalog of [true, false]) {
+  test(`Continue reopens the ${catalog ? "catalog" : "imported"} archive and restores an older autosave`, async () => {
+    const resume = Promise.withResolvers();
+    const originalFiles = [{ path: "sky.dnr", data: Uint8Array.of(10, 20) }];
+    let loads = 0;
+    const player = pendingArchivePlayer({ catalog, launchHash: "#continue", realBoot: true,
+      loadArchive: () => ++loads === 1 ? Promise.resolve(originalFiles) : resume.promise,
+      transferFiles: files => structuredClone(files, { transfer: files.map(({ data }) => data.buffer) }),
+    });
+    const identity = { target: "sky", engineId: "sky", gameId: "sky", extra: "", supported: true };
+    const validSave = new Uint8Array(await readFile(new URL("../scummvm-shell/launcher/skip-intro/sky/SKY-VM.000", import.meta.url)));
+    const checkpoints = new Map([1, 2].map(slot => [`/saves/.scummweb-autosave.${slot}`, encodeAutosave({
+      ...identity, slot, savedAt: slot,
+      files: [{ name: `SKY-VM.00${slot}`, data: slot === 1 ? validSave : Uint8Array.of(0) }],
+    })]));
+    const fs = { mkdir() {}, readFile: path => checkpoints.get(path),
+      writeFile: (path, data) => checkpoints.set(path, data), unlink: path => checkpoints.delete(path) };
+    function restoreCheckpoint() {
+      const { searchParams } = new URL(player.frame.contentDocument.URL);
+      return installRotatingAutosaves(player.frame.contentWindow, fs, "/saves", searchParams).startup(identity);
+    }
+
+    player.render(); player.ready();
+    await new Promise(setImmediate); player.render();
+    const firstWindow = player.frame.contentWindow;
+    assert.equal(player.deliveries[0].receiver, firstWindow);
+    assert.equal(originalFiles[0].data.byteLength, 0, "the first handoff detaches the original file bytes");
+    assert.equal(restoreCheckpoint(), 2);
+    assert.equal(checkpoints.get("/tmp/scummweb-intro/SKY-VM.002")[0], 0, "the newer save has invalid native bytes");
+    assert.equal(firstWindow.__scummwebStartupAutosave, ".scummweb-autosave.2");
+    player.bootError({ stage: "runtime-abort" });
+    player.gameReady(player.frame.contentDocument.URL);
+    assert.equal(player.confirmations, 0, "the rejected frame's late ready message is ignored");
+
+    player.replaceFrameWindow(); player.render();
+    const retryUrl = new URL(player.frame.contentDocument.URL);
+    assert.equal(retryUrl.searchParams.get("continue"), "1");
+    assert.equal(retryUrl.searchParams.get("excludeAutosaves"), ".scummweb-autosave.2");
+    player.ready(undefined, firstWindow);
+    player.ready();
+    resume.resolve([{ path: "sky.dnr", data: Uint8Array.of(10, 20) }]);
+    await new Promise(setImmediate); player.render();
+    assert.equal(player.deliveries.length, 2);
+    assert.equal(loads, 2);
+    assert.equal(player.deliveries[1].receiver, player.frame.contentWindow);
+    assert.deepEqual(player.deliveries[1].files, [{ path: "sky.dnr", data: Uint8Array.of(10, 20) }]);
+    assert.equal(restoreCheckpoint(), 1);
+    assert.deepEqual(checkpoints.get("/tmp/scummweb-intro/SKY-VM.001"), validSave);
+    player.gameReady(retryUrl.href); player.render();
+    assert.equal(player.overlay.showBootOverlay, false);
+    player.unmount();
+  });
 }
 
 test("graphics loss during startup stops the watchdog and offers a fresh launch", async () => {
@@ -625,6 +710,47 @@ test("Skip intro hides gameplay controls in the first render of the restart", as
   player.gameReady(firstFrame);
   player.render();
   assert.equal(player.controls.showTouchClickButtons, false);
+  player.unmount();
+});
+
+test("shell startup polling preserves errors and waits for acknowledged readiness before revealing controls", async () => {
+  const player = pendingArchivePlayer({
+    realBoot: true,
+    skipIntro: { strategy: "boot-param", bootParam: 1 },
+  });
+  const poll = (delay) => {
+    const entry = [...player.timers].find(([, timer]) => timer.delay === delay);
+    assert.ok(entry, `expected a pending ${delay} ms timer`);
+    const [id, timer] = entry;
+    player.timers.delete(id);
+    timer.callback();
+    player.render();
+  };
+  player.render();
+  player.archive.resolve([{ path: "sky.dnr", data: Uint8Array.of(1) }]);
+  await new Promise(setImmediate);
+  player.render();
+
+  player.frame.contentWindow.__scummwebReadyState = { state: "launch-detected" };
+  poll(120);
+  assert.equal(player.overlay.showBootOverlay, true);
+  assert.equal(player.controls.showSkipIntroAction, false);
+  assert.equal(player.controls.showGameMenuButton, false);
+
+  const status = { textContent: "Exception thrown ⚡️", classList: { contains: () => false } };
+  player.frame.contentDocument.getElementById = (id) => id === "status" ? status : null;
+  poll(120);
+  assert.equal(player.overlay.hasBootFailed, true);
+  assert.equal(player.overlay.bootStatusText, "Exception thrown");
+
+  player.gameReady(player.frame.contentDocument.URL);
+  player.render();
+  assert.equal(player.overlay.showBootOverlay, false);
+  assert.equal(player.controls.showSkipIntroAction, true);
+  assert.equal(player.controls.showGameMenuButton, false);
+  assert.equal([...player.timers.values()].some(({ delay }) => delay === 120), false);
+  poll(2500);
+  assert.equal(player.controls.showGameMenuButton, true);
   player.unmount();
 });
 
@@ -1106,7 +1232,7 @@ function readyPlayer(game, { ready = true, failed = false, mobile = false, lands
       if (name.endsWith("/GameTouchGamepad")) return { GameMovementStick: MovementStick, GameTouchGamepad: TouchGamepad };
       if (name.endsWith("/useBootState")) return { useBootState: () => ({
         hasBootCompleted: ready, hasBootPresentationCompleted: ready,
-        showGameMenuButton: ready, hasBootFailed: failed,
+        hasBootFailed: failed,
       }) };
       if (name.endsWith("/immersive-mode.mjs")) return { isTouchMobileClient: () => mobile };
       if (name.endsWith("/useImmersiveMode")) return { useImmersiveMode: () => ({

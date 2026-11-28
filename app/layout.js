@@ -1,10 +1,9 @@
 import { Inter, Space_Grotesk } from "next/font/google";
 import { getVersionedSiteAssetPath } from "./asset-paths";
-import { APP_THEME_COLOR, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME } from "./seo";
+import { APP_THEME_COLOR, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME } from "../lib/seo.mjs";
 import { getMetadataBase } from "./site-config";
 import DropboxSaveSync from "./dropbox-save-sync";
 import SiteConsent from "./privacy/site-consent";
-import { initialHeroTitleFit } from "./home-shell/hero-title-fit.mjs";
 import { initialActionsScript } from "./home-shell/initial-actions.mjs";
 import "./globals.css";
 import "./styles/home-shell.css";
@@ -69,7 +68,6 @@ export default function RootLayout({ children }) {
     <html lang="en" data-scroll-behavior="smooth">
       <head>
         <meta content={APP_THEME_COLOR} name="theme-color" />
-        <script dangerouslySetInnerHTML={{ __html: initialHeroTitleFit }} />
         <script dangerouslySetInnerHTML={{ __html: initialActionsScript }} />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable}`}>

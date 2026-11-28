@@ -90,30 +90,6 @@ export function computeFrameDigest(bytes) {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
-async function waitForFile(filePath, options = {}) {
-  const pollMs = options.pollMs ?? defaultReadRetryMs;
-  const timeoutMs = options.timeoutMs ?? defaultReadTimeoutMs;
-  const deadline = Date.now() + timeoutMs;
-
-  while (Date.now() <= deadline) {
-    try {
-      const stat = await fs.promises.stat(filePath);
-
-      if (stat.size > 0) {
-        return true;
-      }
-    } catch (error) {
-      if (error?.code !== "ENOENT") {
-        throw error;
-      }
-    }
-
-    await delay(pollMs);
-  }
-
-  return false;
-}
-
 export function buildFfmpegArgs({ fps, outputPath } = {}) {
   if (!outputPath) {
     throw new Error("buildFfmpegArgs requires an outputPath");
@@ -245,7 +221,6 @@ export function createGrowingTsHttpServer({
 
   const clients = new Set();
   let server = null;
-  let stopped = false;
   let streamTimer = null;
 
   async function pumpClient(client) {
@@ -370,8 +345,6 @@ export function createGrowingTsHttpServer({
       };
     },
     async stop() {
-      stopped = true;
-
       if (streamTimer) {
         clearInterval(streamTimer);
       }

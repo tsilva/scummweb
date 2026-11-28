@@ -29,9 +29,16 @@ test("published signatures cover the current included catalog and retain legacy 
 
 test("repackaged game data matches independently of filename, case, wrapper and documentation", () => {
   const files = gameDataFiles(bundled.games.sky.files)
-    .map(([name, ...rest]) => [`BASS/${name.toUpperCase()}`, ...rest]);
+    .map(([name, ...rest]) => [`Repacked/BASS/${name.toUpperCase()}`, ...rest]);
   files.push(["manual.pdf", 100, 2], ["BASS/README.TXT", 10, 3], ["BASS/SKY.EXE", 20, 4]);
   assert.equal(findBundledGame({ name: "unrecognized.zip", archiveFiles: files }, catalog.games)?.target, "sky");
+});
+
+test("archive matching strips shared directories and keeps similarly named siblings", () => {
+  const files = [["Pack\\Release\\Artwork\\Track.ogg", 2, 1], ["pack/release/art/Picture.DAT", 3, 2]];
+  assert.deepEqual(gameDataFiles(files), [["art/picture.dat", 3, 2], ["artwork/track.ogg", 2, 1]]);
+  assert.deepEqual(gameDataFiles([files[0]]), [["track.ogg", 2, 1]]);
+  assert.equal(files[0][0], "Pack\\Release\\Artwork\\Track.ogg");
 });
 
 test("different revisions, missing files and additional game data stay separate", () => {

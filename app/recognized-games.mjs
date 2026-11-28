@@ -1,5 +1,5 @@
 import { addGameRoutes } from "../lib/catalog.mjs";
-import { compareGameTitles } from "../lib/game-title-sort.mjs";
+import { createGameTitleComparator } from "../lib/game-title-sort.mjs";
 import { getGamePresentation, getRecognizedGamePresentations } from "./game-presentation.js";
 import { getGameFamilyKey } from "./game-versions.mjs";
 
@@ -13,5 +13,6 @@ export function getRecognizedGames(bundledGames) {
     families.add(family);
     games.push({ ...game, importRequired: true, badge: "Import your copy", tag: "Bring your own game" });
   }
+  const compareGameTitles = createGameTitleComparator();
   return addGameRoutes(games).sort((a, b) => compareGameTitles(a.displayTitle, b.displayTitle));
 }

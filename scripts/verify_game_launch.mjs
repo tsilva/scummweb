@@ -5,6 +5,7 @@ import { chromium } from "playwright-core";
 import { getBundledGameLibrary } from "../lib/catalog.mjs";
 import { GAME_LOADING_STATUS } from "../app/game-loading-status.mjs";
 import { normalizeSkipIntroConfig } from "../app/skip-intro-config.mjs";
+import { findChromeExecutable } from "./playwright_headless_repl.mjs";
 
 const [url, screenshotPath] = process.argv.slice(2);
 
@@ -12,22 +13,14 @@ if (!url || !screenshotPath) {
   throw new Error("usage: verify_game_launch.mjs <url> <screenshot-path>");
 }
 
-const chromeCandidates = [
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/Applications/Chromium.app/Contents/MacOS/Chromium",
-];
-
-const executablePath = chromeCandidates.find((candidate) => fs.existsSync(candidate));
+const executablePath = findChromeExecutable();
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const expectedPwaThemeColor = "#1a4d1a";
 const expectedLaunchPhaseSequence = ["pending", "runtime-ready", "launch-detected", "awaiting-frame", "ready"];
+const desktopContextOptions = { viewport: { width: 1440, height: 900 } };
 const downloadOverlayText = /^Downloading game…(?: \d[\d,.]*(?: of \d[\d,.]*)? MB)?$/u;
 const lurePopupProbePoint = { x: 106, y: 519 };
 const lurePopupSelectPoint = { x: 168, y: 436 };
-
-if (!executablePath) {
-  throw new Error("No local Chrome/Chromium installation found for Playwright");
-}
 
 function readGameLibraryFromDisk() {
   const publicDir = path.join(rootDir, "public");
@@ -153,7 +146,7 @@ function verifyPwaManifestOnDisk() {
   }
 }
 
-async function waitForGameStartup(page, frame, game) {
+async function waitForGameStartup(page, frame, game, { checkOverlay = true } = {}) {
   const fatalOutputPatterns = [
     /Game data path does not exist/i,
     /Couldn't identify game/i,
@@ -171,17 +164,15 @@ async function waitForGameStartup(page, frame, game) {
       .catch(() => null);
     latestOutput = output || latestOutput;
 
-    if (/Exception thrown/i.test(statusText) || /TypeError|ReferenceError|abort\(/i.test(output)) {
-      throw new Error(`Launch failed for ${game.target}.\n${output}`);
-    }
-
-    if (fatalOutputPatterns.some((pattern) => pattern.test(output))) {
+    if (/Exception thrown/i.test(statusText) || /TypeError|ReferenceError|abort\(/i.test(output)
+      || fatalOutputPatterns.some((pattern) => pattern.test(output))) {
       throw new Error(`Launch failed for ${game.target}.\n${output}`);
     }
 
     if (readyState?.target === game.target && readyState?.state === "ready") {
       const launchArtifacts = await readLaunchArtifacts(page, frame);
       verifyLaunchProgressHistory({ game, ...launchArtifacts });
+      if (checkOverlay) await verifyLaunchOverlayAfterStartup(page, game);
       return readyState;
     }
 
@@ -284,7 +275,7 @@ async function verifyTarget(context, baseUrl, game, { waitForLaunch = true } = {
   }
 
   if (waitForLaunch) {
-    await waitForGameStartup(page, frame, game);
+    await waitForGameStartup(page, frame, game, { checkOverlay: false });
   }
 
   return { frame, page, routeUrl };
@@ -461,7 +452,6 @@ async function verifySkipIntroButton(page, frame, game, routeUrl) {
         && !launch.searchParams.has("skipIntroTarget");
     }, { target: game.target, bootParam: game.skipIntro.bootParam });
     await waitForGameStartup(page, frame, game);
-    await verifyLaunchOverlayAfterStartup(page, game);
     await skipIntroButton.waitFor({ state: "hidden", timeout: 5000 });
     if (normalizeUrl(page.url()) !== normalizeUrl(routeUrl)) {
       throw new Error(`Native intro skip unexpectedly redirected from ${routeUrl} to ${page.url()}`);
@@ -479,7 +469,6 @@ async function verifySkipIntroButton(page, frame, game, routeUrl) {
 
   await verifyCursorGrabHintHiddenDuringBoot(page, game);
   await waitForGameStartup(page, frame, game);
-  await verifyLaunchOverlayAfterStartup(page, game);
 
   await page.waitForFunction(() => {
     const iframe = document.querySelector('iframe[data-scummvm-route-frame="true"]');
@@ -537,6 +526,17 @@ async function verifyLurePopupMenuSelection(page, frame) {
   }
 }
 
+function measureControls(page, selectors) {
+  return page.evaluate((selectors) => {
+    const layout = { viewportWidth: window.innerWidth, viewportHeight: window.innerHeight };
+    for (const [name, selector] of Object.entries(selectors)) {
+      const element = document.querySelector(selector);
+      layout[name] = element instanceof HTMLElement ? element.getBoundingClientRect().toJSON() : null;
+    }
+    return layout;
+  }, selectors);
+}
+
 async function verifyGameMenuButton(page, routeUrl) {
   const menuButton = page.locator('.game-route-control-button.is-menu[title="Open game menu"]');
   const exitButton = page.locator('.game-route-control-button.is-exit[title="Exit game"]');
@@ -552,32 +552,10 @@ async function verifyGameMenuButton(page, routeUrl) {
     await menuButton.waitFor({ state: "visible", timeout: 15000 });
   }
 
-  const controlLayout = await page.evaluate(() => {
-    function readBox(selector) {
-      const element = document.querySelector(selector);
-
-      if (!(element instanceof HTMLElement)) {
-        return null;
-      }
-
-      const rect = element.getBoundingClientRect();
-
-      return {
-        left: rect.left,
-        right: rect.right,
-        top: rect.top,
-        bottom: rect.bottom,
-        width: rect.width,
-        height: rect.height,
-      };
-    }
-
-    return {
-      viewportWidth: window.innerWidth,
-      exit: readBox(".game-route-control-button.is-exit"),
-      menu: readBox(".game-route-control-button.is-menu"),
-      fullscreen: readBox(".game-route-control-button.is-fullscreen"),
-    };
+  const controlLayout = await measureControls(page, {
+    exit: ".game-route-control-button.is-exit",
+    menu: ".game-route-control-button.is-menu",
+    fullscreen: ".game-route-control-button.is-fullscreen",
   });
 
   if (!controlLayout.exit || !controlLayout.menu) {
@@ -658,68 +636,6 @@ async function verifyGameMenuButton(page, routeUrl) {
   }
 }
 
-async function verifyCursorGrabHint(page, frame) {
-  const canvas = frame.locator("#canvas");
-  const grabHint = frame.locator("#scummvm-cursor-grab-hint");
-  const readHintState = () =>
-    grabHint.evaluate((element) => ({
-      text: element.textContent?.trim() || "",
-      visible: element.classList.contains("scummvm-cursor-grab-hint-visible"),
-    }));
-  const waitForHintTransition = () =>
-    canvas.evaluate(
-      () => new Promise((resolve) => {
-        window.setTimeout(resolve, 150);
-      }),
-    );
-
-  await canvas.hover({ force: true });
-  await waitForHintTransition();
-
-  const initialHintState = await readHintState();
-
-  if (!initialHintState.visible) {
-    throw new Error("Cursor grab hint did not appear when hovering the game canvas.");
-  }
-
-  if (initialHintState.text !== "Click the game to grab the cursor.") {
-    throw new Error(`Unexpected cursor grab hint text: ${initialHintState.text}`);
-  }
-
-  const initialCursorState = await canvas.evaluate((element) => ({
-    classApplied: element.classList.contains("scummvm-browser-cursor-visible"),
-    cursor: window.getComputedStyle(element).cursor,
-  }));
-
-  if (!initialCursorState.classApplied) {
-    throw new Error("Browser cursor override was not applied while the grab hint was visible.");
-  }
-
-  if (initialCursorState.cursor !== "default") {
-    throw new Error(`Expected the canvas cursor to be default while hinting, got ${initialCursorState.cursor}.`);
-  }
-
-  await canvas.click();
-  await waitForHintTransition();
-
-  const releasedHintState = await readHintState();
-
-  if (releasedHintState.visible) {
-    throw new Error("Cursor grab hint remained visible after clicking the game canvas.");
-  }
-
-  const releasedCursorState = await canvas.evaluate((element) => ({
-    classApplied: element.classList.contains("scummvm-browser-cursor-visible"),
-  }));
-
-  if (releasedCursorState.classApplied) {
-    throw new Error("Browser cursor override remained after clicking the game canvas.");
-  }
-
-  await page.mouse.move(0, 0);
-  await page.waitForTimeout(100);
-}
-
 async function verifyCursorGrabHintHiddenDuringBoot(page, game) {
   const launchDetectedState = await page.waitForFunction(
     ({ expectedTarget }) => {
@@ -731,11 +647,7 @@ async function verifyCursorGrabHintHiddenDuringBoot(page, game) {
       }
 
       const readyState = iframe.contentWindow?.__scummwebReadyState;
-      const readyStateHistory = iframe.contentWindow?.__scummwebReadyStateHistory || [];
       const hint = iframe.contentDocument?.getElementById("scummvm-cursor-grab-hint");
-      const awaitingFrameSeen = readyStateHistory.some(
-        (entry) => entry?.target === expectedTarget && entry?.state === "awaiting-frame"
-      );
       const observedBootPhase = ["launch-detected", "awaiting-frame", "ready"].includes(readyState?.state);
 
       if (readyState?.target !== expectedTarget || !observedBootPhase) {
@@ -743,7 +655,6 @@ async function verifyCursorGrabHintHiddenDuringBoot(page, game) {
       }
 
       return {
-        awaitingFrameSeen,
         hintVisible: hint?.classList.contains("scummvm-cursor-grab-hint-visible") || false,
         overlayState: overlay?.getAttribute("data-launch-overlay-state") || null,
         readyState,
@@ -798,32 +709,13 @@ async function seedStaleIni(context, baseUrl) {
   await page.evaluate(() => {
     function encodeInode(id, size, mode) {
       const bytes = new Uint8Array(30 + id.length);
-
-      const writeUInt16LE = (value, offset) => {
-        bytes[offset] = value & 0xff;
-        bytes[offset + 1] = value >>> 8;
-      };
-
-      const writeUInt32LE = (value, offset) => {
-        bytes[offset] = value & 0xff;
-        bytes[offset + 1] = (value >>> 8) & 0xff;
-        bytes[offset + 2] = (value >>> 16) & 0xff;
-        bytes[offset + 3] = value >>> 24;
-      };
-
-      writeUInt32LE(size, 0);
-      writeUInt16LE(mode, 4);
-
+      const header = new DataView(bytes.buffer);
+      header.setUint32(0, size, true);
+      header.setUint16(4, mode, true);
       for (let index = 0; index < id.length; index += 1) {
         bytes[30 + index] = id.charCodeAt(index);
       }
-
-      let binaryString = "";
-      for (let index = 0; index < bytes.length; index += 1) {
-        binaryString += String.fromCharCode(bytes[index]);
-      }
-
-      return btoa(binaryString);
+      return btoa(String.fromCharCode(...bytes));
     }
 
     const folderInodeId = "b3da6754-64c0-40f0-92ad-83b6ca6ffec9";
@@ -851,13 +743,12 @@ guioptions=gameOption1 lang_English
   await page.close();
 }
 
+function newTouchContext(browser, width, height) {
+  return browser.newContext({ viewport: { width, height }, screen: { width, height }, hasTouch: true, isMobile: true });
+}
+
 async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
-  const mobileContext = await browser.newContext({
-    viewport: { width: 932, height: 430 },
-    screen: { width: 932, height: 430 },
-    hasTouch: true,
-    isMobile: true,
-  });
+  const mobileContext = await newTouchContext(browser, 932, 430);
 
   try {
     const {
@@ -867,15 +758,6 @@ async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
     } = await verifyTarget(mobileContext, baseUrl, game, { waitForLaunch: false });
 
     await waitForGameStartup(page, frame, game);
-    await verifyLaunchOverlayAfterStartup(page, game);
-
-    const continueButton = page.locator(".game-route-mobile-button");
-    const continueVisible = await continueButton.isVisible().catch(() => false);
-
-    if (continueVisible) {
-      await continueButton.tap();
-      await continueButton.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
-    }
 
     const legacyTouchToggle = page.locator(".game-route-control-button.is-touch-toggle");
     const leftTouchClickButton = page.locator('.game-route-control-button.is-touch-click[data-button="left"]');
@@ -899,61 +781,14 @@ async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
       await skipIntroButton.waitFor({ state: "visible", timeout: 15000 });
     }
 
-    const controlLayout = await page.evaluate(() => {
-      const cursorPad = document.querySelector(".game-route-touch-cursor-pad");
-      const leftButton = document.querySelector('.game-route-control-button.is-touch-click[data-button="left"]');
-      const rightButton = document.querySelector('.game-route-control-button.is-touch-click[data-button="right"]');
-      const skipIntroButton = document.querySelector(".game-route-skip-intro-button");
-
-      if (
-        !(cursorPad instanceof HTMLElement) ||
-        !(leftButton instanceof HTMLElement) ||
-        !(rightButton instanceof HTMLElement)
-      ) {
-        return null;
-      }
-
-      const cursorPadRect = cursorPad.getBoundingClientRect();
-      const leftButtonRect = leftButton.getBoundingClientRect();
-      const rightButtonRect = rightButton.getBoundingClientRect();
-      const skipIntroRect =
-        skipIntroButton instanceof HTMLElement ? skipIntroButton.getBoundingClientRect() : null;
-
-      return {
-        cursorPad: {
-          bottom: cursorPadRect.bottom,
-          height: cursorPadRect.height,
-          left: cursorPadRect.left,
-          width: cursorPadRect.width,
-        },
-        leftButton: {
-          bottom: leftButtonRect.bottom,
-          height: leftButtonRect.height,
-          left: leftButtonRect.left,
-          right: leftButtonRect.right,
-          top: leftButtonRect.top,
-          width: leftButtonRect.width,
-        },
-        rightButton: {
-          bottom: rightButtonRect.bottom,
-          height: rightButtonRect.height,
-          left: rightButtonRect.left,
-          right: rightButtonRect.right,
-          top: rightButtonRect.top,
-          width: rightButtonRect.width,
-        },
-        skipIntro: skipIntroRect
-          ? {
-              bottom: skipIntroRect.bottom,
-              top: skipIntroRect.top,
-            }
-          : null,
-        viewportHeight: window.innerHeight,
-        viewportWidth: window.innerWidth,
-      };
+    const controlLayout = await measureControls(page, {
+      cursorPad: ".game-route-touch-cursor-pad",
+      leftButton: '.game-route-control-button.is-touch-click[data-button="left"]',
+      rightButton: '.game-route-control-button.is-touch-click[data-button="right"]',
+      skipIntro: ".game-route-skip-intro-button",
     });
 
-    if (!controlLayout) {
+    if (!controlLayout.cursorPad || !controlLayout.leftButton || !controlLayout.rightButton) {
       throw new Error("Mobile touch controls did not render.");
     }
 
@@ -993,7 +828,8 @@ async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
       throw new Error(`Skip intro button overlapped the touch click row: ${JSON.stringify(controlLayout)}`);
     }
 
-    await frame.locator("#canvas").evaluate((canvas) => {
+    const canvas = frame.locator("#canvas");
+    await canvas.evaluate((canvas) => {
       window.__touchClickVerificationEvents = [];
       const record = (label) => (event) => {
         window.__touchClickVerificationEvents.push({
@@ -1036,216 +872,77 @@ async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
     const cursorPadCenterX = cursorPadBox.x + cursorPadBox.width / 2;
     const cursorPadCenterY = cursorPadBox.y + cursorPadBox.height / 2;
 
-    await frame.locator("#canvas").evaluate(() => {
+    const resetEvents = () => canvas.evaluate(() => {
       window.__touchClickVerificationEvents = [];
     });
+    const readEvents = () => canvas.evaluate(() => Array.isArray(window.__touchClickVerificationEvents) ? window.__touchClickVerificationEvents : []);
+    const countMoves = (events) => events.filter(({ type }) => type === "mousemove" || type === "pointermove").length;
+    const hasMouseEvent = (events, type, button) =>
+      events.some((event) => event.type === type && event.button === button);
+    const assertNoTouchEvents = (events, message) => {
+      if (events.some(({ type }) => type.startsWith("touch"))) {
+        throw new Error(`${message}: ${JSON.stringify(events)}`);
+      }
+    };
+    const verifyClickGesture = async (gesture, button, touchLeakMessage, incompleteClickMessage) => {
+      await resetEvents();
+      await gesture();
+      await page.waitForTimeout(250);
+      const events = await readEvents();
+      assertNoTouchEvents(events, touchLeakMessage);
+      const clickEvents = ["mousedown", "mouseup", button === 2 ? "contextmenu" : "click"];
+      if (!clickEvents.every((type) => hasMouseEvent(events, type, button))) {
+        throw new Error(`${incompleteClickMessage}: ${JSON.stringify(events)}`);
+      }
+    };
 
+    await resetEvents();
     await page.mouse.move(cursorPadCenterX, cursorPadCenterY);
     await page.mouse.down();
     await page.mouse.move(cursorPadCenterX + 18, cursorPadCenterY - 12, { steps: 6 });
     await page.waitForTimeout(120);
 
-    const cursorPadVerification = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return {
-        events,
-        moveEvents: events.filter((event) => event.type === "mousemove" || event.type === "pointermove"),
-        sawLeakedTouchEvent: events.some((event) => event.type.startsWith("touch")),
-      };
-    });
-
-    if (cursorPadVerification.sawLeakedTouchEvent) {
-      throw new Error(
-        `Cursor pad movement leaked touch events into the ScummVM canvas: ${JSON.stringify(cursorPadVerification.events)}`
-      );
-    }
-
-    if (cursorPadVerification.moveEvents.length < 2) {
-      throw new Error(
-        `Cursor pad movement did not synthesize enough cursor movement events: ${JSON.stringify(cursorPadVerification.events)}`
-      );
+    const dragEvents = await readEvents();
+    assertNoTouchEvents(dragEvents, "Cursor pad movement leaked touch events into the ScummVM canvas");
+    if (countMoves(dragEvents) < 2) {
+      throw new Error(`Cursor pad movement did not synthesize enough cursor movement events: ${JSON.stringify(dragEvents)}`);
     }
 
     await page.mouse.up();
     await page.waitForTimeout(100);
-
-    const moveCountAfterRelease = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return events.filter((event) => event.type === "mousemove" || event.type === "pointermove").length;
-    });
-
+    const moveCountAfterRelease = countMoves(await readEvents());
     await page.waitForTimeout(250);
-
-    const moveCountAfterSettling = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return events.filter((event) => event.type === "mousemove" || event.type === "pointermove").length;
-    });
-
-    if (moveCountAfterSettling !== moveCountAfterRelease) {
+    if (countMoves(await readEvents()) !== moveCountAfterRelease) {
       throw new Error("Cursor pad release did not stop cursor movement promptly.");
     }
 
-    await frame.locator("#canvas").evaluate(() => {
-      window.__touchClickVerificationEvents = [];
-    });
-
-    await frame.locator("#canvas").tap({ position: { x: 160, y: 120 }, force: true });
+    await resetEvents();
+    await canvas.tap({ position: { x: 160, y: 120 }, force: true });
     await page.waitForTimeout(250);
-
-    const singleTapVerification = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return {
-        events,
-        sawLeakedTouchEvent: events.some((event) => event.type.startsWith("touch")),
-        moveEvents: events.filter((event) => event.type === "mousemove" || event.type === "pointermove"),
-        sawLeftMouseDown: events.some((event) => event.type === "mousedown" && event.button === 0),
-        sawLeftMouseUp: events.some((event) => event.type === "mouseup" && event.button === 0),
-        sawClick: events.some((event) => event.type === "click" && event.button === 0),
-      };
-    });
-
-    if (singleTapVerification.sawLeakedTouchEvent) {
-      throw new Error(
-        `Native touch events leaked past the scummweb mobile shim on single tap: ${JSON.stringify(singleTapVerification.events)}`
-      );
+    const singleTapEvents = await readEvents();
+    assertNoTouchEvents(singleTapEvents, "Native touch events leaked past the scummweb mobile shim on single tap");
+    if (countMoves(singleTapEvents) === 0) {
+      throw new Error(`Single canvas tap did not place the cursor: ${JSON.stringify(singleTapEvents)}`);
+    }
+    if (["mousedown", "mouseup", "click"].some((type) => hasMouseEvent(singleTapEvents, type, 0))) {
+      throw new Error(`Single canvas tap triggered click events instead of placement only: ${JSON.stringify(singleTapEvents)}`);
     }
 
-    if (singleTapVerification.moveEvents.length < 1) {
-      throw new Error(
-        `Single canvas tap did not place the cursor: ${JSON.stringify(singleTapVerification.events)}`
-      );
-    }
+    await verifyClickGesture(async () => {
+      await canvas.tap({ position: { x: 220, y: 150 }, force: true });
+      await page.waitForTimeout(120);
+      await canvas.tap({ position: { x: 224, y: 154 }, force: true });
+    }, 0,
+    "Native touch events leaked past the scummweb mobile shim on double tap",
+    "Double tap did not synthesize the expected primary-click events");
 
-    if (
-      singleTapVerification.sawLeftMouseDown ||
-      singleTapVerification.sawLeftMouseUp ||
-      singleTapVerification.sawClick
-    ) {
-      throw new Error(
-        `Single canvas tap triggered click events instead of placement only: ${JSON.stringify(singleTapVerification.events)}`
-      );
-    }
+    await verifyClickGesture(() => rightTouchClickButton.tap(), 2,
+      "Right click button leaked touch events into the canvas",
+      "Right click button did not synthesize the expected secondary-click events");
 
-    await frame.locator("#canvas").evaluate(() => {
-      window.__touchClickVerificationEvents = [];
-    });
-
-    await frame.locator("#canvas").tap({ position: { x: 220, y: 150 }, force: true });
-    await page.waitForTimeout(120);
-    await frame.locator("#canvas").tap({ position: { x: 224, y: 154 }, force: true });
-    await page.waitForTimeout(250);
-
-    const doubleTapVerification = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return {
-        events,
-        sawLeakedTouchEvent: events.some((event) => event.type.startsWith("touch")),
-        sawLeftMouseDown: events.some((event) => event.type === "mousedown" && event.button === 0),
-        sawLeftMouseUp: events.some((event) => event.type === "mouseup" && event.button === 0),
-        sawClick: events.some((event) => event.type === "click" && event.button === 0),
-      };
-    });
-
-    if (doubleTapVerification.sawLeakedTouchEvent) {
-      throw new Error(
-        `Native touch events leaked past the scummweb mobile shim on double tap: ${JSON.stringify(doubleTapVerification.events)}`
-      );
-    }
-
-    if (!doubleTapVerification.sawLeftMouseDown || !doubleTapVerification.sawLeftMouseUp || !doubleTapVerification.sawClick) {
-      throw new Error(
-        `Double tap did not synthesize the expected primary-click events: ${JSON.stringify(doubleTapVerification.events)}`
-      );
-    }
-
-    await frame.locator("#canvas").evaluate(() => {
-      window.__touchClickVerificationEvents = [];
-    });
-
-    await rightTouchClickButton.tap();
-    await page.waitForTimeout(250);
-
-    const rightClickVerification = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return {
-        events,
-        sawLeakedTouchEvent: events.some((event) => event.type.startsWith("touch")),
-        sawRightMouseDown: events.some((event) => event.type === "mousedown" && event.button === 2),
-        sawRightMouseUp: events.some((event) => event.type === "mouseup" && event.button === 2),
-        sawContextMenu: events.some((event) => event.type === "contextmenu" && event.button === 2),
-      };
-    });
-
-    if (rightClickVerification.sawLeakedTouchEvent) {
-      throw new Error(
-        `Right click button leaked touch events into the canvas: ${JSON.stringify(rightClickVerification.events)}`
-      );
-    }
-
-    if (
-      !rightClickVerification.sawRightMouseDown ||
-      !rightClickVerification.sawRightMouseUp ||
-      !rightClickVerification.sawContextMenu
-    ) {
-      throw new Error(
-        `Right click button did not synthesize the expected secondary-click events: ${JSON.stringify(
-          rightClickVerification.events
-        )}`
-      );
-    }
-
-    await frame.locator("#canvas").evaluate(() => {
-      window.__touchClickVerificationEvents = [];
-    });
-
-    await leftTouchClickButton.tap();
-    await page.waitForTimeout(250);
-
-    const leftClickVerification = await frame.locator("#canvas").evaluate(() => {
-      const events = Array.isArray(window.__touchClickVerificationEvents)
-        ? window.__touchClickVerificationEvents
-        : [];
-
-      return {
-        events,
-        sawLeakedTouchEvent: events.some((event) => event.type.startsWith("touch")),
-        sawLeftMouseDown: events.some((event) => event.type === "mousedown" && event.button === 0),
-        sawLeftMouseUp: events.some((event) => event.type === "mouseup" && event.button === 0),
-        sawClick: events.some((event) => event.type === "click" && event.button === 0),
-      };
-    });
-
-    if (leftClickVerification.sawLeakedTouchEvent) {
-      throw new Error(
-        `Left click button leaked touch events into the canvas: ${JSON.stringify(leftClickVerification.events)}`
-      );
-    }
-
-    if (!leftClickVerification.sawLeftMouseDown || !leftClickVerification.sawLeftMouseUp || !leftClickVerification.sawClick) {
-      throw new Error(
-        `Left click button did not synthesize the expected primary-click events: ${JSON.stringify(
-          leftClickVerification.events
-        )}`
-      );
-    }
+    await verifyClickGesture(() => leftTouchClickButton.tap(), 0,
+      "Left click button leaked touch events into the canvas",
+      "Left click button did not synthesize the expected primary-click events");
 
     if (normalizeUrl(page.url()) !== normalizeUrl(routeUrl)) {
       throw new Error(`Mobile touch controls redirected unexpectedly from ${routeUrl} to ${page.url()}`);
@@ -1258,18 +955,12 @@ async function verifyMobileTouchClickToggle(browser, baseUrl, game) {
 }
 
 async function verifyTouchControlsHiddenDuringMobileOverlay(browser, baseUrl, game) {
-  const portraitContext = await browser.newContext({
-    viewport: { width: 430, height: 932 },
-    screen: { width: 430, height: 932 },
-    hasTouch: true,
-    isMobile: true,
-  });
+  const portraitContext = await newTouchContext(browser, 430, 932);
 
   try {
     const { frame, page } = await verifyTarget(portraitContext, baseUrl, game, { waitForLaunch: false });
 
     await waitForGameStartup(page, frame, game);
-    await verifyLaunchOverlayAfterStartup(page, game);
 
     const mobileOverlay = page.locator(".game-route-mobile-overlay");
     const touchButtons = page.locator(".game-route-touch-click-buttons");
@@ -1301,9 +992,7 @@ const browser = await chromium.launch({
   executablePath,
 });
 
-const context = await browser.newContext({
-  viewport: { width: 1440, height: 900 },
-});
+const context = await browser.newContext(desktopContextOptions);
 
 verifyPwaManifestOnDisk();
 
@@ -1311,12 +1000,6 @@ const rootPage = await context.newPage();
 await rootPage.goto(url, { waitUntil: "domcontentloaded" });
 await rootPage.waitForLoadState("networkidle");
 await rootPage.waitForTimeout(1000);
-
-const noticeDismiss = rootPage.locator(".project-notice-dismiss");
-if ((await noticeDismiss.count()) > 0) {
-  await noticeDismiss.click();
-  await rootPage.waitForTimeout(200);
-}
 
 if (normalizeUrl(rootPage.url()) !== normalizeUrl(url)) {
   throw new Error(`Root page redirected unexpectedly to ${rootPage.url()}`);
@@ -1371,9 +1054,7 @@ await rootPage.close();
 const saveSlotGame = library.games.find((game) => game.skipIntro?.strategy === "save-slot" && !game.skipIntro.checkpointOnly);
 
 if (saveSlotGame) {
-  const freshSkipIntroContext = await browser.newContext({
-    viewport: { width: 1440, height: 900 },
-  });
+  const freshSkipIntroContext = await browser.newContext(desktopContextOptions);
   const freshSkipIntroRootPage = await freshSkipIntroContext.newPage();
   await freshSkipIntroRootPage.goto(url, { waitUntil: "domcontentloaded" });
   await freshSkipIntroRootPage.waitForLoadState("networkidle");
@@ -1385,7 +1066,6 @@ if (saveSlotGame) {
   } = await verifyTarget(freshSkipIntroContext, url, saveSlotGame, { waitForLaunch: false });
 
   await waitForGameStartup(freshSkipIntroPage, freshSkipIntroFrame, saveSlotGame);
-  await verifyLaunchOverlayAfterStartup(freshSkipIntroPage, saveSlotGame);
   await verifySkipIntroButton(
     freshSkipIntroPage,
     freshSkipIntroFrame,
@@ -1402,7 +1082,6 @@ for (const game of library.games) {
 
   await verifyCursorGrabHintHiddenDuringBoot(page, game);
   await waitForGameStartup(page, frame, game);
-  await verifyLaunchOverlayAfterStartup(page, game);
   await verifyTouchCursorPadHiddenOnDesktop(page, game);
   await verifyRouteFrameAutofocus(page);
   await verifyEscapeStaysInGame(page, frame, routeUrl);
@@ -1417,9 +1096,7 @@ for (const game of library.games) {
   screenshotPage = page;
 }
 
-const staleRecoveryContext = await browser.newContext({
-  viewport: { width: 1440, height: 900 },
-});
+const staleRecoveryContext = await browser.newContext(desktopContextOptions);
 await seedStaleIni(staleRecoveryContext, url);
 const { page: staleRecoveryPage } = await verifyTarget(
   staleRecoveryContext,
@@ -1429,16 +1106,9 @@ const { page: staleRecoveryPage } = await verifyTarget(
 await staleRecoveryPage.close();
 await staleRecoveryContext.close();
 
-await verifyMobileTouchClickToggle(
-  browser,
-  url,
-  saveSlotGame || library.games.find((game) => game.skipIntro) || library.games[0]
-);
-await verifyTouchControlsHiddenDuringMobileOverlay(
-  browser,
-  url,
-  saveSlotGame || library.games.find((game) => game.skipIntro) || library.games[0]
-);
+const mobileGame = saveSlotGame || library.games.find((game) => game.skipIntro) || library.games[0];
+await verifyMobileTouchClickToggle(browser, url, mobileGame);
+await verifyTouchControlsHiddenDuringMobileOverlay(browser, url, mobileGame);
 
 fs.mkdirSync(path.dirname(screenshotPath), { recursive: true });
 await screenshotPage.screenshot({ path: screenshotPath, fullPage: true });

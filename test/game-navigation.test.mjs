@@ -524,7 +524,7 @@ test("local game changes and history restoration keep metadata and structured da
     })) },
   };
   const Metadata = await component("browse-metadata", {
-    react: { useEffect: (run) => run() }, "../seo": seo, "../seo-json-ld": "script",
+    react: { useEffect: (run) => run() }, "../../lib/seo.mjs": seo, "../seo-json-ld": "script",
   }, { document });
   const game = { ...sky, summary: "Explore a dystopian future.", year: "1994", genre: "Adventure" };
   const catalog = [game];
