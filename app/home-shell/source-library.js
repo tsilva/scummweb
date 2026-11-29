@@ -6,6 +6,7 @@ import { withGameTelemetry } from "../game-player/telemetry.mjs";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { exitImmersiveMode } from "../game-player/immersive-mode.mjs";
+import { LaunchFeedbackProvider } from "../game-player/useLaunchFeedback";
 import { checkGameSource, isLocalArchiveSource, readGameSources, removeGameSources, requestGameSourceAccess, saveGameSources } from "../game-sources.mjs";
 import { selectGameArchive } from "../local-game-selection.mjs";
 import { fileNode, handleNode } from "../game-import-nodes.mjs";
@@ -440,9 +441,16 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     ));
   }
 
-  function play(source, game, resume = false, legacySaves = false, { signal, onDelay } = {}) {
+  function play(source, game, resume = false, legacySaves = false, { signal, onDelay, onError } = {}) {
     if (!source.url && !isLocalArchiveSource(source)) return chooseArchive(source);
     let navigated = false;
+
+    function reportLaunchError(message) {
+      if (signal?.aborted) return;
+      if (onError) onError(message);
+      else showNotice(message, "error", source);
+    }
+
     return run(async () => {
       let validatedFile = source.url ? undefined : sessionGames.get(source.id);
       if (!source.url && !validatedFile) {
@@ -453,14 +461,14 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
           onLaunchFile: (file) => { validatedFile = file; },
         });
         if (signal?.aborted) return;
-        if (status === "permission") {
+        if (status === "permission" && !onError) {
           const group = groups.find(({ versions }) => versions.some((version) => version.source?.id === source.id));
           if (group) selectGame(group.game);
         }
         if (status !== "available") {
-          if (status) showNotice(status === "delayed" ? delayedFileMessage
+          if (status) reportLaunchError(status === "delayed" ? delayedFileMessage
             : status === "permission" ? "Allow file access to play this game."
-              : "Could not open the game file. Locate the file to reconnect it.", "error", source);
+              : "Could not open the game file. Locate the file to reconnect it.");
           return;
         }
       }
@@ -475,7 +483,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         router.push(withGameTelemetry(`${sourcePresentation.getGamePlayHref(game)}${resume ? "#continue" : ""}`, window.location.href));
       }
       navigated = true;
-    }).finally(() => { if (!navigated) void exitImmersiveMode(); }).then(() => navigated);
+    }, reportLaunchError).finally(() => { if (!navigated) void exitImmersiveMode(); }).then(() => navigated);
   }
 
   async function allowAccess(source) {
@@ -552,26 +560,28 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   return (
     <ArtworkDelivery value={(hasSources && sourcePresentation?.artwork) || artwork}>
       <GameNavigationContext value={selectGame}>
-        {!playerRoute && <BrowseMetadata game={featuredGame} catalog={catalog} isHomePage={isHomePage} />}
-        <input ref={fileInput} type="file" accept=".zip,.iso,application/zip,application/x-iso9660-image" multiple hidden
-          onChange={(event) => {
-            const files = [...event.target.files];
-            if (files.length) importRoots(files.map(fileNode), replacingSource.current);
-            event.target.value = "";
-          }} />
-        <GameDropOverlay importRoots={importRoots} disabled={disabled} pending={pending}
-          result={importResult} onConfirm={confirmImport} />
-        {featuredGame && heroGroups.length > 0 && <HomeHero groups={heroGroups} featuredGame={featuredGame}
-          loadingSources={loading}
-          pendingSourceGroups={library.filter(({ status }) => status === "checking")
-            .map(({ game, source }) => getGameFamilyKey(game) || `source:${source.id}`)}
-          isHomePage={isHomePage} selection={selection} navigationId={navigationId} notice={notice} />}
-        <div className={`section-stack${!heroGroups.length ? " library-without-hero" : ""}`}>
-          <RecentGamesRail groups={groups} />
-          <LibraryView items={groups} heading={libraryHeading} notice={notice}
-            onRemove={removeLibraryVersions} onUndo={undoRemoval} removal={removals.at(-1)}
-            onAddGame={() => chooseArchive()} importDisabled={disabled} selectedKey={selection || (!isHomePage ? featuredKey : null)} />
-        </div>
+        <LaunchFeedbackProvider>
+          {!playerRoute && <BrowseMetadata game={featuredGame} catalog={catalog} isHomePage={isHomePage} />}
+          <input ref={fileInput} type="file" accept=".zip,.iso,application/zip,application/x-iso9660-image" multiple hidden
+            onChange={(event) => {
+              const files = [...event.target.files];
+              if (files.length) importRoots(files.map(fileNode), replacingSource.current);
+              event.target.value = "";
+            }} />
+          <GameDropOverlay importRoots={importRoots} disabled={disabled} pending={pending}
+            result={importResult} onConfirm={confirmImport} />
+          {featuredGame && heroGroups.length > 0 && <HomeHero groups={heroGroups} featuredGame={featuredGame}
+            loadingSources={loading}
+            pendingSourceGroups={library.filter(({ status }) => status === "checking")
+              .map(({ game, source }) => getGameFamilyKey(game) || `source:${source.id}`)}
+            isHomePage={isHomePage} selection={selection} navigationId={navigationId} notice={notice} />}
+          <div className={`section-stack${!heroGroups.length ? " library-without-hero" : ""}`}>
+            <RecentGamesRail groups={groups} />
+            <LibraryView items={groups} heading={libraryHeading} notice={notice}
+              onRemove={removeLibraryVersions} onUndo={undoRemoval} removal={removals.at(-1)}
+              onAddGame={() => chooseArchive()} importDisabled={disabled} selectedKey={selection || (!isHomePage ? featuredKey : null)} />
+          </div>
+        </LaunchFeedbackProvider>
       </GameNavigationContext>
     </ArtworkDelivery>
   );

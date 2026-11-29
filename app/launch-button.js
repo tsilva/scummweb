@@ -15,7 +15,7 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const unavailable = !version && game.importRequired;
   const needsAccess = version?.action.needsAccess;
   const canPlay = !unavailable && !version?.locate && !needsAccess;
-  const launchFeedback = useLaunchFeedback({ showBundledTags: !version });
+  const showLaunchFeedback = useLaunchFeedback();
   const slot = useBrowserSave(game, !unavailable);
   const cloudSave = useCloudSave(game);
   const canContinue = canPlay && (slot != null || cloudSave);
@@ -25,7 +25,7 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const href = query ? `${game.playHref}${separator}${query}` : game.playHref;
 
   function beginLaunch() {
-    const launch = canPlay ? launchFeedback.show(game) : undefined;
+    const launch = canPlay ? showLaunchFeedback(game) : undefined;
     cancelBrowserSaveQueries();
     onLaunch?.();
     if (canPlay) beginGameLaunch();
@@ -43,14 +43,14 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   function launchSource(action) {
     if (updating) return;
     const launch = beginLaunch();
-    const dismiss = () => { if (!launch?.signal.aborted) launchFeedback.dismiss(); };
+    const fail = (error) => launch?.onError(error?.message || "Could not start this game. Select Exit game and try again.");
     try {
       return Promise.resolve(action(launch)).then((navigated) => {
-        if (canPlay && !navigated) dismiss();
-      }, dismiss);
+        if (!navigated) fail();
+      }, fail);
     } catch (error) {
-      dismiss();
-      throw error;
+      if (!launch) throw error;
+      fail(error);
     }
   }
 
@@ -72,6 +72,5 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
         aria-disabled={updating || undefined} onClick={launchBundled}>Start from beginning</a>)}
     {!canContinue && browseHref && (version || unavailable || !primaryOnly)
       && <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a>}
-    {!unavailable && launchFeedback.overlay}
   </>;
 }

@@ -23,7 +23,7 @@ runInNewContext(code, {
     if (name === "./use-browser-save") return () => savedVersion === null ? null : 0;
     if (name === "./dropbox/use-cloud-save") return () => false;
     if (name === "./use-save-launch-block") return () => false;
-    if (name === "./game-player/useLaunchFeedback") return () => ({ show() {}, dismiss() {}, overlay: null });
+    if (name === "./game-player/useLaunchFeedback") return () => () => {};
     if (name === "./game-player/immersive-mode.mjs") return { beginGameLaunch: () => false };
     if (name === "./browser-saves.mjs") return { cancelBrowserSaveQueries() {} };
     if (name === "react/jsx-runtime" || name === "lucide-react") return nativeRequire(name);

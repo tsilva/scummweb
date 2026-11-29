@@ -28,7 +28,7 @@ const staticHooks = {
   useRef: (value) => ({ current: value }), useEffect() {}, useLayoutEffect() {},
 };
 
-async function loadComponent(path, imports = {}, hooks = saveHooks, globals = {}) {
+async function loadComponent(path, imports = {}, hooks = saveHooks, globals = {}, exportName = "default") {
   const url = new URL(path, import.meta.url);
   const nativeRequire = createRequire(url);
   const { code } = await swc.transform(await readFile(url, "utf8"), {
@@ -44,13 +44,13 @@ async function loadComponent(path, imports = {}, hooks = saveHooks, globals = {}
       if (name === "react") return hooks;
       if (name === "react/jsx-runtime" || name === "lucide-react") return nativeRequire(name);
       if (name === "./initial-actions.mjs") return imports[name] || initialActions;
-      if (name.endsWith("/useLaunchFeedback")) return imports[name] || (() => ({ show() {}, dismiss() {}, overlay: null }));
+      if (name.endsWith("/useLaunchFeedback")) return imports[name] || (() => () => {});
       if (name.endsWith("/use-cloud-save")) return imports[name] || (() => false);
       if (name.endsWith("/use-save-launch-block")) return useSaveLaunchBlock;
       return imports[name] || {};
     },
   });
-  return compiled.exports.default;
+  return compiled.exports[exportName];
 }
 
 const useBrowserSave = (game) => savedIdentity === undefined ? undefined
@@ -420,7 +420,7 @@ test("catalog launches keep the document and request mobile fullscreen within th
   const calls = [];
   let mobile = false;
   const CatalogLaunch = await loadComponent("../app/launch-button.js", {
-    "./game-player/useLaunchFeedback": () => ({ show() { calls.push("loading screen"); }, overlay: null }),
+    "./game-player/useLaunchFeedback": () => () => { calls.push("loading screen"); },
     "./use-browser-save": () => 0,
     "./browser-saves.mjs": { cancelBrowserSaveQueries() { calls.push("cancel saves"); } },
     "next/navigation": { useRouter: () => ({ push(href) { calls.push(href); } }) },
@@ -459,16 +459,17 @@ test("source file-access and locate actions do not request fullscreen", async ()
 });
 
 
-test("source launch feedback appears before asynchronous preparation and clears on failure", async () => {
+test("source launch feedback appears before preparation and reports a failed launch", async () => {
   const calls = [];
   const SourceActions = await loadComponent("../app/launch-button.js", {
     "next/navigation": { useRouter: () => ({}) },
     "./use-browser-save": () => null,
     "./browser-saves.mjs": { cancelBrowserSaveQueries() {} },
-    "./game-player/useLaunchFeedback": () => ({
-      show(value) { assert.equal(value, game); calls.push("loading screen"); },
-      dismiss() { calls.push("dismiss"); }, overlay: null,
-    }),
+    "./game-player/useLaunchFeedback": () => (value) => {
+      assert.equal(value, game);
+      calls.push("loading screen");
+      return { onError(message) { calls.push(message); } };
+    },
     "./game-player/immersive-mode.mjs": { beginGameLaunch() { calls.push("fullscreen"); } },
   });
   for (const navigated of [true, false]) {
@@ -479,7 +480,9 @@ test("source launch feedback appears before asynchronous preparation and clears 
     assert.deepEqual(calls, ["loading screen", "fullscreen", "prepare"]);
     pending.resolve(navigated);
     await new Promise(setImmediate);
-    assert.deepEqual(calls, navigated ? ["loading screen", "fullscreen", "prepare"] : ["loading screen", "fullscreen", "prepare", "dismiss"]);
+    assert.deepEqual(calls, navigated
+      ? ["loading screen", "fullscreen", "prepare"]
+      : ["loading screen", "fullscreen", "prepare", "Could not start this game. Select Exit game and try again."]);
   }
   for (const status of [{ locate: true }, { needsAccess: true }]) {
     calls.length = 0;
@@ -498,26 +501,29 @@ test("launch feedback commits synchronously and portals the existing boot screen
   const body = {};
   function BootOverlay() {}
   function ExitButton() {}
-  const useFeedback = await loadComponent("../app/game-player/useLaunchFeedback.js", {
+  const Feedback = await loadComponent("../app/game-player/useLaunchFeedback.js", {
     "./GameBootOverlay": BootOverlay,
     "./GameExitButton": ExitButton,
     "../home-shell/hero-selection.mjs": { buildGameExitHref },
+    "../game-loading-status.mjs": { GAME_LOADING_STATUS: "Loading game…" },
     "next/navigation": { usePathname: () => "/beneath-a-steel-sky" },
     "react-dom": {
       flushSync(callback) { calls.push("flush start"); callback(); calls.push("flush end"); },
       createPortal(content, target) { assert.equal(target, body); return content; },
     },
   }, {
-    useState: () => [selected, (value) => { selected = value; calls.push("state committed"); }],
+    createContext: () => "feedback-context",
+    useCallback: (fn) => fn,
+    useState: () => [selected, (value) => { selected = typeof value === "function" ? value(selected) : value; calls.push("state committed"); }],
     useRef: () => active,
     useEffect() {},
     useLayoutEffect() {},
-  }, { document: { body }, AbortController });
-  const initial = useFeedback();
-  assert.equal(initial.overlay, null);
-  const launch = initial.show(game);
+  }, { document: { body }, AbortController }, "LaunchFeedbackProvider");
+  const initial = Feedback({});
+  assert.equal(initial.props.children[1], null);
+  const launch = initial.props.value(game);
   assert.deepEqual(calls, ["flush start", "state committed", "flush end"]);
-  const overlay = useFeedback().overlay;
+  const overlay = Feedback({}).props.children[1];
   assert.equal(overlay.props.className, "game-launch-feedback");
   const [boot, controls] = overlay.props.children;
   assert.equal(boot.type, BootOverlay);
@@ -525,14 +531,24 @@ test("launch feedback commits synchronously and portals the existing boot screen
   assert.equal(boot.props.showBootOverlay, true);
   assert.equal(boot.props.bootStatusText, "Loading game…");
   launch.onDelay("The game file is taking longer to respond.");
-  assert.equal(useFeedback().overlay.props.children[0].props.bootStatusDetail, "The game file is taking longer to respond.");
+  assert.equal(Feedback({}).props.children[1].props.children[0].props.bootStatusDetail, "The game file is taking longer to respond.");
+  launch.onError("Could not open the game file.");
+  launch.onError("Generic error");
+  launch.onDelay("A delayed result");
+  const failed = Feedback({ children: "new hero selection" });
+  assert.equal(failed.props.children[0], "new hero selection");
+  const failedOverlay = failed.props.children[1].props.children[0];
+  assert.equal(failedOverlay.props.hasBootFailed, true);
+  assert.equal(failedOverlay.props.bootStatusDetail, "Could not open the game file.");
+  assert.equal(failedOverlay.props.bootStatusText, "Loading game…");
   const exit = controls.props.children.props.children;
   assert.equal(exit.type, ExitButton);
   assert.equal(exit.props.href, buildGameExitHref(game));
   exit.props.onClick();
   assert.equal(launch.signal.aborted, true);
   launch.onDelay("An obsolete message");
-  assert.equal(useFeedback().overlay, null);
+  launch.onError("An obsolete error");
+  assert.equal(Feedback({}).props.children[1], null);
 });
 
 test("leaving a preserved hero clears launch feedback before returning to the library", async () => {
@@ -540,16 +556,19 @@ test("leaving a preserved hero clears launch feedback before returning to the li
   const active = { current: null };
   let pathname = "/beneath-a-steel-sky";
   const body = {};
-  const useFeedback = await loadComponent("../app/game-player/useLaunchFeedback.js", {
+  const Feedback = await loadComponent("../app/game-player/useLaunchFeedback.js", {
     "./GameBootOverlay": () => null,
     "./GameExitButton": () => null,
     "../home-shell/hero-selection.mjs": { buildGameExitHref },
+    "../game-loading-status.mjs": { GAME_LOADING_STATUS: "Loading game…" },
     "next/navigation": { usePathname: () => pathname },
     "react-dom": {
       flushSync(callback) { callback(); },
       createPortal(content, target) { assert.equal(target, body); return content; },
     },
   }, {
+    createContext: () => "feedback-context",
+    useCallback: (fn) => fn,
     useState: () => [selected, (value) => { selected = value; }],
     useRef: () => active,
     useEffect() {},
@@ -557,20 +576,20 @@ test("leaving a preserved hero clears launch feedback before returning to the li
       assert.equal(dependencies[0], pathname);
       cleanup = setup();
     },
-  }, { document: { body }, AbortController });
+  }, { document: { body }, AbortController }, "LaunchFeedbackProvider");
 
-  const launch = useFeedback().show(game);
-  assert.ok(useFeedback().overlay);
+  const launch = Feedback({}).props.value(game);
+  assert.ok(Feedback({}).props.children[1]);
   // Route departure/hiding runs layout cleanup while React can retain state.
   cleanup();
   assert.equal(launch.signal.aborted, true);
   pathname = "/beneath-a-steel-sky/play";
-  assert.equal(useFeedback().overlay, null);
+  assert.equal(Feedback({}).props.children[1], null);
   pathname = "/beneath-a-steel-sky";
-  assert.equal(useFeedback().overlay, null);
+  assert.equal(Feedback({}).props.children[1], null);
   // The restored hero can start a fresh launch.
-  useFeedback().show(game);
-  assert.ok(useFeedback().overlay);
+  Feedback({}).props.value(game);
+  assert.ok(Feedback({}).props.children[1]);
 });
 
 test("the loading screen reuses the hero's responsive artwork and requests synchronous decoding", async () => {
@@ -613,6 +632,12 @@ test("the loading screen reuses the hero's responsive artwork and requests synch
   assert.match(html, /<img[^>]*decoding="sync"[^>]*srcSet="https:\/\/artwork.example\/artwork\/sky.webp 960w"/);
   assert.match(html, /<img[^>]*style="[^"]*--artwork-placeholder:url\(&quot;data:image\/svg\+xml,/);
   assert.match(html, /data-launch-status="true">Loading game…<\/p><p class="game-hero-status-detail">The game file is taking longer to respond\.<\/p>/);
+  const failed = renderToStaticMarkup(GameBootOverlay({ game, showBootOverlay: true, hasBootFailed: true,
+    bootStatusDetail: "Could not open the game file." }));
+  assert.match(failed, /data-launch-overlay-state="error"/);
+  assert.match(failed, /role="alert"[^>]*>/);
+  assert.match(failed, /data-launch-status="true">Loading game…<\/p><p class="game-hero-status-detail">Could not open the game file\.<\/p>/);
+  assert.doesNotMatch(failed, /game-hero-progress|Launch failed/);
 });
 
 test("loading uses the identical game exit control and hides the remaining toolbar", async () => {

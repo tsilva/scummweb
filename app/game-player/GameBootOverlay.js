@@ -29,7 +29,7 @@ export default function GameBootOverlay({
           <div className="game-hero-loading-message" role={hasBootFailed ? "alert" : "status"} aria-atomic="true">
             <StatusIcon aria-hidden="true" className="game-hero-status-icon" size={28} strokeWidth={2} />
             <div>
-              {hasBootFailed ? <p className="game-hero-status-label">{graphicsRecovery ? "Game graphics interrupted" : "Launch failed"}</p> : null}
+              {hasBootFailed && !bootStatusDetail ? <p className="game-hero-status-label">{graphicsRecovery ? "Game graphics interrupted" : "Launch failed"}</p> : null}
               <p className="game-hero-status-text" data-launch-status="true">{bootStatusText || GAME_LOADING_STATUS}</p>
               {bootStatusDetail && <p className="game-hero-status-detail">{bootStatusDetail}</p>}
             </div>

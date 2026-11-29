@@ -80,6 +80,7 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle, 
     "next/navigation": { usePathname: () => heldPathname ?? window.location.pathname, useRouter: () => ({ push() { assert.fail("selection must not fetch a Next.js route"); } }) },
     "../game-player/activity.mjs": { sourceActivityVersion: () => "fixture" },
     "../game-player/immersive-mode.mjs": { exitImmersiveMode() {} },
+    "../game-player/useLaunchFeedback": { LaunchFeedbackProvider: "launch-feedback" },
     "../game-presentation": { getImportedGamePresentation: () => imported.game, getGamePresentation: (game) => game },
     "../game-sources.mjs": {
       isLocalArchiveSource: () => true,
@@ -115,7 +116,7 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle, 
   function render() {
     cursor = 0;
     const tree = SourceLibrary({ catalog, featuredGame: sky, isHomePage: true, onPlayArchive }).props.children;
-    const children = tree.props.children.filter(Boolean);
+    const children = tree.props.children.props.children.filter(Boolean);
     return {
       select: tree.props.value,
       hero: children.find((child) => child.type === Hero),
@@ -169,6 +170,36 @@ test("a delayed imported launch keeps waiting for the same read until it respond
     assert.equal(importedVersion().action.disabled, false);
     assert.deepEqual(launches, exit ? [] : [{ id: "custom", resume: true }]);
   }
+});
+
+test("a delayed Continue that loses its archive reports an error to the loading screen", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const read = Promise.withResolvers();
+  const delayed = Promise.withResolvers();
+  const errors = [];
+  const app = await library({ mixed: true,
+    onPlayArchive() { assert.fail("A missing file cannot open the player"); },
+    handle: {
+      queryPermission: async () => "granted",
+      getFile: () => read.promise,
+    },
+  });
+  t.after(app.stopChecks);
+  const importedVersion = () => app.render().view.props.items
+    .find(({ game }) => game.target === sky.target).versions.find(({ source }) => source);
+  const launch = importedVersion().action.onContinue({
+    onDelay: delayed.resolve,
+    onError: (message) => errors.push(message),
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  await delayed.promise;
+  read.reject(new DOMException("The file was removed", "NotFoundError"));
+  assert.equal(await launch, false);
+  assert.deepEqual(errors, ["Could not open the game file. Locate the file to reconnect it."]);
+  assert.equal(importedVersion().locate, true);
+  assert.equal(app.render().hero.props.notice, null);
+  assert.deepEqual(app.history, []);
 });
 
 test("library removal and Undo preserve the original imported reference and saved data", async () => {

@@ -85,9 +85,10 @@ for the file check already running. After 12 seconds, a stalled background check
 shows **File check delayed**.
 If the file stalls when you choose Play or Continue, a notice appears beneath
 **Loading game…** after 12 seconds. The launch continues when the file responds.
-Use **Exit game** to cancel. Playing again after exiting a delayed launch makes
-a fresh attempt to open the file. The library accepts a late result or retries
-automatically. A missing path still shows **Locate files**.
+If the file check fails, the error stays below **Loading game…** until you select
+**Exit game**. You can also use **Exit game** to cancel a delayed launch. Playing
+again after cancellation makes a fresh attempt to open the file. The library
+accepts a late result or retries automatically. A missing path shows **Locate files**.
 
 Once the library contains an imported version, press and hold a game cover, or
 choose **Manage library**, to enter removal mode. The button stays hidden when
