@@ -136,7 +136,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       delayedBackground.get(source)?.late.resolve();
     }
 
-    function checkSource(source, { force = false, background = false, retry = false, onLaunchFile, onDelay, signal } = {}) {
+    function checkSource(source, { force = false, background = false, retry = false, onLaunchFile, onDelay, signal, traceContinue } = {}) {
       if (!force && checks.has(source)) {
         const check = checks.get(source);
         return background ? waitForBackground(source, check) : check.complete;
@@ -182,6 +182,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         ? Promise.resolve("session") : checkGameSource(source, {
           signal,
           onDelay,
+          traceContinue,
           sharedRead: { reuseVerified: Boolean(onLaunchFile), refresh: retry || (force && !onLaunchFile) },
           onFile: (file) => { checkedFile = file; },
           async onLateResult(status, file) {
@@ -458,6 +459,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         const status = await sourceChecks.current?.checkSource(source, {
           force: true,
           signal,
+          traceContinue: resume,
           onDelay: onDelay && (() => onDelay(waitingForGameFileMessage)),
           onLaunchFile: (file) => { validatedFile = file; },
         });

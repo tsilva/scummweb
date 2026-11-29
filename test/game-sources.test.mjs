@@ -177,6 +177,47 @@ test("a launch stops waiting after a second unresponsive file open", async (t) =
   assert.equal(reads, 3);
 });
 
+test("slow Continue logs pending permission and file calls without exposing archive data", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const warnings = t.mock.method(console, "warn", () => {});
+  let now = 0;
+  t.mock.method(performance, "now", () => now);
+  const pending = new Promise(() => {});
+  let permissions = 0;
+  const source = localGame({
+    name: "Private archive.zip",
+    queryPermission: () => ++permissions === 1 ? pending : Promise.resolve("granted"),
+    getFile: () => pending,
+  }, new File(["data"], "Private archive.zip"));
+  const background = checkGameSource(source, { sharedRead: {} });
+  const delayed = Promise.withResolvers();
+  const launch = checkGameSource(source, {
+    sharedRead: { reuseVerified: true }, onDelay: delayed.resolve, traceContinue: true,
+  });
+  now = 12_000;
+  t.mock.timers.tick(12_000);
+  await delayed.promise;
+  assert.equal(await background, "delayed");
+  assert.equal(warnings.mock.callCount(), 1);
+  assert.equal(permissions, 1);
+  now = 15_000;
+  t.mock.timers.tick(3000);
+  await new Promise(setImmediate);
+  now = 27_000;
+  t.mock.timers.tick(12_000);
+  assert.equal(await launch, "delayed");
+  assert.equal(permissions, 2);
+  const prefix = "[scummweb:file-check] Continue ";
+  const diagnostics = warnings.mock.calls.map(({ arguments: [message] }) => {
+    assert.ok(message.startsWith(prefix));
+    return JSON.parse(message.slice(prefix.length));
+  });
+  assert.deepEqual(diagnostics, [
+    { event: "slow", status: "delayed", elapsedMs: 12_000, initial: "queryPermission", retry: "not-started" },
+    { event: "timeout", status: "delayed", elapsedMs: 27_000, initial: "queryPermission", retry: "getFile" },
+  ]);
+});
+
 test("bucket discoveries and direct links share a URL identity and recheck without downloading", async (t) => {
   const base = "https://games.example.com";
   const [discovered] = bucketGames(base, ["sky"], [{ target: "sky" }]);

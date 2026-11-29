@@ -92,6 +92,11 @@ also exit while the launch is still waiting. Playing again makes a fresh
 attempt after a timeout or cancellation. The library accepts a late result or
 retries automatically. A missing path shows **Locate files**.
 
+When **Continue** shows the slow file warning, filter the browser console for
+`[scummweb:file-check] Continue`. The warnings show whether each attempt is still
+in Chrome's permission check (`queryPermission`) or file open (`getFile`).
+They include wait times and status codes without file names or save data.
+
 Once the library contains an imported version, press and hold a game cover, or
 choose **Manage library**, to enter removal mode. The button stays hidden when
 the library contains only bundled games.

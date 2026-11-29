@@ -42,17 +42,26 @@ function localArchiveErrorStatus(error) {
   return error?.name === "NotFoundError" ? "missing" : "unverified";
 }
 
-async function readLocalArchive(handle, abandonedStatus) {
-  try {
-    const permission = await handle.queryPermission({ mode: "read" });
-    const abandoned = abandonedStatus?.();
-    if (abandoned) return { status: abandoned };
-    if (permission !== "granted") return { status: "permission" };
-    const file = await handle.getFile();
-    validateLocalGameArchive(file);
-    return { status: "available", file };
-  } catch (error) {
-    return { status: localArchiveErrorStatus(error) };
+function readLocalArchive(handle, abandonedStatus) {
+  const read = { pendingCall: "queryPermission" };
+  read.result = open();
+  return read;
+
+  async function open() {
+    try {
+      const permission = await handle.queryPermission({ mode: "read" });
+      const abandoned = abandonedStatus?.();
+      if (abandoned) return { status: abandoned };
+      if (permission !== "granted") return { status: "permission" };
+      read.pendingCall = "getFile";
+      const file = await handle.getFile();
+      validateLocalGameArchive(file);
+      return { status: "available", file };
+    } catch (error) {
+      return { status: localArchiveErrorStatus(error) };
+    } finally {
+      read.pendingCall = null;
+    }
   }
 }
 
@@ -65,13 +74,13 @@ function readSharedLocalArchive(handle, { reuseVerified, refresh }) {
   // A File is a browser-managed snapshot. Reuse recent permission and file
   // verification for Play, while keeping ordinary library probes fresh.
   if (reuseVerified && record.verified && performance.now() < record.verified.until) {
-    return Promise.resolve(record.verified.result);
+    return { result: Promise.resolve(record.verified.result) };
   }
   if (!refresh && record.pending) return record.pending;
   if (refresh) record.verified = null;
   const pending = readLocalArchive(handle);
   record.pending = pending;
-  void pending.then((result) => finishSharedLocalRead(record, pending, result));
+  void pending.result.then((result) => finishSharedLocalRead(record, pending, result));
   return pending;
 }
 
@@ -81,8 +90,9 @@ function finishSharedLocalRead(record, pending, result) {
   record.verified = result?.file ? { result, until: performance.now() + verifiedFileLifetimeMs } : null;
 }
 
-async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal, sharedRead }) {
+async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal, sharedRead, traceContinue }) {
   if (signal?.aborted) return;
+  const startedAt = traceContinue ? performance.now() : 0;
   let timer;
   let timedOut = false;
   let outcome, retry;
@@ -93,10 +103,22 @@ async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal
     if (signal.aborted) cancel();
     else signal.addEventListener("abort", cancel, { once: true });
   });
-  const result = sharedRead ? readSharedLocalArchive(handle, sharedRead) : readLocalArchive(handle, () => {
+  const initial = sharedRead ? readSharedLocalArchive(handle, sharedRead) : readLocalArchive(handle, () => {
     if (signal?.aborted) return "cancelled";
     if (timedOut && !onLateResult && !onDelay) return "delayed";
   });
+
+  function reportContinueCheck(event, status) {
+    if (!traceContinue) return;
+    // Log fixed states only. A File, handle, or error may expose a private path.
+    console.warn("[scummweb:file-check] Continue " + JSON.stringify({
+      event,
+      status,
+      elapsedMs: Math.round(performance.now() - startedAt),
+      initial: initial.pendingCall ?? "settled",
+      retry: retry ? retry.pendingCall ?? "settled" : "not-started",
+    }));
+  }
 
   function waitForRead(read, timeoutMs) {
     return Promise.race([
@@ -112,22 +134,24 @@ async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal
   }
 
   try {
-    outcome = await waitForRead(result, localFileCheckTimeoutMs);
+    outcome = await waitForRead(initial.result, localFileCheckTimeoutMs);
     if (signal?.aborted) return;
     if (outcome === delayed && onDelay) {
+      reportContinueCheck("slow", outcome.status);
       onDelay();
-      outcome = await waitForRead(result, localFileRetryGraceMs);
+      outcome = await waitForRead(initial.result, localFileRetryGraceMs);
       if (signal?.aborted) return;
       if (outcome === delayed) {
         // Chrome cannot cancel the original file open. Keep accepting its
         // result and give one fresh attempt a bounded window to respond.
         retry = sharedRead ? readSharedLocalArchive(handle, { refresh: true }) : readLocalArchive(handle);
-        outcome = await waitForRead(Promise.race([result, retry]), localFileCheckTimeoutMs);
+        outcome = await waitForRead(Promise.race([initial.result, retry.result]), localFileCheckTimeoutMs);
         const record = sharedRead && localFileReads.get(handle);
         if (record && outcome?.file && !signal?.aborted) finishSharedLocalRead(record, retry, outcome);
       }
+      if (!signal?.aborted) reportContinueCheck(outcome === delayed ? "timeout" : "finished", outcome.status);
     } else if (outcome === delayed && onLateResult) {
-      void result.then(({ status, file }) => onLateResult(status, file));
+      void initial.result.then(({ status, file }) => onLateResult(status, file));
     }
     if (signal?.aborted) return;
     if (outcome.status === "available") onFile?.(outcome.file);
@@ -137,7 +161,7 @@ async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal
     // A subsequent Play can try again after this launch stops waiting.
     if (onDelay && sharedRead && (outcome === delayed || (timedOut && signal?.aborted))) {
       const record = localFileReads.get(handle);
-      if (record && (record.pending === result || record.pending === retry)) {
+      if (record && (record.pending === initial || record.pending === retry)) {
         finishSharedLocalRead(record, record.pending);
       }
     }
