@@ -3,6 +3,7 @@ import { localGameArchiveKind, validateLocalGameArchive } from "./local-game-sel
 
 const libraryReadTimeoutMs = 8000;
 const localFileCheckTimeoutMs = 12000;
+const localFileRetryGraceMs = 3000;
 const verifiedFileLifetimeMs = 30000;
 const localFileReads = new WeakMap();
 
@@ -70,18 +71,22 @@ function readSharedLocalArchive(handle, { reuseVerified, refresh }) {
   if (refresh) record.verified = null;
   const pending = readLocalArchive(handle);
   record.pending = pending;
-  void pending.then((result) => {
-    if (record.pending !== pending) return;
-    record.pending = null;
-    record.verified = result.file ? { result, until: performance.now() + verifiedFileLifetimeMs } : null;
-  });
+  void pending.then((result) => finishSharedLocalRead(record, pending, result));
   return pending;
+}
+
+function finishSharedLocalRead(record, pending, result) {
+  if (record.pending !== pending) return;
+  record.pending = null;
+  record.verified = result?.file ? { result, until: performance.now() + verifiedFileLifetimeMs } : null;
 }
 
 async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal, sharedRead }) {
   if (signal?.aborted) return;
   let timer;
   let timedOut = false;
+  let outcome, retry;
+  const delayed = { status: "delayed" };
   let cancel;
   const cancelled = signal && new Promise((resolve) => {
     cancel = () => resolve(undefined);
@@ -92,34 +97,49 @@ async function checkLocalArchive(handle, { onFile, onLateResult, onDelay, signal
     if (signal?.aborted) return "cancelled";
     if (timedOut && !onLateResult && !onDelay) return "delayed";
   });
-  try {
-    let outcome = await Promise.race([
-      result,
+
+  function waitForRead(read, timeoutMs) {
+    return Promise.race([
+      read,
       ...(cancelled ? [cancelled] : []),
       new Promise(resolve => {
         timer = setTimeout(() => {
           timedOut = true;
-          resolve({ status: "delayed" });
-        }, localFileCheckTimeoutMs);
+          resolve(delayed);
+        }, timeoutMs);
       }),
-    ]);
+    ]).finally(() => clearTimeout(timer));
+  }
+
+  try {
+    outcome = await waitForRead(result, localFileCheckTimeoutMs);
     if (signal?.aborted) return;
-    if (outcome.status === "delayed" && onDelay) {
+    if (outcome === delayed && onDelay) {
       onDelay();
-      outcome = cancelled ? await Promise.race([result, cancelled]) : await result;
-    } else if (outcome.status === "delayed" && onLateResult) {
+      outcome = await waitForRead(result, localFileRetryGraceMs);
+      if (signal?.aborted) return;
+      if (outcome === delayed) {
+        // Chrome cannot cancel the original file open. Keep accepting its
+        // result and give one fresh attempt a bounded window to respond.
+        retry = sharedRead ? readSharedLocalArchive(handle, { refresh: true }) : readLocalArchive(handle);
+        outcome = await waitForRead(Promise.race([result, retry]), localFileCheckTimeoutMs);
+        const record = sharedRead && localFileReads.get(handle);
+        if (record && outcome?.file && !signal?.aborted) finishSharedLocalRead(record, retry, outcome);
+      }
+    } else if (outcome === delayed && onLateResult) {
       void result.then(({ status, file }) => onLateResult(status, file));
     }
     if (signal?.aborted) return;
     if (outcome.status === "available") onFile?.(outcome.file);
     return outcome.status;
   } finally {
-    clearTimeout(timer);
     signal?.removeEventListener("abort", cancel);
-    // Leaving a delayed launch should let another Play try the file again.
-    if (timedOut && onDelay && signal?.aborted && sharedRead) {
+    // A subsequent Play can try again after this launch stops waiting.
+    if (onDelay && sharedRead && (outcome === delayed || (timedOut && signal?.aborted))) {
       const record = localFileReads.get(handle);
-      if (record?.pending === result) record.pending = null;
+      if (record && (record.pending === result || record.pending === retry)) {
+        finishSharedLocalRead(record, record.pending);
+      }
     }
   }
 }

@@ -31,6 +31,7 @@ const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 const locateStatuses = new Set(["missing", "locate", "unverified"]);
 const delayedFileMessage = "The game file is taking longer to respond. Try again in a moment.";
 const waitingForGameFileMessage = "The game file is taking longer to respond.";
+const launchFileTimeoutMessage = "The game file did not respond. Exit and try again, or locate the file to reconnect it.";
 
 function hasSavedArchive(source) {
   return !source.url && source.handle && isLocalArchiveSource(source);
@@ -466,7 +467,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
           if (group) selectGame(group.game);
         }
         if (status !== "available") {
-          if (status) reportLaunchError(status === "delayed" ? delayedFileMessage
+          if (status) reportLaunchError(status === "delayed" ? launchFileTimeoutMessage
             : status === "permission" ? "Allow file access to play this game."
               : "Could not open the game file. Locate the file to reconnect it.");
           return;

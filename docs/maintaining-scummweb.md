@@ -84,11 +84,13 @@ check is pending. A launch reuses a file checked in the last 30 seconds or waits
 for the file check already running. After 12 seconds, a stalled background check
 shows **File check delayed**.
 If the file stalls when you choose Play or Continue, a notice appears beneath
-**Loading game…** after 12 seconds. The launch continues when the file responds.
-If the file check fails, the error stays below **Loading game…** until you select
-**Exit game**. You can also use **Exit game** to cancel a delayed launch. Playing
-again after cancellation makes a fresh attempt to open the file. The library
-accepts a late result or retries automatically. A missing path shows **Locate files**.
+**Loading game…** after 12 seconds. If it is still waiting three seconds later,
+ScummWEB tries the file once more. A response from either check can start the
+game. If neither responds within the next 12 seconds, or the file check fails,
+the error stays below **Loading game…** until you select **Exit game**. You can
+also exit while the launch is still waiting. Playing again makes a fresh
+attempt after a timeout or cancellation. The library accepts a late result or
+retries automatically. A missing path shows **Locate files**.
 
 Once the library contains an imported version, press and hold a game cover, or
 choose **Manage library**, to enter removal mode. The button stays hidden when

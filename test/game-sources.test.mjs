@@ -120,6 +120,63 @@ test("retrying after exiting a delayed launch starts a fresh file open", async (
   assert.equal(reads, 2);
 });
 
+test("one launch retry accepts either file open and ignores the losing result", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  for (const winner of [0, 1]) {
+    const reads = [Promise.withResolvers(), Promise.withResolvers()];
+    const files = [new File(["first"], "game.zip"), new File(["second"], "game.zip")];
+    let count = 0;
+    const source = localGame({
+      queryPermission: async () => "granted",
+      getFile: () => reads[count++].promise,
+    }, files[0]);
+    const delayed = Promise.withResolvers();
+    const launch = { sharedRead: { reuseVerified: true } };
+    let file;
+    const checking = checkGameSource(source, { ...launch, onDelay: delayed.resolve, onFile: (result) => { file = result; } });
+    await Promise.resolve();
+    t.mock.timers.tick(12_000);
+    await delayed.promise;
+    assert.equal(count, 1);
+    t.mock.timers.tick(3000);
+    await new Promise(setImmediate);
+    assert.equal(count, 2);
+
+    reads[winner].resolve(files[winner]);
+    assert.equal(await checking, "available");
+    assert.equal(file, files[winner]);
+    reads[1 - winner].reject(new DOMException("Superseded read", "NotFoundError"));
+    await new Promise(setImmediate);
+    assert.equal(await checkGameSource(source, { ...launch, onFile: (result) => assert.equal(result, file) }), "available");
+    assert.equal(count, 2);
+  }
+});
+
+test("a launch stops waiting after a second unresponsive file open", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const file = new File(["available again"], "game.zip");
+  let reads = 0;
+  const source = localGame({
+    queryPermission: async () => "granted",
+    getFile: () => ++reads <= 2 ? new Promise(() => {}) : Promise.resolve(file),
+  }, file);
+  const delayed = Promise.withResolvers();
+  const launch = { sharedRead: { reuseVerified: true } };
+  const checking = checkGameSource(source, {
+    ...launch, onDelay: delayed.resolve, onFile: () => assert.fail("The file did not respond"),
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  await delayed.promise;
+  t.mock.timers.tick(3000);
+  await new Promise(setImmediate);
+  t.mock.timers.tick(12_000);
+  assert.equal(await checking, "delayed");
+  assert.equal(reads, 2);
+  assert.equal(await checkGameSource(source, { ...launch, onFile: (result) => assert.equal(result,file) }), "available");
+  assert.equal(reads, 3);
+});
+
 test("bucket discoveries and direct links share a URL identity and recheck without downloading", async (t) => {
   const base = "https://games.example.com";
   const [discovered] = bucketGames(base, ["sky"], [{ target: "sky" }]);

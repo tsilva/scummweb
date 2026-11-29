@@ -202,6 +202,38 @@ test("a delayed Continue that loses its archive reports an error to the loading 
   assert.deepEqual(app.history, []);
 });
 
+test("Continue reports both file checks timing out on the loading screen", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const delayed = Promise.withResolvers();
+  const errors = [];
+  let reads = 0;
+  const app = await library({ mixed: true,
+    onPlayArchive() { assert.fail("A pending file cannot open the player"); },
+    handle: {
+      queryPermission: async () => "granted",
+      getFile: () => { reads++; return new Promise(() => {}); },
+    },
+  });
+  t.after(app.stopChecks);
+  const importedVersion = app.render().view.props.items
+    .find(({ game }) => game.target === sky.target).versions.find(({ source }) => source);
+  const launch = importedVersion.action.onContinue({
+    onDelay: delayed.resolve,
+    onError: (message) => errors.push(message),
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  await delayed.promise;
+  t.mock.timers.tick(3000);
+  await new Promise(setImmediate);
+  t.mock.timers.tick(12_000);
+  assert.equal(await launch, false);
+  assert.equal(reads, 2);
+  assert.deepEqual(errors, ["The game file did not respond. Exit and try again, or locate the file to reconnect it."]);
+  assert.equal(app.render().hero.props.notice, null);
+  assert.deepEqual(app.history, []);
+});
+
 test("library removal and Undo preserve the original imported reference and saved data", async () => {
   const app = await library();
   const view = app.render().view.props;
