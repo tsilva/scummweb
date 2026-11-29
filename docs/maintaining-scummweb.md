@@ -78,11 +78,9 @@ checks the other ungrouped archives.
 picker if you still need to reconnect it. Use **Allow file access** if your
 browser needs permission again. Reimporting the same archives by dropping their
 folder records the shared folder for existing entries and preserves their saves.
-While file access is being checked, the library card shows a spinner in its
-top-left corner. Hover over the card or focus it with the keyboard to reveal
-**Checking files**. The status remains available to screen readers, and reduced
-motion disables the spinner animation. After 12 seconds, a stalled check shows
-**File check delayed** and lets you try Play or Continue using the saved path.
+On opening the library, ScummWEB checks saved files in the background with four
+checks in flight. Play and Continue can use a saved path while its background
+check is pending. After 12 seconds, a stalled check shows **File check delayed**.
 The library accepts a late result or retries automatically. A missing path
 still shows **Locate files**.
 

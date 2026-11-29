@@ -183,9 +183,10 @@ export function groupGameVersions(items) {
   return [...groups.values()];
 }
 
-export function chooseGameVersion(versions, remembered, language = "", { allowDelayed = false } = {}) {
-  const delayed = allowDelayed && versions.find(({ key, status }) => key === remembered && status === "delayed");
-  if (delayed) return delayed;
+export function chooseGameVersion(versions, remembered, language = "", { allowUnchecked = false } = {}) {
+  const unchecked = allowUnchecked && versions.find(({ key, status }) =>
+    key === remembered && ["unchecked", "delayed"].includes(status));
+  if (unchecked) return unchecked;
   const available = versions.filter((version) => isIncluded(version)
     || (version.source && ["available", "session"].includes(version.status)));
   const choices = available.length ? available : versions;

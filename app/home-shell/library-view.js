@@ -140,7 +140,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
         </div>
         {visible.map((item) => {
           const { key, game, title, versions } = item;
-          const needsFiles = versions.every(({ source, status }) => source && !["available", "session", "permission"].includes(status));
+          const needsFiles = versions.every(({ source, status }) => source && !["available", "session", "permission", "unchecked"].includes(status));
           const checkingFiles = versions.every(({ status }) => status === "checking");
           const delayedFiles = versions.some(({ status }) => status === "delayed");
           return (

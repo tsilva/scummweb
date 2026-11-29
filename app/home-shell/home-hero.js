@@ -18,7 +18,7 @@ const SLIDE_DURATION_MS = 8000;
 const EXPAND_PRELOAD_WINDOW_MS = 1500;
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const MOBILE_QUERY = "(max-width: 48rem)";
-const heroVersionOptions = { allowDelayed: true };
+const heroVersionOptions = { allowUnchecked: true };
 
 export default function HomeHero({ groups, featuredGame, isHomePage = true, selection = null, navigationId = 0,
   loadingSources = false, pendingSourceGroups = [], notice }) {

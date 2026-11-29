@@ -11,6 +11,7 @@ import { selectGameArchive, validateLocalGameArchive } from "../local-game-selec
 import { fileNode, handleNode } from "../game-import-nodes.mjs";
 import { inspectLocalSourceFiles } from "../game-source-inspection.mjs";
 import { startArchiveRecovery } from "./archive-recovery.mjs";
+import { createSourceCheckQueue } from "./source-check-queue.mjs";
 import LibraryView from "./library-view";
 import { catalogGameEntries, getGameFamilyKey, groupGameVersions, rememberGameVersion } from "../game-versions.mjs";
 import { buildGameExitHref, readHeroSelection } from "./hero-selection.mjs";
@@ -111,21 +112,50 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     const checks = new WeakMap();
     const latestResults = new WeakMap();
     const inspected = new WeakMap();
+    const delayedBackground = new WeakMap();
+    const queue = createSourceCheckQueue((source) => checkSource(source, false, true),
+      () => !document.hidden && !working.current);
 
-    function checkSource(source, force = false) {
-      if (!force && checks.has(source)) return checks.get(source).complete;
+    async function waitForBackground(source, check) {
+      const status = await check.complete;
+      if (!active || status !== "delayed" || latestResults.get(source) > check.revision) return;
+      // The browser still owns its request after the UI deadline. Hold the
+      // queue slot until it finishes or a newer read verifies the same file.
+      delayedBackground.set(source, check);
+      await check.late.promise;
+      if (delayedBackground.get(source) === check) delayedBackground.delete(source);
+    }
+
+    function invalidate(source) {
+      queue.remove(source);
+      checks.delete(source);
+      latestResults.set(source, ++sequence);
+      delayedBackground.get(source)?.late.resolve();
+    }
+
+    function checkSource(source, force = false, background = false) {
+      if (!force && checks.has(source)) {
+        const check = checks.get(source);
+        return background ? waitForBackground(source, check) : check.complete;
+      }
       const revision = ++sequence;
-      const check = {};
+      const late = Promise.withResolvers();
+      const check = { revision, late };
       checks.set(source, check);
 
       function applyStatus(status) {
         // A delayed probe may finish after a retry starts. Only a newer result or
         // an explicit status update can supersede that probe.
         if (!active || latestResults.get(source) > revision) return;
-        if (status !== "delayed") latestResults.set(source, revision);
+        if (status !== "delayed") {
+          latestResults.set(source, revision);
+          const delayed = delayedBackground.get(source);
+          if (delayed && delayed.revision < revision) delayed.late.resolve();
+        }
         setEntries((current) => {
           const entry = current.find((entry) => entry.source === source);
-          if (!entry || entry.status === status || (status === "delayed" && entry.status !== "checking")) return current;
+          if (!entry || entry.status === status
+            || (status === "delayed" && !["checking", "unchecked"].includes(entry.status))) return current;
           return current.map((item) => item === entry ? { ...item, status } : item);
         });
         if (status === "available" || status === "permission") pickOnNextLocate.current.delete(source);
@@ -148,10 +178,13 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       const readiness = (isLocalArchiveSource(source) && !source.handle && sessionGames.has(source.id)
         ? Promise.resolve("session") : checkGameSource(source, {
           onFile: (file) => { checkedFile = file; },
-          onLateResult(status, file) {
-            if (applyStatus(status) === "available") {
-              void inspect(status, file);
+          async onLateResult(status, file) {
+            try {
+              if (applyStatus(status) !== "available") return;
               archiveRecovery.current?.archiveAvailable(source);
+              await inspect(status, file);
+            } finally {
+              late.resolve();
             }
           },
         })).then(applyStatus);
@@ -159,14 +192,12 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         if (checks.get(source) === check) checks.delete(source);
       });
       // The foreground Locate action can restore its button before inspection finishes.
-      return force ? readiness : check.complete;
+      return force ? readiness : background ? waitForBackground(source, check) : check.complete;
     }
 
     function recheck() {
       if (!document.hidden && !working.current) {
-        for (const entry of entriesRef.current) {
-          if (!shouldRetryLocalSource(entry)) void checkSource(entry.source);
-        }
+        queue.refresh(entriesRef.current.filter((entry) => !shouldRetryLocalSource(entry)).map(({ source }) => source));
       }
     }
 
@@ -200,21 +231,19 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         }
       }
       if (!active) return;
-      setEntries(sources.map((source) => ({ source, status: "checking" })));
+      setEntries(sources.map((source) => ({ source, status: hasSavedArchive(source) ? "unchecked" : "checking" })));
       setLoading(false);
 
-      for (const source of sources) void checkSource(source);
+      queue.refresh(sources);
     }
-    sourceChecks.current = { checkSource, invalidate(source) {
-      checks.delete(source);
-      latestResults.set(source, ++sequence);
-    } };
+    sourceChecks.current = { checkSource, invalidate, resume: queue.resume };
     window.addEventListener("focus", recheck);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", recheck);
     void restore();
     return () => {
       active = false;
+      queue.stop();
       sourceChecks.current = null;
       window.removeEventListener("focus", recheck);
       window.removeEventListener("pageshow", onPageShow);
@@ -269,6 +298,9 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
 
   function updateEntries(sources) {
     const ids = new Set(sources.map(({ id }) => id));
+    for (const { source } of entriesRef.current) {
+      if (ids.has(source.id)) sourceChecks.current?.invalidate(source);
+    }
     setEntries((current) => [
       ...current.filter(({ source }) => !ids.has(source.id)),
       ...sources.map((source) => ({ source, status: sessionGames.has(source.id) ? "session" : "available" })),
@@ -279,6 +311,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     const ids = new Set(sources.map(({ id }) => id));
     const saved = sources.filter((source) => !sessionSources.has(source.id));
     if (saved.length) await removeGameSources(saved.map(({ id }) => id));
+    for (const source of sources) sourceChecks.current?.invalidate(source);
     for (const id of ids) {
       sessionSources.delete(id);
       sessionGames.delete(id);
@@ -298,6 +331,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     } finally {
       working.current = false;
       setBusy(false);
+      sourceChecks.current?.resume();
     }
   }
 
@@ -420,6 +454,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
           const file = data ?? await source.handle.getFile();
           validateLocalGameArchive(file);
           validatedFile = file;
+          if (!data) updateStatus(source, "available");
         } catch (error) {
           const permission = ["NotAllowedError", "SecurityError"].includes(error?.name);
           updateStatus(source, permission ? "permission" : "missing");

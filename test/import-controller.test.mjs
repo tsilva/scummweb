@@ -14,10 +14,11 @@ const startSource = source.slice(source.indexOf("  function importRoots("), sour
   .replace('import("./game-import-controller.mjs")', "loadController()");
 
 function bridge(loadController) {
-  const state = { busy: false, result: null };
+  const state = { busy: false, result: null, resumedChecks: 0 };
   const context = {
     loadController, loading: false, working: { current: false },
     setBusy: value => { state.busy = value; }, setNotice() {}, showNotice() {},
+    sourceChecks: { current: { resume() { state.resumedChecks++; } } },
     catalog: [], entries: [], sourcePresentation: null,
     sessionGames: new Map(), sessionSources: new Map(),
     loadSourcePresentation() {}, setSourcePresentation() {}, updateEntries() {}, setPending() {},
@@ -42,6 +43,7 @@ test("cold processing load retains picker activation and captured handle identit
   await pending;
   assert.equal(processed, handles);
   assert.equal(f.state.busy, false);
+  assert.equal(f.state.resumedChecks, 1);
 });
 
 test("empty selection and picker cancellation do not request processing code", async () => {
