@@ -43,7 +43,7 @@ async function component(file, imports, globals = {}) {
 const sky = { target: "sky", gameId: "sky", engineId: "sky", href: "/beneath-a-steel-sky", displayTitle: "Beneath a Steel Sky" };
 const queen = { target: "queen", gameId: "queen", engineId: "queen", href: "/flight-of-the-amazon-queen", displayTitle: "Flight of the Amazon Queen" };
 
-async function library({ hidden, storageBlocked = false, mixed = false, handle } = {}) {
+async function library({ hidden, storageBlocked = false, mixed = false, handle, onPlayArchive } = {}) {
   const catalog = [sky, queen];
   const imported = { source: { id: "custom", name: "My game.zip", kind: "zip" }, status: "available", game: { displayTitle: "My game" } };
   if (mixed) {
@@ -78,6 +78,7 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle }
   const SourceLibrary = await component("source-library", {
     react: { useState: state, useRef: (current) => state({ current })[0], useMemo: (fn) => fn(), useEffect: (fn) => effects.push(fn) },
     "next/navigation": { usePathname: () => heldPathname ?? window.location.pathname, useRouter: () => ({ push() { assert.fail("selection must not fetch a Next.js route"); } }) },
+    "../game-player/activity.mjs": { sourceActivityVersion: () => "fixture" },
     "../game-player/immersive-mode.mjs": { exitImmersiveMode() {} },
     "../game-presentation": { getImportedGamePresentation: () => imported.game, getGamePresentation: (game) => game },
     "../game-sources.mjs": {
@@ -94,6 +95,7 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle }
         for (const source of sources) persistentSources.set(source.id, source);
       },
     },
+    "../local-game-selection.mjs": { selectGameArchive() {} },
     "./source-check-queue.mjs": { createSourceCheckQueue },
     "./library-removal.mjs": {
       ...libraryRemoval,
@@ -112,7 +114,7 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle }
   hooks[2] = false;
   function render() {
     cursor = 0;
-    const tree = SourceLibrary({ catalog, featuredGame: sky, isHomePage: true }).props.children;
+    const tree = SourceLibrary({ catalog, featuredGame: sky, isHomePage: true, onPlayArchive }).props.children;
     const children = tree.props.children.filter(Boolean);
     return {
       select: tree.props.value,
@@ -131,24 +133,42 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle }
   };
 }
 
-test("a saved game whose file stalls at Play releases the library and offers a retry", async (t) => {
+test("a delayed imported launch keeps waiting for the same read until it responds or the user exits", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const read = Promise.withResolvers();
-  const app = await library({ mixed: true, handle: {
-    queryPermission: async () => "granted",
-    getFile: () => read.promise,
-  } });
-  t.after(app.stopChecks);
-  const importedVersion = () => app.render().view.props.items
-    .find(({ game }) => game.target === sky.target).versions.find(({ source }) => source);
-  const launch = importedVersion().action.onClick();
-  await Promise.resolve();
-  assert.equal(importedVersion().action.disabled, true);
-  t.mock.timers.tick(12_000);
-  assert.equal(await launch, false);
-  assert.equal(importedVersion().status, "delayed");
-  assert.equal(importedVersion().action.disabled, false);
-  assert.match(app.render().hero.props.notice.message, /taking longer to respond/);
+  for (const exit of [false, true]) {
+    const read = Promise.withResolvers();
+    const delayed = Promise.withResolvers();
+    const signal = new AbortController();
+    const launches = [];
+    let reads = 0;
+    const app = await library({ mixed: true,
+      onPlayArchive(game, resume) { launches.push({ id: game.saveVersionId, resume }); return true; },
+      handle: {
+        queryPermission: async () => "granted",
+        getFile: () => { reads++; return read.promise; },
+      },
+    });
+    t.after(app.stopChecks);
+    const importedVersion = () => app.render().view.props.items
+      .find(({ game }) => game.target === sky.target).versions.find(({ source }) => source);
+    const launch = importedVersion().action.onContinue({ signal: signal.signal, onDelay: delayed.resolve });
+    await Promise.resolve();
+    t.mock.timers.tick(12_000);
+    assert.match(await delayed.promise, /taking longer to respond/);
+    assert.equal(importedVersion().action.disabled, true);
+    assert.equal(app.render().hero.props.notice, null);
+    assert.deepEqual(launches, []);
+    if (exit) {
+      signal.abort();
+      assert.equal(await launch, false);
+    }
+    read.resolve(new File(["fixture"], "My game.zip"));
+    assert.equal(await launch, !exit);
+    await new Promise(setImmediate);
+    assert.equal(reads, 1);
+    assert.equal(importedVersion().action.disabled, false);
+    assert.deepEqual(launches, exit ? [] : [{ id: "custom", resume: true }]);
+  }
 });
 
 test("library removal and Undo preserve the original imported reference and saved data", async () => {

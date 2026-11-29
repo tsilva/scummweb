@@ -37,18 +37,23 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
   const slideIndex = Math.max(0, slides.findIndex(({ id }) => id === (selectedId ?? requestedId ?? featuredKey)));
   const currentSlide = slides[slideIndex];
   const [chosen, setChosen] = useState(null);
+  const versionIds = JSON.stringify(currentSlide.versions.map(({ key }) => key).sort());
   const versionKeys = JSON.stringify(currentSlide.versions.map(({ key, status }) => [key, status]));
   const version = chooseGameVersion(currentSlide.versions, chosen?.group === currentSlide.id ? chosen.key : null,
     undefined, heroVersionOptions);
   useLayoutEffect(() => {
     const preferred = readPreferredGameVersion(currentSlide.versions, currentSlide.id, heroVersionOptions);
     const remembered = readChosenVersion(currentSlide.id);
-    setChosen({ group: currentSlide.id, key: preferred.key, versionKeys,
+    setChosen({ group: currentSlide.id, key: preferred.key, versionIds, versionKeys,
       cachedVersions: readRememberedLaunchVersions(currentSlide.id),
       waitingForPreferredSource: remembered?.startsWith("source:") && preferred.key !== remembered });
-  }, [currentSlide.id, versionKeys, navigationId]);
+  }, [currentSlide.id, versionIds, versionKeys, navigationId]);
   const restoringSources = loadingSources || pendingSourceGroups.includes(currentSlide.id);
-  const selectionReady = chosen?.group === currentSlide.id && chosen.versionKeys === versionKeys;
+  // A file status update can leave the chosen source playable. Keep its launch
+  // component mounted while the preference catches up with the new status.
+  const selectionReady = chosen?.group === currentSlide.id
+    && (chosen.versionKeys === versionKeys
+      || (chosen.versionIds === versionIds && Boolean(version.source) && version.key === chosen.key));
   const actionsReady = selectionReady
     && (!restoringSources || (!chosen.waitingForPreferredSource && version.status !== "checking"));
   const includedFallback = !actionsReady && currentSlide.versions.find(({ game, source }) => !source && !game.importRequired && game.playHref);
@@ -198,7 +203,7 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
       versions={versions}
       selectedVersionKey={shownVersion.key}
       onVersionChange={(key) => {
-        setChosen({ group: currentSlide.id, key, versionKeys });
+        setChosen({ group: currentSlide.id, key, versionIds, versionKeys });
         rememberGameVersion(currentSlide.id, key);
         setRotationPaused(true);
       }}

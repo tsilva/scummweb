@@ -35,6 +35,91 @@ test("availability checks read file metadata only with existing permission", asy
   assert.equal(await checkGameSource(unlinked), "locate");
 });
 
+test("launch reuses a recent verified File and refreshes it after expiry", async (t) => {
+  let now = 100;
+  t.mock.method(performance, "now", () => now);
+  const original = new File(["original"], "game.zip");
+  const replacement = new File(["replacement"], "game.zip");
+  let reads = 0;
+  let permission = "granted";
+  const handle = {
+    queryPermission: async () => permission,
+    getFile: async () => ++reads === 1 ? original : replacement,
+  };
+  const source = localGame(handle, original);
+  const files = [];
+  const launch = { sharedRead: { reuseVerified: true }, onFile: (file) => files.push(file) };
+  assert.equal(await checkGameSource(source, { sharedRead: {} }), "available");
+  assert.equal(await checkGameSource(source, launch), "available");
+  assert.equal(reads, 1);
+  now += 30_001;
+  assert.equal(await checkGameSource(source, launch), "available");
+  assert.deepEqual(files, [original, replacement]);
+  assert.equal(reads, 2);
+  permission = "prompt";
+  assert.equal(await checkGameSource(source, { sharedRead: { refresh: true } }), "permission");
+  assert.equal(await checkGameSource(source, launch), "permission", "a known permission change clears the last verified File");
+});
+
+test("a foreground launch and the library share one pending native file open", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const file = new File(["data"], "game.zip");
+  const pending = Promise.withResolvers();
+  let reads = 0;
+  const handle = {
+    queryPermission: async () => "granted",
+    getFile: () => { reads++; return pending.promise; },
+  };
+  const source = localGame(handle, file);
+  const late = Promise.withResolvers();
+  const background = checkGameSource(source, {
+    sharedRead: {}, onLateResult: (status, openedFile) => late.resolve({ status, openedFile }),
+  });
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  assert.equal(await background, "delayed");
+
+  const controller = new AbortController();
+  const cancelled = checkGameSource(source, { sharedRead: { reuseVerified: true }, signal: controller.signal,
+    onFile: () => assert.fail("A cancelled launch cannot receive the file") });
+  const available = Promise.withResolvers();
+  const launch = checkGameSource(source, { sharedRead: { reuseVerified: true }, onFile: available.resolve });
+  controller.abort();
+  assert.equal(await cancelled, undefined);
+  assert.equal(reads, 1);
+  pending.resolve(file);
+  assert.equal(await launch, "available");
+  assert.equal(await available.promise, file);
+  assert.deepEqual(await late.promise, { status: "available", openedFile: file });
+});
+
+test("retrying after exiting a delayed launch starts a fresh file open", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const staleFile = new File(["old"], "game.zip");
+  const currentFile = new File(["new"], "game.zip");
+  const firstRead = Promise.withResolvers();
+  let reads = 0;
+  const source = localGame({
+    queryPermission: async () => "granted",
+    getFile: () => ++reads === 1 ? firstRead.promise : Promise.resolve(currentFile),
+  }, staleFile);
+  const controller = new AbortController();
+  const delayed = Promise.withResolvers();
+  const launch = { sharedRead: { reuseVerified: true } };
+  const first = checkGameSource(source, { ...launch, signal: controller.signal, onDelay: delayed.resolve });
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  await delayed.promise;
+  controller.abort();
+  assert.equal(await first, undefined);
+
+  assert.equal(await checkGameSource(source, { ...launch, onFile: (file) => assert.equal(file, currentFile) }), "available");
+  firstRead.resolve(staleFile);
+  await firstRead.promise;
+  assert.equal(await checkGameSource(source, { ...launch, onFile: (file) => assert.equal(file, currentFile) }), "available");
+  assert.equal(reads, 2);
+});
+
 test("bucket discoveries and direct links share a URL identity and recheck without downloading", async (t) => {
   const base = "https://games.example.com";
   const [discovered] = bucketGames(base, ["sky"], [{ target: "sky" }]);

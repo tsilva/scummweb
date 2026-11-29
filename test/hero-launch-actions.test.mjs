@@ -275,6 +275,23 @@ test("restoring an imported edition keeps the category and revision-free badge s
   preferredVersion = null;
 });
 
+test("a chosen imported edition stays mounted while its file check reports a delay", () => {
+  const included = { key: "catalog:sky", game };
+  const imported = { key: "source:zip", source: { id: "zip" }, game, status: "unchecked", action: { onClick() {} } };
+  preferredVersion = { group: game.target, key: imported.key,
+    versionIds: JSON.stringify([included.key, imported.key]),
+    versionKeys: JSON.stringify([[included.key, null], [imported.key, imported.status]]) };
+  try {
+    const delayed = { ...imported, status: "delayed" };
+    const slide = slideFor([included, delayed], false, { isHomePage: false });
+    assert.equal(slide.props.sourceVersion, delayed);
+    assert.equal(slide.props.includedEdition, false);
+    assert.equal(slide.props.actionsReady, true);
+  } finally {
+    preferredVersion = null;
+  }
+});
+
 test("hero stays actionable while unrelated sources and version preferences restore", () => {
   const versions = [{ key: "catalog:sky", game }];
   savedIdentity = "sky";
@@ -476,6 +493,7 @@ test("source launch feedback appears before asynchronous preparation and clears 
 
 test("launch feedback commits synchronously and portals the existing boot screen outside the hero", async () => {
   let selected = null;
+  const active = { current: null };
   const calls = [];
   const body = {};
   function BootOverlay() {}
@@ -491,12 +509,13 @@ test("launch feedback commits synchronously and portals the existing boot screen
     },
   }, {
     useState: () => [selected, (value) => { selected = value; calls.push("state committed"); }],
+    useRef: () => active,
     useEffect() {},
     useLayoutEffect() {},
-  }, { document: { body } });
+  }, { document: { body }, AbortController });
   const initial = useFeedback();
   assert.equal(initial.overlay, null);
-  initial.show(game);
+  const launch = initial.show(game);
   assert.deepEqual(calls, ["flush start", "state committed", "flush end"]);
   const overlay = useFeedback().overlay;
   assert.equal(overlay.props.className, "game-launch-feedback");
@@ -505,15 +524,20 @@ test("launch feedback commits synchronously and portals the existing boot screen
   assert.equal(boot.props.game, game);
   assert.equal(boot.props.showBootOverlay, true);
   assert.equal(boot.props.bootStatusText, "Loading game…");
+  launch.onDelay("The game file is taking longer to respond.");
+  assert.equal(useFeedback().overlay.props.children[0].props.bootStatusDetail, "The game file is taking longer to respond.");
   const exit = controls.props.children.props.children;
   assert.equal(exit.type, ExitButton);
   assert.equal(exit.props.href, buildGameExitHref(game));
-  useFeedback().dismiss();
+  exit.props.onClick();
+  assert.equal(launch.signal.aborted, true);
+  launch.onDelay("An obsolete message");
   assert.equal(useFeedback().overlay, null);
 });
 
 test("leaving a preserved hero clears launch feedback before returning to the library", async () => {
   let selected = null, cleanup;
+  const active = { current: null };
   let pathname = "/beneath-a-steel-sky";
   const body = {};
   const useFeedback = await loadComponent("../app/game-player/useLaunchFeedback.js", {
@@ -527,17 +551,19 @@ test("leaving a preserved hero clears launch feedback before returning to the li
     },
   }, {
     useState: () => [selected, (value) => { selected = value; }],
+    useRef: () => active,
     useEffect() {},
     useLayoutEffect(setup, dependencies) {
       assert.equal(dependencies[0], pathname);
       cleanup = setup();
     },
-  }, { document: { body } });
+  }, { document: { body }, AbortController });
 
-  useFeedback().show(game);
+  const launch = useFeedback().show(game);
   assert.ok(useFeedback().overlay);
   // Route departure/hiding runs layout cleanup while React can retain state.
   cleanup();
+  assert.equal(launch.signal.aborted, true);
   pathname = "/beneath-a-steel-sky/play";
   assert.equal(useFeedback().overlay, null);
   pathname = "/beneath-a-steel-sky";
@@ -580,11 +606,13 @@ test("the loading screen reuses the hero's responsive artwork and requests synch
     "../home-shell/shared": { getHeroImageStyle: () => undefined },
     "./launch-tags.mjs": { getBundledLaunchTags },
   });
-  const html = renderToStaticMarkup(GameBootOverlay({ game: { ...game, heroImage: hero }, showBootOverlay: true }));
+  const html = renderToStaticMarkup(GameBootOverlay({ game: { ...game, heroImage: hero }, showBootOverlay: true,
+    bootStatusDetail: "The game file is taking longer to respond." }));
   assert.doesNotMatch(html, /game-hero-brand/);
   assert.match(html, /<source type="image\/avif" srcSet="https:\/\/artwork.example\/artwork\/sky.avif 960w"/);
   assert.match(html, /<img[^>]*decoding="sync"[^>]*srcSet="https:\/\/artwork.example\/artwork\/sky.webp 960w"/);
   assert.match(html, /<img[^>]*style="[^"]*--artwork-placeholder:url\(&quot;data:image\/svg\+xml,/);
+  assert.match(html, /data-launch-status="true">Loading game…<\/p><p class="game-hero-status-detail">The game file is taking longer to respond\.<\/p>/);
 });
 
 test("loading uses the identical game exit control and hides the remaining toolbar", async () => {

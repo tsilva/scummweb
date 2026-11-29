@@ -4,6 +4,7 @@ import GameHeroScene from "./GameHeroScene";
 
 export default function GameBootOverlay({
   archiveBytes,
+  bootStatusDetail,
   bootStatusText,
   game,
   graphicsRecovery,
@@ -30,6 +31,7 @@ export default function GameBootOverlay({
             <div>
               {hasBootFailed ? <p className="game-hero-status-label">{graphicsRecovery ? "Game graphics interrupted" : "Launch failed"}</p> : null}
               <p className="game-hero-status-text" data-launch-status="true">{bootStatusText || GAME_LOADING_STATUS}</p>
+              {bootStatusDetail && <p className="game-hero-status-detail">{bootStatusDetail}</p>}
             </div>
           </div>
           {graphicsRecovery ? (

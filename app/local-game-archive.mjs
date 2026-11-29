@@ -53,7 +53,7 @@ async function withGameZipEntries(source, useEntries, { expandedLimit = maxExpan
     if (error.message === ERR_UNSAFE_FILENAME) {
       throw new ArchiveError("This ZIP contains an invalid file path.");
     }
-    throw new ArchiveError("This file is not a readable ZIP.");
+    throw new ArchiveError("This file is not a readable ZIP.", { cause: error });
   } finally {
     await reader.close();
   }

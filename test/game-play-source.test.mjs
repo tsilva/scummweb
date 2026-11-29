@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
 import swc from "next/dist/build/swc/index.js";
+import { BlobWriter, Uint8ArrayReader, ZipWriter } from "@zip.js/zip.js";
 import library from "../scummvm-shell/games.json" with { type: "json" };
 import { getBundledGameLibrary } from "../lib/catalog.mjs";
 import { getRecognizedGames } from "../app/recognized-games.mjs";
@@ -90,6 +91,24 @@ test("reopened copies retain their save namespace and legacy saves remain explic
   assert.equal(legacy.game.saveVersionId, undefined);
   await assert.rejects((await playSources.prepareGameSourcePlayer(source("prompt"), game))
     .loadArchive(new AbortController().signal), /Allow file access/);
+});
+
+test("an invalidated File snapshot is refreshed once before unpacking the import", async () => {
+  const writer = new ZipWriter(new BlobWriter());
+  await writer.add("game.dat", new Uint8ArrayReader(Uint8Array.of(1, 2, 3)));
+  const archive = await writer.close();
+  const stale = new File([archive], imported.name);
+  stale.slice = () => { throw new DOMException("The file changed on disk.", "NotReadableError"); };
+  const current = new File([archive], imported.name);
+  let fileReads = 0;
+  const local = source();
+  local.handle.getFile = async () => { fileReads++; return current; };
+  const game = playSources.getSourceGamePresentation(local, catalog, recognizedGames);
+  const { loadArchive } = await playSources.prepareGameSourcePlayer(local, game, { validatedFile: stale });
+  const { signal } = new AbortController();
+  assert.deepEqual(await loadArchive(signal), [{ path: "game.dat", data: Uint8Array.of(1, 2, 3) }]);
+  assert.deepEqual(await loadArchive(signal), [{ path: "game.dat", data: Uint8Array.of(1, 2, 3) }]);
+  assert.equal(fileReads, 1);
 });
 
 await swc.loadBindings();

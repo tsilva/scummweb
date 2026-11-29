@@ -25,10 +25,11 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const href = query ? `${game.playHref}${separator}${query}` : game.playHref;
 
   function beginLaunch() {
-    if (canPlay) launchFeedback.show(game);
+    const launch = canPlay ? launchFeedback.show(game) : undefined;
     cancelBrowserSaveQueries();
     onLaunch?.();
     if (canPlay) beginGameLaunch();
+    return launch;
   }
 
   function launchBundled(event) {
@@ -41,13 +42,14 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
 
   function launchSource(action) {
     if (updating) return;
-    beginLaunch();
+    const launch = beginLaunch();
+    const dismiss = () => { if (!launch?.signal.aborted) launchFeedback.dismiss(); };
     try {
-      return Promise.resolve(action()).then((navigated) => {
-        if (canPlay && !navigated) launchFeedback.dismiss();
-      }, () => launchFeedback.dismiss());
+      return Promise.resolve(action(launch)).then((navigated) => {
+        if (canPlay && !navigated) dismiss();
+      }, dismiss);
     } catch (error) {
-      launchFeedback.dismiss();
+      dismiss();
       throw error;
     }
   }

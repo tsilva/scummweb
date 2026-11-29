@@ -29,6 +29,7 @@ const sessionSources = new Map();
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 const locateStatuses = new Set(["missing", "locate", "unverified"]);
 const delayedFileMessage = "The game file is taking longer to respond. Try again in a moment.";
+const waitingForGameFileMessage = "The game file is taking longer to respond.";
 
 function hasSavedArchive(source) {
   return !source.url && source.handle && isLocalArchiveSource(source);
@@ -133,7 +134,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       delayedBackground.get(source)?.late.resolve();
     }
 
-    function checkSource(source, { force = false, background = false, onLaunchFile } = {}) {
+    function checkSource(source, { force = false, background = false, retry = false, onLaunchFile, onDelay, signal } = {}) {
       if (!force && checks.has(source)) {
         const check = checks.get(source);
         return background ? waitForBackground(source, check) : check.complete;
@@ -177,6 +178,9 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       // Only imports without a persistent handle rely on their in-memory copy.
       const readiness = (isLocalArchiveSource(source) && !source.handle && sessionGames.has(source.id)
         ? Promise.resolve("session") : checkGameSource(source, {
+          signal,
+          onDelay,
+          sharedRead: { reuseVerified: Boolean(onLaunchFile), refresh: retry || (force && !onLaunchFile) },
           onFile: (file) => { checkedFile = file; },
           async onLateResult(status, file) {
             try {
@@ -188,6 +192,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
             }
           },
         })).then((status) => {
+        if (signal?.aborted) return;
         const applied = applyStatus(status);
         if (applied === "available") onLaunchFile?.(checkedFile);
         return applied;
@@ -260,7 +265,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     const recovery = startArchiveRecovery({
       document,
       getSources: () => entriesRef.current.filter(shouldRetryLocalSource).map(({ source }) => source),
-      checkSource: (source) => sourceChecks.current?.checkSource(source),
+      checkSource: (source) => sourceChecks.current?.checkSource(source, { retry: true }),
       isBusy: () => working.current,
     });
     archiveRecovery.current = recovery;
@@ -435,7 +440,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     ));
   }
 
-  function play(source, game, resume = false, legacySaves = false) {
+  function play(source, game, resume = false, legacySaves = false, { signal, onDelay } = {}) {
     if (!source.url && !isLocalArchiveSource(source)) return chooseArchive(source);
     let navigated = false;
     return run(async () => {
@@ -443,8 +448,11 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       if (!source.url && !validatedFile) {
         const status = await sourceChecks.current?.checkSource(source, {
           force: true,
+          signal,
+          onDelay: onDelay && (() => onDelay(waitingForGameFileMessage)),
           onLaunchFile: (file) => { validatedFile = file; },
         });
+        if (signal?.aborted) return;
         if (status === "permission") {
           const group = groups.find(({ versions }) => versions.some((version) => version.source?.id === source.id));
           if (group) selectGame(group.game);
@@ -459,6 +467,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       const player = await sourcePresentation.prepareGameSourcePlayer(source, {
         ...game, activityVersion: sourceActivityVersion(source), saveFingerprint: source.fingerprint,
       }, { legacySaves, validatedFile });
+      if (signal?.aborted) return;
       game = player.game;
       selectGameArchive(player.loadArchive, game);
       rememberGameVersion(getGameFamilyKey(game) || `source:${source.id}`, `source:${source.id}`);
@@ -472,10 +481,14 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   async function allowAccess(source) {
     const updated = await run(async () => {
       // Request directly from the click, before any storage work can consume user activation.
-      const status = await requestGameSourceAccess(source);
+      let file;
+      const status = await requestGameSourceAccess(source, {
+        sharedRead: { refresh: true },
+        onFile: (openedFile) => { file = openedFile; },
+      });
       updateStatus(source, status);
       if (status === "available") {
-        const archiveFiles = await inspectLocalSourceFiles(source, new WeakMap()).catch(() => []);
+        const archiveFiles = await inspectLocalSourceFiles(source, new WeakMap(), file).catch(() => []);
         setEntries((current) => current.map((entry) => entry.source === source ? { ...entry, archiveFiles } : entry));
       }
       showNotice(status === "available" ? "File access allowed. You can now play."
@@ -502,8 +515,8 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         buttonLabel: locate ? locateLabel : needsAccess ? "Allow file access" : "Play",
         needsAccess,
         disabled: disabled || status === "checking",
-        onClick: () => locate ? locateArchive(source) : needsAccess ? allowAccess(source) : play(source, game),
-        onContinue: () => play(source, game, true),
+        onClick: (launch) => locate ? locateArchive(source) : needsAccess ? allowAccess(source) : play(source, game, false, false, launch),
+        onContinue: (launch) => play(source, game, true, false, launch),
         onLegacy: () => play(source, game, false, true),
         onLocate: () => locateArchive(source),
         onRemove: () => run(() => removeSources([source])),

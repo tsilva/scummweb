@@ -80,10 +80,14 @@ browser needs permission again. Reimporting the same archives by dropping their
 folder records the shared folder for existing entries and preserves their saves.
 On opening the library, ScummWEB checks saved files in the background with four
 checks in flight. Play and Continue can use a saved path while its background
-check is pending. After 12 seconds, a stalled check shows **File check delayed**.
-If the file stalls when you choose Play or Continue, the loading screen closes
-after 12 seconds so you can retry or select another edition. The library accepts
-a late result or retries automatically. A missing path still shows **Locate files**.
+check is pending. A launch reuses a file checked in the last 30 seconds or waits
+for the file check already running. After 12 seconds, a stalled background check
+shows **File check delayed**.
+If the file stalls when you choose Play or Continue, a notice appears beneath
+**Loading game…** after 12 seconds. The launch continues when the file responds.
+Use **Exit game** to cancel. Playing again after exiting a delayed launch makes
+a fresh attempt to open the file. The library accepts a late result or retries
+automatically. A missing path still shows **Locate files**.
 
 Once the library contains an imported version, press and hold a game cover, or
 choose **Manage library**, to enter removal mode. The button stays hidden when

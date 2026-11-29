@@ -248,6 +248,15 @@ html:has(.game-route-boot-overlay.is-visible) {
   animation: scene-spin 1.2s linear infinite;
 }
 
+.game-hero-loading-message:has(.game-hero-status-detail) { align-items: flex-start; }
+
+.game-hero-status-detail {
+  margin: 0.35rem 0 0;
+  color: var(--scene-accent);
+  font-size: clamp(0.85rem, 1.1vw, 1.05rem);
+  line-height: 1.45;
+}
+
 .game-hero-status-label,
 .game-hero-status-text {
   margin: 0;
