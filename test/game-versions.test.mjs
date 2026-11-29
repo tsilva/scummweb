@@ -224,6 +224,16 @@ test("defaults prefer a remembered available version then browser language and a
   assert.equal(chooseGameVersion([versions[0]], null).key, "missing");
 });
 
+test("the hero can keep a chosen delayed version without preferring it for automatic launch", () => {
+  const available = { key: "available", source: {}, status: "available", game: {} };
+  const delayed = { key: "delayed", source: {}, status: "delayed", game: {} };
+  const versions = [available, delayed];
+  const options = { allowDelayed: true };
+  assert.equal(chooseGameVersion(versions, null, "", options), available);
+  assert.equal(chooseGameVersion(versions, delayed.key), available);
+  assert.equal(chooseGameVersion(versions, delayed.key, "", options), delayed);
+});
+
 test("defaults use the newest known revision unless an available choice was remembered", () => {
   const versions = [
     { key: "older", game: { revision: "v0.0368" } },

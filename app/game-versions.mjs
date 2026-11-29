@@ -183,7 +183,9 @@ export function groupGameVersions(items) {
   return [...groups.values()];
 }
 
-export function chooseGameVersion(versions, remembered, language = "") {
+export function chooseGameVersion(versions, remembered, language = "", { allowDelayed = false } = {}) {
+  const delayed = allowDelayed && versions.find(({ key, status }) => key === remembered && status === "delayed");
+  if (delayed) return delayed;
   const available = versions.filter((version) => isIncluded(version)
     || (version.source && ["available", "session"].includes(version.status)));
   const choices = available.length ? available : versions;
@@ -197,9 +199,9 @@ export function readChosenVersion(groupKey) {
   try { return window.localStorage.getItem(`scummweb.version:${groupKey}`); } catch { return null; }
 }
 
-export function readPreferredGameVersion(versions, groupKey) {
+export function readPreferredGameVersion(versions, groupKey, options) {
   const language = new Intl.DisplayNames(["en"], { type: "language" }).of(navigator.language.split("-")[0]);
-  return chooseGameVersion(versions, readChosenVersion(groupKey), language);
+  return chooseGameVersion(versions, readChosenVersion(groupKey), language, options);
 }
 
 export const chosenGameVersionUpdatedEvent = "scummweb:game-version-updated";

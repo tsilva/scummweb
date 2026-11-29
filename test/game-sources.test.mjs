@@ -92,7 +92,7 @@ test("a stalled permission check stops checking files without opening a late fil
   } };
   const result = checkGameSource(source);
   t.mock.timers.tick(12_000);
-  assert.equal(await result, "unverified");
+  assert.equal(await result, "delayed");
   permission.resolve("granted");
   await new Promise(setImmediate);
   assert.equal(reads, 0, "An expired probe must not start a new file read");
@@ -109,13 +109,36 @@ test("a stalled file read stops checking and a later probe can reopen the archiv
   const result = checkGameSource(source, options);
   await Promise.resolve();
   t.mock.timers.tick(12_000);
-  assert.equal(await result, "unverified");
+  assert.equal(await result, "delayed");
   blocked.resolve(file);
   await new Promise(setImmediate);
   assert.deepEqual(files, [], "A late result cannot mark an expired check as available");
   handle.getFile = async () => file;
   assert.equal(await checkGameSource(source, options), "available");
   assert.deepEqual(files, [file]);
+});
+
+test("library checks can accept a valid result after the file check deadline", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const file = new File(["test"], "game.zip");
+  for (const stage of ["permission", "read"]) {
+    const response = Promise.withResolvers();
+    const lateResult = Promise.withResolvers();
+    const handle = {
+      queryPermission: () => stage === "permission" ? response.promise : Promise.resolve("granted"),
+      getFile: () => stage === "read" ? response.promise : Promise.resolve(file),
+    };
+    const source = localGame(handle, file);
+    const result = checkGameSource(source, {
+      onFile: () => assert.fail("The regular file callback is only for results before the deadline"),
+      onLateResult: (status, value) => lateResult.resolve({ status, value }),
+    });
+    await Promise.resolve();
+    t.mock.timers.tick(12_000);
+    assert.equal(await result, "delayed");
+    response.resolve(stage === "permission" ? "granted" : file);
+    assert.deepEqual(await lateResult.promise, { status: "available", value: file });
+  }
 });
 
 test("stalled library reads time out, abort transactions and close late connections", async (t) => {

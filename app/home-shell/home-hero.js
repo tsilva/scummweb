@@ -18,6 +18,7 @@ const SLIDE_DURATION_MS = 8000;
 const EXPAND_PRELOAD_WINDOW_MS = 1500;
 const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)";
 const MOBILE_QUERY = "(max-width: 48rem)";
+const heroVersionOptions = { allowDelayed: true };
 
 export default function HomeHero({ groups, featuredGame, isHomePage = true, selection = null, navigationId = 0,
   loadingSources = false, pendingSourceGroups = [], notice }) {
@@ -37,9 +38,10 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
   const currentSlide = slides[slideIndex];
   const [chosen, setChosen] = useState(null);
   const versionKeys = JSON.stringify(currentSlide.versions.map(({ key, status }) => [key, status]));
-  const version = chooseGameVersion(currentSlide.versions, chosen?.group === currentSlide.id ? chosen.key : null);
+  const version = chooseGameVersion(currentSlide.versions, chosen?.group === currentSlide.id ? chosen.key : null,
+    undefined, heroVersionOptions);
   useLayoutEffect(() => {
-    const preferred = readPreferredGameVersion(currentSlide.versions, currentSlide.id);
+    const preferred = readPreferredGameVersion(currentSlide.versions, currentSlide.id, heroVersionOptions);
     const remembered = readChosenVersion(currentSlide.id);
     setChosen({ group: currentSlide.id, key: preferred.key, versionKeys,
       cachedVersions: readRememberedLaunchVersions(currentSlide.id),

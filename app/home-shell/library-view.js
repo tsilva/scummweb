@@ -142,6 +142,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
           const { key, game, title, versions } = item;
           const needsFiles = versions.every(({ source, status }) => source && !["available", "session", "permission"].includes(status));
           const checkingFiles = versions.every(({ status }) => status === "checking");
+          const delayedFiles = versions.some(({ status }) => status === "delayed");
           return (
             <LibraryEditCard key={key} item={item} editing={editing} disabled={importDisabled || !onRemove || !hasImportedGames} onEdit={editLibrary}
               onRemove={(item) => item.versions.length > 1 ? setRemoving(item) : removeVersions(item, item.versions)}>
@@ -154,7 +155,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
                   {checkingFiles ? <>
                     <LoaderCircle size={12} className="source-poster-spinner" aria-hidden="true" />
                     <span className="source-poster-checking-label">Checking files</span>
-                  </> : "Locate files"}
+                  </> : delayedFiles ? "File check delayed" : "Locate files"}
                 </span>}
               </GameSelectionLink>
             </LibraryEditCard>

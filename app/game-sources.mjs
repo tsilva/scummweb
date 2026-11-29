@@ -34,45 +34,50 @@ export function checkRemoteGame(source) {
   return checkGameZip(source.url, AbortSignal.timeout(12_000));
 }
 
-async function checkLocalArchive(handle) {
+function localArchiveErrorStatus(error) {
+  if (["NotAllowedError", "SecurityError"].includes(error?.name)) return "permission";
+  return error?.name === "NotFoundError" ? "missing" : "unverified";
+}
+
+async function checkLocalArchive(handle, { onFile, onLateResult }) {
   let timer;
-  let expired = false;
+  let file;
+  let timedOut = false;
+  const result = (async () => {
+    const permission = await handle.queryPermission({ mode: "read" });
+    if (timedOut && !onLateResult) return "delayed";
+    if (permission !== "granted") return "permission";
+    file = await handle.getFile();
+    validateLocalGameArchive(file);
+    return "available";
+  })().catch(localArchiveErrorStatus);
   try {
-    return await Promise.race([
-      (async () => {
-        const permission = await handle.queryPermission({ mode: "read" });
-        if (expired) return;
-        return permission === "granted" ? handle.getFile() : null;
-      })(),
+    const status = await Promise.race([
+      result,
       new Promise(resolve => {
         timer = setTimeout(() => {
-          expired = true;
-          resolve(undefined);
+          timedOut = true;
+          resolve("delayed");
         }, localFileCheckTimeoutMs);
       }),
     ]);
+    if (timedOut && onLateResult) void result.then(status => onLateResult(status, file));
+    if (status === "available") onFile?.(file);
+    return status;
   } finally {
     clearTimeout(timer);
   }
 }
 
-export async function checkGameSource(source, { onFile } = {}) {
+export async function checkGameSource(source, options = {}) {
   try {
     if (source.url) return await checkRemoteGame(source) ? "available" : "missing";
     // Keep old folder entries reconnectable without accessing their contents.
     if (!isLocalArchiveSource(source)) return "locate";
     if (!source.handle) return "locate";
-    const file = await checkLocalArchive(source.handle);
-    if (file === undefined) return "unverified";
-    if (file === null) return "permission";
-    validateLocalGameArchive(file);
-    onFile?.(file);
-    return "available";
+    return await checkLocalArchive(source.handle, options);
   } catch (error) {
-    if (source.url) return "unverified";
-    if (["NotAllowedError", "SecurityError"].includes(error?.name)) return "permission";
-    if (error?.name === "NotFoundError") return "missing";
-    return "unverified";
+    return source.url ? "unverified" : localArchiveErrorStatus(error);
   }
 }
 

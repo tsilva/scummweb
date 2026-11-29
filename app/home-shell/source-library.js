@@ -27,13 +27,14 @@ const sessionGames = new Map();
 const sessionSources = new Map();
 const reducedMotionQuery = "(prefers-reduced-motion: reduce)";
 const locateStatuses = new Set(["missing", "locate", "unverified"]);
+const delayedFileMessage = "The game file is taking longer to respond. Try again in a moment.";
 
 function hasSavedArchive(source) {
   return !source.url && source.handle && isLocalArchiveSource(source);
 }
 
 function shouldRetryLocalSource({ source, status }) {
-  return hasSavedArchive(source) && locateStatuses.has(status);
+  return hasSavedArchive(source) && (locateStatuses.has(status) || status === "delayed");
 }
 
 function scrollToLibraryItem(item, block) {
@@ -106,37 +107,55 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
 
   useEffect(() => {
     let active = true;
+    let sequence = 0;
     const checks = new WeakMap();
+    const latestResults = new WeakMap();
     const inspected = new WeakMap();
 
     function checkSource(source, force = false) {
       if (!force && checks.has(source)) return checks.get(source).complete;
+      const revision = ++sequence;
       const check = {};
       checks.set(source, check);
-      let checkedFile;
-      const readiness = (async () => {
-        // Only imports without a persistent handle rely on their in-memory copy.
-        const status = isLocalArchiveSource(source) && !source.handle && sessionGames.has(source.id)
-          ? "session" : await checkGameSource(source, { onFile: (file) => { checkedFile = file; } });
-        if (!active || checks.get(source) !== check) return;
+
+      function applyStatus(status) {
+        // A delayed probe may finish after a retry starts. Only a newer result or
+        // an explicit status update can supersede that probe.
+        if (!active || latestResults.get(source) > revision) return;
+        if (status !== "delayed") latestResults.set(source, revision);
         setEntries((current) => {
           const entry = current.find((entry) => entry.source === source);
-          if (!entry || entry.status === status) return current;
+          if (!entry || entry.status === status || (status === "delayed" && entry.status !== "checking")) return current;
           return current.map((item) => item === entry ? { ...item, status } : item);
         });
         if (status === "available" || status === "permission") pickOnNextLocate.current.delete(source);
         if (status === "available") setNotice((current) => current?.source === source ? null : current);
         return status;
-      })();
-      check.complete = readiness.then(async (status) => {
-        if (status !== "available" || !checkedFile) return status;
+      }
+
+      async function inspect(status, file) {
+        if (status !== "available" || !file) return status;
         // Keep edition matching up to date without delaying the availability result.
-        const archiveFiles = await inspectLocalSourceFiles(source, inspected, checkedFile).catch(() => []);
-        if (!active || checks.get(source) !== check) return;
+        const archiveFiles = await inspectLocalSourceFiles(source, inspected, file).catch(() => []);
+        if (!active || latestResults.get(source) !== revision) return;
         setEntries((current) => current.map((entry) => entry.source === source
           && entry.archiveFiles !== archiveFiles ? { ...entry, archiveFiles } : entry));
         return status;
-      }).finally(() => {
+      }
+
+      let checkedFile;
+      // Only imports without a persistent handle rely on their in-memory copy.
+      const readiness = (isLocalArchiveSource(source) && !source.handle && sessionGames.has(source.id)
+        ? Promise.resolve("session") : checkGameSource(source, {
+          onFile: (file) => { checkedFile = file; },
+          onLateResult(status, file) {
+            if (applyStatus(status) === "available") {
+              void inspect(status, file);
+              archiveRecovery.current?.archiveAvailable(source);
+            }
+          },
+        })).then(applyStatus);
+      check.complete = readiness.then((status) => inspect(status, checkedFile)).finally(() => {
         if (checks.get(source) === check) checks.delete(source);
       });
       // The foreground Locate action can restore its button before inspection finishes.
@@ -186,7 +205,10 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
 
       for (const source of sources) void checkSource(source);
     }
-    sourceChecks.current = { checkSource, invalidate: (source) => checks.delete(source) };
+    sourceChecks.current = { checkSource, invalidate(source) {
+      checks.delete(source);
+      latestResults.set(source, ++sequence);
+    } };
     window.addEventListener("focus", recheck);
     window.addEventListener("pageshow", onPageShow);
     document.addEventListener("visibilitychange", recheck);
@@ -354,6 +376,10 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     if (!hasSavedArchive(source) || pickOnNextLocate.current.delete(source)) return chooseArchive(source);
     const status = await run(() => sourceChecks.current?.checkSource(source, true));
     if (status === "available") archiveRecovery.current?.archiveAvailable(source);
+    if (status === "delayed") {
+      pickOnNextLocate.current.add(source);
+      showNotice(`${delayedFileMessage} Choose Locate ZIP or ISO again to pick the file.`, "error", source);
+    }
     if (!locateStatuses.has(status)) return;
     // A slow disk can outlast the browser's activation window for opening a picker.
     if (navigator.userActivation?.isActive === false) {
@@ -426,6 +452,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       }
       showNotice(status === "available" ? "File access allowed. You can now play."
         : status === "permission" ? "File access was not allowed. Try again and allow access in your browser to play."
+        : status === "delayed" ? delayedFileMessage
         : "Could not open the game file. Locate the file to reconnect it.",
       status === "available" ? "success" : "error", status === "available" ? null : source);
       return status;
