@@ -159,6 +159,12 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
 
 test("refreshing an imported game restores the remembered accessible copy", async () => {
   const second = { ...source(), id: "dott-second-copy" };
+  const getFile = second.handle.getFile;
+  let fileReads = 0;
+  second.handle.getFile = () => {
+    fileReads++;
+    return getFile();
+  };
   const app = await player({ sources: [source(), second], remembered: `source:${second.id}` });
   const view = app.render();
   assert.equal(view.type, app.Archive);
@@ -166,6 +172,8 @@ test("refreshing an imported game restores the remembered accessible copy", asyn
   assert.equal(view.props.game.playHref, tentacle.playHref);
   assert.equal(view.props.game.platform, "DOS");
   assert.equal(view.props.game.language, "English");
+  await assert.rejects(view.props.loadArchive(new AbortController().signal), /not a readable ZIP/);
+  assert.equal(fileReads, 1, "the player uses the same file verified during restoration");
   app.cleanup();
 });
 

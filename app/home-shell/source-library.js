@@ -7,7 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { exitImmersiveMode } from "../game-player/immersive-mode.mjs";
 import { checkGameSource, isLocalArchiveSource, readGameSources, removeGameSources, requestGameSourceAccess, saveGameSources } from "../game-sources.mjs";
-import { selectGameArchive, validateLocalGameArchive } from "../local-game-selection.mjs";
+import { selectGameArchive } from "../local-game-selection.mjs";
 import { fileNode, handleNode } from "../game-import-nodes.mjs";
 import { inspectLocalSourceFiles } from "../game-source-inspection.mjs";
 import { startArchiveRecovery } from "./archive-recovery.mjs";
@@ -113,7 +113,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     const latestResults = new WeakMap();
     const inspected = new WeakMap();
     const delayedBackground = new WeakMap();
-    const queue = createSourceCheckQueue((source) => checkSource(source, false, true),
+    const queue = createSourceCheckQueue((source) => checkSource(source, { background: true }),
       () => !document.hidden && !working.current);
 
     async function waitForBackground(source, check) {
@@ -133,7 +133,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       delayedBackground.get(source)?.late.resolve();
     }
 
-    function checkSource(source, force = false, background = false) {
+    function checkSource(source, { force = false, background = false, onLaunchFile } = {}) {
       if (!force && checks.has(source)) {
         const check = checks.get(source);
         return background ? waitForBackground(source, check) : check.complete;
@@ -155,7 +155,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
         setEntries((current) => {
           const entry = current.find((entry) => entry.source === source);
           if (!entry || entry.status === status
-            || (status === "delayed" && !["checking", "unchecked"].includes(entry.status))) return current;
+            || (status === "delayed" && !onLaunchFile && !["checking", "unchecked"].includes(entry.status))) return current;
           return current.map((item) => item === entry ? { ...item, status } : item);
         });
         if (status === "available" || status === "permission") pickOnNextLocate.current.delete(source);
@@ -187,8 +187,12 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
               late.resolve();
             }
           },
-        })).then(applyStatus);
-      check.complete = readiness.then((status) => inspect(status, checkedFile)).finally(() => {
+        })).then((status) => {
+        const applied = applyStatus(status);
+        if (applied === "available") onLaunchFile?.(checkedFile);
+        return applied;
+      });
+      check.complete = readiness.then((status) => onLaunchFile ? status : inspect(status, checkedFile)).finally(() => {
         if (checks.get(source) === check) checks.delete(source);
       });
       // The foreground Locate action can restore its button before inspection finishes.
@@ -408,7 +412,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
 
   async function locateArchive(source) {
     if (!hasSavedArchive(source) || pickOnNextLocate.current.delete(source)) return chooseArchive(source);
-    const status = await run(() => sourceChecks.current?.checkSource(source, true));
+    const status = await run(() => sourceChecks.current?.checkSource(source, { force: true }));
     if (status === "available") archiveRecovery.current?.archiveAvailable(source);
     if (status === "delayed") {
       pickOnNextLocate.current.add(source);
@@ -435,31 +439,20 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     if (!source.url && !isLocalArchiveSource(source)) return chooseArchive(source);
     let navigated = false;
     return run(async () => {
-      if (!source.url && source.handle && !sessionGames.has(source.id)
-        && await source.handle.queryPermission({ mode: "read" }) !== "granted") {
-        updateStatus(source, "permission");
-        const group = groups.find(({ versions }) => versions.some((version) => version.source?.id === source.id));
-        if (group) selectGame(group.game);
-        return;
-      }
-      let validatedFile;
-      if (!source.url) {
-        const data = sessionGames.get(source.id);
-        if (!data && !source.handle) {
-          updateStatus(source, "locate");
-          showNotice("Locate the game ZIP or ISO to play again.", "error", source);
-          return;
+      let validatedFile = source.url ? undefined : sessionGames.get(source.id);
+      if (!source.url && !validatedFile) {
+        const status = await sourceChecks.current?.checkSource(source, {
+          force: true,
+          onLaunchFile: (file) => { validatedFile = file; },
+        });
+        if (status === "permission") {
+          const group = groups.find(({ versions }) => versions.some((version) => version.source?.id === source.id));
+          if (group) selectGame(group.game);
         }
-        try {
-          const file = data ?? await source.handle.getFile();
-          validateLocalGameArchive(file);
-          validatedFile = file;
-          if (!data) updateStatus(source, "available");
-        } catch (error) {
-          const permission = ["NotAllowedError", "SecurityError"].includes(error?.name);
-          updateStatus(source, permission ? "permission" : "missing");
-          showNotice(permission ? "Allow file access to play this game."
-            : "Could not open the game file. Locate the file to reconnect it.", "error", source);
+        if (status !== "available") {
+          if (status) showNotice(status === "delayed" ? delayedFileMessage
+            : status === "permission" ? "Allow file access to play this game."
+              : "Could not open the game file. Locate the file to reconnect it.", "error", source);
           return;
         }
       }

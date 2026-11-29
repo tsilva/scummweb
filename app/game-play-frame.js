@@ -54,8 +54,10 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
       const recognizedGames = sources.length ? getRecognizedGames(catalog) : catalog;
       const versions = await Promise.all(sources.map(async (source) => {
         const presentation = getSourceGamePresentation(source, catalog, recognizedGames);
+        let validatedFile;
+        const status = await checkGameSource(source, { onFile: (file) => { validatedFile = file; } });
         return {
-          key: `source:${source.id}`, source, status: await checkGameSource(source),
+          key: `source:${source.id}`, source, status, validatedFile,
           game: { ...presentation, ...getVersionMetadata(presentation, source.name, source.archiveFiles) },
         };
       }));
@@ -66,7 +68,7 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
       if (controller.signal.aborted) return;
       if (!version?.source) return select(game.importRequired ? { missing: true } : { bundled: true });
       if (version.status !== "available") return select({ missing: true });
-      const archive = await prepareGameSourcePlayer(version.source, version.game);
+      const archive = await prepareGameSourcePlayer(version.source, version.game, { validatedFile: version.validatedFile });
       if (!controller.signal.aborted) select(archive);
     }
     restore().catch(() => {

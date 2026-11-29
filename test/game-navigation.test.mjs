@@ -13,6 +13,8 @@ import * as seo from "../lib/seo.mjs";
 import * as initialActions from "../app/home-shell/initial-actions.mjs";
 import * as libraryRemoval from "../app/home-shell/library-removal.mjs";
 import * as telemetry from "../app/game-player/telemetry.mjs";
+import { checkGameSource } from "../app/game-sources.mjs";
+import { createSourceCheckQueue } from "../app/home-shell/source-check-queue.mjs";
 
 await swc.loadBindings();
 async function component(file, imports, globals = {}) {
@@ -41,13 +43,14 @@ async function component(file, imports, globals = {}) {
 const sky = { target: "sky", gameId: "sky", engineId: "sky", href: "/beneath-a-steel-sky", displayTitle: "Beneath a Steel Sky" };
 const queen = { target: "queen", gameId: "queen", engineId: "queen", href: "/flight-of-the-amazon-queen", displayTitle: "Flight of the Amazon Queen" };
 
-async function library({ hidden, storageBlocked = false, mixed = false } = {}) {
+async function library({ hidden, storageBlocked = false, mixed = false, handle } = {}) {
   const catalog = [sky, queen];
   const imported = { source: { id: "custom", name: "My game.zip", kind: "zip" }, status: "available", game: { displayTitle: "My game" } };
   if (mixed) {
     imported.source.target = sky.target;
     imported.source.archiveFiles = [["distinct-edition.dat", 123, 456]];
   }
+  if (handle) imported.source.handle = handle;
   const hooks = [], effects = [], listeners = new Map(), history = [];
   const values = new Map([["save-file", "original save bytes"]]);
   if (hidden !== undefined) values.set("scummweb.hidden-catalog-versions.v1", hidden);
@@ -75,9 +78,13 @@ async function library({ hidden, storageBlocked = false, mixed = false } = {}) {
   const SourceLibrary = await component("source-library", {
     react: { useState: state, useRef: (current) => state({ current })[0], useMemo: (fn) => fn(), useEffect: (fn) => effects.push(fn) },
     "next/navigation": { usePathname: () => heldPathname ?? window.location.pathname, useRouter: () => ({ push() { assert.fail("selection must not fetch a Next.js route"); } }) },
+    "../game-player/immersive-mode.mjs": { exitImmersiveMode() {} },
     "../game-presentation": { getImportedGamePresentation: () => imported.game, getGamePresentation: (game) => game },
     "../game-sources.mjs": {
       isLocalArchiveSource: () => true,
+      checkGameSource,
+      // This harness starts with the saved library already in the component.
+      readGameSources: () => new Promise(() => {}),
       removeGameSources: async (ids) => {
         if (failures.remove) throw new Error("Removal failed");
         for (const id of ids) persistentSources.delete(id);
@@ -87,6 +94,7 @@ async function library({ hidden, storageBlocked = false, mixed = false } = {}) {
         for (const source of sources) persistentSources.set(source.id, source);
       },
     },
+    "./source-check-queue.mjs": { createSourceCheckQueue },
     "./library-removal.mjs": {
       ...libraryRemoval,
       restoreIncludedCatalog: () => libraryRemoval.restoreIncludedCatalog(storage),
@@ -97,7 +105,7 @@ async function library({ hidden, storageBlocked = false, mixed = false } = {}) {
     "./library-view": View,
     "./game-navigation": { GameNavigationContext: "provider" },
     "./artwork-delivery": { ArtworkDelivery: "artwork-provider" },
-  }, { window });
+  }, { window, document: { addEventListener() {}, removeEventListener() {} } });
   // Preserve an already-restored imported source in the mounted library.
   hooks[0] = [imported];
   hooks[1] = { ...playSources, getRecognizedGames: () => catalog, libraryItems };
@@ -115,11 +123,33 @@ async function library({ hidden, storageBlocked = false, mixed = false } = {}) {
   render();
   const cleanup = effects[0]();
   effects[2](); // Clear the retired bundled-game hiding preference on mount.
+  const stopChecks = handle ? effects[3]() : undefined;
   return { render, history, cleanup, listeners, persistentSources, values, failures,
+    stopChecks,
     holdPathname(pathname) { heldPathname = pathname; },
     restore(href) { window.location = new URL(href, window.location); listeners.get("popstate")(); return render(); },
   };
 }
+
+test("a saved game whose file stalls at Play releases the library and offers a retry", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const read = Promise.withResolvers();
+  const app = await library({ mixed: true, handle: {
+    queryPermission: async () => "granted",
+    getFile: () => read.promise,
+  } });
+  t.after(app.stopChecks);
+  const importedVersion = () => app.render().view.props.items
+    .find(({ game }) => game.target === sky.target).versions.find(({ source }) => source);
+  const launch = importedVersion().action.onClick();
+  await Promise.resolve();
+  assert.equal(importedVersion().action.disabled, true);
+  t.mock.timers.tick(12_000);
+  assert.equal(await launch, false);
+  assert.equal(importedVersion().status, "delayed");
+  assert.equal(importedVersion().action.disabled, false);
+  assert.match(app.render().hero.props.notice.message, /taking longer to respond/);
+});
 
 test("library removal and Undo preserve the original imported reference and saved data", async () => {
   const app = await library();
