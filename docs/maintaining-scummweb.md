@@ -81,7 +81,8 @@ folder records the shared folder for existing entries and preserves their saves.
 While file access is being checked, the library card shows a spinner in its
 top-left corner. Hover over the card or focus it with the keyboard to reveal
 **Checking files**. The status remains available to screen readers, and reduced
-motion disables the spinner animation.
+motion disables the spinner animation. A stalled file check shows **Locate
+files** after 12 seconds and keeps the game available for a retry.
 
 Once the library contains an imported version, press and hold a game cover, or
 choose **Manage library**, to enter removal mode. The button stays hidden when

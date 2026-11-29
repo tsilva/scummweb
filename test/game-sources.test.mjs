@@ -82,6 +82,42 @@ test("permission failures and unreadable sources are not falsely marked missing"
   }
 });
 
+test("a stalled permission check stops checking files without opening a late file", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const permission = Promise.withResolvers();
+  let reads = 0;
+  const source = { name: "game.zip", handle: {
+    queryPermission: () => permission.promise,
+    getFile: () => { reads++; },
+  } };
+  const result = checkGameSource(source);
+  t.mock.timers.tick(12_000);
+  assert.equal(await result, "unverified");
+  permission.resolve("granted");
+  await new Promise(setImmediate);
+  assert.equal(reads, 0, "An expired probe must not start a new file read");
+});
+
+test("a stalled file read stops checking and a later probe can reopen the archive", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const blocked = Promise.withResolvers();
+  const file = new File(["test"], "game.zip");
+  const handle = { queryPermission: async () => "granted", getFile: () => blocked.promise };
+  const files = [];
+  const options = { onFile: (value) => files.push(value) };
+  const source = localGame(handle, file);
+  const result = checkGameSource(source, options);
+  await Promise.resolve();
+  t.mock.timers.tick(12_000);
+  assert.equal(await result, "unverified");
+  blocked.resolve(file);
+  await new Promise(setImmediate);
+  assert.deepEqual(files, [], "A late result cannot mark an expired check as available");
+  handle.getFile = async () => file;
+  assert.equal(await checkGameSource(source, options), "available");
+  assert.deepEqual(files, [file]);
+});
+
 test("stalled library reads time out, abort transactions and close late connections", async (t) => {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "indexedDB");
   t.after(() => {

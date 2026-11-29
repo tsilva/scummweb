@@ -2,6 +2,7 @@ import { bucketStorageKey, bucketZipUrl, checkGameZip, readSavedBucket } from ".
 import { localGameArchiveKind, validateLocalGameArchive } from "./local-game-selection.mjs";
 
 const libraryReadTimeoutMs = 8000;
+const localFileCheckTimeoutMs = 12000;
 
 export function remoteGame(url, game) {
   const name = decodeURIComponent(new URL(url).pathname.split("/").at(-1));
@@ -33,14 +34,37 @@ export function checkRemoteGame(source) {
   return checkGameZip(source.url, AbortSignal.timeout(12_000));
 }
 
+async function checkLocalArchive(handle) {
+  let timer;
+  let expired = false;
+  try {
+    return await Promise.race([
+      (async () => {
+        const permission = await handle.queryPermission({ mode: "read" });
+        if (expired) return;
+        return permission === "granted" ? handle.getFile() : null;
+      })(),
+      new Promise(resolve => {
+        timer = setTimeout(() => {
+          expired = true;
+          resolve(undefined);
+        }, localFileCheckTimeoutMs);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function checkGameSource(source, { onFile } = {}) {
   try {
     if (source.url) return await checkRemoteGame(source) ? "available" : "missing";
     // Keep old folder entries reconnectable without accessing their contents.
     if (!isLocalArchiveSource(source)) return "locate";
     if (!source.handle) return "locate";
-    if (await source.handle.queryPermission({ mode: "read" }) !== "granted") return "permission";
-    const file = await source.handle.getFile();
+    const file = await checkLocalArchive(source.handle);
+    if (file === undefined) return "unverified";
+    if (file === null) return "permission";
     validateLocalGameArchive(file);
     onFile?.(file);
     return "available";
