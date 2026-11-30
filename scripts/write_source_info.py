@@ -33,6 +33,7 @@ BUILD_FILES = (
     "LICENSE",
     "scripts/build_scummvm_web.sh",
     "scripts/build_helpers.sh",
+    "scripts/scummvm_make_cache.py",
     "scripts/scummvm-version.sh",
     "scripts/stage_scummvm_web_shell.py",
     "scripts/write_source_info.py",
@@ -80,7 +81,7 @@ def source_fingerprint(sources):
     return sha256(json.dumps(entries, sort_keys=True).encode()).hexdigest()
 
 
-def verify_checkout(checkout, commit, patches):
+def verify_checkout(checkout, commit, patches, *, list_inputs=False):
     def git(*args, **kwargs):
         return subprocess.check_output(["git", "-C", checkout, *args], **kwargs)
 
@@ -95,6 +96,8 @@ def verify_checkout(checkout, commit, patches):
             git("apply", "--cached", patch, env=env)
         if git("diff", "--name-only", env=env):
             raise ValueError("The ScummVM checkout contains changes outside the published patch series.")
+        if list_inputs:
+            return git("ls-files", "--stage", "-z", env=env)
 
 
 def dependency_archives(checkout, emsdk, flac):

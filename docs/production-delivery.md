@@ -28,9 +28,21 @@ files by default.
 CI and the separate Vercel staging job prepare a complete ScummVM bundle before
 testing or building the app. Both jobs use a shared cache key derived from the
 runner platform and tracked runtime build inputs. Browser-tool installs and
-test-only edits leave that key unchanged. A cache miss builds the pinned engine
-and its corresponding source archive. Both jobs verify the runtime and archive
-checksums, and Vercel staging checks them again in the finished deployment artifact.
+test-only edits leave that key unchanged.
+
+When the full bundle misses, GitHub Actions can restore the pinned Emscripten
+SDK and codecs, compiler objects from ccache, and the previous Make outputs.
+The Make cache requires matching toolchain and configuration inputs and
+accepts changes to existing C++ implementation files. Make rebuilds affected
+targets. A plugin-only change can reuse the linked core, while a shared engine
+change can relink it. Changes to headers, source paths, or build configuration
+fall back to a fresh Make build, with ccache still available for unchanged
+compilations. The first main push with a new toolchain cache key seeds the caches.
+
+Both jobs generate the matching corresponding-source archive on a rebuild and
+verify its checksum and the runtime checksums. Vercel staging checks them again
+in the finished deployment artifact. CI logs show the Make cache decision,
+which targets compiled or linked, and the compiler cache statistics.
 
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI

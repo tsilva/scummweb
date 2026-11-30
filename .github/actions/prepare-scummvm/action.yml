@@ -23,7 +23,7 @@ runs:
           scripts/build_helpers.sh scripts/build_scummvm_web.sh scripts/create_launcher_metadata.mjs \
           scripts/finalize_scummvm_dist.sh scripts/generate-runtime-assets.mjs scripts/generate_logo_assets.py \
           scripts/install_classic_freeware.py scripts/manage_scummvm_assets.mjs scripts/normalize_game_archive.py \
-          scripts/read-legacy-word-notice.mjs scripts/scummvm-version.sh scripts/stage_scummvm_web_shell.py \
+          scripts/read-legacy-word-notice.mjs scripts/scummvm-version.sh scripts/scummvm_make_cache.py scripts/stage_scummvm_web_shell.py \
           scripts/write_scummvm_http_index.py scripts/write_source_info.py ':(glob)scripts/patch_scummvm_*' \
           scummvm-shell/games.json scummvm-shell/index.html scummvm-shell/launcher \
           scummvm-shell/logo-nav.png scummvm-shell/manifest.json scummvm-shell/scummvm.ini \
@@ -44,15 +44,89 @@ runs:
         node scripts/manage_scummvm_assets.mjs validate dist
         node scripts/manage_scummvm_assets.mjs sync dist scummvm-shell
 
-    - name: Install the system image library for a native build
+    - name: Install native build utilities
       if: steps.runtime.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        if ! python3 -c 'from PIL import Image'; then
+        packages=()
+        if ! python3 -c 'from PIL import Image'; then packages+=(python3-pil); fi
+        if ! command -v ccache >/dev/null; then packages+=(ccache); fi
+        if (( ${#packages[@]} )); then
           sudo apt-get update
-          sudo apt-get install --yes --no-install-recommends python3-pil
+          sudo apt-get install --yes --no-install-recommends "${packages[@]}"
         fi
+
+    - name: Prepare patched native source and cache keys
+      id: native
+      if: steps.runtime.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        ./scripts/build_scummvm_web.sh --prepare-source
+        source scripts/scummvm-version.sh
+        checkout="vendor/scummvm-$SCUMMVM_TAG/dists/emscripten"
+        fingerprint=$(sha256sum scripts/scummvm-version.sh scripts/build_scummvm_web.sh \
+          scripts/scummvm_make_cache.py "${checkout%/dists/emscripten}/configure" \
+          "$checkout/build.sh" | sha256sum)
+        printf 'key=scummvm-native-v1-%s-%s-%s-%s\n' \
+          "$RUNNER_OS" "$RUNNER_ARCH" "${ImageVersion:-unknown}" "${fingerprint%% *}" >> "$GITHUB_OUTPUT"
+        printf 'emscripten=%s\nsdk=%s\n' "$checkout" "$EMSDK_VERSION" >> "$GITHUB_OUTPUT"
+
+    - name: Restore the pinned toolchain and codecs
+      id: toolchain
+      if: steps.native.outputs.key != ''
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: |
+          ${{ steps.native.outputs.emscripten }}/emsdk-${{ steps.native.outputs.sdk }}
+          ${{ steps.native.outputs.emscripten }}/libs/build
+          ${{ steps.native.outputs.emscripten }}/libs/libmad-*.tar.gz
+          ${{ steps.native.outputs.emscripten }}/libs/libtheora-*.tar.xz
+          vendor/flac-*.tar.xz
+        key: ${{ steps.native.outputs.key }}-toolchain
+
+    - name: Restore compiler objects and Make state
+      id: objects
+      if: steps.native.outputs.key != ''
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: |
+          vendor/scummvm-ccache
+          vendor/scummvm-make-cache
+        key: ${{ steps.native.outputs.key }}-objects-${{ steps.inputs.outputs.digest }}
+        restore-keys: ${{ steps.native.outputs.key }}-objects-
 
     - name: Ensure the complete runtime is available
       shell: bash
-      run: node scripts/manage_scummvm_assets.mjs ensure
+      env:
+        SCUMMVM_BUILD_CACHE_KEY: ${{ steps.native.outputs.key }}
+        CCACHE_DIR: ${{ github.workspace }}/vendor/scummvm-ccache
+        CCACHE_COMPILERCHECK: content
+        CCACHE_MAXSIZE: 1G
+      run: |
+        if [[ -n "$SCUMMVM_BUILD_CACHE_KEY" ]]; then
+          export EM_COMPILER_WRAPPER=ccache
+          ccache --zero-stats
+        fi
+        node scripts/manage_scummvm_assets.mjs ensure
+        if [[ -n "$SCUMMVM_BUILD_CACHE_KEY" ]]; then ccache --show-stats; fi
+
+    - name: Save the pinned toolchain and codecs from main
+      if: steps.native.outputs.key != '' && steps.toolchain.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: |
+          ${{ steps.native.outputs.emscripten }}/emsdk-${{ steps.native.outputs.sdk }}
+          ${{ steps.native.outputs.emscripten }}/libs/build
+          ${{ steps.native.outputs.emscripten }}/libs/libmad-*.tar.gz
+          ${{ steps.native.outputs.emscripten }}/libs/libtheora-*.tar.xz
+          vendor/flac-*.tar.xz
+        key: ${{ steps.native.outputs.key }}-toolchain
+
+    - name: Save compiler objects and Make state from main
+      if: steps.native.outputs.key != '' && steps.objects.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: |
+          vendor/scummvm-ccache
+          vendor/scummvm-make-cache
+        key: ${{ steps.native.outputs.key }}-objects-${{ steps.inputs.outputs.digest }}

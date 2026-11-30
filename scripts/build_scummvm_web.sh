@@ -316,22 +316,24 @@ EOF
     "$EMSCRIPTEN_LIBS_BUILD_DIR/include/vorbis" \
     "$EMSCRIPTEN_LIBS_BUILD_DIR/lib"
 
-  cp "$sysroot_dir/include/ogg/"*.h "$EMSCRIPTEN_LIBS_BUILD_DIR/include/ogg/"
-  cp "$sysroot_dir/include/vorbis/"*.h "$EMSCRIPTEN_LIBS_BUILD_DIR/include/vorbis/"
-  cp \
+  cp -p "$sysroot_dir/include/ogg/"*.h "$EMSCRIPTEN_LIBS_BUILD_DIR/include/ogg/"
+  cp -p "$sysroot_dir/include/vorbis/"*.h "$EMSCRIPTEN_LIBS_BUILD_DIR/include/vorbis/"
+  cp -p \
     "$sysroot_dir/include/png.h" \
     "$sysroot_dir/include/pngconf.h" \
     "$sysroot_dir/include/zlib.h" \
     "$sysroot_dir/include/zconf.h" \
     "$EMSCRIPTEN_LIBS_BUILD_DIR/include/"
-  cp \
+  cp -p \
     "$sysroot_dir/lib/wasm32-emscripten/libogg.a" \
     "$sysroot_dir/lib/wasm32-emscripten/libpng.a" \
-    "$sysroot_dir/lib/wasm32-emscripten/libvorbis.a" \
     "$sysroot_dir/lib/wasm32-emscripten/libz.a" \
     "$EMSCRIPTEN_LIBS_BUILD_DIR/lib/"
 
-  if [[ ! -f "$EMSCRIPTEN_LIBS_BUILD_DIR/lib/libvorbisfile.a" ]]; then
+  # Keep the three archives from the same build, including on cache hits.
+  if [[ ! -s "$EMSCRIPTEN_LIBS_BUILD_DIR/lib/libvorbis.a" ||
+        ! -s "$EMSCRIPTEN_LIBS_BUILD_DIR/lib/libvorbisfile.a" ||
+        ! -s "$EMSCRIPTEN_LIBS_BUILD_DIR/lib/libvorbisenc.a" ]]; then
     rm -rf "$vorbis_build_dir"
     emcmake cmake \
       -S "$vorbis_source_dir" \
@@ -417,16 +419,28 @@ build_scummvm_web_target() {
   # Upstream copies into this directory in place. Start with an empty
   # package so a stale plugin or data file cannot slip into a rebuild.
   rm -rf build-emscripten
-  ./dists/emscripten/build.sh setup configure make dist \
-    --disable-all-engines \
-    --enable-plugins \
-    --default-dynamic \
-    --disable-detection-full \
-    "${engine_config_args[@]}" \
-    "${codec_config_args[@]}" \
-    --enable-flac --with-flac-prefix="$FLAC_PREFIX" --enable-cloud \
-    --disable-seq-midi \
+  local build_args=(
+    --disable-all-engines
+    --enable-plugins
+    --default-dynamic
+    --disable-detection-full
+    "${engine_config_args[@]}"
+    "${codec_config_args[@]}"
+    --enable-flac --with-flac-prefix="$FLAC_PREFIX" --enable-cloud
+    --disable-seq-midi
     --disable-timidity
+  )
+
+  if [[ -n "${SCUMMVM_BUILD_CACHE_KEY:-}" ]]; then
+    local cache_dir="$VENDOR_DIR/scummvm-make-cache"
+    local cache_helper="$ROOT_DIR/scripts/scummvm_make_cache.py"
+    ./dists/emscripten/build.sh setup configure "${build_args[@]}"
+    python3 "$cache_helper" restore "$SCUMMVM_DIR" "$cache_dir" "$EMSDK_DIR" "$SCUMMVM_COMMIT" "$SCUMMVM_BUILD_CACHE_KEY"
+    ./dists/emscripten/build.sh make dist
+    python3 "$cache_helper" save "$SCUMMVM_DIR" "$cache_dir" "$EMSDK_DIR" "$SCUMMVM_COMMIT" "$SCUMMVM_BUILD_CACHE_KEY"
+  else
+    ./dists/emscripten/build.sh setup configure make dist "${build_args[@]}"
+  fi
 
   for engine in "${SCUMMVM_ENGINES[@]}"; do
     if [[ ! -s "build-emscripten/data/plugins/lib$engine.so" ]]; then
@@ -610,10 +624,11 @@ main() {
   python3 "$ROOT_DIR/scripts/stage_scummvm_web_shell.py" "$SCUMMVM_DIR/build-emscripten"
   python3 "$ROOT_DIR/scripts/patch_scummvm_audio.py" "$SCUMMVM_DIR/build-emscripten/scummvm.js"
   cp "$FLAC_PREFIX/COPYING.Xiph" "$SCUMMVM_DIR/build-emscripten/doc/COPYING.FLAC"
-  cp "$SCUMMVM_DIR/dists/emscripten/libs/libmad-0.15.1b/COPYRIGHT" \
-    "$SCUMMVM_DIR/build-emscripten/doc/COPYRIGHT.MAD"
-  cp "$SCUMMVM_DIR/dists/emscripten/libs/libmad-0.15.1b/COPYING" \
-    "$SCUMMVM_DIR/build-emscripten/doc/COPYING.MAD"
+  local mad_archive="$SCUMMVM_DIR/dists/emscripten/libs/libmad-0.15.1b.tar.gz"
+  tar -xOf "$mad_archive" libmad-0.15.1b/COPYRIGHT \
+    > "$SCUMMVM_DIR/build-emscripten/doc/COPYRIGHT.MAD"
+  tar -xOf "$mad_archive" libmad-0.15.1b/COPYING \
+    > "$SCUMMVM_DIR/build-emscripten/doc/COPYING.MAD"
   python3 "$ROOT_DIR/scripts/write_scummvm_http_index.py" "$SCUMMVM_DIR/build-emscripten/data"
 
   if [[ "${1:-}" == --compile-only ]]; then
