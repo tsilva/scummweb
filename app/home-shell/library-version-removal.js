@@ -35,8 +35,13 @@ export default function LibraryVersionRemoval({ item, disabled, notice, onRemove
     if (busy) return;
     setPending(true);
     try {
-      if (await onRemove(item, [version])) setFadingKey(version.key);
-      else requestAnimationFrame(() => button.focus({ preventScroll: true }));
+      if (!await onRemove(item, [version])) {
+        requestAnimationFrame(() => button.focus({ preventScroll: true }));
+      } else if (versions.some(({ key, source }) => key !== version.key && source)) {
+        setFadingKey(version.key);
+      } else {
+        onClose();
+      }
     } finally {
       setPending(false);
     }
@@ -46,23 +51,22 @@ export default function LibraryVersionRemoval({ item, disabled, notice, onRemove
     aria-describedby="library-removal-description"
     onCancel={(event) => { event.preventDefault(); if (!busy) onClose(); }}
     onClick={(event) => { if (event.target === dialog.current && !busy) onClose(); }}>
-    <div className="library-removal-heading">
+    <button type="button" className="library-removal-close" data-removal-close aria-label="Close version chooser" disabled={busy} onClick={onClose}>
+      <X size={20} aria-hidden="true" />
+    </button>
+    <div className="library-removal-content">
       <h2 id="library-removal-title">Remove {item.title}</h2>
-      <button type="button" className="secondary-button" data-removal-close aria-label="Close version chooser" disabled={busy} onClick={onClose}>
-        <X size={20} aria-hidden="true" />
-      </button>
+      <p id="library-removal-description">Choose an imported version to remove. Included games, your files and saved games stay.</p>
+      {notice?.tone === "error" && <p role="alert">{notice.message}</p>}
+      <ul>{versions.map((version) => <li key={version.key} data-removing={fadingKey === version.key || undefined}>
+        <div className="library-removal-row">
+          <span>{version.label}{version.source && <small>{version.source.name}</small>}</span>
+          {version.source ? <button type="button" className="secondary-button library-version-trash" disabled={busy}
+            data-version-remove aria-label={`Remove ${version.label}`} title={`Remove ${version.label}`}
+            onClick={(event) => removeVersion(version, event.currentTarget)}><Trash2 size={20} aria-hidden="true" /></button>
+            : <span className="library-version-included">Included</span>}
+        </div>
+      </li>)}</ul>
     </div>
-    <p id="library-removal-description">Choose an imported version to remove. Included games, your files and saved games stay.</p>
-    {notice?.tone === "error" && <p role="alert">{notice.message}</p>}
-    <ul>{versions.map((version) => <li key={version.key} data-removing={fadingKey === version.key || undefined}>
-      <div className="library-removal-row">
-        <span>{version.label}{version.source && <small>{version.source.name}</small>}</span>
-        {version.source ? <button type="button" className="secondary-button library-version-trash" disabled={busy}
-          data-version-remove aria-label={`Remove ${version.label}`} title={`Remove ${version.label}`}
-          onClick={(event) => removeVersion(version, event.currentTarget)}><Trash2 size={20} aria-hidden="true" /></button>
-          : <span>Included</span>}
-      </div>
-    </li>)}</ul>
-    {versions.length === 0 && <p role="status">No imported versions remain.</p>}
   </dialog>;
 }

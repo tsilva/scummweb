@@ -349,7 +349,7 @@ test("Manage library exposes removal only on cards with imports", async () => {
   }
 });
 
-test("mixed version chooser protects included entries and offers individual trash buttons", async () => {
+test("mixed version chooser protects included entries and closes after the last import is removed", async () => {
   const Chooser = await component("library-version-removal", {
     react: { useRef: (current) => ({ current }), useState: (initial) => [initial, () => {}], useEffect() {} },
     "lucide-react": { Trash2: "trash-icon", X: "close-icon" },
@@ -357,8 +357,13 @@ test("mixed version chooser protects included entries and offers individual tras
   const bundled = { key: "catalog:sky", label: "Bundled CD" };
   const imported = { key: "source:custom", label: "Imported floppy", source: { id: "custom", name: "sky.zip" } };
   let removed;
+  let closed = false;
   const item = { title: "Sky", versions: [bundled, imported] };
-  const tree = Chooser({ item, onRemove: async (_, versions) => { removed = versions; return true; } });
+  const tree = Chooser({
+    item,
+    onRemove: async (_, versions) => { removed = versions; return true; },
+    onClose: () => { closed = true; },
+  });
   const buttons = elements(tree).filter(({ type }) => type === "button");
   assert.equal(buttons.length, 2, "only Close and the imported version's trash button are offered");
   assert.equal(buttons.some(({ props }) => props["aria-label"] === "Remove Bundled CD"), false);
@@ -367,6 +372,34 @@ test("mixed version chooser protects included entries and offers individual tras
   assert.equal(remove.props.children.type, "trash-icon");
   await remove.props.onClick({ currentTarget: {} });
   assert.deepEqual(Array.from(removed), [imported]);
+  assert.equal(closed, true);
+});
+
+test("version chooser stays open after a failed removal or while another import remains", async () => {
+  const stateChanges = [];
+  const Chooser = await component("library-version-removal", {
+    react: {
+      useRef: (current) => ({ current }),
+      useState: (initial) => [initial, (value) => stateChanges.push(value)],
+      useEffect() {},
+    },
+    "lucide-react": { Trash2: "trash-icon", X: "close-icon" },
+  }, { requestAnimationFrame: (callback) => callback() });
+  const first = { key: "source:cd", label: "CD", source: { name: "cd.zip" } };
+  const second = { key: "source:dvd", label: "DVD", source: { name: "dvd.zip" } };
+  for (const success of [true, false]) {
+    stateChanges.length = 0;
+    let focused = false;
+    const tree = Chooser({
+      item: { title: "Myst", versions: success ? [first, second] : [first] },
+      onRemove: async () => success,
+      onClose: () => assert.fail("the chooser should stay open"),
+    });
+    const remove = elements(tree).find(({ props }) => props["aria-label"] === "Remove CD");
+    await remove.props.onClick({ currentTarget: { focus: () => { focused = true; } } });
+    assert.equal(stateChanges.includes(first.key), success, "animate a successfully removed row");
+    assert.equal(focused, !success, "restore focus so the failed removal can be retried");
+  }
 });
 
 test("game navigation updates the mounted library and restores Back/Forward selections", async () => {

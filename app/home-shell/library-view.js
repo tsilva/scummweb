@@ -170,7 +170,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
       {removal && removal !== dismissedRemoval && createPortal(<div className="library-removal-notice"
         data-dismissing={removal === fadingRemoval || undefined} role="status" aria-live="polite" aria-atomic="true">
         <CircleCheck size={22} aria-hidden="true" />
-        <span>{removal.title} removed</span>
+        <span>{removal.entries.length === 1 ? "Imported version" : "Imported versions"} of {removal.title} removed</span>
         <button type="button" disabled={importDisabled} onClick={async () => {
           if (await onUndo()) requestAnimationFrame(() => editButton.current?.focus({ preventScroll: true }));
         }}>Undo</button>

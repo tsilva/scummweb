@@ -474,10 +474,9 @@ button.nav-icon-link {
   transform: none;
 }
 
-.library-remove {
+.library-remove,
+.library-removal-close {
   position: absolute;
-  top: -0.35rem;
-  left: -0.35rem;
   z-index: 3;
   display: grid;
   place-items: center;
@@ -492,14 +491,33 @@ button.nav-icon-link {
   cursor: pointer;
 }
 
-.library-remove:hover {
+.library-remove {
+  top: -0.35rem;
+  left: -0.35rem;
+}
+
+.library-removal-close {
+  /* Leave about 60% of the circle outside the rounded dialog corner. */
+  top: -1px;
+  left: -1px;
+  transform: translate(-37%, -37%);
+}
+
+.library-remove:hover,
+.library-removal-close:hover:not(:disabled) {
   background: var(--surface-highest);
   color: #fff;
 }
 
-.library-remove:focus-visible {
+.library-remove:focus-visible,
+.library-removal-close:focus-visible {
   outline: 3px solid var(--accent-strong);
   outline-offset: 3px;
+}
+
+.library-removal-close:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 
 .library-removal-notice {
@@ -557,9 +575,10 @@ button.nav-icon-link {
 }
 
 .library-version-removal {
-  width: min(32rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 3rem);
-  padding: 1.5rem;
+  width: min(32rem, calc(100vw - 4rem));
+  max-height: none;
+  padding: 0;
+  overflow: visible;
   border: 1px solid var(--ghost-border);
   border-radius: 1rem;
   background: var(--surface-mid);
@@ -570,17 +589,17 @@ button.nav-icon-link {
   background: rgba(0, 0, 0, 0.7);
 }
 
-.library-removal-heading,
-.library-removal-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+.library-removal-content {
+  max-height: calc(100dvh - 4rem - 2px);
+  overflow: auto;
+  padding: 1.5rem;
+  border-radius: inherit;
 }
 
-.library-removal-heading h2 {
+.library-removal-content h2 {
   margin: 0;
   font-size: 1.2rem;
+  overflow-wrap: anywhere;
 }
 
 .library-version-removal p,
@@ -607,6 +626,10 @@ button.nav-icon-link {
 }
 
 .library-removal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   min-height: 0;
   overflow: hidden;
 }
@@ -622,6 +645,18 @@ button.nav-icon-link {
   height: 2.75rem;
   min-height: 2.75rem;
   padding: 0;
+}
+
+.library-version-included {
+  flex-shrink: 0;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid color-mix(in srgb, var(--accent-strong) 30%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent-strong) 10%, transparent);
+  color: var(--accent-strong);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25;
 }
 
 .library-version-removal li[data-removing] {
