@@ -16,6 +16,7 @@ const repositoryUrl = "https://github.com/tsilva/scummweb";
 
 export default function HomeShell({
   catalog,
+  catalogUrl,
   featuredGame,
   pageMode = "game",
   scummvmVersion,
@@ -78,7 +79,8 @@ export default function HomeShell({
           >
             <Icon name="github" />
           </a>
-          <SettingsPanel catalog={catalog} officialUrl={getGamesOrigin()} scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate} />
+          <SettingsPanel catalog={catalogUrl ? undefined : catalog} catalogUrl={catalogUrl}
+            officialUrl={getGamesOrigin()} scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate} />
         </div>
       </DashboardNav>
 
@@ -86,6 +88,7 @@ export default function HomeShell({
         {children ?? <SourceLibrary
           artwork={galleryUrl ? { ...artwork, galleryUrl } : artwork}
           catalog={catalog}
+          catalogUrl={catalogUrl}
           featuredGame={featuredGame}
           isHomePage={isHomePage}
           libraryHeading={libraryHeading}

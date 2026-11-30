@@ -24,6 +24,7 @@ import BrowseMetadata from "./browse-metadata";
 import { ArtworkDelivery } from "./artwork-delivery";
 import { loadArtworkStorage } from "../../lib/artwork-storage.mjs";
 import { removableLibraryVersions, restoreIncludedCatalog } from "./library-removal.mjs";
+import { loadSharedCatalog } from "./shared-catalog.mjs";
 
 const sessionGames = new Map();
 const sessionSources = new Map();
@@ -56,7 +57,8 @@ async function loadSourcePresentation() {
   return { ...play, getRecognizedGames, libraryItems, artwork };
 }
 
-export default function SourceLibrary({ catalog, artwork, featuredGame: initialFeaturedGame, isHomePage: initiallyHome = true, libraryHeading, officialUrl, onPlayArchive, playerRoute = false }) {
+export default function SourceLibrary({ catalog: initialCatalog, artwork: initialArtwork, catalogUrl, featuredGame: initialFeaturedGame,
+  isHomePage: initiallyHome = true, libraryHeading, officialUrl, onPlayArchive, playerRoute = false }) {
   const router = useRouter();
   const routePathname = usePathname();
   const [browseLocation, setBrowseLocation] = useState(null);
@@ -67,11 +69,6 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
-  const hasSources = entries.length > 0;
-  const recognizedGames = useMemo(() => hasSources && sourcePresentation ? sourcePresentation.getRecognizedGames(catalog) : catalog,
-    [catalog, hasSources, sourcePresentation]);
-  const isHomePage = pathname === "/" || (!pathname && initiallyHome);
-  const featuredGame = recognizedGames.find((game) => game.href === pathname) ?? initialFeaturedGame;
   const [navigationId, setNavigationId] = useState(0);
   const [addedIds, setAddedIds] = useState(null);
   const revealObserver = useRef(null);
@@ -85,6 +82,22 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   const sourceChecks = useRef(null);
   const archiveRecovery = useRef(null);
   const [removals, setRemovals] = useState([]);
+  const [sharedCatalog, setSharedCatalog] = useState(null);
+  const [catalogAttempt, retryCatalog] = useState(0);
+  const catalogResult = sharedCatalog?.url === catalogUrl ? sharedCatalog : null;
+  const catalogPending = Boolean(catalogUrl && !catalogResult?.data);
+  const catalog = catalogResult?.data?.catalog ?? initialCatalog;
+  const sharedArtwork = catalogResult?.data?.artwork;
+  const artwork = useMemo(() => sharedArtwork ? {
+    ...sharedArtwork,
+    files: { ...sharedArtwork.files, ...initialArtwork.files },
+    images: { ...sharedArtwork.images, ...initialArtwork.images },
+  } : initialArtwork, [sharedArtwork, initialArtwork]);
+  const hasSources = entries.length > 0;
+  const recognizedGames = useMemo(() => hasSources && sourcePresentation ? sourcePresentation.getRecognizedGames(catalog) : catalog,
+    [catalog, hasSources, sourcePresentation]);
+  const isHomePage = pathname === "/" || (!pathname && initiallyHome);
+  const featuredGame = recognizedGames.find((game) => game.href === pathname) ?? initialFeaturedGame;
   const shouldRetryLocalSources = entries.some(shouldRetryLocalSource);
 
   function showNotice(message, tone = "error", source = null) {
@@ -115,6 +128,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   }, []);
 
   useEffect(() => {
+    if (catalogPending) return;
     let active = true;
     let sequence = 0;
     const checks = new WeakMap();
@@ -266,7 +280,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
       window.removeEventListener("pageshow", onPageShow);
       document.removeEventListener("visibilitychange", recheck);
     };
-  }, [catalog, officialUrl]);
+  }, [catalog, catalogPending, officialUrl]);
 
   useEffect(() => {
     if (!shouldRetryLocalSources) return;
@@ -517,6 +531,16 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     if (updated === "available") archiveRecovery.current?.archiveAvailable(source);
   }
 
+  useEffect(() => {
+    if (!catalogUrl) return;
+    let active = true;
+    void loadSharedCatalog(catalogUrl).then(
+      (data) => { if (active) setSharedCatalog({ url: catalogUrl, data }); },
+      () => { if (active) setSharedCatalog({ url: catalogUrl, failed: true }); },
+    );
+    return () => { active = false; };
+  }, [catalogUrl, catalogAttempt]);
+
   const disabled = loading || busy || Boolean(importResult);
   const library = entries.map(({ source, status, archiveFiles }) => {
     const game = sourcePresentation.getSourceGamePresentation(source, catalog, recognizedGames);
@@ -576,7 +600,7 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
               if (files.length) importRoots(files.map(fileNode), replacingSource.current);
               event.target.value = "";
             }} />
-          <GameDropOverlay importRoots={importRoots} disabled={disabled} pending={pending}
+          <GameDropOverlay importRoots={importRoots} disabled={disabled} catalogPending={catalogPending} pending={pending}
             result={importResult} onConfirm={confirmImport} />
           {featuredGame && heroGroups.length > 0 && <HomeHero groups={heroGroups} featuredGame={featuredGame}
             loadingSources={loading}
@@ -584,10 +608,25 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
               .map(({ game, source }) => getGameFamilyKey(game) || `source:${source.id}`)}
             isHomePage={isHomePage} selection={selection} navigationId={navigationId} notice={notice} />}
           <div className={`section-stack${!heroGroups.length ? " library-without-hero" : ""}`}>
-            <RecentGamesRail groups={groups} />
-            <LibraryView items={groups} heading={libraryHeading} notice={notice}
+            {!catalogPending && <RecentGamesRail groups={groups} />}
+            {catalogPending ? <section className="content-band library-loading" id="library" aria-labelledby="game-library-heading"
+              aria-busy={!catalogResult?.failed} tabIndex={-1}>
+              <div className="section-header library-header">
+                <h2 id="game-library-heading" tabIndex={-1}><span className="section-mark" />{libraryHeading}</h2>
+              </div>
+              {catalogResult?.failed ? <>
+                <p role="status">Could not load the game library.</p>
+                <button type="button" className="secondary-button" onClick={() => {
+                  setSharedCatalog(null);
+                  retryCatalog((attempt) => attempt + 1);
+                }}>Try again</button>
+              </> : <>
+                <noscript><a href="/#library">Browse the game library</a></noscript>
+                <p role="status">Loading game library…</p>
+              </>}
+            </section> : <LibraryView items={groups} heading={libraryHeading} notice={notice}
               onRemove={removeLibraryVersions} onUndo={undoRemoval} removal={removals.at(-1)}
-              onAddGame={() => chooseArchive()} importDisabled={disabled} selectedKey={selection || (!isHomePage ? featuredKey : null)} />
+              onAddGame={() => chooseArchive()} importDisabled={disabled} selectedKey={selection || (!isHomePage ? featuredKey : null)} />}
           </div>
         </LaunchFeedbackProvider>
       </GameNavigationContext>

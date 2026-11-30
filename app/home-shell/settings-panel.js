@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { LoaderCircle, Settings, X } from "lucide-react";
+import { loadSharedCatalog } from "./shared-catalog.mjs";
 
 function SettingsSpinner({ className, size, children }) {
   return <span className={`settings-spinner ${className}`} role="status">
@@ -10,7 +11,7 @@ function SettingsSpinner({ className, size, children }) {
   </span>;
 }
 
-export default function SettingsPanel(props) {
+export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const working = useRef(false);
@@ -51,8 +52,11 @@ export default function SettingsPanel(props) {
     setOpen(true);
     if (SettingsContent) return;
     setLoadFailed(false);
-    void import("./settings-content").then(
-      ({ default: Content }) => setSettingsContent(() => Content),
+    void Promise.all([
+      import("./settings-content"),
+      catalogUrl ? loadSharedCatalog(catalogUrl).then((data) => data.catalog) : catalog,
+    ]).then(
+      ([{ default: Content }, games]) => setSettingsContent({ Content, games }),
       () => setLoadFailed(true),
     );
   }
@@ -62,6 +66,7 @@ export default function SettingsPanel(props) {
   }
 
   const loadingIndicator = <SettingsSpinner className="settings-loader" size={28}>Loading settings…</SettingsSpinner>;
+  const Content = SettingsContent?.Content;
 
   return <>
     <button ref={trigger} type="button" className="nav-icon-link settings-trigger" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded={open}
@@ -76,8 +81,8 @@ export default function SettingsPanel(props) {
           <button type="button" className="settings-close" aria-label="Close settings" aria-disabled={busy || undefined} onClick={close}><X size={24} /></button>
         </header>
         <div className="settings-body">
-          {open && (SettingsContent
-            ? <SettingsContent {...props} working={working} busy={busy} setBusy={setBusy} />
+          {open && (Content
+            ? <Content {...props} catalog={catalogUrl ? SettingsContent.games : catalog} working={working} busy={busy} setBusy={setBusy} />
             : loadFailed
               ? <p className="settings-status" role="alert">Could not load settings. Reload this page to try again.</p>
               : loadingIndicator)}

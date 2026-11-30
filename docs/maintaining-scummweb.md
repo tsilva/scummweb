@@ -717,6 +717,12 @@ Check HTML size, cold and cached visits, responsive layouts and interactive
 states when changing this setting; inline styles cannot be cached independently
 of the HTML.
 
+Game landing URLs prerender the selected game's hero, launch controls and SEO
+metadata. They load the complete public library from one content-addressed
+`/catalog/<sha256>.json` resource after the hero paints. The homepage still
+prerenders its library. The browser combines the public list with saved imports
+and restores preferred editions using its existing local storage.
+
 Local app servers default to port `47831` so Dropbox can use one stable callback:
 `http://localhost:47831/dropbox-callback.html`. An occupied port fails startup
 instead of selecting another port. Explicit `--port NUMBER` and `--port auto`

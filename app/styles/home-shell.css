@@ -763,6 +763,10 @@ button.nav-icon-link {
   color: var(--ink-muted);
 }
 
+.library-loading {
+  min-block-size: 50vh;
+}
+
 .section-header h2 {
   display: flex;
   align-items: center;

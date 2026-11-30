@@ -14,7 +14,7 @@ export function chooseArchiveHandles(multiple) {
   });
 }
 
-export default function GameDropOverlay({ importRoots, disabled, pending, result, onConfirm }) {
+export default function GameDropOverlay({ importRoots, disabled, catalogPending, pending, result, onConfirm }) {
   const [dragging, setDragging] = useState(false);
   const dragDepth = useRef(0);
 
@@ -23,6 +23,7 @@ export default function GameDropOverlay({ importRoots, disabled, pending, result
     function over(event) {
       if (!isFileDrag(event)) return;
       event.preventDefault();
+      if (catalogPending) return; // The pre-hydration listener can still capture the drop.
       event.dataTransfer.dropEffect = disabled ? "none" : "copy";
       setDragging(!disabled);
     }
@@ -64,7 +65,7 @@ export default function GameDropOverlay({ importRoots, disabled, pending, result
       window.removeEventListener("blur", clear);
       window.removeEventListener("drop", drop);
     };
-  }, [disabled, importRoots]);
+  }, [catalogPending, disabled, importRoots]);
 
   if (result || pending.length) {
     return createPortal(<GameImportDialog pending={pending} result={result} onConfirm={onConfirm} />, document.body);

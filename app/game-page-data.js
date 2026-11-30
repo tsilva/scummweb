@@ -9,6 +9,7 @@ import { getGamePresentation } from "./game-presentation.js";
 import { buildGameMetadata, buildPlayRouteMetadata } from "../lib/seo.mjs";
 
 let gamesBySlug;
+let presentedCatalog;
 function presentedGamesBySlug() {
   return gamesBySlug ??= new Map(getRecognizedGameLibrary().map((game) => [game.slug, game]));
 }
@@ -42,10 +43,14 @@ export function getPresentedGameByTarget(target) {
   return getGamePresentation(game);
 }
 
+export function getPresentedCatalog() {
+  return presentedCatalog ??= getGameLibrary().games.map((game) => getGamePresentation(game));
+}
+
 export function getHomeShellData({ featuredGameSlug } = {}) {
-  const { games, primaryTarget } = getGameLibrary();
+  const { primaryTarget } = getGameLibrary();
   const sourceInfo = getSourceInfo();
-  const catalog = games.map((game) => getGamePresentation(game));
+  const catalog = getPresentedCatalog();
   const featuredGame = featuredGameSlug
     ? getPresentedGameBySlug(featuredGameSlug)
     : findGameByTarget(catalog, primaryTarget) || catalog[0];
