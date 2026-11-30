@@ -136,8 +136,9 @@ each axis to preserve symmetric spacing around cutouts.
   boundary. Shadows at the menu's top and bottom edges indicate when more
   content is available in that direction.
   **Sound Volume** starts at 100% and scales the whole audio mix. Each player
-  launch sets ScummVM's music and effects levels to maximum and clears their
-  mute settings, including overrides carried over from earlier sessions.
+  launch clears ScummVM's music and effects mute settings and resets their
+  levels to maximum, including overrides carried over from earlier sessions.
+  Drascula starts with its CD music at 95 out of 255 to keep dialogue audible.
   Game Speed starts at 1.0× and ranges from 0.5× to 2× in 0.1× steps.
   Subtitles start enabled with speech each launch.
   Games with optional subtitles show a **Subtitles** switch;

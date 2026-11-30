@@ -51,3 +51,21 @@ test("hosted imports without [scummvm] inherit the same music and effects levels
   assert.match(application, /music_volume=255\nsfx_volume=255\nmute=false\nmusic_mute=false\nsfx_mute=false\n/);
   assert.ok(updated.endsWith(config));
 });
+
+test("hosted Drascula targets start with quieter music and keep their speech settings", () => {
+  const config = [
+    "[scummvm]", "music_volume=200",
+    "[drascula]", "engineid=drascula", "speech_volume=192",
+    "[drascula-cd]", "ENGINEID = Drascula ", " MUSIC_VOLUME = 255", "speech_volume=210",
+    "[sky]", "engineid=sky", "music_volume=120",
+  ].join("\r\n");
+  const settings = { useMasterVolume: true };
+  const updated = applyGameDefaults(config, settings);
+
+  assert.match(updated, /\[scummvm\]\r\n[^[]*music_volume=255\r\n/);
+  assert.match(updated, /\[drascula\]\r\nmusic_volume=95\r\nengineid=drascula\r\nspeech_volume=192\r\n/);
+  assert.match(updated, /\[drascula-cd\]\r\nENGINEID = Drascula \r\nmusic_volume=95\r\nspeech_volume=210\r\n/);
+  assert.match(updated, /\[sky\]\r\nengineid=sky\r\nmusic_volume=255$/);
+  assert.equal(applyGameDefaults(updated, settings), updated);
+  assert.ok(applyGameDefaults(config).endsWith(config.slice(config.indexOf("[drascula]"))));
+});
