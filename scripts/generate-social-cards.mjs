@@ -51,7 +51,9 @@ export async function generateSocialCards({
   games,
   render,
   rendererVersion,
-  cacheDir = process.env.VERCEL === "1" ? path.join(root, ".next/cache/scummweb-social-cards") : null,
+  cacheDir = process.env.VERCEL === "1" || process.env.SCUMMWEB_CACHE_SOCIAL_CARDS === "1"
+    ? path.join(root, ".next/cache/scummweb-social-cards")
+    : null,
 } = {}) {
   const publicDir = path.join(root, "public/social-cards");
   const outputDir = cacheDir ?? publicDir;

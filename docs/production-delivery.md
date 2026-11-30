@@ -44,6 +44,12 @@ verify its checksum and the runtime checksums. Vercel staging checks them again
 in the finished deployment artifact. CI logs show the Make cache decision,
 which targets compiled or linked, and the compiler cache statistics.
 
+CI restores rendered social cards before tests and the application build.
+It can seed its cache from the Production build cache. The generator checks
+the current input hash and the JPEG checksum before reuse and rerenders
+missing, changed, or damaged cards. Successful pushes to main save rendered
+cards under a dedicated CI cache key.
+
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI
 workflow path, immutable repository IDs, run ID and rerun attempt are checked
