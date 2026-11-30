@@ -343,8 +343,8 @@
       "status": "startup-verified",
       "gameId": "queen:queen",
       "edition": "queen-flac-67a4a16b9413.zip",
-      "recordedOn": "2026-11-16",
-      "observation": "English DOS CD lossless FLAC edition: hotel gameplay renders. A save created with the original queen.1 assets restores with both Continue and manual Load using queen.1c, preserving the catalog save target. Every audio clip was independently decoded and compared with the original engine samples; all non-audio resources are unchanged. Full playthrough and independent audible output were not verified."
+      "recordedOn": "2026-11-30",
+      "observation": "The English DOS CD lossless FLAC edition plays the opening dialogue at the original CD pace, with subtitles following each spoken line. Hotel gameplay renders, and a save from the original queen.1 edition restores with Continue and manual Load using queen.1c. Every audio clip was decoded and compared with the original engine samples."
     },
     {
       "title": "Freddy Pharkas: Frontier Pharmacist",

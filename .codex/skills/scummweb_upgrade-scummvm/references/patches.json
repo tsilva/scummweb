@@ -1607,6 +1607,21 @@
       "retire_when": "Upstream supports legacy FT FLAC speech through current digital iMUSE, including save restoration."
     },
     {
+      "path": "patches/scummvm/101-flac-unknown-sample-count.patch",
+      "status": "active",
+      "sha256": "20ccc88dfd298fe286f9b7e2d61af5dae801ae4f38518f622f8d8508fd9760ee",
+      "purpose": "Play streaming FLAC clips with an unknown total sample count through their actual end.",
+      "invariants": [
+        "Treat a zero STREAMINFO sample count as unknown, report zero duration when unknown, and let the decoder reach EOF normally.",
+        "Preserve playback and length reporting for FLAC with a declared count. A zero-byte read must report zero bytes to libFLAC."
+      ],
+      "verification": [
+        "Decode a multi-frame FLAC clip with known and zeroed STREAMINFO counts in small buffers. Compare all PCM samples and verify EOF for both.",
+        "In Brave, play the bundled English DOS CD Queen opening with music and effects muted and confirm full-duration speech and synchronized subtitles. Compare the original CD archive."
+      ],
+      "retire_when": "Upstream decodes FLAC with an unknown total sample count through EOF and passes the same playback checks."
+    },
+    {
       "path": "patches/scummvm/101-recursive-web-autodetection.patch",
       "status": "active",
       "sha256": "af857c07c9406136487fcd81896c6aa27e5e8f5214e155f69b605d10da49af1c",

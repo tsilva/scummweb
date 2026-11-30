@@ -35,6 +35,11 @@ tests when porting; do not treat an old implementation shape as the requirement.
   when they change. Port it semantically after an SDK/SDL upgrade rather than
   weakening its match or bypassing it. Test silence, finite/clamped samples,
   suspended audio and the gesture that starts audio without skipping a cutscene.
+- Streaming FLAC can leave the STREAMINFO sample count at zero. Queen's shipped
+  lossless clips use that form. Preserve decoding through EOF when the count is
+  unknown. Compare browser speech with music and effects muted, since a game
+  reaching its opening and an external decoder matching PCM miss truncation
+  inside the runtime. Queen's voiced subtitles follow the speech handle.
 
 ## Browser/runtime compatibility
 

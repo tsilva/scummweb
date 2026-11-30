@@ -1,0 +1,29 @@
+diff --git a/audio/decoders/flac.cpp b/audio/decoders/flac.cpp
+--- a/audio/decoders/flac.cpp
++++ b/audio/decoders/flac.cpp
+@@ -172,8 +172,9 @@ FLACStream::FLACStream(Common::SeekableReadStream *inStream, bool dispose)
+ 	) == FLAC__STREAM_DECODER_INIT_STATUS_OK);
+ 	if (success) {
+ 		if (processUntilEndOfMetadata() && _streaminfo.channels > 0) {
+-			_lastSample = _streaminfo.total_samples + 1;
+-			_length = Timestamp(0, _lastSample - 1, getRate());
++			// A zero STREAMINFO sample count means the length is unknown.
++			_lastSample = _streaminfo.total_samples ? _streaminfo.total_samples + 1 : 0;
++			_length = Timestamp(0, _streaminfo.total_samples, getRate());
+ 			return; // no error occurred
+ 		}
+ 	}
+@@ -298,12 +299,12 @@ inline ::FLAC__StreamDecoderReadStatus FLACStream::callbackRead(FLAC__byte buffer[]
+ 	}
+ 
+ 	const uint32 bytesRead = _inStream->read(buffer, *bytes);
++	*bytes = bytesRead;
+ 
+ 	if (bytesRead == 0) {
+ 		return _inStream->eos() ? FLAC__STREAM_DECODER_READ_STATUS_END_OF_STREAM : FLAC__STREAM_DECODER_READ_STATUS_ABORT;
+ 	}
+ 
+-	*bytes = static_cast<uint>(bytesRead);
+ 	return FLAC__STREAM_DECODER_READ_STATUS_CONTINUE;
+ }
+ 

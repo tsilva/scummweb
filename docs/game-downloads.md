@@ -22,6 +22,10 @@ consumed by the original engine: 8-bit mono at 11,840 Hz. All 926 other resource
 are byte identical. The original licence remains intact after a prominent
 modification notice, as required by its redistribution terms.
 
+The FLAC clips leave their total sample counts unspecified. The browser runtime
+decodes them through the end of each clip so subtitles stay on screen for the
+duration of the spoken line.
+
 Build and verify from the checksum-pinned original download:
 
 ```sh
