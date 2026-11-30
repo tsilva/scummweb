@@ -110,9 +110,9 @@ async function library({ hidden, storageBlocked = false, mixed = false, handle, 
     "./artwork-delivery": { ArtworkDelivery: "artwork-provider" },
   }, { window, document: { addEventListener() {}, removeEventListener() {} } });
   // Preserve an already-restored imported source in the mounted library.
-  hooks[0] = [imported];
-  hooks[1] = { ...playSources, getRecognizedGames: () => catalog, libraryItems };
-  hooks[2] = false;
+  hooks[1] = [imported];
+  hooks[2] = { ...playSources, getRecognizedGames: () => catalog, libraryItems };
+  hooks[3] = false;
   function render() {
     cursor = 0;
     const tree = SourceLibrary({ catalog, featuredGame: sky, isHomePage: true, onPlayArchive }).props.children;
@@ -405,7 +405,8 @@ test("canonical card selections update the hero while Next pathname is still pen
   app.holdPathname("/");
   app.render().select(queen);
   const view = app.render();
-  assert.equal(view.hero.props.featuredGame, sky, "the route transition has not committed yet");
+  assert.equal(view.hero.props.featuredGame, queen, "the library uses the destination before Next commits the transition");
+  assert.equal(view.hero.props.isHomePage, false);
   assert.equal(view.hero.props.selection, versions.getGameFamilyKey(queen));
   assert.equal(view.view.props.selectedKey, versions.getGameFamilyKey(queen));
   app.cleanup();

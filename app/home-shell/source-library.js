@@ -58,7 +58,10 @@ async function loadSourcePresentation() {
 
 export default function SourceLibrary({ catalog, artwork, featuredGame: initialFeaturedGame, isHomePage: initiallyHome = true, libraryHeading, officialUrl, onPlayArchive, playerRoute = false }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const routePathname = usePathname();
+  const [browseLocation, setBrowseLocation] = useState(null);
+  const pathname = browseLocation?.pathname ?? routePathname;
+  const selection = browseLocation?.selection ?? null;
   const [entries, setEntries] = useState([]);
   const [sourcePresentation, setSourcePresentation] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -69,7 +72,6 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     [catalog, hasSources, sourcePresentation]);
   const isHomePage = pathname === "/" || (!pathname && initiallyHome);
   const featuredGame = recognizedGames.find((game) => game.href === pathname) ?? initialFeaturedGame;
-  const [selection, setSelection] = useState(null);
   const [navigationId, setNavigationId] = useState(0);
   const [addedIds, setAddedIds] = useState(null);
   const revealObserver = useRef(null);
@@ -90,7 +92,10 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
   }
 
   useEffect(() => {
-    const sync = () => setSelection(readHeroSelection(window.location.hash));
+    const sync = () => {
+      const { pathname, hash } = window.location;
+      setBrowseLocation({ pathname, selection: readHeroSelection(hash) });
+    };
     sync();
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
@@ -554,8 +559,8 @@ export default function SourceLibrary({ catalog, artwork, featuredGame: initialF
     if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== href) {
       window.history.pushState(null, "", href);
     }
-    // Next updates usePathname in a transition; select the hero immediately.
-    setSelection(group.key);
+    // Commit the destination layout with the selected game while Next's router catches up.
+    setBrowseLocation({ pathname: window.location.pathname, selection: group.key });
     setNavigationId((value) => value + 1);
     return true;
   }

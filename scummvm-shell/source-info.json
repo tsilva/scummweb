@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-11-28T14:42:42.948266Z",
+  "generated_at_utc": "2026-11-30T11:33:42.827321Z",
   "scummvm": {
     "version": "v2026.4.0",
     "commit": "7d2709da5136866589f7602f5f5a7b17de03420e",
@@ -8,9 +8,9 @@
   "corresponding_source": {
     "page": "/doc/scummvm-source.html",
     "archive": "/doc/scummvm-source.zip",
-    "archive_sha256": "1d908311e9f5932ae3a28a7d8efca8966e3c825fc758105367d44afc74beee7c",
+    "archive_sha256": "83f17824edf2adc17bf97898374757241c48aac7f1a79572d91a54100f5242b7",
     "runtime_sha256": {
-      "scummvm.wasm": "c3130ca9650d0bad49002327cd7ab64293f37bca6855b52a76dd60486e2c8f43",
+      "scummvm.wasm": "9910fce89bed9903d71e4ff2c1328cd0d414ab2709f0b78a91d5466c05687a06",
       "scummvm.js": "466cda7ed9b43d324d4ebd8a4062aa44302760e3065b6194c56933089a27ea41",
       "data/plugins/libaccess.so": "1f094a7e9d6b686c3dd58f900ab8b348b995c008a994c1d285952a7d7d49b182",
       "data/plugins/libadl.so": "82b18d9b3a8c589fbbd74a3a62ca31e34ff83142d5d6c79cb331ecdbe317c803",
@@ -38,7 +38,7 @@
       "data/plugins/libkyra.so": "2552114daee12ec88636826aa28a81f4f2e13bfe78081e3e90deda93a3c4f0ed",
       "data/plugins/liblab.so": "be377184fa89fcfa80ee89ff55e7f1064ab12543bb1a6dba2dcccc62747fd633",
       "data/plugins/liblure.so": "10516197c562b169b93d66679a0d1fc3c60096eb0fd0efdc7ce697493a80f526",
-      "data/plugins/libmade.so": "8fc5fb8e22332c073e94410e63bc6e4736193d96070a5f4430151b762c68f2e7",
+      "data/plugins/libmade.so": "6ab65c059da5f2f4116af2d67d7a26ba0be74ebf586d7bf93c1fc4209f73be58",
       "data/plugins/libmads.so": "a1458cc1d9975d131cbc1990023f258053cf84ff1e38ce44a7bd3849a902fb3f",
       "data/plugins/libmohawk.so": "ee1da1dc53e988b876a5313fac4220feb0cd624e324b78c2ad37b38e4dc4efca",
       "data/plugins/libmortevielle.so": "0e5a6dafe236871db42707515d5c04f4e14b6c7529e2f7cfa7ce9c3dcb0d0c36",

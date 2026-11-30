@@ -182,30 +182,57 @@ html:has(.game-route-boot-overlay.is-visible) {
   position: relative;
   inset: auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  grid-template-areas: "cue consent carousel";
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas: "cue carousel";
   align-items: end;
-  padding-block-end: max(0.75rem, env(safe-area-inset-bottom));
+  --hero-footer-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  min-block-size: calc(3.25rem + var(--hero-footer-bottom));
+  padding-block-end: var(--hero-footer-bottom);
 }
 
 .hero-footer[data-consent] > .hero-scroll-cue { grid-area: cue; justify-self: start; }
 .hero-footer[data-consent] > .hero-carousel-controls { grid-area: carousel; justify-self: end; }
 .hero-footer[data-consent] > .hero-privacy {
-  grid-area: consent;
-  position: relative;
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: var(--hero-footer-bottom);
+  z-index: 2;
   display: grid;
   justify-items: center;
-  justify-self: center;
-  min-width: 0;
-  max-width: 100%;
-  min-height: 2.75rem;
+  pointer-events: none;
+}
+
+.hero-privacy > section { pointer-events: auto; }
+
+@media (max-width: 86rem), (max-height: 38rem) {
+  .hero-footer[data-consent] > .hero-privacy {
+    inset-inline-start: var(--scene-start-inset);
+    inset-inline-end: var(--hero-controls-inset);
+    inset-block-end: calc(var(--hero-footer-bottom) + 3rem);
+    justify-items: end;
+  }
 }
 
 @media (max-width: 68rem) {
   .game-hero-scene > .hero-footer[data-consent] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    /* Reserve the prompt row before the first-visit region check completes. */
+    grid-template-rows: 12rem auto;
     grid-template-areas: "consent consent" "cue carousel";
     row-gap: 0.35rem;
+  }
+
+  .hero-footer[data-consent] > .hero-privacy {
+    grid-area: consent;
+    position: static;
+    align-self: stretch;
+    align-items: end;
+    justify-items: center;
+    min-block-size: 0;
+  }
+
+  .hero-privacy > section {
+    max-block-size: 100%;
+    overflow: auto;
   }
 }
 

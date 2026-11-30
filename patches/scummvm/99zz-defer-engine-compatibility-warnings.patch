@@ -619,3 +619,24 @@ diff --git a/engines/sword1/sword1.cpp b/engines/sword1/sword1.cpp
  	if (type == TYPE_IMMED) // we can't start without this file, so error() out.
  		error("%s", msg);
  }
+diff --git a/engines/engine.cpp b/engines/engine.cpp
+--- a/engines/engine.cpp
++++ b/engines/engine.cpp
+@@ -610,16 +610,12 @@
+  * existence of the ripped audio files.
+  */
+ void Engine::warnMissingExtractedCDAudio() {
+-	// Display a modal informative dialogue for the case when:
+-	// - The game has audio tracks,
+-	// - and the tracks have not been ripped.
+-	GUI::MessageDialog dialog(
++	ScummWebStartup::showCompatibilityWarning(
+ 		_("This game has audio tracks on its CD. These\n"
+ 		"tracks need to be ripped from the CD using\n"
+ 		"an appropriate CD audio extracting tool in\n"
+ 		"order to listen to the game's music.\n"
+ 		"See the documentation (CD audio) for details."));
+-	dialog.runModal();
+ }
+ 
+ void Engine::handleAutoSave() {

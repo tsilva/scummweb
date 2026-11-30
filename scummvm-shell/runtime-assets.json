@@ -1,8 +1,8 @@
 {
-  "version": "sha-acac9c9d66e820ffd394f4b4",
+  "version": "sha-263ec9a892db389207bb9dff",
   "files": {
     "/scummvm.js": "sha-466cda7ed9b43d324d4ebd8a",
-    "/scummvm.wasm": "sha-c3130ca9650d0bad49002327",
+    "/scummvm.wasm": "sha-9910fce89bed9903d71e4ff2",
     "/scummvm_fs.js": "sha-2ad07c01f6a87d406c611213",
     "/audio-start-control.mjs": "sha-5be22420debc1de1477fe594",
     "/scummvm.ini": "sha-8c24e022760c52e6e07134cc",
@@ -25,14 +25,14 @@
     "/data/gui-icons.dat": "sha-e772a8bb64ad3d7a807e859a",
     "/data/helpdialog.zip": "sha-9ff3c7964a63b18ffa0e9cfc",
     "/data/hugo.dat": "sha-228dd029399ce7318a60aebe",
-    "/data/index.json": "sha-770846ae77ede551205748a6",
+    "/data/index.json": "sha-b7c975f3ec1a688846f3c934",
     "/data/kyra.dat": "sha-6b2cc168d3201305039e78bc",
     "/data/lure.dat": "sha-9c17cfb5349c4bd13e56b065",
     "/data/macgui.dat": "sha-5e55c29903809bf5297a28fe",
     "/data/monkey4-patch.m4b": "sha-6d0141a132bf34eb4c81d7db",
     "/data/mort.dat": "sha-ed4f797fd4aff885000ebe58",
     "/data/neverhood.dat": "sha-b86cb788237ace2988f7a8b7",
-    "/data/plugins/index.json": "sha-78a1177504edd690c016fba1",
+    "/data/plugins/index.json": "sha-e56ebb9a5418cfd402fdbcf3",
     "/data/plugins/libaccess.so": "sha-1f094a7e9d6b686c3dd58f90",
     "/data/plugins/libadl.so": "sha-82b18d9b3a8c589fbbd74a3a",
     "/data/plugins/libagi.so": "sha-d06d9611a5e3139241eed2f5",
@@ -59,7 +59,7 @@
     "/data/plugins/libkyra.so": "sha-2552114daee12ec88636826a",
     "/data/plugins/liblab.so": "sha-be377184fa89fcfa80ee89ff",
     "/data/plugins/liblure.so": "sha-10516197c562b169b93d6667",
-    "/data/plugins/libmade.so": "sha-8fc5fb8e22332c073e94410e",
+    "/data/plugins/libmade.so": "sha-6ab65c059da5f2f4116af2d6",
     "/data/plugins/libmads.so": "sha-a1458cc1d9975d131cbc1990",
     "/data/plugins/libmohawk.so": "sha-ee1da1dc53e988b876a5313f",
     "/data/plugins/libmortevielle.so": "sha-0e5a6dafe236871db4270751",
@@ -180,6 +180,6 @@
     "/launcher/skip-intro/soltys/soltys.001": "sha-a228224141169a9874a5f13a",
     "/launcher/skip-intro/sword2-demo/sword2-demo.090": "sha-78be5e51bbb930a02ffd917b",
     "/launcher/skip-intro/sword25/sword25.000": "sha-182cf3396ee26d6ea6d3d567",
-    "/scummvm.html": "sha-acac9c9d66e820ffd394f4b4"
+    "/scummvm.html": "sha-263ec9a892db389207bb9dff"
   }
 }

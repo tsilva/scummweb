@@ -99,15 +99,21 @@ test("imported selection preserves scope and telemetry without changing route ma
     ["https://example.test/", "/game"],
   ]) {
     const history = [];
+    let browseLocation;
     const context = {
       playerRoute: false, buildGameExitHref: game => game.href,
       groups: [{ game: { href: "/game" }, key: "fixture" }],
-      window: { location: new URL(current), history: { pushState: (_state, _title, href) => history.push(href) } },
-      withGameTelemetry, setSelection() {}, setNavigationId() {},
+      window: { location: new URL(current), history: { pushState(_state, _title, href) {
+        history.push(href);
+        context.window.location = new URL(href, context.window.location);
+      } } },
+      withGameTelemetry, setBrowseLocation(value) { browseLocation = value; }, setNavigationId() {},
     };
     const select = runInNewContext(`${selectSource}\nselectGame;`, context);
     assert.equal(select({ href: "/game" }), true);
     assert.deepEqual(history, [expected]);
+    assert.equal(browseLocation.pathname, "/game");
+    assert.equal(browseLocation.selection, "fixture");
   }
 });
 

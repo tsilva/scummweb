@@ -1662,17 +1662,19 @@
     {
       "path": "patches/scummvm/99zz-defer-engine-compatibility-warnings.patch",
       "status": "active",
-      "sha256": "49ef5d6db6d76e7b9494807bea18d196579eeab9a88f8e0fa3db81a049a66720",
+      "sha256": "4a2fc17be86354af362664e70c1970b8f6a57937916d533c69c8c9d5772a5cfe",
       "purpose": "Route engine-specific nonfatal startup notices, including King's Quest VII subtitles, through the existing hosted warning icon.",
       "invariants": [
         "Keep the original translated warning and forward only when the player explicitly opts in; preserve native dialogs for standalone and other hosts.",
         "Cover SCI subtitle and MIDI notices, AGI optional fonts, AGOS/Kyra MIDI and instrument fallbacks, SCUMM optional resources/audio/render settings, ZVision MIDI, Stark optional resources and MTropolis/VCruise optional codecs. Preserve fallback initialization after the notice. Include shared recoverable graphics-setting failures, Lab trial restrictions, SCI resource/video notices and AGOS/Sword missing cutscenes; keep fatal Sword resource failures modal.",
-        "Leave fatal missing-resource/codec errors, original game messages, save/load failures and game/file-choice dialogs modal. Keep the native ZVision continue/cancel choice and Stark download URL outside the opted-in host."
+        "Leave fatal missing-resource/codec errors, original game messages, save/load failures and game/file-choice dialogs modal. Keep the native ZVision continue/cancel choice and Stark download URL outside the opted-in host.",
+        "Route the shared missing extracted CD-audio notice to the opted-in host. Preserve the original track checks, translated text and standalone modal."
       ],
       "verification": [
         "Run native-compatibility-warnings, runtime-bootstrap and game-route-frame tests, offline patch-memory validation, and rebuild the managed runtime with matching source provenance.",
         "In Brave verify King's Quest VII launches with subtitles without an automatic warning dialog; click the warning icon to read its full notice. Check a stable catalog launch and imported warning games.",
-        "Verify multiple distinct warnings accumulate without opening a dialog; unhosted games retain native warnings and fatal startup errors still stop launch."
+        "Verify multiple distinct warnings accumulate without opening a dialog; unhosted games retain native warnings and fatal startup errors still stop launch.",
+        "Launch the English DOS Return to Zork CD demo in Brave. Verify Play continues and the top-bar warning shows the original missing CD-audio text."
       ],
       "retire_when": "Upstream routes engine-specific nonfatal compatibility notices to an opted-in browser host, preserving fallback behavior and native dialogs elsewhere."
     },
@@ -2325,6 +2327,21 @@
         "Click the movie Skip and verify the selected team and native entry gate input. Compare a fresh unskipped opening."
       ],
       "retire_when": "Upstream separates this exact Amiga edition\u2019s mandatory team choice from its native opening movie for browser Skip."
+    },
+    {
+      "path": "patches/scummvm/zz-stabilize-return-to-zork-opening.patch",
+      "status": "active",
+      "sha256": "e0ca25fb21a3d4ac30db50f5d7c3906761041352d066326f4adfad301adacef3",
+      "purpose": "Keep Return to Zork's native Skip intro action available across its movies and scripted credits.",
+      "invariants": [
+        "Keep one request available across the opening movie and credits handoffs. Hide the action after a browser skip is accepted or the first wizard movie ends.",
+        "Reuse MADE's original movie aborts and scripted credit click. Preserve ordinary movie input after the opening, saved-game startup and other MADE games."
+      ],
+      "verification": [
+        "In Brave let a fresh Return to Zork launch run across consecutive opening scenes. Verify Skip intro remains available, then click once and confirm original mountain-pass interaction.",
+        "Check that the action stays hidden after skipping, when the original opening finishes naturally and during Continue."
+      ],
+      "retire_when": "Upstream exposes a single browser-facing skip window spanning the original Return to Zork opening."
     }
   ]
 }

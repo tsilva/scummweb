@@ -112,8 +112,15 @@ tests when porting; do not treat an old implementation shape as the requirement.
   Engine-specific notices can bypass the shared unsupported-game helpers:
   SCI calls `showScummVMDialog` for King's Quest VII subtitles and MIDI. Patch
   99zz routes these and optional font, audio, instrument and codec notices through
-  the same host bridge. Audit call-site semantics; never suppress every
-  `MessageDialog`, which also serves fatal errors and original game choices.
+  the same host bridge. Return to Zork uses the shared
+  `Engine::warnMissingExtractedCDAudio` path. Defer the notice there while
+  preserving each engine's track detection. Audit each call site and keep
+  fatal errors and original game choices modal.
+- Return to Zork's first two PMVs, scripted credits and first wizard movie
+  share one Skip intro action. Closing it after each PMV drops clicks between
+  scenes. Keep the action available through those handoffs and clear it when
+  the request is accepted or the first wizard movie ends. Preserve original
+  click and Escape handling and keep Continue free of the action.
 - A hosted game can request Return to Launcher without terminating the runtime.
   Patch 14 guards native launcher construction and explicitly signals successful
   main teardown. Emscripten's keepalive runtime can bypass both `Module.quit` and

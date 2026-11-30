@@ -14,7 +14,11 @@ test("native compatibility notices defer only to an opted-in host and preserve n
     .map((line) => line.slice(1)).join("\n");
   const defer = additions(original).match(/inline bool deferCompatibilityWarning[^]*?\n\}/)?.[0];
   const show = additions(extended).match(/inline void showCompatibilityWarning[^]*?\n\}/)?.[0];
-  assert.ok(defer && show);
+  const cdAudioWarning = extended.split("\n")
+    .filter((line) => line.startsWith(" ") || line.startsWith("+"))
+    .map((line) => line.slice(1)).join("\n")
+    .match(/void Engine::warnMissingExtractedCDAudio\(\)[^]*?\n\}/)?.[0];
+  assert.ok(defer && show && cdAudioWarning);
   const directory = await mkdtemp(path.join(tmpdir(), "scummweb-warnings-"));
   t.after(() => rm(directory, { recursive: true, force: true }));
   await writeFile(path.join(directory, "test.cpp"), `
@@ -48,19 +52,25 @@ namespace ScummWebStartup {
 ${defer}
 ${show}
 }
+struct Engine { void warnMissingExtractedCDAudio(); };
+#define _(text) text
+${cdAudioWarning}
 int main() {
+  Engine engine;
   const Common::U32String subtitles = "King's Quest VII: unfinished subtitles.\\nÉdition française.";
   ScummWebStartup::showCompatibilityWarning(subtitles);
-  assert(modal.size() == 1 && modal[0] == subtitles && forwarded.empty());
+  engine.warnMissingExtractedCDAudio();
+  assert(modal.size() == 2 && modal[0] == subtitles && forwarded.empty());
+  assert(modal[1].find("This game has audio tracks on its CD.") == 0);
   hosted = true;
   ScummWebStartup::showCompatibilityWarning(subtitles);
-  ScummWebStartup::showCompatibilityWarning("Optional MIDI instruments missing.");
+  engine.warnMissingExtractedCDAudio();
 #ifdef __EMSCRIPTEN__
-  assert(modal.size() == 1 && forwarded.size() == 2);
-  assert(forwarded[0] == subtitles && forwarded[1] == "Optional MIDI instruments missing.");
+  assert(modal.size() == 2 && forwarded.size() == 2);
+  assert(forwarded[0] == subtitles && forwarded[1] == modal[1]);
 #else
-  assert(modal.size() == 3 && forwarded.empty());
-  assert(modal[1] == subtitles && modal[2] == "Optional MIDI instruments missing.");
+  assert(modal.size() == 4 && forwarded.empty());
+  assert(modal[2] == subtitles && modal[3] == modal[1]);
 #endif
 }
 `);

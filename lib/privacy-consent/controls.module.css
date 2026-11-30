@@ -208,17 +208,6 @@
   overflow: auto;
 }
 
-@media (min-width: 86rem) and (min-height: 38rem) {
-  .prompt,
-  .heroDetails {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-start: 50%;
-    width: var(--panel-width);
-    transform: translateX(-50%);
-  }
-}
-
 @media (max-width: 48rem), (pointer: coarse) {
   .panel { --control-height: 2.75rem; }
 }

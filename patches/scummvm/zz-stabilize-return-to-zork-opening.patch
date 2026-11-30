@@ -1,0 +1,72 @@
+diff --git a/engines/made/made.cpp b/engines/made/made.cpp
+--- a/engines/made/made.cpp
++++ b/engines/made/made.cpp
+@@ -377,10 +377,6 @@
+ 			break;
+ 
+ 		case Common::EVENT_LBUTTONDOWN:
+-#ifdef __EMSCRIPTEN__
+-			if (getGameID() == GID_RTZ && _openingCreditsOpen)
+-				ScummWebIntro::skipRequested(false);
+-#endif
+ 			primaryButtonPressed();
+ 			break;
+ 
+@@ -451,8 +447,8 @@
+ 	}
+ 
+ #ifdef __EMSCRIPTEN__
+-	if (getGameID() == GID_RTZ && _openingCreditsOpen && ScummWebIntro::nativeSkipEnabled() &&
+-			ScummWebIntro::skipRequested()) {
++	if (getGameID() == GID_RTZ && _browserFirstStory && _openingCreditsOpen &&
++			ScummWebIntro::nativeSkipEnabled() && (_browserSkipOpening || ScummWebIntro::skipRequested())) {
+ 		_browserSkipOpening = true;
+ 		ScummWebIntro::skipRequested(false);
+ 		primaryButtonPressed();
+diff --git a/engines/made/pmvplayer.cpp b/engines/made/pmvplayer.cpp
+--- a/engines/made/pmvplayer.cpp
++++ b/engines/made/pmvplayer.cpp
+@@ -338,10 +338,9 @@
+ bool PmvPlayer::play(const char *filename) {
+ 	bool aborted = false;
+ #ifdef __EMSCRIPTEN__
+-	ScummWebIntro::SkipSegment introSegment;
+ 	const bool rtz = _vm->getGameID() == GID_RTZ && ScummWebIntro::nativeSkipEnabled();
+ 	const bool firstStory = rtz && _vm->_browserFirstStory && !scumm_stricmp(filename, "fwiz01x1.pmv");
+-	const bool opening = rtz &&
++	const bool opening = rtz && _vm->_browserFirstStory &&
+ 		(firstStory || !scumm_stricmp(filename, "fintro00.pmv") || !scumm_stricmp(filename, "fintro01.pmv"));
+ #endif
+ 
+@@ -435,6 +434,7 @@
+ #ifdef __EMSCRIPTEN__
+ 			if (!aborted && opening && (_vm->_browserSkipOpening || ScummWebIntro::skipRequested())) {
+ 				_vm->_browserSkipOpening = true;
++				ScummWebIntro::skipRequested(false);
+ 				_vm->stopTextToSpeech();
+ 				aborted = true;
+ 			}
+@@ -442,13 +442,18 @@
+ 		}
+ 
+ 		close();
++	}
++
+ #ifdef __EMSCRIPTEN__
+-		if (firstStory) {
+-			_vm->_browserFirstStory = false;
+-			_vm->_browserSkipOpening = false;
+-		}
++	// Keep the request available across Return to Zork's intro movies and
++	// scripted credits. The first story movie ends the opening.
++	if (firstStory) {
++		_vm->_browserFirstStory = false;
++		_vm->_browserSkipOpening = false;
++	}
++	if (!rtz || firstStory)
++		ScummWebIntro::skipRequested(false);
+ #endif
+-	}
+ 
+ 	return !aborted;
+ }

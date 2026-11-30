@@ -471,9 +471,11 @@ Return to Zork’s English DOS CD editions with a recognized save-script layout
 share their slots between the ScummWEB Game Menu and the original F2 and F3
 menus. Continue restores the saved scene in the English DOS v1.2 CD demo. Its
 unchanged official ZIP includes the compressed RED driver archives and original
-Anthology readme. It omits ripped CD audio tracks, so acknowledge ScummVM’s
-CD-audio notice to proceed. The checksum-pinned ZIP has a 150 MiB download limit
-and the standard 256 MiB expanded limit.
+Anthology readme. It omits ripped CD audio tracks. The top-bar compatibility
+indicator holds the CD-audio notice, and Play proceeds without acknowledgment.
+**Skip intro** stays available across the opening movies and credits until used
+or until the first wizard movie ends. The checksum-pinned ZIP has a 150 MiB
+download limit and the standard 256 MiB expanded limit.
 
 Sherlock Holmes: The Serrated Scalpel’s English DOS interactive demo preserves the complete unchanged official ZIP. It starts with the original Lestrade dialogue and verb interface, without a seeded checkpoint; examination, movement and native save/Continue restoration are verified.
 
@@ -983,6 +985,11 @@ Cloudflare zone to supply that header. A missing header or failed lookup default
 to showing the prompt. Settings → Privacy and the privacy policy offer the
 controls worldwide. Analytics and browser diagnostics require opt-in
 everywhere.
+
+On compact screens, the homepage footer reserves space for the privacy panel
+before the region lookup completes. On wider screens, the panel floats above
+the footer. The hero stays in place when the prompt or customization panel opens.
+
 Gameplay never waits for a choice. Decisions stay in the site's browser storage
 with the notice version and timestamp. A notice version change requires a fresh
 choice. No central consent receipts are sent.
