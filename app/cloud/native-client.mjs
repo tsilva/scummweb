@@ -2,6 +2,7 @@ import { syncStore } from "../dropbox/store.mjs";
 import { DropboxError, maxBackupBytes } from "../dropbox/client.mjs";
 import { createDropboxActivityClient } from "../dropbox/activity-sync.mjs";
 import { downloadDropboxSave } from "../dropbox/save-download.mjs";
+import { createEditionTransport } from "../dropbox/edition-transport.mjs";
 
 // IDs belong to ScummVM's Cloud::StorageID, not to the UI. Add an auth adapter
 // before enabling another provider; the snapshot/recovery protocol is shared.
@@ -35,6 +36,12 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
   let refreshAfter = saved.refreshAfter || 0;
   let config = saved.config;
   const accessToken = () => /^storage_Dropbox_access_token[ \t]*=[ \t]*([^\r\n]+)/m.exec(config)?.[1].trim();
+  async function expireSession() {
+    if (refreshAfter === 0) return;
+    refreshAfter = 0;
+    await syncStore.putIf({ id: key, config, refreshAfter, connectionId },
+      (current) => current.connectionId === connectionId);
+  }
   const request = (op, extra = {}, onProgress) => new Promise((resolve, reject) => {
     if (closed || pending) { reject(new DropboxError("Cloud sync is unavailable. Try again.")); return; }
     const id = ++counter;
@@ -101,6 +108,11 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
   catch (error) { close(); throw error; }
   return {
     close,
+    editionTransport() {
+      const token = accessToken();
+      if (!token) throw new DropboxError("Reconnect Dropbox to sync your saves.", "auth");
+      return createEditionTransport({ token, signal, progress, expired: expireSession });
+    },
     parallelDownloads: provider === "dropbox" && accessToken() ? 4 : 1,
     activityClient() {
       if (provider !== "dropbox") return null;
@@ -130,11 +142,7 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
           return await downloadDropboxSave({ name, revision: entries.get(name)?.revision, token, accountId,
             signal, onProgress, onRevision, progress });
         } catch (error) {
-          if (error.kind === "expired" && refreshAfter !== 0) {
-            refreshAfter = 0;
-            await syncStore.putIf({ id: key, config, refreshAfter, connectionId },
-              (current) => current.connectionId === connectionId);
-          }
+          if (error.kind === "expired") await expireSession();
           throw error;
         }
       }

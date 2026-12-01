@@ -1,15 +1,18 @@
 import { prepareDropboxLaunch } from "/app/dropbox/bridge.mjs";
 import { connectionKey } from "/app/dropbox/client.mjs";
 import { recordKey, workingSaveBudget } from "/app/dropbox/local-cache.mjs";
-import { createSaveCollection, readSnapshot, saveProfileId } from "/app/dropbox/protocol.mjs";
-import { requiresDropboxRestore, syncDropbox } from "/app/dropbox/runtime.mjs";
+import { readSnapshot, saveProfileId } from "/app/dropbox/protocol.mjs";
+import { createEditionCollection } from "/app/dropbox/edition-collection.mjs";
+import { fakeNativeStorage } from "/fixture-provider.mjs";
+import { exportScummvmSaves, readSaveImport } from "/app/save-backups/scummvm-transfer.mjs";
+import { collectSaveExport, requiresDropboxRestore, syncDropbox } from "/app/dropbox/runtime.mjs";
 import { syncStore } from "/app/dropbox/store.mjs";
 import { applyImport, getActiveSaveSets, getSaveDestinations, identifySet } from "/app/save-backups/backups.mjs";
 import { editionKey, editionLockName, saveLockName } from "/web-shell/save-editions.mjs";
 import { openSaveStorage } from "/web-shell/save-storage.mjs";
 
 const mib = 1024 * 1024;
-const config = "[cloud]\ncurrent_storage=1\n";
+const config = "[cloud]\ncurrent_storage=1\nstorage_Dropbox_access_token=fixture-token\n";
 const account = "browser-storage-test";
 const connectionId = "browser-storage-test-connection";
 const checks = [];
@@ -19,6 +22,7 @@ function expect(condition, message) {
 }
 
 async function run() {
+  expect(!(await indexedDB.databases()).length && localStorage.length === 0, "Use an unused fixture origin.");
   const { games } = await (await fetch("/games.json")).json();
   const destinations = await getSaveDestinations(games, []);
   const active = async () => (await getActiveSaveSets(await openSaveStorage(), destinations)).sets;
@@ -32,32 +36,21 @@ async function run() {
     },
   });
 
-  const cloud = new Map();
+  const cloud = fakeNativeStorage();
   const reads = new Map();
   let raceWhenRead, pendingWrite;
-  let writes = 0;
-  window.answerFixtureCloudRequest = async ({ op, name, bytes, config: suppliedConfig }) => {
-    switch (op) {
-      case "init":
-        expect(suppliedConfig === config, "Unexpected provider configuration.");
-        return {};
-      case "list":
-        return { entries: Array.from(cloud, ([name, bytes]) => ({ name, size: bytes.length, revision: name })) };
-      case "download":
-        expect(cloud.has(name), "The requested fixture archive does not exist.");
-        reads.set(name, (reads.get(name) || 0) + 1);
-        if (name === raceWhenRead) {
-          raceWhenRead = undefined;
-          await syncStore.put(pendingWrite);
-        }
-        return { bytes: cloud.get(name) };
-      case "upload":
-        expect(!cloud.has(name), "An immutable archive was uploaded twice.");
-        cloud.set(name, bytes);
-        writes++;
-        return {};
-      default:
-        throw new Error(`Unexpected provider operation ${op}.`);
+  window.answerFixtureCloudRequest = async ({ op, config: suppliedConfig }) => {
+    expect(op === "init" && suppliedConfig === config, "Unexpected provider initialization.");
+    return {};
+  };
+  const nativeFetch = window.fetch.bind(window);
+  window.fetch = (url, options) => cloud.editionFetch(url, options, nativeFetch);
+  cloud.onRequest = async ({ op, name }) => {
+    if (op !== "download") return;
+    reads.set(name, (reads.get(name) || 0) + 1);
+    if (name === raceWhenRead) {
+      raceWhenRead = undefined;
+      await syncStore.put(pendingWrite);
     }
   };
 
@@ -75,10 +68,7 @@ async function run() {
     preserve: () => {}, rows: originals.map(set => ({ set, destinationKey: set.destination.key, choice: "imported" })) });
   await syncDropbox();
 
-  const archived = () => createSaveCollection({
-    list: async () => [...cloud.keys()],
-    download: async name => new Blob([cloud.get(name)]),
-  });
+  const archived = () => createEditionCollection(cloud);
   const baseline = await archived();
   const complete = await active();
   expect(complete.length === originals.length, "Initial sync changed the working edition count.");
@@ -104,14 +94,14 @@ async function run() {
   try {
     await playingReady.promise;
     const readsBefore = new Map(reads);
-    raceWhenRead = baseline.head(pending.profile).tips[0] + ".zip";
+    raceWhenRead = pending.profile + ".zip";
     headroom = 8 * mib;
     const estimateReadsBefore = estimateReads;
     await syncDropbox();
     expect(estimateReads > estimateReadsBefore, "The coordinator did not read the browser storage estimate.");
     const remaining = await active();
     expect(remaining.length === 2 && !remaining.some(set => set.hash === evict.hash), "Only the verified idle edition should be evicted.");
-    const victimArchive = baseline.head(evict.profile).tips[0] + ".zip";
+    const victimArchive = evict.profile + ".zip";
     expect(reads.get(victimArchive) > (readsBefore.get(victimArchive) || 0), "Eviction did not read back the exact cloud copy.");
     expect(await requiresDropboxRestore(evict.destination.key), "The browser did not record the cloud-only edition.");
     checks.push("low estimate evicted only the verified idle edition");
@@ -130,19 +120,37 @@ async function run() {
 
   headroom = 64 * mib;
   await syncDropbox();
-  expect(!(await active()).some(set => set.destination.key === evict.destination.key), "Background sync eagerly restored the evicted edition.");
+  const working = await active();
+  expect(!working.some(set => set.destination.key === evict.destination.key), "Background sync eagerly restored the evicted edition.");
+  const portable = await collectSaveExport({ sets: working, stored: [] });
+  expect(portable.some(set => set.hash === evict.hash && !set.id), "Export all missed the cloud-only edition.");
   checks.push("background sync left the evicted edition cloud-only");
 
-  const beforeLaunchWrites = writes;
+  const beforeLaunchWrites = cloud.uploads;
   await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));
   await syncDropbox();
   const restored = (await active()).find(set => set.destination.key === evict.destination.key);
   expect(restored?.hash === evict.hash && restored.files[0].modifiedAt === evict.files[0].modifiedAt,
     "Launch did not restore the original verified bytes and file time.");
   const remote = await readSnapshot(await archived(), evict.profile, evict.hash);
-  expect(remote.hash === restored.hash && writes === beforeLaunchWrites
+  expect(remote.hash === restored.hash && cloud.uploads === beforeLaunchWrites
     && !await requiresDropboxRestore(evict.destination.key), "Restore changed cloud history or left the eviction receipt behind.");
   checks.push("launch restored the exact files without a cloud write");
+
+  const large = [];
+  for (const [index, original] of [playing, evict].entries()) {
+    const set = { destination: original.destination, files: [{ ...original.files[0], data: new Uint8Array(33 * mib).fill(index + 1) }] };
+    large.push({ ...set, hash: await identifySet(set) });
+  }
+  const archive = await exportScummvmSaves(large);
+  expect(archive.size > 64 * mib, "The round trip must exceed 64 MiB.");
+  const restoredLarge = await readSaveImport([archive], destinations);
+  const view = await openSaveStorage();
+  await applyImport({ storage: view, destinations, revision: view.revision,
+    rows: restoredLarge.map(set => ({ set, destinationKey: set.destination.key, choice: "imported" })) });
+  const persisted = await active();
+  expect(large.every(set => persisted.some(item => item.hash === set.hash)), "The large transfer changed save bytes.");
+  checks.push("66 MiB library round-tripped through IndexedDB");
 }
 
 const report = await run().then(() => ({ ok: true, checks }), error => ({ ok: false, error: error.stack, checks }));

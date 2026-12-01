@@ -91,7 +91,8 @@ export async function exportBackup(sets, { cloud } = {}) {
   for (const [index, set] of sets.entries()) {
     const files = [];
     for (const [number, file] of set.files.entries()) {
-      const entry = `saves/${index}/${number}`;
+      const entry = cloud?.format === "scummweb-edition" ? `current/${file.path}` : `saves/${index}/${number}`;
+      if (!safePath(entry)) throw new Error("Invalid save filename in backup.");
       await writer.add(entry, new Uint8ArrayReader(file.data));
       files.push({ path: file.path, entry, modifiedAt: file.modifiedAt, sha256: await digest(file.data) });
     }
@@ -159,7 +160,8 @@ export async function readBackupEntries(archiveEntries, read, withManifest = fal
     for (const item of manifest.sets) {
       const destination = validateDestination(item.destination);
       // Cloud history can record deletion of the last file after a merge.
-      const cloudSnapshot = manifest.cloud?.format === "scummweb-cloud-snapshot" && manifest.cloud.version === 1;
+      const cloudSnapshot = ["scummweb-cloud-snapshot", "scummweb-edition"].includes(manifest.cloud?.format)
+        && manifest.cloud.version === 1;
       if (!Array.isArray(item.files) || (!item.files.length && !cloudSnapshot) || item.files.length > maxSaveFiles) throw new Error("Invalid files in backup.");
       const names = new Set();
       const files = [];

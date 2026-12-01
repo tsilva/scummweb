@@ -3,8 +3,11 @@ import { safePath } from "./filesystem.mjs";
 import { editionKey, matchesLegacySave } from "../../web-shell/save-editions.mjs";
 
 const ignored = /^(?:timestamps|scummvm\.ini|desktop\.ini|thumbs\.db|\.ds_store)$/i;
+const maxLibraryZipBytes = 512 * 1024 * 1024;
+const maxLibraryFiles = 32_768;
 const slug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "game";
 const identity = (destination) => destination.fingerprint ? `edition-${destination.fingerprint}` : destination.key.replace(":", "-");
+const exportCopy = /^(?:current|recovery-[a-f0-9]{64})$/;
 
 // The ZIP is only a container. Every save keeps its native name and bytes;
 // separate game/copy folders prevent editions and recovery copies colliding.
@@ -17,8 +20,11 @@ export async function exportScummvmSaves(sets) {
   sets = [...unique.values()];
   const files = sets.flatMap(({ files }) => files);
   if (!files.length) throw new Error("There are no saved games to export yet.");
-  if (sets.length > 1000 || files.length > maxSaveFiles || files.reduce((total, { data }) => total + data.length, 0) > maxSaveZipBytes - 1024 * 1024) {
-    throw new Error("This collection exceeds the 64 MiB save limit.");
+  if (files.length > maxLibraryFiles || files.reduce((total, { data }) => total + data.length, 0) > maxLibraryZipBytes) {
+    throw new Error("This collection exceeds the browser export limit of 512 MiB or 32,768 files.");
+  }
+  if (files.some(({ data }) => data.length > maxSaveZipBytes)) {
+    throw new Error("An individual save file exceeds 64 MiB.");
   }
   const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
   const writer = new ZipWriter(new BlobWriter("application/zip"), { useWebWorkers: false, level: 0 });
@@ -38,7 +44,9 @@ export async function exportScummvmSaves(sets) {
       });
     }
   }
-  return writer.close();
+  const blob = await writer.close();
+  if (blob.size > maxLibraryZipBytes) throw new Error("The finished ZIP exceeds the 512 MiB browser export limit.");
+  return blob;
 }
 
 function exportedDestination(folder, destinations) {
@@ -62,56 +70,66 @@ function exportedDestination(folder, destinations) {
 export async function readSaveImport(inputs, destinations, destinationKey = "") {
   const choice = destinations.find(({ key }) => key === destinationKey);
   const selected = choice && { ...choice, ...(!choice.namespace && choice.key !== "shared" && { isolated: true }) };
-  const files = [], names = new Set();
-  let total = 0, entriesSeen = 0;
+  const files = [], names = new Set(), backupSets = [];
+  let total = 0, expanded = 0, entriesSeen = 0;
+  const accountBytes = size => {
+    expanded += size;
+    if (!Number.isSafeInteger(expanded) || expanded > maxLibraryZipBytes) throw new Error("This collection exceeds 512 MiB when unpacked.");
+  };
   function add(path, data, modifiedAt) {
     if (!safePath(path) || names.has(path.toLowerCase())) throw new Error("Invalid or duplicate save filename.");
     names.add(path.toLowerCase());
     if (ignored.test(path.split("/").at(-1)) || path.split("/").some((part) => part === "__MACOSX")) return;
-    if (files.length >= maxSaveFiles || !data.length || (total += data.length) > maxSaveZipBytes - 1024 * 1024) {
-      throw new Error("Choose nonempty save files totaling less than 63 MiB.");
+    const [folder, copy, ...rest] = path.split("/");
+    if (!data.length && !(rest.length && exportCopy.test(copy) && exportedDestination(folder, destinations))) {
+      throw new Error("Choose nonempty save files.");
+    }
+    if (files.length >= maxLibraryFiles || (total += data.length) > maxLibraryZipBytes) {
+      throw new Error("This collection contains too many save files or exceeds 512 MiB.");
     }
     files.push({ path, data, modifiedAt: Number.isFinite(modifiedAt) && modifiedAt >= 0 ? modifiedAt : 0 });
   }
   inputs = Array.from(inputs);
-  if (!inputs.length || inputs.length > maxSaveFiles || inputs.reduce((sum, file) => sum + file.size, 0) > maxSaveZipBytes) {
-    throw new Error("Choose save files or a ZIP totaling 64 MiB or less.");
+  if (!inputs.length || inputs.length > maxSaveFiles || inputs.reduce((sum, file) => sum + file.size, 0) > maxLibraryZipBytes) {
+    throw new Error("Choose up to 4,096 files or ZIPs totaling 512 MiB or less.");
   }
   for (const input of inputs) {
     const signature = new Uint8Array(await input.slice(0, 4).arrayBuffer());
     if (signature[0] === 0x50 && signature[1] === 0x4b && signature[2] === 3 && signature[3] === 4) {
       const backup = await withSaveZip(input, async (archiveEntries, read) => {
         const entries = [];
-        let expanded = 0;
         for await (const entry of archiveEntries) {
-          if (++entriesSeen > maxSaveFiles + 1000 || entry.encrypted || entry.symlink || !safePath(entry.filename.replace(/\/$/, ""))) {
+          if (++entriesSeen > maxLibraryFiles * 2 || entry.encrypted || entry.symlink || !safePath(entry.filename.replace(/\/$/, ""))) {
             throw new Error("This ZIP contains unsupported entries.");
           }
-          expanded += entry.uncompressedSize;
-          if (!Number.isSafeInteger(expanded) || expanded > maxSaveZipBytes) throw new Error("This ZIP exceeds 64 MiB when unpacked.");
+          if (entry.uncompressedSize > maxSaveZipBytes) throw new Error("An individual save file exceeds 64 MiB.");
+          accountBytes(entry.uncompressedSize);
           entries.push(entry);
         }
         // Cloud archives remain usable for deliberate recovery. Desktop exports
         // use native filenames and require no application manifest.
         if (entries.some(({ filename, directory }) => filename === "manifest.json" && !directory)) {
-          if (inputs.length !== 1) throw new Error("Import a ScummWEB backup separately from other save files.");
-          return readBackupEntries(entries, read);
+          return readBackupEntries(entries, read, true);
         }
         for (const entry of entries) {
           if (entry.directory) continue;
           add(entry.filename, await read(entry, "A save file has an invalid size."), entry.lastModDate?.getTime() || 0);
         }
       });
-      if (backup) return backup;
+      if (backup) backupSets.push(...backup.sets.filter(set => set.files.length).map(set => ({ ...set,
+        ...(backup.manifest.cloud?.role === "recovery" && { recovery: true }),
+      })));
     } else {
+      if (input.size > maxSaveZipBytes) throw new Error("An individual save file exceeds 64 MiB.");
+      accountBytes(input.size);
       add(input.name, new Uint8Array(await input.arrayBuffer()), input.lastModified || 0);
     }
   }
-  if (!files.length) throw new Error("No save files were found.");
+  if (!files.length && !backupSets.length) throw new Error("No save files were found.");
   const groups = new Map();
   for (const file of files) {
     const parts = file.path.split("/");
-    const exported = parts.length >= 3 && /^(?:current|recovery-[a-f0-9]{64})$/.test(parts[1])
+    const exported = parts.length >= 3 && exportCopy.test(parts[1])
       ? exportedDestination(parts[0], destinations) : null;
     const basename = parts.at(-1);
     const matches = destinations.filter((item) => item.key.startsWith("catalog:") && matchesLegacySave(item.family, basename));
@@ -123,11 +141,11 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
     }
     const directory = parts.slice(0, -1).join("/");
     const groupKey = `${destination.key}:${exported ? parts.slice(0, 2).join("/") : directory}`;
-    if (!groups.has(groupKey)) groups.set(groupKey, { destination, files: [], recovery: Boolean(exported && parts[1].startsWith("recovery-")) });
+    if (!groups.has(groupKey)) groups.set(groupKey, { destination, files: [], exported: Boolean(exported), recovery: Boolean(exported && parts[1].startsWith("recovery-")) });
     groups.get(groupKey).files.push({ ...file, path: exported ? parts.slice(2).join("/") : basename });
   }
-  const sets = [];
-  for (const { recovery, ...set } of groups.values()) {
+  const sets = backupSets;
+  for (const { recovery, exported, ...set } of groups.values()) {
     const paths = new Set();
     for (const { path } of set.files) {
       if (paths.has(path.toLowerCase())) throw new Error("Duplicate save filename for the same game.");
@@ -139,7 +157,7 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
         throw new Error("A save filename overlaps a folder.");
       }
     }
-    if (set.destination.family === "sky" && !paths.has("sky-vm.sav")) throw new Error("Include SKY-VM.SAV together with the Beneath a Steel Sky save slots.");
+    if (!exported && set.destination.family === "sky" && !paths.has("sky-vm.sav")) throw new Error("Include SKY-VM.SAV together with the Beneath a Steel Sky save slots.");
     sets.push({ ...set, hash: await identifySet(set), ...(recovery && { recovery: true }) });
   }
   return sets.sort((a, b) => Number(Boolean(a.recovery)) - Number(Boolean(b.recovery)));

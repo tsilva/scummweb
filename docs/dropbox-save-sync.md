@@ -34,15 +34,14 @@ that Dropbox sync is unavailable.
 Authentication uses a popup, PKCE S256, offline access, a checked state value,
 and an exact-origin/source callback. The static callback contains no analytics
 and removes its authorization query immediately. Denying access leaves saves
-intact. The initial code exchange runs in the host. Save operations and token
-renewal run through ScummVM. Site-specific PKCE tokens renew directly with Dropbox rather
-than ScummVM's authentication broker.
+intact. The initial code exchange runs in the host. ScummVM renews the session directly with Dropbox. ScummWEB uses that scoped
+session for archive operations that need Dropbox file revisions.
 
 Native cloud configuration, including refresh credentials, is retained in the
 site's IndexedDB. It is separate from game configuration, portable save backups,
 application URLs, analytics and logs. This allows reconnection after a browser
 restart without repeated sign-in. Disconnect removes local cloud credentials;
-it retains browser saves, pending snapshots and cloud history. Clearing site
+it retains browser saves, pending uploads and Dropbox archives. Clearing site
 data also removes authorization; reconnecting the same Dropbox account restores
 verified cloud saves. Browser-side credentials are accessible to scripts on the
 same origin, so the usual application XSS protections remain essential.
@@ -50,17 +49,16 @@ same origin, so the usual application XSS protections remain essential.
 ## Player experience
 
 Choose **Settings → Saved games → Dropbox sync → Connect**. Active browser saves and
-local recovery sets sync automatically. Once Dropbox verifies a recovery set,
-ScummWEB can release its browser copy. The complete recovery history stays in Dropbox.
-The main Saved games view contains Dropbox sync and Transfer saves. Transfer saves
-offers Export saves and Import saves side by side.
+local recovery sets sync automatically. **Export all** and **Import saves**
+are available under **Transfer saves** with or without Dropbox.
 A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
 local saves. The transfer buttons stay disabled during that read.
 Export starts the ZIP download automatically. The export button briefly shows
 **Downloaded** when the browser takes over the download.
-To play from an earlier copy, open the matching game edition and go to
-**Load Game → Backed-up saves**. Select a dated Dropbox backup to download its
+To play from a recovery copy, open the matching game edition and go to
+**Load Game → Backed-up saves**. For an older routine revision, use
+**Version history** on the edition ZIP in Dropbox. Select a dated Dropbox backup to download its
 slots, then select a slot to load it directly. Local backups show slots directly. ScummWEB
 opens the backup and its companion files in temporary storage. Your active
 save files stay intact. Use **Save Game** to keep playing from that point
@@ -71,13 +69,12 @@ its checkmark visible after verification. Before verification, the status shows
 **Checking saves…** or **Connected**. A completed new save shows
 **Preparing saves…** while being queued. Actual backup uploads, downloads and
 local restoration show **Syncing saves…**, with an inline activity line such as
-**42% · Beneath a Steel Sky · Uploading**. The percentage measures bytes for the
+**42% · Beneath a Steel Sky · Downloading**. The percentage measures bytes for the
 current backup, rather than elapsed time or the entire account. An incoming backup
 advances as its bytes are received. Publication counts the uploaded bytes and the
 required equal-sized verification readback, so upload occupies the first half and
-**Verifying** occupies the second half. Upload progress advances only when Dropbox
-confirms a native upload chunk; small backups may jump directly to verification.
-Uploads and authentication continue to use ScummVM's native provider.
+**Verifying** occupies the second half. The upload advances to verification
+when Dropbox confirms the new revision.
 
 The game name comes from the save set. A previously unseen remote backup briefly
 shows **Identifying game…** until its contents and identity have been verified.
@@ -114,11 +111,9 @@ games are still syncing. Background checks discover cloud progress and keep
 the **Continue** action available for games whose saves are in Dropbox. Starting
 or continuing a game restores its edition when it needs cloud progress. Other
 editions stay in Dropbox until they are opened.
-On the first sync of an account, ScummWEB downloads and verifies unseen
-snapshots in small groups. Large ZIPs are verified one at a time. Subsequent
-checks reuse the metadata for unchanged Dropbox revisions. Changed editions
-share a folder refresh, and upload readback is reused when its revision
-matches the listing. Sync also runs after saves change, when returning to
+ScummWEB downloads and verifies unseen archives one at a time. Subsequent
+checks reuse verified metadata for unchanged Dropbox revisions. Changed editions
+share a folder refresh. Sync also runs after saves change, when returning to
 the app, when connectivity returns, and periodically while the page is visible.
 During play, the active game's completed local saves get priority for upload.
 Other editions can upload in the background. Incoming progress for a running
@@ -141,15 +136,15 @@ to connect to Dropbox if its saves are needed offline. A closed browser cannot
 upload; reopening retries durable work. Clearing site data before an upload
 finishes can still lose unsynced progress. Unconnected play keeps new saves local.
 
-Export includes the current and recovery files on this device. Open a
-cloud-only edition to restore its current files before exporting them. For
-older cloud copies, download the desired archive from the ScummWEB folder in
-Dropbox. Select **Export saves** again to create another ZIP.
+Export includes current saves and browser recovery copies. When Dropbox is
+connected, it includes the current ZIPs for cloud-only games. If a browser
+has newer unsynced data, the export uses it as the current copy and keeps any
+different Dropbox copy in a recovery folder.
 
 ### Transfer saves to and from desktop ScummVM
 
 Use **Settings → Saved games → Import saves** to select ordinary ScummVM save
-files or a ZIP containing them. Keep original filenames and include companion
+files, an Export all ZIP, or one or more Dropbox edition ZIPs. Keep original filenames and include companion
 files, such as `SKY-VM.SAV` with Beneath a Steel Sky slots. Recognizable catalog
 filenames are matched automatically. If a game cannot be identified safely,
 choose the matching library game; the selected files remain available for that
@@ -164,15 +159,16 @@ recovery. Confirmation refreshes current saves under the exclusive save lock and
 merges the original incoming files again, so background synchronization during
 review does not discard newly completed compatible slots or require reopening the ZIP. Games absent from an exported collection remain unchanged.
 
-**Export saves** downloads a ZIP of locally held ScummVM save files with original
+**Export all** downloads a ZIP of ScummVM save files with original
 filenames and unchanged bytes. Each game edition has its own folder, with
 `current` and separate `recovery-…` copies so matching filenames never overwrite
 each other. Extract the chosen copy's contents into desktop ScummVM's save
 folder. Exported collections can also be imported back into ScummWEB; edition
 identities in folder names preserve matching across browsers. The ZIP requires
-no ScummWEB manifest. Cloud backup ZIPs can still be imported for recovery.
+no ScummWEB manifest. Manual transfers support libraries up to 512 MiB
+subject to browser storage. Individual files are limited to 64 MiB.
 
-ScummWEB manages **Apps → ScummWEB → saves** for save syncing. Use **Import
+ScummWEB manages **Apps → ScummWEB → saves-v2** for save syncing. Use **Import
 saves** to transfer desktop saves.
 Desktop ScummVM does not automatically sync with ScummWEB.
 
@@ -201,105 +197,37 @@ keep retries and overlapping uploads from double counting play. A failed activit
 sync retries in the background and does not hold up save sync or game launches.
 Native save exports continue to contain only save files.
 
-### Automatic reconciliation
+### Dropbox revisions and recovery
 
-Compatible files merge automatically across all devices, including first
-connections without a local sync baseline. Shared ancestry lets edits to
-different files combine and distinguishes deletions from missing files. Without
-shared history, missing files are treated as additional saves to retain.
-Binary file contents are never spliced together.
+ScummWEB keeps one current ZIP per game edition in `saves-v2`. The ZIP keeps
+original file names under `current/` and a manifest identifies the game and
+validates file checksums. Imported editions with matching fingerprints share
+one file across browsers. Each edition ZIP is limited to 64 MiB, including its
+manifest. Deleting a game's last slot records an empty current archive.
 
-Overlapping changes resolve automatically, with no conflict dialog or queued
-user decisions. The copy with the latest recorded save time supplies the
-conflicting slots; equal times use a stable content-hash order independent of
-device and directory listing order. Compatible separate slots are retained.
-When a changed companion/index or file/folder collision makes combining unsafe,
-the complete preferred copy is selected. All original competing copies are
-published and verified as recovery copies before the result is acknowledged;
-their playable slots remain available under **Load Game → Backed-up saves**. The recorded preference
-time is included in the immutable snapshot identity.
+Routine saves update the same file using the last verified Dropbox revision.
+A competing revision causes a retry. If both copies changed, ScummWEB keeps the
+Dropbox current copy and uploads the complete local copy for recovery. Open
+**Load Game → Backed-up saves** to load it. Files belonging to one edition
+are published together, including companion files and rotating autosaves.
+Dropbox's own version history retains earlier routine revisions according to
+its retention window.
 
-Recorded save times cannot establish which story position is furthest ahead,
-and clocks can differ across devices. Shared ancestry remains authoritative for
-ordinary sequential saves; time is only a preference between concurrent copies.
-Recovery preserves the alternative without interrupting normal play.
+The first sync seeds the new folder from active IndexedDB saves, local recovery
+copies and pending uploads. Existing Dropbox authorization can be reused. The
+old `saves` folder remains available for manual recovery. If a game only exists
+in that folder, download its old ZIP and use **Import saves** to bring it back.
 
-A running game's files are never replaced remotely. An unfinished write
-quietly holds cloud changes for its edition while the player can continue from
-an intact local save. An unidentified write holds the scan conservatively.
-Cloud archives that fail verification leave local copies available. Each
-ScummWEB autosave keeps its native slot and companion data in one checksummed
-record. When devices have different records in the same rotation slot, the
-newest valid record takes precedence and cloud history keeps the alternatives.
-An existing browser's saves are bound to the first connected Dropbox account;
-use that account or a separate browser profile.
+A running game's files stay in place until the next launch. An unfinished
+write defers sync for that edition. ScummWEB verifies the uploaded ZIP before
+acknowledging the IndexedDB outbox and checks the current remote revision again
+before eviction. Failed verification leaves the local copy available. A browser's
+saves are bound to its first connected Dropbox account.
 
-## Native boundary and recovery
-
-A dedicated, hidden `cloud.html` service runs the compiled ScummVM cloud API
-before GUI or engine-plugin initialization. Its configuration and transfer file
-live in an isolated MEMFS root. It never mounts BrowserFS or a running game's
-files. Its message bridge accepts only the same-origin parent, permits only
-checksum-named snapshot transfers inside `/saves/`, bounds responses, and
-returns sanitized errors. Credentials are persisted after native renewal before acknowledging an
-operation. Service teardown discards incomplete scratch transfers.
-
-Save transfers use `/saves/` inside the app folder. Every
-snapshot is an ordinary `scummweb-save-backup` version 1 ZIP with an additional
-cloud manifest. Its checksum-derived filename identifies its profile, complete
-file contents, recorded save time, active/recovery role and parent snapshot IDs. Imported editions
-with matching fingerprints share a profile across different browser source IDs.
-Unknown editions remain preserved until their matching game is available.
-Preserving these editions does not restart synchronization or initialize an
-empty browser's game files.
-
-A snapshot is uploaded and downloaded for integrity verification before the
-outbox is acknowledged. Readback checks ZIP integrity, file hashes, profile and
-snapshot identity. Retrying a lost response reuses the same logical identity.
-Concurrent writers publish independent immutable nodes; neither can overwrite
-the other's progress. Automatic reconciliation creates a new node referencing every observed
-tip. If an archive fails verification, the browser can restore a complete
-pending save before falling back to the latest verified active archive.
-Existing local progress takes precedence while cloud writes wait for
-verifiable history. There is no mutable
-cloud index or dependency on provider-specific
-conditional writes, and no automatic history deletion. Automatic file merges
-also reference every merged tip and are read back before restoration. A fresh
-listing after publication incorporates arrivals during the merge; a continually
-changing collection waits for a later pass. A cloud snapshot can contain no files
-when compatible deletions remove the last saves. The browser records a confirmed
-native deletion so a later launch does not restore an older active set.
-
-The outbox requests strict IndexedDB durability where supported. An older
-BrowserFS working copy cannot replace a newer durable pending set after restart.
-Existing save locks protect migration and restoration; a separate cross-tab
-lock serializes cloud coordination. Import and recovery retain revision checks, preservation before activation and
-exclusive save locks. Cloud ZIPs can also be imported manually
-using **Saved games**. Each save archive retains the 64 MiB limit. ScummWEB
-keeps the entire Dropbox history and caches up to 1,024 verified snapshot
-metadata records under a 2 MiB budget. A cache write failure leaves sync
-available. A new browser can verify up to four small listed snapshots
-at once. Later checks reuse verified metadata and download save bytes when
-needed for a restore or merge. Dropbox's download response provides the exact
-byte count for validation and size limits. The native listing can round sizes,
-so they only guide download scheduling. Fresh listings detect new, changed and missing
-snapshots. One refresh covers a batch of independent uploads before
-reconciliation, and a final fresh check fences the completed pass. Conflicting
-histories are verified and reconciled before local activation. New cloud
-changes or newly queued completed saves
-trigger up to three immediate passes before a launch succeeds; continued changes
-leave a retryable waiting status instead of launching with unchecked progress.
-Import, export and activation briefly retry a busy save lock so a short sync
-restore or metadata check does not immediately report an open game. A running
-player still prevents these operations; the wait is bounded to two seconds.
-
-`app/cloud/native-client.mjs` owns the provider registry and native bridge.
-Dropbox is enabled first. ScummVM's Google Drive, OneDrive and Box IDs are
-reserved but disabled until their own authentication/setup adapters and browser
-compatibility checks exist. The snapshot, recovery and automatic-reconciliation protocol is
-provider independent. This folder format is specific to ScummWEB; it does not
-synchronize directly with the standard native ScummVM `/saves/` folder.
-
+A hidden `cloud.html` service refreshes the scoped Dropbox session using
+ScummVM's cloud API. Save transfers use the Dropbox API's revision checks. Import,
+export and activation briefly retry a busy save lock so short sync operations
+can finish. Close running games before transferring saves.
 
 Stalled sync passes have a three-minute inactivity deadline in addition to
 per-request deadlines. Cancellation removes the native service, releases the
@@ -318,11 +246,10 @@ node --test test/dropbox-activity.test.mjs test/dropbox-sync.test.mjs test/dropb
 ```
 
 Tests cover faults around remote commits, lost replies, coordinator restarts,
-independent browser-storage flushes, concurrent writers, deterministic automatic choices,
-missing ancestry, account boundaries, live-player locks, checksum validation,
-portable ZIP round trips, compatible unions, concurrent file edits and deletions,
-multiple-device overlaps, interrupted merges, native desktop files, recovery without
-conflict dialogs and activity convergence after a lost upload response.
+independent browser-storage flushes, revision conflicts, account boundaries,
+live-player locks, checksum validation, library ZIP round trips above 64 MiB,
+native desktop files, legacy archive reads and activity convergence after a
+lost upload response.
 Native changes require a full runtime rebuild
 with `--enable-cloud` through the maintained build script.
 

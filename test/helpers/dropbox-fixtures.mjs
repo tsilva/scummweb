@@ -96,25 +96,71 @@ export function indexedDbFixture() {
 }
 
 
+let nextDropboxRevision = 0;
+
 export function fakeNativeStorage() {
   const files = new Map();
   const revisions = new WeakMap();
-  let nextRevision = 0;
+  const committed = new Map();
+  let editionFolderExists = false;
   return { files,
     offline: false, uploads: 0, failAfterUpload: false, onUpload: null,
     close() {}, async list() { if (this.offline) throw new Error("Offline"); return [...files.keys()]; },
     revision(name) {
       const file = files.get(name);
       if (!file) return undefined;
-      if (!revisions.has(file)) revisions.set(file, String(++nextRevision));
+      if (!revisions.has(file)) {
+        const revision = String(++nextDropboxRevision).padStart(9, "0");
+        revisions.set(file, revision);
+        committed.set(revision, { name, blob: file });
+      }
       return revisions.get(file);
     },
+    downloadRevision(rev) { return committed.get(rev)?.blob; },
     async download(name) { if (this.offline) throw new Error("Offline"); if (!files.has(name)) throw new Error("Missing"); return files.get(name); },
-    async upload(name, blob) {
+    async upload(name, blob, { revision } = {}) {
       if (this.offline) throw new Error("Offline");
+      if (revision !== undefined && this.revision(name) !== revision) throw new Error("Wrong edition revision");
       this.uploads++; files.set(name, blob);
+      const rev = this.revision(name);
       this.onUpload?.();
       if (this.failAfterUpload) { this.failAfterUpload = false; throw new Error("Killed after commit"); }
+      return rev;
+    },
+    async editionFetch(url, options, fallback) {
+      const operation = /^https:\/\/(?:api|content)\.dropboxapi\.com\/2\/files\/(.+)$/.exec(url)?.[1];
+      if (!operation) return fallback(url, options);
+      const arg = JSON.parse(options.headers["Dropbox-API-Arg"] ?? options.body);
+      if (arg.path === "/play-activity-v1.json") return Response.json({ error: { ".tag": "path", path: { ".tag": "not_found" } } }, { status: 409 });
+      const meta = (name, blob, rev = this.revision(name)) => ({ ".tag": "file", name, size: blob.size, rev });
+      const old = operation === "download" && arg.path.startsWith("rev:") && committed.get(arg.path.slice(4));
+      const name = old?.name ?? arg.path?.split("/").at(-1);
+      await this.onRequest?.({ op: operation === "list_folder" ? "list" : operation, name });
+      if (this.offline) throw new Error("Offline");
+      if (operation === "list_folder" && arg.path === "/saves-v2") {
+        if (!editionFolderExists && !files.size) {
+          return Response.json({ error: { ".tag": "path", path: { ".tag": "not_found" } } }, { status: 409 });
+        }
+        return Response.json({ entries: (await this.list()).map(name => meta(name, files.get(name))), has_more: false });
+      }
+      if (operation === "create_folder_v2" && arg.path === "/saves-v2") {
+        editionFolderExists = true;
+        return Response.json({ metadata: {} });
+      }
+      if (operation === "download") {
+        const rev = this.revision(name);
+        const blob = old && arg.path !== `rev:${rev}` ? old.blob : await this.download(name);
+        return new Response(blob, { headers: { "Dropbox-API-Result": JSON.stringify(meta(name, blob, old ? arg.path.slice(4) : rev)) } });
+      }
+      if (operation === "upload" && arg.path.startsWith("/saves-v2/")) {
+        const revision = arg.mode.update;
+        if (revision ? this.revision(name) !== revision : files.has(name)) {
+          return Response.json({ error: { ".tag": "path", path: { ".tag": "conflict" } } }, { status: 409 });
+        }
+        const rev = await this.upload(name, options.body, { revision });
+        return Response.json(meta(name, options.body, rev));
+      }
+      throw new Error(`Unexpected Dropbox fixture operation: ${operation}`);
     },
   };
 }

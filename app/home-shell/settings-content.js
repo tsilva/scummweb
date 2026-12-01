@@ -1,14 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ArrowDownUp, Check, ChevronDown, Download, Info, Save, Shield, Upload } from "lucide-react";
 import { PrivacySettingsSwitches } from "../../lib/privacy-consent/controls";
 import { readGameSources } from "../game-sources.mjs";
 import "../styles/settings-details.css";
 import DropboxRow from "./dropbox-row";
+import { collectSaveExport, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
 import { openSaveStorage } from "../../web-shell/save-storage.mjs";
 
 const formatSaveCount = (count) => `${count} save ${count === 1 ? "file" : "files"}`;
+const disconnected = () => false;
 
 export default function SettingsContent({ catalog, officialUrl, scummvmVersion, sourceInfoDate, working, busy, setBusy }) {
   const picker = useRef(null);
@@ -23,6 +25,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [exported, setExported] = useState(false);
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
+  const dropboxConnected = useSyncExternalStore(subscribeDropbox, hasDropboxSaveConnection, disconnected);
 
   useEffect(() => {
     if (!exported) return;
@@ -96,10 +99,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
         const [{ withSaveLock }, { exportScummvmSaves }] = await Promise.all([
           import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
         ]);
-        const blob = await withSaveLock(async () => {
-          const current = await refresh();
-          return exportScummvmSaves([...current.sets, ...current.stored]);
-        });
+        const current = await withSaveLock(() => refresh());
+        const blob = await exportScummvmSaves(await collectSaveExport(current));
         href = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = href;
@@ -205,11 +206,11 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       {!review && <>
         <DropboxRow />
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
-          <div><h3>Transfer saves</h3><p>Export saves on this device or import saves from another ScummVM app.</p></div>
+          <div><h3>Transfer saves</h3><p>Export your saves, including synced Dropbox saves, or import ScummVM saves.</p></div>
           <div className="settings-transfer-actions" aria-busy={loadingSaves}>
-            <button type="button" className="secondary-button settings-wide" disabled={transferDisabled || exported || !hasSaves} onClick={download}>
+            <button type="button" className="secondary-button settings-wide" disabled={transferDisabled || exported || !(hasSaves || dropboxConnected)} onClick={download}>
               {exported ? <Check size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
-              <span aria-live="polite" aria-atomic="true">{exported ? "Downloaded" : "Export saves"}</span>
+              <span aria-live="polite" aria-atomic="true">{exported ? "Downloaded" : "Export all"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
           </div>

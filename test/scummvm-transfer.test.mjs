@@ -86,7 +86,7 @@ test("missing Sky companions, empty saves, duplicate case and traversal are reje
 });
 
 test("archive expansion and input collection limits are enforced before importing", async () => {
-  await assert.rejects(readSaveImport(Array.from({ length: 4097 }, () => file("queen.s01", "data")), destinations), /64 MiB/);
+  await assert.rejects(readSaveImport(Array.from({ length: 4097 }, () => file("queen.s01", "data")), destinations), /4,096 files/);
   const compressed = new ZipWriter(new BlobWriter(), { useWebWorkers: false, level: 6 });
   await compressed.add("queen.s01", new TextReader("x".repeat(64 * 1024 * 1024 + 1)));
   await assert.rejects(readSaveImport([await compressed.close()], destinations), /exceeds 64 MiB/);
@@ -120,4 +120,28 @@ test("duplicate installations of one edition export as current and recovery with
   assert.equal(imported[0].recovery, undefined);
   assert.equal(imported[1].recovery, true);
   assert.deepEqual(imported.map(({ hash }) => hash).sort(), sets.map(({ hash }) => hash).sort());
+});
+
+test("a library above 64 MiB round trips through Export all and Import saves", async () => {
+  const originals = [];
+  for (const [destination, path, byte] of [[sky, "SKY-VM.SAV", 0x31], [queen, "queen.s01", 0x62]]) {
+    const set = { destination, files: [{ path, data: new Uint8Array(33 * 1024 * 1024).fill(byte), modifiedAt: 1700000000000 }] };
+    originals.push({ ...set, hash: await identifySet(set) });
+  }
+  const archive = await exportScummvmSaves(originals);
+  assert.ok(archive.size > 64 * 1024 * 1024);
+  const restored = await readSaveImport([archive], destinations);
+  assert.deepEqual(restored.map(set => [set.destination.key, set.hash]), originals.map(set => [set.destination.key, set.hash]));
+  const editions = await Promise.all(originals.map(set => exportBackup([set], {
+    cloud: { format: "scummweb-edition", version: 1, role: "current" },
+  })));
+  assert.ok(editions.every(zip => zip.size < 64 * 1024 * 1024));
+  assert.deepEqual((await readSaveImport(editions, destinations)).map(set => set.hash), originals.map(set => set.hash));
+});
+
+test("an exported recovery copy preserves an empty file without accepting empty loose saves", async () => {
+  const recovery = await set(queen, { "queen.s01": "progress", "extra": "" });
+  const [restored] = await readSaveImport([await exportScummvmSaves([{ ...recovery, id: recovery.hash }])], destinations);
+  assert.equal(restored.hash, recovery.hash);
+  assert.equal(restored.recovery, true);
 });

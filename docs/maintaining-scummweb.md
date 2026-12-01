@@ -287,8 +287,9 @@ Optional [Dropbox save syncing](dropbox-save-sync.md) copies existing browser
 saves and preserved backups automatically after connection. Configure the public
 Dropbox app key and callback before enabling it. Game archive storage is unchanged.
 
-Close every game tab, then open **Settings → Saved games → Transfer saves → Export saves**.
-The ZIP includes active and preserved saves. Saves live in the current browser
+Close every game tab, then open **Settings → Saved games → Transfer saves → Export all**.
+The ZIP includes active saves, preserved browser copies, and current cloud-only
+saves when Dropbox is connected. Saves live in the current browser
 profile and clearing site data removes them. Import and export require Web
 Locks for site-wide coordination.
 
@@ -302,7 +303,7 @@ verified. Playing the included edition during this check leaves the remembered
 import and its save files in place.
 
 On the destination device, add the matching game edition and choose **Import
-saves** in **Transfer saves**. Select ordinary ScummVM files or a ZIP. Original
+saves** in **Transfer saves**. Select ordinary ScummVM files or one or more ZIPs. Original
 filenames and companion files are required; unrecognized filenames prompt for
 the matching library game. Compatible separate slots combine automatically,
 with incoming overlapping slots taking precedence. Changed companion/index files
@@ -313,17 +314,15 @@ Exports contain ordinary ScummVM save files with unchanged bytes, grouped by
 game edition and current/recovery copy. Extract the chosen copy into desktop
 ScummVM's save folder. Exported collections preserve edition identities in their
 folder names for reimport. Add the matching edition to use its backups in
-**Load Game**. **Export saves** also includes copies that ScummWEB cannot match
+**Load Game**. **Export all** also includes copies that ScummWEB cannot match
 to an installed edition or list through its in-game menu.
 
-Dropbox uses a single app-owned `saves` folder of checksum-named archives.
-Automatic reconciliation requires no conflict choices and retains the original
-competing copies. Desktop transfers use Import/Export rather than copying into
-Dropbox. Internal cloud archives use `scummweb-save-backup` v1 with checksums and
-a cloud manifest; they can also be imported for recovery. Desktop ZIPs need no
-application manifest. Transfers retain the 64 MiB archive and 4,096-file limits;
-ordinary save payloads total less than 63 MiB. Restoring can temporarily need
-space for both save trees. Quota failure preserves the active tree.
+Dropbox keeps one current ZIP per edition in `saves-v2` and separate files for
+recovery copies. Each cloud edition ZIP can be at most 64 MiB. Manual transfers
+support libraries up to 512 MiB, with up to 32,768 files in an export. Existing
+browser saves and pending uploads carry forward. Old Dropbox archives can be
+imported for recovery. Restoring can temporarily need space for both save trees.
+Quota failure preserves the active tree.
 
 ### Installing the web app
 

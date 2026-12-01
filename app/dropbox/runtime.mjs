@@ -1,14 +1,15 @@
 import { createNativeCloudClient, credentialKey, dropboxNativeConfig } from "../cloud/native-client.mjs";
 import { trackCloudTransfers } from "../cloud/transfer-progress.mjs";
 import { authorizationRequest, connectionKey, DropboxError, exchangeCode, sessionKey } from "./client.mjs";
-import { createSaveCollection, publishProfile, readSnapshot, saveProfileId } from "./protocol.mjs";
+import { publishProfile, readSnapshot, saveProfileId } from "./protocol.mjs";
+import { createEditionCollection } from "./edition-collection.mjs";
 import { syncStore } from "./store.mjs";
 import { cloudSaveStatus, lastSaveAccess, openHistoryCache, recentlyOpened, recordKey,
   rememberCloudSave, withSaveAccess, workingSaveLimit } from "./local-cache.mjs";
 import { syncPlayActivity } from "./activity-sync.mjs";
 import { activityCacheKey } from "../game-player/activity.mjs";
 import { applyImport, destinationMatches, getActiveSaveSets, getSaveDestinations, identifySet, matchDestination, preserveSets,
-  readStoredSets, removePreservedSet, saveLockName } from "../save-backups/backups.mjs";
+  readStoredSets, saveLockName } from "../save-backups/backups.mjs";
 import { captureFilesystem, replaceEmptySaveFile } from "../save-backups/filesystem.mjs";
 import { baseballRecordsPath, hasEmptyBaseballRecords, newestBaseballRecords } from "../save-backups/baseball-records.mjs";
 import { readIncompleteSaveWrites } from "../save-backups/incomplete-writes.mjs";
@@ -59,14 +60,14 @@ export async function hasLocalDropboxFiles(destinationKey) {
     return file?.type === 0x8000 && file.size > 0 && storage.getBytes(file.dataKey)?.length === file.size;
   });
 }
-async function withBackupCollection(destination, action, signal) {
+async function withBackupCollection(action, signal, timeout = 180_000) {
   const auth = session();
   if (!auth) throw new DropboxError("Connect to Dropbox to view these backups.");
-  const controller = AbortSignal.timeout(180000);
-  const transport = await createNativeCloudClient(auth, { signal: signal ? AbortSignal.any([signal, controller]) : controller });
+  const deadline = AbortSignal.timeout(timeout);
+  const transport = await createNativeCloudClient(auth, { signal: signal ? AbortSignal.any([signal, deadline]) : deadline });
   try {
-    const client = await createSaveCollection(transport, await openHistoryCache(auth.accountId, { persist: false }));
-    const result = await action(client, await saveProfileId({ destination }));
+    const client = await createEditionCollection(transport.editionTransport(), await openHistoryCache(auth.accountId, { persist: false }));
+    const result = await action(client, auth.accountId);
     if (session()?.connectionId !== auth.connectionId || session()?.accountId !== auth.accountId) {
       throw new DropboxError("Dropbox disconnected.", "cancelled");
     }
@@ -74,10 +75,55 @@ async function withBackupCollection(destination, action, signal) {
   } finally { transport.close(); }
 }
 export function listDropboxBackups(destination, signal) {
-  return withBackupCollection(destination, (client, profile) => client.backups(profile), signal);
+  return withBackupCollection(async client => client.backups(await saveProfileId({ destination })), signal);
 }
 export function downloadDropboxBackup(destination, hash, signal) {
-  return withBackupCollection(destination, (client, profile) => client.snapshot(profile, hash), signal);
+  return withBackupCollection(async client => client.snapshot(await saveProfileId({ destination }), hash), signal);
+}
+
+export function hasDropboxSaveConnection() {
+  return Boolean(session());
+}
+
+export async function collectSaveExport({ sets, stored }) {
+  const account = connection()?.accountId;
+  if (!account) return [...sets, ...stored];
+  const pending = new Map((await syncStore.all(recordKey(account, "pending", ""))).map(record => [record.profile, record.set]));
+  const prefix = recordKey(account, "base", "");
+  const baselines = new Map((await syncStore.all(prefix)).map(record => [record.id.slice(prefix.length), record.hash]));
+  const active = new Map(), recovery = [...stored];
+  for (const set of sets) {
+    const profile = await saveProfileId(set);
+    if (active.has(profile)) recovery.push({ ...set, id: set.hash });
+    else active.set(profile, set);
+  }
+  for (const [profile, set] of pending) {
+    const browser = active.get(profile);
+    if (browser && browser.hash !== baselines.get(profile) && browser.hash !== set.hash) {
+      recovery.push({ ...browser, id: browser.hash });
+    }
+    active.set(profile, set);
+  }
+  if (hasDropboxSaveConnection()) {
+    await withBackupCollection(async client => {
+      if (client.hasDamagedArchives()) throw new DropboxError("A Dropbox save ZIP failed verification. Export could not include every game.", "integrity");
+      for (const profile of client.profiles()) {
+        const { active: hash, fileCount, alternatives } = client.head(profile);
+        if (!hash) continue;
+        const local = active.get(profile);
+        if (local?.hash === hash) continue;
+        const backedUp = local && !pending.has(profile) && alternatives.includes(local.hash);
+        if (local && local.hash !== baselines.get(profile) && !backedUp) {
+          if (fileCount) recovery.push({ ...await client.snapshot(profile, hash), id: hash });
+        } else {
+          if (backedUp) recovery.push({ ...local, id: local.hash });
+          if (fileCount) active.set(profile, await client.snapshot(profile, hash));
+          else active.delete(profile);
+        }
+      }
+    }, undefined, 900_000);
+  }
+  return [...active.values(), ...recovery];
 }
 async function pendingSave(account, destinationKey) {
   if (!account || !destinationKey) return;
@@ -420,7 +466,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     update({ phase: "syncing", message: "", verified: false,
       transferProgress: transferProgress ?? state.transferProgress });
   };
-  const transport = trackCloudTransfers(await createNativeCloudClient(auth, { signal, progress }), activity);
+  const transport = await createNativeCloudClient(auth, { signal, progress });
   try {
     const { destinations, sources } = await context();
     const launchDestination = destinations.find(({ key }) => key === priority?.destination);
@@ -430,7 +476,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     const focusProfile = launchProfile ?? playingProfile;
     check();
     syncAccountActivity(transport.activityClient(), auth, sources);
-    const client = await createSaveCollection(transport, await openHistoryCache(account));
+    const client = await createEditionCollection(trackCloudTransfers(transport.editionTransport(), activity), await openHistoryCache(account));
     check();
     const scanGeneration = localGeneration;
     const scanned = await scanLocalSaves(destinations, client, check);
@@ -514,7 +560,6 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
         if (!usable) continue;
         if (!groups.has(profile)) groups.set(profile, { local: null, alternatives: [] });
         groups.get(profile).alternatives.push(usable);
-        if (usable === set && !set.legacyMigration) keepRecovery(profile, set, () => removePreservedSet(set));
       }
       for (const [profile, group] of groups) {
         check();
@@ -606,9 +651,9 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       let result = focused || independent ? await client.publish({ ...input, refreshUnchanged: false }) : await client.reconcile(input);
       if (independent) {
         // If the working copy ALSO changed independently, preserve it as an independent branch.
-        // Automatic convergence retains both complete local histories.
-        group.local = group.browserSet;
-        result = await publishProfile({ client, profile, local: group.local, base: baseline?.hash ?? null, baseTips: baseline?.tips ?? [], refreshUnchanged: false, check });
+        // Keep group.local pointed at the outbox copy for acknowledgement.
+        result = await publishProfile({ client, profile, local: group.browserSet, base: baseline?.hash ?? null,
+          baseTips: baseline?.tips ?? [], refreshUnchanged: false, check });
       }
       check();
       const verifiedRecoveries = new Set();
@@ -668,6 +713,9 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
           return { retry: true };
         }
         const verified = new Set([remoteHash, ...verifiedRecoveries]);
+        // Dropbox version history already holds the last synced working copy.
+        // Only keep another ZIP when the displaced bytes were local changes.
+        if (baseline?.tips.length && group.browserSet?.hash === baseline.hash) verified.add(baseline.hash);
         for (const set of [group.browserSet, ...group.alternatives].filter(Boolean)) {
           if (verified.has(set.hash) || !result.head.snapshots.includes(set.hash)) continue;
           await readSnapshot(client, profile, set.hash);
@@ -857,8 +905,8 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
   const auth = session();
   if (!auth) { update({ phase: "disconnected", message: "", conflicts: [] }); return; }
   if (beforeLaunch && launchDestinationKey && flight && !flightPriority) {
-    // Existing publications are immutable and outbox entries remain durable
-    // until acknowledged. Restart a background-only pass with this game first.
+    // Outbox entries remain durable until acknowledged. Restart a
+    // background-only pass with this game first.
     flightController?.abort(new DropboxError("Prioritizing the game being launched.", "priority"));
     await flight.catch(() => {});
     return syncDropbox({ beforeLaunch, launchDestinationKey });
@@ -882,6 +930,7 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
     flightPlayback = playback;
     let deadline;
     const progress = () => {
+      if (controller.signal.aborted) return;
       clearTimeout(deadline);
       deadline = setTimeout(() => controller.abort(new DropboxError("Save sync stopped responding. Your copies are retained and will retry automatically.")), 180000);
     };

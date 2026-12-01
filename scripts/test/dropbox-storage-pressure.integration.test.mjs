@@ -7,6 +7,7 @@ import test from "node:test";
 const root = new URL("../../", import.meta.url);
 const zipEntry = new URL(import.meta.resolve("@zip.js/zip.js"));
 const fixture = new URL("./fixtures/dropbox-storage-pressure.mjs", import.meta.url);
+const provider = new URL("test/helpers/dropbox-fixtures.mjs", root);
 const config = "[scummvm]\n";
 const enabled = process.env.SCUMMWEB_RUN_BROWSER_INTEGRATION === "1";
 
@@ -62,8 +63,10 @@ test("low reported storage in Brave evicts only verified idle saves and restores
           body += chunk;
           if (body.length > 8192) throw new Error("Unexpected browser result size.");
         }
+        const report = JSON.parse(body);
+        if (report.ok) response.setHeader("Clear-Site-Data", '"storage"');
         send(response, "text/plain; charset=utf-8", "received");
-        result.resolve(JSON.parse(body));
+        result.resolve(report);
       } else if (request.method !== "GET") {
         response.writeHead(405).end();
       } else if (path === `/${nonce}`) {
@@ -77,6 +80,8 @@ test("low reported storage in Brave evicts only verified idle saves and restores
         send(response, "application/json", await readFile(new URL(path.slice(1), root)));
       } else if (path === "/scummvm.ini") {
         send(response, "text/plain; charset=utf-8", config);
+      } else if (path === "/fixture-provider.mjs") {
+        send(response, "text/javascript; charset=utf-8", await readFile(provider));
       } else if (path === "/fixture.mjs") {
         send(response, "text/javascript; charset=utf-8", await readFile(fixture));
       } else if (/^\/(?:app|lib|web-shell)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.mjs$/.test(path)) {
@@ -109,6 +114,7 @@ test("low reported storage in Brave evicts only verified idle saves and restores
       "pending bytes and running edition retained",
       "background sync left the evicted edition cloud-only",
       "launch restored the exact files without a cloud write",
+      "66 MiB library round-tripped through IndexedDB",
     ]);
   } finally {
     clearTimeout(timer);

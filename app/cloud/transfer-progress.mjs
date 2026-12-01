@@ -33,16 +33,17 @@ export function trackCloudTransfers(client, report) {
     } finally { live = false; }
   }
   return { ...client,
-    async upload(name, blob, { title } = {}) {
+    async upload(name, blob, { title, revision } = {}) {
       uploaded.set(name, { title, size: blob.size });
       let live = true;
       emit({ name, stage: "upload", direction: "upload", title, percentage: 0 });
       try {
-        await client.upload(name, blob, { onProgress({ loaded }) {
+        const committed = await client.upload(name, blob, { revision, onProgress({ loaded }) {
           if (live && blob.size > 0 && loaded <= blob.size) emit({ name, stage: "upload", direction: "upload", title,
             percentage: Math.floor(50 * loaded / blob.size) });
         } });
         emit({ name, stage: "verify", direction: "upload", title, percentage: 50 });
+        return committed;
       } finally { live = false; }
     },
     download,

@@ -1,7 +1,9 @@
 import { syncStore } from "./store.mjs";
 
-export const recordKey = (account, kind, profile) => `${account}/saves-v1/${kind}/${profile}`;
-export const cloudSavePrefix = "scummweb.dropbox-save.v1:";
+// Completed edits and recovery records survive the Dropbox namespace change.
+const reusableRecords = new Set(["pending", "preserved", "access"]);
+export const recordKey = (account, kind, profile) => `${account}/saves-${reusableRecords.has(kind) ? "v1" : "v2"}/${kind}/${profile}`;
+export const cloudSavePrefix = "scummweb.dropbox-save.v2:";
 export const cloudSaveEvent = "scummweb:dropbox-saves-changed";
 export const workingSaveBudget = 128 * 1024 * 1024;
 const restoreReserve = 32 * 1024 * 1024;
