@@ -18,6 +18,12 @@ A separate job builds and stages the artifact on Vercel, checks the deployment
 and its function inventory, and rechecks the head of `main` before promotion.
 Vercel's automatic Git deployments are disabled.
 
+After `vercel build`, the staging job runs
+`node scripts/materialize-static-landings.mjs` to publish the game landing HTML
+and navigation payloads as static CDN files. The script checks the Next.js
+and Vercel outputs before replacing their per-game prerender artifacts.
+Player and legacy bucket play routes continue to use ISR.
+
 The standalone [secret-scanning workflow](../.github/workflows/secret-scanning.yml)
 calls the shared scanner on `tsilva/.github` `main` for every branch push. It
 scans commits reachable from the pushed tip and absent from the previous tip.

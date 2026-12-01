@@ -123,6 +123,9 @@ jobs:
           jq -e '.name == "ScummWEB"' .vercel/output/static/manifest.json
           test -n "$(find .vercel/output/static/social-cards -name 'beneath-a-steel-sky-*.jpg' -print -quit)"
 
+      - name: Publish game landings as static files
+        run: node scripts/materialize-static-landings.mjs
+
       - name: Stage the artifact without assigning production domains
         id: deploy
         env:
@@ -162,9 +165,9 @@ jobs:
                   else (.children[]? | function_paths($path))
                   end;
               [.[] | select(.name == "out") | function_paths([])] as $functions
-              | ["out/index", "out/[gameSlug]", "out/[gameSlug]/play",
-                 "out/bucket/[target]/play", "out/api/sentry-smoke"]
-              | all(. as $name | $functions | index($name) != null)'
+              | (["out/index", "out/[gameSlug]/play", "out/bucket/[target]/play", "out/api/sentry-smoke"]
+                 | all(. as $name | $functions | index($name) != null))
+                and ($functions | index("out/beneath-a-steel-sky") == null)'
 
       - name: Promote the verified deployment
         if: inputs.promote

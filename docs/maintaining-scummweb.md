@@ -710,17 +710,14 @@ clears stale managed files before validating the staged bundle.
 Edit `web-shell/` for browser-runtime changes. Set the same project-relative
 `SCUMMWEB_DIST_DIR` for build and start when an audit must coexist with another server.
 
-Production builds use Next.js `experimental.inlineCss` to include each route's
-existing styles in its HTML, removing the first-render stylesheet request.
-Development and client-side navigation retain Next's normal stylesheet handling.
-Check HTML size, cold and cached visits, responsive layouts and interactive
-states when changing this setting; inline styles cannot be cached independently
-of the HTML.
+Production pages load shared stylesheet files that browsers can reuse across
+game URLs. Check first visits, cached visits, and responsive layouts after
+changing how styles are delivered.
 
-Game landing URLs render the selected game's hero, launch controls and SEO
-metadata on their first request. Vercel caches those responses and the resolved
-player and legacy bucket play routes with ISR. The homepage prerenders its
-library at build time.
+Next.js builds each game landing with its selected hero, launch controls, and
+SEO metadata. Production delivery serves those pages directly as static Vercel
+CDN files. Vercel caches the resolved player and legacy bucket play routes with
+ISR. The homepage prerenders its library at build time.
 
 Landing pages load the public library from the content-addressed
 `/catalog/<sha256>.json` resource after the hero paints. Player pages use the

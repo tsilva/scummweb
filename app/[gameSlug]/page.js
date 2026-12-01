@@ -1,13 +1,14 @@
 import { notFound } from "next/navigation";
-import { getGameRouteMetadata, getHomeShellData } from "../game-page-data";
+import { getGameRouteMetadata, getGameStaticParams, getHomeShellData } from "../game-page-data";
 import { getGameFamilyKey } from "../game-versions.mjs";
 import HomeShell from "../home-shell";
 import { getSharedCatalogUrl } from "../shared-catalog-data";
 
 export const dynamic = "force-static";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [];
+  return getGameStaticParams();
 }
 
 export async function generateMetadata({ params }) {
