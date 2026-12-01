@@ -1,7 +1,16 @@
 diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp
 --- a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp
 +++ b/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp
-@@ -24,33 +24,83 @@
+@@ -19,38 +19,114 @@
+  *
+  */
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten.h>
++#endif
++
+ #include "common/scummsys.h"
+ 
  #if defined(SDL_BACKEND) && defined(__EMSCRIPTEN__)
  
  #include "backends/mixer/emscriptensdl/emscriptensdl-mixer.h"
@@ -47,8 +56,8 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mix
 +
 +	// Prime the stream before playback. Mix from the engine timer because a
 +	// decoder may need to yield for I/O, which the Web Audio callback cannot do.
-+	updateMixer(this);
-+	updateMixer(this);
++	mixPeriod();
++	mixPeriod();
 +	_timerStarted = g_system->getTimerManager()->installTimerProc(
 +		updateMixer, 10 * 1000, this, "EmscriptenSdlMixerManager's Timer");
 +	if (!_timerStarted || !SDL_ResumeAudioDevice(device)) {
@@ -70,18 +79,40 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mix
 +	}
 +}
 +
++bool EmscriptenSdlMixerManager::mixPeriod() {
++	callbackHandler(_mixBuffer.data(), _mixBuffer.size());
++	return SDL_PutAudioStreamData(_stream, _mixBuffer.data(), _mixBuffer.size());
++}
++
 +void EmscriptenSdlMixerManager::updateMixer(void *refCon) {
 +	EmscriptenSdlMixerManager *manager = (EmscriptenSdlMixerManager *)refCon;
 +	SDL_AudioStream *stream = manager->_stream;
-+	const int available = SDL_GetAudioStreamAvailable(stream);
-+	if (available < 0 || available > manager->_deviceBufferBytes)
-+		return;
++	const int deviceBytes = manager->_deviceBufferBytes;
++	int demand = EM_ASM_INT({
++		return globalThis.__scummwebAudioOutput?.demand() ?? -1;
++	});
 +
-+	// Use a full device period even when SDL would need only a few more
-+	// samples. Its FIFO retains the surplus for the next playback callback.
-+	Common::Array<byte> &buffer = manager->_mixBuffer;
-+	manager->callbackHandler(buffer.data(), buffer.size());
-+	SDL_PutAudioStreamData(stream, buffer.data(), buffer.size());
++	if (demand < 0) {
++		// SDL drives playback while suspended or when the shell is unavailable.
++		const int available = SDL_GetAudioStreamAvailable(stream);
++		if (available >= 0 && available <= deviceBytes)
++			manager->mixPeriod();
++		return;
++	}
++
++	// Supply complete periods to Web Audio before returning to the game.
++	// In particular, never schedule an empty block when catching up after
++	// the main thread has been busy.
++	for (; demand > 0; --demand) {
++		const int available = SDL_GetAudioStreamAvailable(stream);
++		if (available < 0)
++			return;
++		if (available < deviceBytes &&
++				(!manager->mixPeriod() || SDL_GetAudioStreamAvailable(stream) < deviceBytes))
++			return;
++		if (!EM_ASM_INT({ return globalThis.__scummwebAudioOutput?.enqueue() ? 1 : 0; }))
++			return;
++	}
  }
  #endif
  
@@ -100,7 +131,7 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mix
  #else
  	SDL_PauseAudio(0);
  #endif
-@@ -58,10 +108,7 @@
+@@ -58,10 +134,7 @@
  
  void EmscriptenSdlMixerManager::suspendAudio() {
  #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -112,7 +143,7 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mix
  #else
  	SDL_CloseAudio();
  #endif
-@@ -72,13 +119,8 @@
+@@ -72,13 +145,8 @@
  	if (!_audioSuspended)
  		return -2;
  #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -127,7 +158,7 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.cpp b/backends/mix
  #else
  	if (SDL_OpenAudio(&_obtained, nullptr) < 0) {
  		return -1;
-@@ -89,72 +131,4 @@
+@@ -89,72 +157,4 @@
  	return 0;
  }
  
@@ -220,7 +251,7 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.h b/backends/mixer
  	virtual ~EmscriptenSdlMixerManager();
  #endif
  
-@@ -53,22 +52,13 @@
+@@ -53,22 +52,14 @@
  	int resumeAudio() override;
  
  #if SDL_VERSION_ATLEAST(3, 0, 0)
@@ -231,6 +262,7 @@ diff --git a/backends/mixer/emscriptensdl/emscriptensdl-mixer.h b/backends/mixer
 -	 */
 +	bool openAudioStream();
 +	void closeAudioStream();
++	bool mixPeriod();
  	static void updateMixer(void *refCon);
  
 -	/**

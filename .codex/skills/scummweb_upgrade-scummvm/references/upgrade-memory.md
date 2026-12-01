@@ -40,6 +40,12 @@ tests when porting; do not treat an old implementation shape as the requirement.
   FIFO by one full opened device period at a time, keeping decoding on the
   engine timer and allowing SDL to retain surplus samples. Use the actual Web
   Audio rate and frame count, which can differ from the unopened SDL device.
+- A full SDL stream can still jitter when Chromium misses ScriptProcessor
+  deadlines during main-thread stalls. Give the audio renderer several
+  complete periods on its own clock via scheduled AudioBufferSource nodes.
+  Supply a period only when SDL can fill it, apply mute to already queued
+  audio through the downstream gain, and keep SDL's gesture fallback. Measure
+  audio after rendering during the Hand of Fate intro under repeatable load.
 - Streaming FLAC can leave the STREAMINFO sample count at zero. Queen's shipped
   lossless clips use that form. Preserve decoding through EOF when the count is
   unknown. Compare browser speech with music and effects muted, since a game

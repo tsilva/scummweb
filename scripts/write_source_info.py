@@ -40,6 +40,7 @@ BUILD_FILES = (
     "scripts/write_scummvm_http_index.py",
     "app/save-backups/filesystem.mjs",
     "web-shell/agent-controls.mjs",
+    "web-shell/audio-playback.mjs",
     "web-shell/audio-start-control.mjs",
     "web-shell/canvas-fit.mjs",
     "web-shell/continue-saves.mjs",

@@ -15,6 +15,16 @@ def replace_once(text, original, replacement, label):
     return text.replace(original, replacement, 1)
 
 
+# Keep SDL's playback and shutdown callbacks. The shell can schedule the same
+# output ahead on the audio clock; the stand-alone runtime keeps SDL's node.
+source = replace_once(
+    source,
+    'SDL3.audio_playback.scriptProcessorNode=SDL3.audioContext["createScriptProcessor"]($1,0,$0);',
+    'SDL3.audio_playback.scriptProcessorNode=globalThis.__scummwebCreateAudioOutput?.(SDL3.audioContext,$1,$0)'
+    '??SDL3.audioContext["createScriptProcessor"]($1,0,$0);',
+    "playback node",
+)
+
 # SDL3 leaves the output buffer untouched if the mixer produces no samples.
 # Silence every channel before running the playback callback.
 source = replace_once(
@@ -38,7 +48,8 @@ source = replace_once(
     'for(var j=0;j<$1;++j){channelData[j]=HEAPF32[buf+(j*numChannels+c)]}}',
     'var outputBuffer=SDL3.audio_playback.currentPlaybackBuffer;'
     'var numChannels=outputBuffer["numberOfChannels"];'
-    'var volume=globalThis.__scummwebPlayerVolume??1;'
+    'var volume=SDL3.audio_playback.scriptProcessorNode===globalThis.__scummwebAudioOutput'
+    '?1:globalThis.__scummwebPlayerVolume??1;'
     'var abnormalSamples=0;'
     'for(var c=0;c<numChannels;++c){'
     'var channelData=outputBuffer["getChannelData"](c);'

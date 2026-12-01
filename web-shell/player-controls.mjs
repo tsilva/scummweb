@@ -29,6 +29,7 @@ export function installPlayerControls(scope, requestMenu) {
 
   function applyVolume() {
     scope.__scummwebPlayerVolume = menuOpen ? 0 : volume / 100;
+    scope.__scummwebAudioOutput?.setVolume(scope.__scummwebPlayerVolume);
   }
   applyVolume();
 

@@ -149,6 +149,9 @@ const scummwebAudioControlUrl = new URL(buildVersionedAssetUrl("./audio-start-co
 const scummwebAudioControlReady = import(scummwebAudioControlUrl.href).then(({ installAudioStartControl }) => {
   installAudioStartControl({ document, window, getAudioContext: () => window.SDL3?.audioContext });
 });
+/*__SCUMMWEB_AUDIO_PLAYBACK__*/
+globalThis.__scummwebCreateAudioOutput = (context, frames, channels) =>
+  createScheduledAudioOutput(window, context, frames, channels);
 window.ScummvmFSReady = (async () => {
   const params = new URLSearchParams(scummwebLaunchUrl.search);
   const moduleUrl = new URL(buildVersionedAssetUrl("./scummvm_fs.js"));
