@@ -1,8 +1,8 @@
 {
-  "version": "sha-11966009befb3160324f5757",
+  "version": "sha-7eadc8ad930d4d2a089fae78",
   "files": {
-    "/scummvm.js": "sha-466cda7ed9b43d324d4ebd8a",
-    "/scummvm.wasm": "sha-a355edef32aa8a1eb93b0245",
+    "/scummvm.js": "sha-b596395d7be07c41f7a56143",
+    "/scummvm.wasm": "sha-e07cc59c7d8f507ee8091e38",
     "/scummvm_fs.js": "sha-2ad07c01f6a87d406c611213",
     "/audio-start-control.mjs": "sha-5be22420debc1de1477fe594",
     "/scummvm.ini": "sha-8c24e022760c52e6e07134cc",
@@ -180,6 +180,6 @@
     "/launcher/skip-intro/soltys/soltys.001": "sha-a228224141169a9874a5f13a",
     "/launcher/skip-intro/sword2-demo/sword2-demo.090": "sha-78be5e51bbb930a02ffd917b",
     "/launcher/skip-intro/sword25/sword25.000": "sha-182cf3396ee26d6ea6d3d567",
-    "/scummvm.html": "sha-11966009befb3160324f5757"
+    "/scummvm.html": "sha-7eadc8ad930d4d2a089fae78"
   }
 }

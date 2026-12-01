@@ -35,6 +35,11 @@ tests when porting; do not treat an old implementation shape as the requirement.
   when they change. Port it semantically after an SDK/SDL upgrade rather than
   weakening its match or bypassing it. Test silence, finite/clamped samples,
   suspended audio and the gesture that starts audio without skipping a cutscene.
+- The SDL3 stream asks for the remaining deficit after resampling. Treating
+  that deficit as the next mixer block size leads to short reads. Refill SDL's
+  FIFO by one full opened device period at a time, keeping decoding on the
+  engine timer and allowing SDL to retain surplus samples. Use the actual Web
+  Audio rate and frame count, which can differ from the unopened SDL device.
 - Streaming FLAC can leave the STREAMINFO sample count at zero. Queen's shipped
   lossless clips use that form. Preserve decoding through EOF when the count is
   unknown. Compare browser speech with music and effects muted, since a game

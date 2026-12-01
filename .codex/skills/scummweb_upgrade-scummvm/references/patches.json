@@ -1638,6 +1638,21 @@
       "retire_when": "Upstream supports recursive auto-detection with correct selected-directory launch settings."
     },
     {
+      "path": "patches/scummvm/102-stabilize-web-audio-buffering.patch",
+      "status": "active",
+      "sha256": "ea742916fa8d5da5930e1c5bbf9d5a700225b946fbc1bb1b83eb3cb939b59595",
+      "purpose": "Prevent recurring short reads in the shared browser audio stream.",
+      "invariants": [
+        "Mix signed 16-bit PCM on the engine timer so decoders can yield for I/O outside the Web Audio callback.",
+        "Size each mix from the opened device period and the source sample rate. Refill SDL's FIFO with a full period and keep the backlog bounded.",
+        "Stop the producer and discard queued PCM with the stream on suspension. Prime the new stream and use SDL3's true-on-success resume result."
+      ],
+      "verification": [
+        "In Brave, measure audio continuity during the Queen opening and on a second engine. Cover different audio device rates and pause/resume."
+      ],
+      "retire_when": "Upstream keeps SDL3's web playback fed at different device sample rates without decoding in the browser audio callback."
+    },
+    {
       "path": "patches/scummvm/99z-isolate-bug-report-saves.patch",
       "status": "active",
       "sha256": "a23a13235cc690c7fc77ded7a909a135e7800c849f1336c53e691687bbb62cb1",
