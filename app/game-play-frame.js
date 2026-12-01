@@ -11,6 +11,7 @@ import { createSelectedGameArchiveLoader, getSelectedGamePresentation } from "./
 import { getRecognizedGames } from "./recognized-games.mjs";
 import { withGameTelemetry } from "./game-player/telemetry.mjs";
 import { loadArtworkStorage } from "../lib/artwork-storage.mjs";
+import { loadSharedCatalog } from "./home-shell/shared-catalog.mjs";
 
 const SourceLibrary = dynamic(() => import("./home-shell/source-library"));
 
@@ -23,8 +24,9 @@ function readGameZip() {
 }
 const serverGameZip = () => undefined;
 
-export default function GamePlayFrame({ game, catalog, artwork, officialUrl, children }) {
+export default function GamePlayFrame({ game, catalogUrl, artwork, officialUrl, children }) {
   const [selection, setSelection] = useState(null);
+  const [catalogAttempt, setCatalogAttempt] = useState(0);
   const zip = useSyncExternalStore(subscribeToHash, readGameZip, serverGameZip);
 
   useEffect(() => {
@@ -40,14 +42,13 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
       select({ game: pending, loadArchive: createSelectedGameArchiveLoader() });
       return () => controller.abort();
     }
-    if (zip !== null) {
-      select({ remote: true });
-      return () => controller.abort();
-    }
-
+    let catalog;
     async function restore() {
       const remembered = readChosenVersion(getGameFamilyKey(game));
-      if (!game.importRequired && !remembered?.startsWith("source:")) return select({ bundled: true });
+      if (zip === null && !game.importRequired && !remembered?.startsWith("source:")) return select({ bundled: true });
+      ({ playerCatalog: catalog } = await loadSharedCatalog(catalogUrl));
+      if (controller.signal.aborted) return;
+      if (zip !== null) return select({ remote: true, catalog });
       const sources = getMatchingGameSources(game, await readGameSources(catalog, officialUrl), catalog);
       if (sources.length) await loadArtworkStorage().catch(() => {});
       if (controller.signal.aborted) return;
@@ -66,16 +67,18 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
       }
       const version = chooseGameVersion(versions, remembered);
       if (controller.signal.aborted) return;
-      if (!version?.source) return select(game.importRequired ? { missing: true } : { bundled: true });
-      if (version.status !== "available") return select({ missing: true });
+      if (!version?.source) return select(game.importRequired ? { missing: true, catalog } : { bundled: true });
+      if (version.status !== "available") return select({ missing: true, catalog });
       const archive = await prepareGameSourcePlayer(version.source, version.game, { validatedFile: version.validatedFile });
       if (!controller.signal.aborted) select(archive);
     }
     restore().catch(() => {
-      if (!controller.signal.aborted) select(game.importRequired ? { missing: true } : { bundled: true });
+      if (controller.signal.aborted) return;
+      if (!catalog) return select({ catalogUnavailable: true });
+      select(game.importRequired ? { missing: true, catalog } : { bundled: true });
     });
     return () => controller.abort();
-  }, [game, catalog, officialUrl, zip]);
+  }, [game, catalogAttempt, catalogUrl, officialUrl, zip]);
 
   function playArchive(selectedGame, resume) {
     if (getGameFamilyKey(selectedGame) !== getGameFamilyKey(game)) return false;
@@ -92,11 +95,19 @@ export default function GamePlayFrame({ game, catalog, artwork, officialUrl, chi
       </div>
     );
   }
-  if (selection.remote) return <RemoteArchivePlayer key={zip} zip={zip} catalog={catalog} />;
+  if (selection.catalogUnavailable) return <div className="page-shell">
+    <p role="alert">Could not load the game catalog.</p>
+    <button type="button" className="secondary-button" onClick={() => {
+      setSelection(null);
+      setCatalogAttempt((attempt) => attempt + 1);
+    }}>Try again</button>
+    <a href={game.href}>Return to game</a>
+  </div>;
+  if (selection.remote) return <RemoteArchivePlayer key={zip} zip={zip} catalog={selection.catalog} />;
   if (selection.bundled) return children;
   if (selection.missing) return <div className="page-shell">
     <a href={game.href}>Return to {game.displayTitle}</a>
-    <SourceLibrary catalog={catalog} artwork={artwork} featuredGame={game} isHomePage={false} officialUrl={officialUrl}
+    <SourceLibrary catalog={selection.catalog} artwork={artwork} featuredGame={game} isHomePage={false} officialUrl={officialUrl}
       libraryHeading="Game Library" onPlayArchive={playArchive} playerRoute />
   </div>;
   return <ArchivePlayer game={selection.game} loadArchive={selection.loadArchive} />;

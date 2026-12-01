@@ -2,14 +2,17 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { getPresentedCatalog } from "../app/game-page-data.js";
+import { getGameLibrary } from "../app/game-library.js";
 import { loadSharedCatalog } from "../app/home-shell/shared-catalog.mjs";
-import { getSharedCatalogData } from "../app/shared-catalog-data.js";
+import { getSharedCatalogData, getSharedCatalogUrl } from "../app/shared-catalog-data.js";
 
 test("the shared catalog's filename identifies its exact public payload", () => {
   const { body, filename } = getSharedCatalogData();
   assert.equal(filename, createHash("sha256").update(body).digest("hex") + ".json");
-  const { catalog, artwork } = JSON.parse(body);
+  assert.equal(getSharedCatalogUrl(), `/catalog/${filename}`);
+  const { catalog, artwork, playerCatalog } = JSON.parse(body);
   assert.deepEqual(catalog, JSON.parse(JSON.stringify(getPresentedCatalog())));
+  assert.deepEqual(playerCatalog, JSON.parse(JSON.stringify(getGameLibrary().games)));
   assert.ok(catalog.some(({ target }) => target === "queen"));
   assert.ok(Object.keys(artwork.files).length > 0);
 });

@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
-import { getGameRouteMetadata, getGameStaticParams, getHomeShellData } from "../game-page-data";
+import { getGameRouteMetadata, getHomeShellData } from "../game-page-data";
 import { getGameFamilyKey } from "../game-versions.mjs";
 import HomeShell from "../home-shell";
-import { getSharedCatalogData } from "../shared-catalog-data";
+import { getSharedCatalogUrl } from "../shared-catalog-data";
 
 export const dynamic = "force-static";
-export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getGameStaticParams();
+  return [];
 }
 
 export async function generateMetadata({ params }) {
@@ -27,5 +26,5 @@ export default async function GameLandingPage({ params }) {
 
   const family = getGameFamilyKey(shellData.featuredGame);
   const catalog = family ? shellData.catalog.filter((game) => getGameFamilyKey(game) === family) : [];
-  return <HomeShell {...shellData} catalog={catalog} catalogUrl={`/catalog/${getSharedCatalogData().filename}`} />;
+  return <HomeShell {...shellData} catalog={catalog} catalogUrl={getSharedCatalogUrl()} />;
 }

@@ -6,13 +6,17 @@ import { readRemoteGameArchive } from "../../../game-bucket.mjs";
 import { readGameSources } from "../../../game-sources.mjs";
 import { GAME_LOADING_STATUS } from "../../../game-loading-status.mjs";
 import { selectGameArchive } from "../../../local-game-archive.mjs";
+import { loadSharedCatalog } from "../../../home-shell/shared-catalog.mjs";
 
-export default function BucketPlayFrame({ game, officialUrl, catalog }) {
+export default function BucketPlayFrame({ game, officialUrl, catalogUrl }) {
   const router = useRouter();
   const [error, setError] = useState("");
   useEffect(() => {
     let active = true;
-    readGameSources(catalog, officialUrl).then((sources) => {
+    async function restore() {
+      const { playerCatalog } = await loadSharedCatalog(catalogUrl);
+      if (!active) return;
+      const sources = await readGameSources(playerCatalog, officialUrl);
       if (!active) return;
       const source = sources.find((source) => source.url && source.target === game.target);
       if (source) {
@@ -21,9 +25,10 @@ export default function BucketPlayFrame({ game, officialUrl, catalog }) {
           { ...game, skipIntro: null });
       }
       router.replace(`${game.playHref}${window.location.hash}`);
-    }).catch(() => { if (active) setError("Could not load saved games from this browser."); });
+    }
+    restore().catch(() => { if (active) setError("Could not load the game catalog or saved games."); });
     return () => { active = false; };
-  }, [game, catalog, officialUrl, router]);
+  }, [game, catalogUrl, officialUrl, router]);
   return <p className="page-shell" role="status">{error || GAME_LOADING_STATUS}
     {error && <> <a href={game.href}>Return to game</a></>}
   </p>;

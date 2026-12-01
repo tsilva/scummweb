@@ -3,18 +3,17 @@ import { getGamesOrigin } from "../../../lib/site-config.mjs";
 import { artworkDelivery } from "../../../lib/artwork-storage.mjs";
 import { buildVersionedAssetPath } from "../../asset-paths";
 import { catalogZipUrl } from "../../game-bucket.mjs";
-import { getGameRouteMetadata, getGameStaticParams, getPresentedGameBySlug } from "../../game-page-data";
+import { getGameRouteMetadata, getPresentedGameBySlug } from "../../game-page-data";
 import GameRouteFrame from "../../game-route-frame";
 import GamePlayFrame from "../../game-play-frame";
-import { getGameLibrary } from "../../game-library";
 import { ArtworkDelivery } from "../../home-shell/artwork-delivery";
 import { buildGameExitHref } from "../../home-shell/hero-selection.mjs";
+import { getSharedCatalogUrl } from "../../shared-catalog-data";
 
 export const dynamic = "force-static";
-export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return getGameStaticParams();
+  return [];
 }
 
 export async function generateMetadata({ params }) {
@@ -38,7 +37,7 @@ export default async function GamePlayRoutePage({ params }) {
   return (
     <main className="game-route-page">
       <ArtworkDelivery value={artwork}>
-        <GamePlayFrame key={game.slug} game={game} catalog={getGameLibrary().games} artwork={artwork}
+        <GamePlayFrame key={game.slug} game={game} catalogUrl={getSharedCatalogUrl()} artwork={artwork}
           officialUrl={getGamesOrigin()}>
           {!game.importRequired && <GameRouteFrame
             key={game.slug}

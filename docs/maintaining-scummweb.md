@@ -717,11 +717,17 @@ Check HTML size, cold and cached visits, responsive layouts and interactive
 states when changing this setting; inline styles cannot be cached independently
 of the HTML.
 
-Game landing URLs prerender the selected game's hero, launch controls and SEO
-metadata. They load the complete public library from one content-addressed
-`/catalog/<sha256>.json` resource after the hero paints. The homepage still
-prerenders its library. The browser combines the public list with saved imports
-and restores preferred editions using its existing local storage.
+Game landing URLs render the selected game's hero, launch controls and SEO
+metadata on their first request. Vercel caches those responses and the resolved
+player and legacy bucket play routes with ISR. The homepage prerenders its
+library at build time.
+
+Landing pages load the public library from the content-addressed
+`/catalog/<sha256>.json` resource after the hero paints. Player pages use the
+same resource to resolve imported editions and remote archive links. Legacy
+bucket bookmarks use it to locate saved sources in the browser. Included games
+and game files handed off from an open library launch without a catalog request.
+The browser combines the shared catalog with saved imports and preferred editions.
 
 Local app servers default to port `47831` so Dropbox can use one stable callback:
 `http://localhost:47831/dropbox-callback.html`. An occupied port fails startup

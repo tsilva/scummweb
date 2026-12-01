@@ -119,7 +119,8 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
     jsc: { parser: { syntax: "ecmascript", jsx: true }, transform: { react: { runtime: "automatic" } } },
   });
   const module = { exports: {} }, states = [], effects = [];
-  let cursor = 0, reads = 0;
+  let cursor = 0, reads = 0, catalogLoads = 0;
+  const catalogUrl = "/catalog/test.json";
   const settled = Promise.withResolvers(), sourceRead = Promise.withResolvers();
   const window = { location: new URL(`https://example.test${game.playHref}${search}${hash}`),
     history: { replaceState(data, title, href) { window.location = new URL(href, window.location); } } };
@@ -145,6 +146,11 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
       if (name === "./game-play-source.mjs") return playSources;
       if (name === "./game-player/telemetry.mjs") return telemetry;
       if (name === "./recognized-games.mjs") return { getRecognizedGames };
+      if (name === "./home-shell/shared-catalog.mjs") return { loadSharedCatalog: async (url) => {
+        assert.equal(url, catalogUrl);
+        catalogLoads++;
+        return { playerCatalog: catalog };
+      } };
       if (name === "../lib/artwork-storage.mjs") return { loadArtworkStorage: async () => {} };
       if (name === "./game-versions.mjs") return { ...versions, readChosenVersion: () => remembered };
       if (name === "./game-sources.mjs") return { checkGameSource, readGameSources: async () => {
@@ -161,12 +167,13 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
   });
   function render() {
     cursor = 0;
-    return module.exports.default({ game, catalog, recognizedGames, officialUrl: "https://example.test/games", children: "bundled" });
+    return module.exports.default({ game, catalogUrl, officialUrl: "https://example.test/games", children: "bundled" });
   }
   render();
   const cleanup = effects.shift()();
   if (!delayRead) await settled.promise;
-  return { render, cleanup, releaseRead: sourceRead.resolve, Archive, Remote, Library, BootOverlay, window, loadPending, reads: () => reads,
+  return { render, cleanup, releaseRead: sourceRead.resolve, Archive, Remote, Library, BootOverlay, window, loadPending,
+    reads: () => reads, catalogLoads: () => catalogLoads,
     changeHash(value) {
       window.location.hash = value;
       render();
@@ -185,6 +192,7 @@ test("refreshing an imported game restores the remembered accessible copy", asyn
     return getFile();
   };
   const app = await player({ sources: [source(), second], remembered: `source:${second.id}` });
+  assert.equal(app.catalogLoads(), 1);
   const view = app.render();
   assert.equal(view.type, app.Archive);
   assert.equal(view.props.game.saveVersionId, second.id);
@@ -226,12 +234,14 @@ test("bundled games and in-memory handoffs preserve explicit launch selection", 
   const bundled = await player({ game: sky });
   assert.equal(bundled.render(), "bundled");
   assert.equal(bundled.reads(), 0);
+  assert.equal(bundled.catalogLoads(), 0);
   bundled.cleanup();
   const pending = { ...tentacle, saveVersionId: imported.id };
   const handoff = await player({ pending });
   assert.equal(handoff.render().props.game, pending);
   assert.equal(handoff.render().props.loadArchive, handoff.loadPending);
   assert.equal(handoff.reads(), 0);
+  assert.equal(handoff.catalogLoads(), 0);
   handoff.cleanup();
   const wrong = await player({ pending: sky });
   assert.notEqual(wrong.render().type, wrong.Archive, "a different game's handoff is never consumed");
@@ -244,6 +254,7 @@ test("the included-edition recovery link bypasses a pending import and a remembe
     remembered: "source:own-copy", delayRead: true });
   assert.equal(app.render(), "bundled");
   assert.equal(app.reads(), 0);
+  assert.equal(app.catalogLoads(), 0);
   assert.equal(app.window.location.hash, "#continue");
   app.cleanup();
 
@@ -258,6 +269,7 @@ test("direct ZIP fragments take precedence over bundled defaults and resolve aga
   assert.equal(app.render().type, app.Remote);
   assert.equal(app.render().props.zip, "https://example.test/game.zip");
   assert.equal(app.reads(), 0);
+  assert.equal(app.catalogLoads(), 1);
   assert.equal(app.changeHash(""), "bundled");
   app.cleanup();
   const handoff = await player({ game: sky, hash: "#zip=https%3A%2F%2Fexample.test%2Fgame.zip", pending: sky });

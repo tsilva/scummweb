@@ -1,19 +1,17 @@
 import { notFound } from "next/navigation";
 import { getGamesOrigin } from "../../../../lib/site-config.mjs";
-import { getGameLibrary } from "../../../game-library";
 import { getPresentedGameByTarget } from "../../../game-page-data";
+import { getSharedCatalogUrl } from "../../../shared-catalog-data";
 import BucketPlayFrame from "./bucket-play-frame";
 
 export const dynamic = "force-static";
-export const dynamicParams = false;
 export const metadata = {
   title: "Play a bucket game | ScummWEB",
   robots: { index: false, follow: false },
 };
 
 export function generateStaticParams() {
-  const { games } = getGameLibrary();
-  return games.map(({ target }) => ({ target }));
+  return [];
 }
 
 export default async function BucketPlayPage({ params }) {
@@ -23,7 +21,7 @@ export default async function BucketPlayPage({ params }) {
 
   return (
     <main className="game-route-page">
-      <BucketPlayFrame game={game} officialUrl={getGamesOrigin()} catalog={getGameLibrary().games} />
+      <BucketPlayFrame game={game} officialUrl={getGamesOrigin()} catalogUrl={getSharedCatalogUrl()} />
     </main>
   );
 }
