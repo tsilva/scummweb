@@ -521,3 +521,29 @@ index 4f810be9..406523c7 100644
  		inventory->render(surface, tickGame ? 1 : 0);
  
  		_system->unlockScreen();
+diff --git a/engines/kyra/engine/kyra_hof.cpp b/engines/kyra/engine/kyra_hof.cpp
+--- a/engines/kyra/engine/kyra_hof.cpp
++++ b/engines/kyra/engine/kyra_hof.cpp
+@@ -19,6 +19,7 @@
+  *
+  */
+ 
++#include "engines/scummweb-intro.h"
+ #include "engines/scummweb-telemetry.h"
+ 
+ #include "kyra/engine/kyra_hof.h"
+@@ -287,8 +288,13 @@
+ 	if (menuChoice & 1) {
+ 		if (!shouldQuit())
+ 			startup();
+-		if (!shouldQuit())
++		if (!shouldQuit()) {
++#ifdef __EMSCRIPTEN__
++			// The loading screen is presented before startup reads the save.
++			ScummWebIntro::gameplayStarted();
++#endif
+ 			runLoop();
++		}
+ 		cleanup();
+ 
+ 		if (_showOutro)

@@ -80,6 +80,7 @@ for (const { engineId, gameId, target, extra, filename, gameplayBoundary, catalo
   { engineId: "drascula", gameId: "drascula", target: "drascula", extra: "", filename: "drascula.001", gameplayBoundary: true, catalog: true },
   { engineId: "lure", gameId: "lure", target: "lure-vga", extra: "VGA", filename: "lure.001", gameplayBoundary: true },
   { engineId: "kyra", gameId: "lol", target: "lol-demo", extra: "cd/demo", filename: "lol-demo.001", gameplayBoundary: true, catalog: true },
+  { engineId: "kyra", gameId: "kyra2", target: "kyra2-demo", extra: "CD/Demo", filename: "kyra2-demo.001", gameplayBoundary: true },
 ]) test(`${gameId} keeps the rotating checkpoint after its early ready frame`, () => {
   const detected = { engineId, gameId, target, extra, supported: true };
   const manualPath = `${path}/${filename}`;

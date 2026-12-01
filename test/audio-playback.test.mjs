@@ -2,10 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createScheduledAudioOutput } from "../web-shell/audio-playback.mjs";
 
-const sampleRate = 48000;
 const frames = 2048;
 
-function createOutput() {
+function createOutput(sampleRate = 48000) {
   const scope = new EventTarget();
   const gain = {
     gain: { value: 1 },
@@ -33,26 +32,33 @@ function createOutput() {
   return { scope, context, gain, sources, output: createScheduledAudioOutput(scope, context, frames, 2) };
 }
 
-test("scheduled playback keeps full native periods contiguous through a short main-thread stall", () => {
-  const { context, sources, output } = createOutput();
+for (const { sampleRate, startFrame, initialPeriods } of [
+  { sampleRate: 44100, startFrame: 530, initialPeriods: 3 },
+  { sampleRate: 48000, startFrame: 576, initialPeriods: 4 },
+]) test(`scheduled playback keeps full device periods contiguous through a stall at ${sampleRate} Hz`, () => {
+  const { context, sources, output } = createOutput(sampleRate);
   output.onaudioprocess = ({ outputBuffer }) => {
     assert.deepEqual(outputBuffer, { channels: 2, length: frames, rate: sampleRate });
   };
   output.connect(context.destination);
-  assert.equal(output.demand(), 4);
-  for (let period = 0; period < 4; period++) assert.equal(output.enqueue(), true);
+  assert.equal(output.demand(), initialPeriods);
+  for (let period = 0; period < initialPeriods; period++) assert.equal(output.enqueue(), true);
   assert.equal(output.enqueue(), false);
-  assert.equal(sources.length, 4);
+  assert.equal(sources.length, initialPeriods);
   context.currentTime = 0.110;
-  assert.equal(output.demand(), 2);
-  for (let period = 0; period < 2; period++) assert.equal(output.enqueue(), true);
+  const refillPeriods = 6 - initialPeriods;
+  assert.equal(output.demand(), refillPeriods);
+  for (let period = 0; period < refillPeriods; period++) assert.equal(output.enqueue(), true);
   assert.equal(output.enqueue(), false);
   assert.equal(sources.length, 6);
-  assert.deepEqual(sources.map(({ frame }) => frame), [576, 2624, 4672, 6720, 8768, 10816]);
+  assert.deepEqual(
+    sources.map(({ frame }) => frame),
+    Array.from({ length: 6 }, (_, index) => startFrame + index * frames),
+  );
 
   context.currentTime = 1;
   assert.equal(output.enqueue(), true);
-  assert.equal(sources.at(-1).frame, 48576);
+  assert.equal(sources.at(-1).frame, sampleRate + startFrame);
 });
 
 test("suspension defers playback and mute and disconnect affect already scheduled buffers", () => {

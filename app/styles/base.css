@@ -45,6 +45,14 @@ body {
     linear-gradient(180deg, #181818 0%, #131313 38%, #101010 100%);
   color: var(--ink);
   font-family: var(--font-body), sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 a {

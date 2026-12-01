@@ -159,8 +159,10 @@ export function installRotatingAutosaves(scope, FS, savePath, params) {
 
       // Some engines present a frame before reading the startup slot.
       const landsOfLore = identity.engineId === "kyra" && identity.gameId === "lol";
+      const handOfFate = identity.engineId === "kyra" && identity.gameId === "kyra2";
       waitingForSkyRestore = identity.engineId === "sky";
-      const finishAtGameplay = waitingForSkyRestore || landsOfLore || identity.engineId === "drascula" || identity.engineId === "lure";
+      const finishAtGameplay = waitingForSkyRestore || landsOfLore || handOfFate ||
+        identity.engineId === "drascula" || identity.engineId === "lure";
       waitingForNativeStartup = finishAtGameplay || identity.engineId === "scumm" ||
         (identity.engineId === "agos" && (identity.gameId === "elvira1" || identity.gameId === "elvira2"));
       if (finishAtGameplay) {

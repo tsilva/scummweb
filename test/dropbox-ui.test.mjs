@@ -36,7 +36,7 @@ for (const phase of ["waiting", "reconnect"]) {
     const Sync = await component("../app/dropbox-save-sync.js", {
       "./dropbox/bridge.mjs": { dropboxEnabled: () => connected },
       "./dropbox/runtime.mjs": {
-        getDropboxState: () => ({ phase }),
+        getDropboxState: () => ({ phase, activityWaiting: true }),
         subscribeDropbox: () => () => { unsubscribes++; },
         startDropboxSync: () => { starts++; return () => { stops++; }; },
       },
@@ -51,8 +51,12 @@ for (const phase of ["waiting", "reconnect"]) {
     listeners.get("scummweb:dropbox-connection")();
     await new Promise(setImmediate);
     assert.equal(starts, 1);
-    assert.match(render(), /class="dropbox-sync-warning" role="status"/);
-    assert.match(render(), phase === "waiting" ? /waiting to sync/ : /Reconnect Dropbox/);
+    if (phase === "waiting") {
+      assert.equal(render(), "");
+    } else {
+      assert.match(render(), /class="dropbox-sync-warning" role="status"/);
+      assert.match(render(), /Reconnect Dropbox/);
+    }
     cleanup();
     assert.equal(stops, 1);
     assert.equal(unsubscribes, 1);

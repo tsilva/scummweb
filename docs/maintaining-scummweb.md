@@ -719,6 +719,9 @@ SEO metadata. Production delivery serves those pages directly as static Vercel
 CDN files. Vercel caches the resolved player and legacy bucket play routes with
 ISR. The homepage prerenders its library at build time.
 
+ScummWEB prevents accidental text selection in the app UI, including the game
+hero. Text fields, browser handoff URLs, and the privacy policy support selection.
+
 Landing pages load the public library from the content-addressed
 `/catalog/<sha256>.json` resource after the hero paints. Player pages use the
 same resource to resolve imported editions and remote archive links. Legacy

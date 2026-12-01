@@ -127,10 +127,11 @@ game visible until the next game is identified.
 
 When the browser goes offline, Settings shows **Offline · New saves stay on this device**
 and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
-when Dropbox requires sign-in again. Other failures show **Saves waiting to sync**
-with details. Unsynced saves stay on the device. Restores reuse unchanged save
-files. If one game's cloud copy exceeds the available browser space, its restore is deferred and
-other games can still sync. When working save files exceed 128 MiB, browser
+when Dropbox requires sign-in again. For other save sync failures, Settings
+shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
+Restores reuse unchanged save files. If one game's cloud copy exceeds the
+available browser space, its restore is deferred and other games can still sync.
+When working save files exceed 128 MiB, browser
 storage has less than an estimated 32 MiB free, or a restore needs space, ScummWEB
 can remove the least recently opened idle editions from this device. It
 downloads and verifies the exact save set before eviction and checks for

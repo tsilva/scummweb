@@ -170,15 +170,17 @@
     {
       "path": "patches/scummvm/41-report-playable-intro-boundaries.patch",
       "status": "active",
-      "sha256": "634bcd99417e764c8103afcc7f60194e6b5d52f0fd61c7b8e3b2d7a14498abb9",
+      "sha256": "8a4704897beb64b23fddc23fee2db5daba616d79bc001a097507d38e21afd599",
       "purpose": "Report the native transition out of the bundled intro to the browser player.",
       "invariants": [
         "Only report once per shell document at the engine's first playable transition, independently of the first rendered frame.",
-        "Keep native startup, menus, scripts, save behavior, and optional telemetry unchanged."
+        "Keep native startup, menus, scripts, save behavior, and optional telemetry unchanged.",
+        "Hand of Fate reports gameplay after the native startup save read, keeping its rotating checkpoint available through the early CD-loading screen."
       ],
       "verification": [
         "In Brave, check a natural launch through the first interactive scene and a Skip Intro launch for both checkpoint and boot-parameter strategies.",
-        "Recheck first playable room identifiers against the pinned Grim, Escape, Quest for Infamy, and Sword25 bundled checkpoints."
+        "Recheck first playable room identifiers against the pinned Grim, Escape, Quest for Infamy, and Sword25 bundled checkpoints.",
+        "Resume Hand of Fate from an exit autosave without a manual slot file, then check an overlapping older manual slot remains intact."
       ],
       "retire_when": "Upstream engines expose equivalent intro completion signals for the bundled editions."
     },

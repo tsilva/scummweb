@@ -76,6 +76,9 @@ tests when porting; do not treat an old implementation shape as the requirement.
   load succeeds. Older web builds could then capture an uninitialized level
   zero with a valid header and checksum. Reject it before modifying engine
   state, preserve the saved files, and try the next most recent eligible save.
+  Hand of Fate presents its CD-loading screen before reopening the startup
+  slot. Keep its temporary checkpoint mounted until the engine finishes
+  startup and enters the game loop, including when no manual slot exists.
 
 - Host cloud transfers run in a dedicated MEMFS service before plugin or GUI
   initialization. Keep native provider implementations enabled with `--enable-cloud`.
