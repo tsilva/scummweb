@@ -49,7 +49,7 @@ same origin, so the usual application XSS protections remain essential.
 ## Player experience
 
 Choose **Settings → Saved games → Dropbox sync → Connect**. Active browser saves and
-local recovery sets sync automatically. **Export all** and **Import saves**
+local recovery sets sync automatically. **Export saves** and **Import saves**
 are available under **Transfer saves** with or without Dropbox.
 A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
@@ -135,18 +135,21 @@ when it reopens. Clearing site data removes local progress, including unsynced
 saves. Deleting a Dropbox ZIP while its browser copy is still connected can
 cause the browser to upload that copy again.
 
-**Export all** includes current saves and explicit recovery copies from the
+**Export saves** includes current saves and explicit recovery copies from the
 browser and connected Dropbox. If a browser has newer unsynced data, the export
 keeps that as current and includes any different Dropbox copy for recovery.
 The download is labeled `partial` if a known copy is missing or fails verification.
-**Export browser saves** is available while connected, including offline, and
-includes the saved progress and queued copies available on the current device.
+When Dropbox is connected and the browser is offline or needs to reconnect, use
+**Export saves from this device**. The device-only option also appears after a
+failed Dropbox export. It includes local saves, recovery copies and queued saves.
+Saves stored only in Dropbox are omitted. Add `?debug=1` to the page URL to show
+**Export browser saves** for troubleshooting.
 Ordinary revision history for a current ZIP remains in Dropbox.
 
 ### Transfer saves to and from desktop ScummVM
 
 Use **Settings → Saved games → Import saves** to select ordinary ScummVM save
-files, an Export all ZIP, or one or more Dropbox edition ZIPs. Keep original filenames and include companion
+files, an exported ZIP, or one or more Dropbox edition ZIPs. Keep original filenames and include companion
 files, such as `SKY-VM.SAV` with Beneath a Steel Sky slots. Recognizable catalog
 filenames are matched automatically. If a game cannot be identified safely,
 choose the matching library game; the selected files remain available for that
@@ -164,7 +167,7 @@ review preserves newly completed compatible slots. A confirmed import supersedes
 earlier queued progress for that edition and keeps distinct earlier copies for
 recovery. Games absent from an exported collection remain unchanged.
 
-**Export all** downloads a ZIP of ScummVM save files with original
+**Export saves** downloads a ZIP of ScummVM save files with original
 filenames and unchanged bytes. Each game edition has its own folder, with
 `current` and separate `recovery-…` copies so matching filenames never overwrite
 each other. Extract the chosen copy's contents into desktop ScummVM's save

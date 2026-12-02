@@ -24,6 +24,10 @@ function isOnline() {
   return navigator.onLine !== false;
 }
 
+export function useBrowserOnline() {
+  return useSyncExternalStore(subscribeConnectivity, isOnline, () => true);
+}
+
 function DropboxIcon() {
   return <svg className="dropbox-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="m6 2 6 4-6 4-6-4 6-4Zm12 0 6 4-6 4-6-4 6-4ZM6 10l6 4-6 4-6-4 6-4Zm12 0 6 4-6 4-6-4 6-4ZM6 19l6-4 6 4-6 4-6-4Z" />
@@ -32,7 +36,7 @@ function DropboxIcon() {
 
 export default function DropboxRow() {
   const state = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
-  const online = useSyncExternalStore(subscribeConnectivity, isOnline, () => true);
+  const online = useBrowserOnline();
   const [disconnecting, setDisconnecting] = useState(false);
   const [notice, setNotice] = useState("");
   const configured = dropboxConfigured();
