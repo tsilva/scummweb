@@ -28,7 +28,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [cloudExportFailed, setCloudExportFailed] = useState(false);
   const dropboxConnected = useSyncExternalStore(subscribeDropbox, hasDropboxSaveConnection, disconnected);
   const dropboxAccount = useSyncExternalStore(subscribeDropbox, dropboxSaveAccount, disconnected);
-  const dropboxNeedsReconnect = useSyncExternalStore(subscribeDropbox, () => getDropboxState().phase === "reconnect", disconnected);
+  const dropboxState = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
   const online = useBrowserOnline();
   const debugFlag = new URLSearchParams(window.location.search).get("debug");
   const debugExport = debugFlag === "" || debugFlag === "1" || debugFlag === "true";
@@ -215,8 +215,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const transferDisabled = busy || loadingSaves;
   const hasSaves = data?.sets.some(({ files }) => files.length > 0) || Boolean(data?.stored.length);
   const exportDisabled = transferDisabled || Boolean(exported) || !(hasSaves || dropboxConnected || dropboxAccount);
-  const deviceExportOnly = dropboxConnected && (!online || dropboxNeedsReconnect);
-  const showBrowserExport = !deviceExportOnly && (debugExport || dropboxConnected && cloudExportFailed);
+  const deviceExportOnly = dropboxConnected && (!online || dropboxState.phase === "reconnect");
+  const showBrowserExport = !deviceExportOnly && (debugExport || dropboxConnected && (cloudExportFailed || dropboxState.dropboxFull));
   const describeDeviceExport = dropboxConnected && (deviceExportOnly || showBrowserExport);
   const deviceExportLabel = debugExport ? "Export browser saves" : "Export saves from this device";
   const primaryExportLabel = deviceExportOnly ? deviceExportLabel : "Export saves";

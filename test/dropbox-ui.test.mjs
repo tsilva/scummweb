@@ -156,7 +156,7 @@ test("syncing before the first named game has no placeholder row", async () => {
 });
 
 async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false,
-  priorConnection = false, online = true, search = "", phase = "connected", exportFailure } = {}) {
+  priorConnection = false, online = true, search = "", phase = "connected", dropboxFull = false, exportFailure } = {}) {
   const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
   const active = { destination, hash: "current", files: [{}] };
   const copies = ["older", "oldest"].map((hash, index) => ({ destination, hash, files: [{}], id: hash, preservedAt: 1700000000000 - index * 1000 }));
@@ -187,7 +187,7 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
       return { sets: [...sets, ...stored], issues: [] };
     },
       subscribeDropbox: () => {}, hasDropboxSaveConnection: () => connected,
-      getDropboxState: () => ({ phase }),
+      getDropboxState: () => ({ phase, dropboxFull }),
       dropboxSaveAccount: () => priorConnection ? "previously-linked-account" : null },
     "../save-backups/backups.mjs": backups, "../../web-shell/save-storage.mjs": { openSaveStorage: async () => ({}) },
     "../save-backups/incomplete-writes.mjs": { readIncompleteSaveWrites: () => [] },
@@ -338,6 +338,20 @@ test("a failed connected export offers a device-only download alongside the full
   assert.deepEqual(fixture.exportScopes, [false, true]);
   const exported = fixture.render();
   assert.ok(button(exported, "Export saves") && button(exported, "Downloaded"));
+});
+
+test("full Dropbox storage exposes device-only export while keeping the full export available", async () => {
+  const link = { click() {}, remove() {} };
+  const fixture = await settingsFixture({ phase: "waiting", dropboxFull: true, browserGlobals: {
+    document: { body: { appendChild() {} }, createElement: () => link },
+    URL: { createObjectURL: () => "blob:export", revokeObjectURL() {} }, setTimeout() {},
+  } });
+  fixture.connectDropbox();
+  const tree = fixture.render();
+  assert.equal(button(tree, "Export saves").props.disabled, false);
+  assert.match(text(tree), /may be missing saves stored only in Dropbox/);
+  await button(tree, "Export saves from this device").props.onClick();
+  assert.deepEqual(fixture.exportScopes, [true]);
 });
 
 test("ordinary file selections reach import review without conflict choices and preserve the existing progress", async () => {

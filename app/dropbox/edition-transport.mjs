@@ -6,6 +6,17 @@ const revisionPattern = /^[a-f0-9]{9,}$/;
 const metadataLimit = 4 * 1024 * 1024;
 export const dropboxRetryPrefix = "scummweb.dropbox-retry.v1:";
 const retryMessage = "Dropbox is limiting save requests. Sync will retry automatically.";
+const fullStorageErrors = new Set(["insufficient_space", "member_folder_insufficient_space", "team_folder_insufficient_space"]);
+
+function checkWriteError(response, { error }) {
+  if (response.status !== 409 || error?.[".tag"] !== "path") return;
+  const reason = error.reason ?? error.path?.reason ?? error.path;
+  const tag = reason?.[".tag"];
+  if (fullStorageErrors.has(tag)) {
+    throw new DropboxError("Dropbox is full. Your saves are still on this device. Free up space in Dropbox to resume syncing.", "dropbox-full");
+  }
+  return tag;
+}
 
 export function createEditionTransport({ token, accountId, signal, progress = () => {}, expired = () => {}, fetcher = fetch }) {
   let entries = new Map();
@@ -134,6 +145,7 @@ export function createEditionTransport({ token, accountId, signal, progress = ()
       if (!folderExists) {
         const response = await request("create_folder_v2", { path: folder, autorename: false });
         const result = await json(response);
+        checkWriteError(response, result);
         if (!response.ok && result.error?.path?.conflict?.[".tag"] !== "folder") {
           throw new DropboxError("Could not create the Dropbox saves folder.");
         }
@@ -143,7 +155,7 @@ export function createEditionTransport({ token, accountId, signal, progress = ()
         mode: revision ? { ".tag": "update", update: revision } : "add",
         autorename: false, strict_conflict: true, mute: true }, { content: true, body: blob });
       const result = await json(response);
-      if (response.status === 409 && result.error?.path?.[".tag"] === "conflict") {
+      if (checkWriteError(response, result) === "conflict") {
         throw new DropboxError("Dropbox saves changed during sync. Checking them again shortly.", "changed");
       }
       if (!response.ok) throw new DropboxError("Could not upload this Dropbox save. Your local copy is retained.", "edition");

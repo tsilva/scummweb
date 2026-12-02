@@ -711,6 +711,43 @@ test("an in-flight Dropbox upload leaves the outbox pending until readback", asy
   assert.equal(await syncStore.get(key("pending", profile)), undefined);
 });
 
+test("full Dropbox storage keeps the queued save exportable until sync can finish", async (t) => {
+  const { runtime, destinations, server } = await setup(t);
+  await runtime.syncDropbox();
+  const base = (await activeSets(destinations)).sets[0];
+  const latest = await changedSet(base, "progress saved while Dropbox was full");
+  const profile = await saveProfileId(latest);
+  const fetchDropbox = server.editionFetch.bind(server);
+  let full = true;
+  server.editionFetch = (url, options, fallback) => {
+    if (full && url.endsWith("/2/files/upload") && JSON.parse(options.headers["Dropbox-API-Arg"]).path === `/saves-v2/${profile}.zip`) {
+      return Response.json({ error: { ".tag": "path", reason: { ".tag": "insufficient_space" } } }, { status: 409 });
+    }
+    return fetchDropbox(url, options, fallback);
+  };
+
+  await runtime.queuePlayerSave(latest);
+  await runtime.syncDropbox();
+  const waiting = runtime.getDropboxState();
+  assert.equal(waiting.phase, "waiting");
+  assert.equal(waiting.dropboxFull, true);
+  assert.match(waiting.message, /Dropbox is full\. Your saves are still on this device\. Free up space/);
+  assert.equal((await syncStore.get(key("pending", profile))).set.hash, latest.hash);
+  assert.equal((await readNode(server, profile)).set.hash, base.hash);
+  const readBrowser = async () => ({ ...await activeSets(destinations), destinations, stored: [] });
+  const deviceExport = await runtime.collectSaveExport(readBrowser, { localOnly: true });
+  assert.deepEqual(deviceExport.sets[0].files, latest.files);
+  const fullExport = await runtime.collectSaveExport(readBrowser);
+  assert.ok(fullExport.sets.some(set => set.hash === base.hash));
+
+  full = false;
+  await runtime.syncDropbox();
+  assert.equal(runtime.getDropboxState().dropboxFull, false);
+  assert.equal(runtime.getDropboxState().verified, true);
+  assert.equal((await readNode(server, profile)).set.hash, latest.hash);
+  assert.equal(await syncStore.get(key("pending", profile)), undefined);
+});
+
 test("a remote arrival at the final collection check is restored before launch", async (t) => {
   const { runtime, storage, destinations, server } = await setup(t);
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: "catalog:sky" });

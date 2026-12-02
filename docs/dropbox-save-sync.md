@@ -124,6 +124,10 @@ When the browser goes offline, Settings shows **Offline · New saves stay on thi
 and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
 when Dropbox requires sign-in again. For other save sync failures, Settings
 shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
+If Dropbox runs out of space, Settings explains that your saves are still on
+this device. Free up Dropbox storage to resume syncing, or choose **Export saves
+from this device** to make a local ZIP. **Export saves** remains available for
+backups that include readable Dropbox saves.
 Restores reuse unchanged save files. If one game's cloud copy exceeds the
 available browser space, its restore is deferred and other games can still sync.
 ScummWEB retains browser working saves under storage pressure. Editions left

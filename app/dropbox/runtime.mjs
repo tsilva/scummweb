@@ -19,7 +19,7 @@ import { ensureSaveStorage, openSaveStorage } from "../../web-shell/save-storage
 
 const ownerKey = "scummweb.dropbox-owner.v1";
 const listeners = new Set();
-let state = { phase: "disconnected", message: "", conflicts: [], checking: false, verified: false, transferProgress: null };
+let state = { phase: "disconnected", message: "", conflicts: [], checking: false, verified: false, dropboxFull: false, transferProgress: null };
 let flight = null, flightController, queue = Promise.resolve(), generation = 0, contextPromise;
 let connecting = false, localGeneration = 0;
 let flightPriority, flightPlayback, playing;
@@ -278,7 +278,9 @@ function session() {
 }
 function failure(error) {
   if (error.kind === "cancelled" || error.kind === "priority") return;
-  update({ phase: !connection()?.enabled ? "disconnected" : error.kind === "auth" ? "reconnect" : "waiting",
+  const connected = Boolean(session());
+  update({ phase: !connected ? "disconnected" : error.kind === "auth" ? "reconnect" : "waiting",
+    dropboxFull: connected && (state.dropboxFull || error.kind === "dropbox-full"),
     message: error instanceof DropboxError ? error.message : isQuotaError(error) ? "Browser storage is full. Free space to sync new saves."
       : "Could not sync saves. Your local copies are retained.", verified: false });
 }
@@ -539,6 +541,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       [await saveProfileId({ destination }), destination])));
     const blockedProfiles = new Set();
     const deferredIssues = new Set();
+    let dropboxFull = false;
     for (const { profile, current } of client.damagedArchives()) {
       if (current) blockedProfiles.add(profile);
       const title = destinationsByProfile.get(profile)?.title ?? "an unrecognized game";
@@ -671,8 +674,13 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     const hasIndependentWorkingCopy = (input) => input.browserSet && input.browserSet.hash !== input.local?.hash
       && input.browserSet.hash !== input.base;
     function editionFailure(profile, error) {
-      if (error.kind !== "edition" && error.kind !== "integrity") throw error;
+      if (error.kind !== "edition" && error.kind !== "integrity" && error.kind !== "dropbox-full") throw error;
       blockedProfiles.add(profile);
+      if (error.kind === "dropbox-full") {
+        dropboxFull = true;
+        deferredIssues.add(error.message);
+        return;
+      }
       const title = destinationsByProfile.get(profile)?.title ?? "Unrecognized game";
       deferredIssues.add(`${title}: ${error.message}`);
     }
@@ -910,6 +918,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       scanned: new Set(groups.keys()), ready: new Set([...readyProfiles].filter((profile) => !pendingProfiles.has(profile))) };
     const pendingOther = pending.some(item => !collected.incomplete && !collected.blocked?.has(item.profile));
     update({ phase: pendingOther || deferred || deferredIssues.size ? "waiting" : "connected", conflicts: [],
+      dropboxFull: dropboxFull || (launchOnly && state.dropboxFull),
       verified: !pending.length && !deferred && !collected.busy && !hasIncomplete && !deferredIssues.size,
       message: deferredIssues.size ? [...deferredIssues].join(" ") : deferred ? deferredMessage || "Saved progress is waiting to be checked again."
         : pendingOther ? "Your latest saves are waiting to sync." : "" });
@@ -971,7 +980,7 @@ async function launchIsVerified(destinationKey) {
 
 export async function syncDropbox({ beforeLaunch = false, launchDestinationKey = null } = {}) {
   const auth = session();
-  if (!auth) { update({ phase: "disconnected", message: "", conflicts: [] }); return; }
+  if (!auth) { update({ phase: "disconnected", message: "", conflicts: [], dropboxFull: false }); return; }
   if (beforeLaunch && launchDestinationKey && flight && !flightPriority?.waiting) {
     // Outbox entries remain durable until acknowledged. Restart a
     // background-only pass with this game first.
@@ -1061,7 +1070,7 @@ export async function connectDropbox() {
   const popup = window.open("about:blank", "scummweb-dropbox", "popup,width=600,height=720");
   if (!popup) throw new DropboxError("Allow the Dropbox sign-in window, then try again.");
   connecting = true;
-  update({ phase: "connecting", message: "" });
+  update({ phase: "connecting", message: "", dropboxFull: false });
   try {
     const transaction = await authorizationRequest(appKey(), window.location.origin);
     const code = await new Promise((resolve, reject) => {
@@ -1108,7 +1117,7 @@ export async function disconnectDropbox() {
   sessionStorage.removeItem(sessionKey);
   const previous = connection();
   localStorage.setItem(connectionKey, JSON.stringify({ ...previous, enabled: false }));
-  update({ phase: "disconnected", message: "", conflicts: [], checking: false, verified: false });
+  update({ phase: "disconnected", message: "", conflicts: [], checking: false, verified: false, dropboxFull: false });
   window.dispatchEvent(new Event("scummweb:dropbox-connection"));
   if (previous?.accountId) await syncStore.removeIf(credentialKey("dropbox", previous.accountId),
     (record) => record.connectionId === previous.connectionId);

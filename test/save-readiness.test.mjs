@@ -333,6 +333,24 @@ test("the edition transport honors Retry-After across repeated requests", async 
   assert.equal(requests, 1);
 });
 
+test("the edition transport recognizes Dropbox storage limits when creating folders or uploading saves", async () => {
+  const failures = [
+    ["create_folder_v2", { path: { ".tag": "insufficient_space" } }],
+    ["upload", { path: { reason: { ".tag": "member_folder_insufficient_space" } } }],
+    ["upload", { reason: { ".tag": "team_folder_insufficient_space" } }],
+  ];
+  for (const [operation, details] of failures) {
+    const transport = createEditionTransport({ token: "synthetic-token", fetcher: async url => {
+      if (url.endsWith(`/${operation}`)) {
+        return Response.json({ error: { ".tag": "path", ...details } }, { status: 409 });
+      }
+      assert.ok(url.endsWith("/create_folder_v2"));
+      return Response.json({ metadata: {} });
+    } });
+    await assert.rejects(transport.upload(`${"a".repeat(64)}.zip`, new Blob(["synthetic ZIP"])), { kind: "dropbox-full" });
+  }
+});
+
 test("failed on-exit autosave reports failure to the player route", async () => {
   const scope = {
     localStorage: { getItem: () => null }, setTimeout, clearTimeout,
