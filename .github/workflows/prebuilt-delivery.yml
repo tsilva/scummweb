@@ -134,7 +134,9 @@ jobs:
           set -euo pipefail
           result=$(vercel deploy --prebuilt --prod --skip-domain --archive=tgz --yes --non-interactive \
             --meta "scummwebBuildCommit=$GITHUB_SHA" \
-            --meta "scummwebBuildRun=$GITHUB_RUN_ID")
+            --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
+            --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
+            --meta "prebuiltRunAttempt=$GITHUB_RUN_ATTEMPT")
           deployment_url=$(jq -er 'select(.status == "ok") | .deployment.url' <<< "$result")
           deployment_id=$(jq -er 'select(.status == "ok") | .deployment.id' <<< "$result")
           [[ "$deployment_url" =~ ^https://scummweb-[a-z0-9-]+-tsilvas-projects\.vercel\.app$ ]]
@@ -152,10 +154,13 @@ jobs:
           set -euo pipefail
           vercel api "/v13/deployments/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" |
             jq -e --arg host "${DEPLOYMENT_URL#https://}" --arg project "$VERCEL_PROJECT_ID" \
-              --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" '
-                .url == $host and .projectId == $project and .target == "production"
+              --arg id "$DEPLOYMENT_ID" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
+              --arg attempt "$GITHUB_RUN_ATTEMPT" '
+                .id == $id and .url == $host and .projectId == $project and .target == "production"
                 and .readyState == "READY" and .alias == [] and .prebuilt == true
                 and .meta.scummwebBuildCommit == $commit and .meta.scummwebBuildRun == $run
+                and .meta.prebuiltCommit == $commit and .meta.prebuiltRun == $run
+                and .meta.prebuiltRunAttempt == $attempt
               '
           vercel api "/v6/deployments/$DEPLOYMENT_ID/files?teamId=$VERCEL_ORG_ID" |
             jq -e '

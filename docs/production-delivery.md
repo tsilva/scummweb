@@ -88,6 +88,11 @@ workflow → main**. To stage a Production-configured artifact without
 assigning production domains, use **Stage prebuilt deployment** from
 `main`. Its run summary links to the staged deployment.
 
+The reusable delivery workflow records `prebuiltCommit`, `prebuiltRun`, and
+`prebuiltRunAttempt` on the Vercel deployment. It reads them back before
+promotion. RepoMan uses those fields to find the GitHub Actions attempt and
+match the deployment to the build and upload steps in its staging job.
+
 ## Dependency updates
 
 [Dependabot](../.github/dependabot.yml) groups npm and GitHub Actions patch and

@@ -1,6 +1,6 @@
 .game-route-shell {
   position: relative;
-  width: 100vw;
+  width: 100%;
   height: var(--game-visible-height, 100dvh);
   overflow: hidden;
   background: #000;

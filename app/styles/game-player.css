@@ -6,6 +6,11 @@
     #050505;
 }
 
+html:has(.game-route-boot-overlay.is-visible) {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+
 .game-launch-feedback {
   position: fixed;
   inset: 0;

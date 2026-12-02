@@ -1,7 +1,3 @@
-html:has(.game-route-boot-overlay.is-visible) {
-  scrollbar-gutter: stable;
-}
-
 .game-hero-scene,
 .dashboard-nav-home {
   --hero-controls-inset: max(1rem, env(safe-area-inset-right));
