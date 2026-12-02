@@ -4,6 +4,7 @@ import { APP_THEME_COLOR, HOME_DESCRIPTION, HOME_TITLE, SITE_NAME } from "../lib
 import { getMetadataBase } from "./site-config";
 import DropboxSaveSync from "./dropbox-save-sync";
 import SiteConsent from "./privacy/site-consent";
+import { browserPlaybackScript } from "./game-player/browser-playback.mjs";
 import { initialActionsScript } from "./home-shell/initial-actions.mjs";
 import "./globals.css";
 import "./styles/home-shell.css";
@@ -65,9 +66,10 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth">
+    <html lang="en" data-scroll-behavior="smooth" data-playback="unsupported" suppressHydrationWarning>
       <head>
         <meta content={APP_THEME_COLOR} name="theme-color" />
+        <script dangerouslySetInnerHTML={{ __html: browserPlaybackScript }} />
         <script dangerouslySetInnerHTML={{ __html: initialActionsScript }} />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable}`}>

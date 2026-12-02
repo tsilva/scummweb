@@ -9,6 +9,7 @@ import { getRecentGameTargets, getRecentlyPlayedGames, recentGamesUpdatedEvent }
 import GameSelectionLink from "./home-shell/game-selection-link";
 import { chosenGameVersionUpdatedEvent, readPreferredGameVersion, rememberGameVersion } from "./game-versions.mjs";
 import LaunchButton from "./launch-button";
+import UnsupportedPlayButton from "./game-player/UnsupportedPlayButton";
 import { formatLastPlayed, formatPlayedTime } from "./game-player/play-history.mjs";
 import { localActivitySignalKey, localActivityUpdatedEvent, readLocalActivity } from "./game-player/activity-storage.mjs";
 import { activityDevice, activityUpdatedEvent, indexActivity, mergeRecentActivity, readActivityCache, versionActivity } from "./game-player/activity.mjs";
@@ -99,10 +100,11 @@ function RecentGameCard({ group, now, localActivity, synced }) {
         </dl>
       </div>
     </div>
-    <div className="recent-game-actions">
+    <div className="recent-game-actions playback-supported">
       <LaunchButton key={version.source ? "source" : "catalog"} game={game} version={version.source ? version : undefined}
         entryPoint="library" onLaunch={onLaunch} primaryOnly />
     </div>
+    <div className="recent-game-actions playback-unsupported"><UnsupportedPlayButton /></div>
   </article>;
 }
 

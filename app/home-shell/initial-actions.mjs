@@ -188,6 +188,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
 }
 
 export const initialActionsScript = `(() => {
+  if (document.documentElement.getAttribute("data-playback") !== "supported") return;
   const layout = ${JSON.stringify({ editionDirectory, saveDirectory })};
   const editionKey = ${editionKey.toString()};
   const saveLaunchBlocked = ${saveLaunchBlocked.toString()};

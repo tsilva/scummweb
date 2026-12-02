@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import test from "node:test";
+import { useId } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import swc from "next/dist/build/swc/index.js";
 import { getHeroImageProps } from "../app/home-shell/hero-images.mjs";
@@ -10,6 +11,7 @@ import { getArtworkPlaceholderStyle } from "../app/home-shell/artwork-image-prop
 import * as heroOrder from "../app/home-shell/hero-order.mjs";
 import { chooseGameVersion, formatVersionLabel, getVersionMetadata, readChosenVersion, rememberGameVersion } from "../app/game-versions.mjs";
 import * as initialActions from "../app/home-shell/initial-actions.mjs";
+import * as browserPlayback from "../app/game-player/browser-playback.mjs";
 import { getBundledLaunchTags } from "../app/game-player/launch-tags.mjs";
 import { buildGameExitHref } from "../app/home-shell/hero-selection.mjs";
 
@@ -70,9 +72,13 @@ const SharedHeroScene = await loadComponent("../app/game-player/GameHeroScene.js
   "../home-shell/shared": { getHeroImageStyle: () => undefined },
   "./launch-tags.mjs": { getBundledLaunchTags },
 });
+const UnsupportedPlayButton = await loadComponent("../app/game-player/UnsupportedPlayButton.js", {
+  "./browser-playback.mjs": browserPlayback,
+}, { useId });
 const HeroStage = await loadComponent("../app/home-shell/hero-stage.js", {
   "../../lib/privacy-consent/controls": { HeroPrivacyControls: () => null },
   "../game-player/GameHeroScene": SharedHeroScene,
+  "../game-player/UnsupportedPlayButton": UnsupportedPlayButton,
   "./artwork-delivery": { useArtworkDelivery: () => undefined },
   "react-dom": { preload: (url, options) => imagePreloads.push({ url, ...options }) },
   "../game-versions.mjs": { formatVersionLabel, getVersionMetadata },
@@ -100,6 +106,42 @@ function slideFor(versions, launchPending = false, options = {}) {
   return HomeHero({ featuredGame: game, groups: [{ key: game.target, title: game.displayTitle,
     game, dialogId: "game-test", versions }], launchPending, ...options });
 }
+
+const unsupportedActionsStart = '<div class="hero-actions playback-unsupported">';
+
+test("the first-paint probe enables playback only with the required browser features", () => {
+  function playbackState(overrides) {
+    let state = "unsupported";
+    runInNewContext(browserPlayback.browserPlaybackScript, {
+      fetch() {},
+      document: {
+        createElement: () => ({ getContext: () => ({}) }),
+        documentElement: { setAttribute: (name, value) => { if (name === "data-playback") state = value; } },
+      },
+      ...overrides,
+    });
+    return state;
+  }
+  assert.equal(playbackState(), "supported");
+  assert.equal(playbackState({ Array: { prototype: {} } }), "unsupported");
+  assert.equal(playbackState({ WebAssembly: undefined }), "unsupported");
+  assert.equal(playbackState({ BigInt64Array: undefined }), "unsupported");
+  assert.equal(playbackState({ WebAssembly: { instantiate() {}, Global: class { value = 0; } } }), "unsupported");
+});
+
+test("the unsupported hero offers only disabled Play, a status, browsing, and its license", () => {
+  const featuredGame = { ...game, infoHref: "/launcher/notices/sky.txt" };
+  const versions = [{ key: "catalog:sky", game }, { key: "catalog:other", game }];
+  const html = renderToStaticMarkup(HeroStage({ featuredGame, versions }));
+  const actions = html.split(unsupportedActionsStart)[1]?.split("</div>")[0];
+  assert.ok(actions);
+  const button = actions.match(/<button[^>]*disabled="" aria-describedby="([^"]+)"[^>]*>Play<\/button>/);
+  assert.ok(button);
+  assert.ok(actions.includes(`<p class="playback-warning" id="${button[1]}">Browser not supported.</p>`));
+  assert.match(actions, /href="#library">Browse Games<\/a>/);
+  assert.match(actions, /href="\/launcher\/notices\/sky.txt">Readme \/ License<\/a>/);
+  assert.doesNotMatch(actions, /<select|Update your browser|\/play["?]/i);
+});
 
 test("game routes render the game's copy and start with rotation paused", () => {
   savedIdentity = null;
@@ -179,7 +221,7 @@ test("catalog slideshow offers Continue with the resume URL after a player save"
   const html = renderToStaticMarkup(slide);
   assert.match(html, /href="\/beneath-a-steel-sky\/play\?launch_from=hero#continue">Continue<\/a>/);
   assert.match(html, />Start from beginning<\/a>/);
-  assert.doesNotMatch(html, /browse-games-button/);
+  assert.doesNotMatch(html.split(unsupportedActionsStart)[0], /browse-games-button/);
   savedIdentity = null;
   const fresh = renderToStaticMarkup(slide);
   assert.match(fresh, /href="\/beneath-a-steel-sky\/play\?launch_from=hero">Play<\/a>/);
@@ -235,12 +277,12 @@ test("multiple versions expose an inline chooser and launch the selected catalog
   assert.doesNotMatch(html, /class="hero-edition" (?:data-reserved|aria-hidden)/);
   assert.doesNotMatch(html, /class="hero-version-control" data-reserved/);
   assert.match(html, />Continue<\/a>/);
-  assert.doesNotMatch(html, /start-fresh-button|browse-games-button/);
+  assert.doesNotMatch(html.split(unsupportedActionsStart)[0], /start-fresh-button|browse-games-button/);
   savedIdentity = null;
   const fresh = renderToStaticMarkup(slide);
   assert.match(fresh, />Play<\/a>/);
   assert.match(fresh, /<select/);
-  assert.doesNotMatch(fresh, /start-fresh-button|browse-games-button/);
+  assert.doesNotMatch(fresh.split(unsupportedActionsStart)[0], /start-fresh-button|browse-games-button/);
   assert.doesNotMatch(html, /aria-haspopup="dialog"/);
   preferredVersion = null;
 });

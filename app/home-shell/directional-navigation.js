@@ -32,8 +32,8 @@ export function focusDirectionalControl(element) {
 }
 
 export function focusHeroAction() {
-  const launch = document.querySelector(".hero-actions:not(.hero-initial-actions):not([data-ready])");
-  const action = [...(launch?.querySelectorAll(".launch-button, .browse-games-button") ?? [])].find(isAvailable);
+  const actions = document.querySelectorAll(".hero-actions:not(.hero-initial-actions):not([data-ready]) > :is(.launch-button, .browse-games-button)");
+  const action = [...actions].find(isAvailable);
   if (action) focusDirectionalControl(action);
   return Boolean(action);
 }

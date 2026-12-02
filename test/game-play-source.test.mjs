@@ -9,6 +9,7 @@ import library from "../scummvm-shell/games.json" with { type: "json" };
 import { getBundledGameLibrary } from "../lib/catalog.mjs";
 import { getRecognizedGames } from "../app/recognized-games.mjs";
 import * as telemetry from "../app/game-player/telemetry.mjs";
+import * as browserPlayback from "../app/game-player/browser-playback.mjs";
 import * as playSources from "../app/game-play-source.mjs";
 import * as versions from "../app/game-versions.mjs";
 import { checkGameSource } from "../app/game-sources.mjs";
@@ -112,7 +113,8 @@ test("an invalidated File snapshot is refreshed once before unpacking the import
 });
 
 await swc.loadBindings();
-async function player({ game = tentacle, sources = [], remembered = null, pending = null, readError = false, delayRead = false, search = "", hash = "" } = {}) {
+async function player({ game = tentacle, sources = [], remembered = null, pending = null, readError = false, delayRead = false,
+  search = "", hash = "", playback = "supported" } = {}) {
   const url = new URL("../app/game-play-frame.js", import.meta.url);
   const { code } = await swc.transform(await readFile(url, "utf8"), {
     filename: url.pathname, swcrc: false, configFile: false, module: { type: "commonjs" },
@@ -124,12 +126,13 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
   const settled = Promise.withResolvers(), sourceRead = Promise.withResolvers();
   const window = { location: new URL(`https://example.test${game.playHref}${search}${hash}`),
     history: { replaceState(data, title, href) { window.location = new URL(href, window.location); } } };
+  const document = { documentElement: { getAttribute: () => playback } };
   function Archive() {}
   function Remote() {}
   function Library() {}
   function BootOverlay() {}
   const loadPending = () => {};
-  runInNewContext(code, { module, exports: module.exports, window, URLSearchParams, AbortController,
+  runInNewContext(code, { module, exports: module.exports, window, document, URLSearchParams, AbortController,
     require(name) {
       if (name === "react/jsx-runtime") return createRequire(url)(name);
       if (name === "react") return {
@@ -143,6 +146,7 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
       if (name === "next/dynamic") return () => Library;
       if (name === "./archive-play-frame") return { ArchivePlayer: Archive, RemoteArchivePlayer: Remote };
       if (name === "./game-player/GameBootOverlay") return BootOverlay;
+      if (name === "./game-player/browser-playback.mjs") return browserPlayback;
       if (name === "./game-play-source.mjs") return playSources;
       if (name === "./game-player/telemetry.mjs") return telemetry;
       if (name === "./recognized-games.mjs") return { getRecognizedGames };
@@ -171,7 +175,7 @@ async function player({ game = tentacle, sources = [], remembered = null, pendin
   }
   render();
   const cleanup = effects.shift()();
-  if (!delayRead) await settled.promise;
+  if (!delayRead && playback === "supported") await settled.promise;
   return { render, cleanup, releaseRead: sourceRead.resolve, Archive, Remote, Library, BootOverlay, window, loadPending,
     reads: () => reads, catalogLoads: () => catalogLoads,
     changeHash(value) {
@@ -282,12 +286,24 @@ test("leaving a route cancels pending source restoration", async () => {
   app.cleanup();
   app.releaseRead();
   await new Promise(setImmediate);
-  const pending = app.render();
+  const [pending] = app.render().props.children;
   assert.equal(pending.props.role, "status");
   assert.equal(pending.props.children.type, app.BootOverlay, "an abandoned route never mounts a player");
   assert.equal(pending.props.children.props.game, tentacle);
   assert.equal(pending.props.children.props.bootStatusText, "Loading game…");
   assert.equal(pending.props.children.props.showBootOverlay, true);
+});
+
+test("an unsupported browser can return from a direct play link without starting the player", async () => {
+  const app = await player({ playback: "unsupported", sources: [source()] });
+  const [, fallback] = app.render().props.children;
+  const [warning, link] = fallback.props.children;
+  assert.match(fallback.props.className, /playback-unsupported/);
+  assert.equal(warning.props.children, "Browser not supported.");
+  assert.equal(link.props.href, tentacle.href);
+  assert.equal(app.catalogLoads(), 0);
+  assert.equal(app.reads(), 0);
+  assert.equal(app.cleanup, undefined);
 });
 
 async function remotePlayer(pathname, identifiedGame, search = "") {

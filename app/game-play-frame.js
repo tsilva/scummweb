@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { ArchivePlayer, RemoteArchivePlayer } from "./archive-play-frame";
 import GameBootOverlay from "./game-player/GameBootOverlay";
+import { unsupportedBrowserMessage } from "./game-player/browser-playback.mjs";
 import { checkGameSource, readGameSources } from "./game-sources.mjs";
 import { getMatchingGameSources, getSourceGamePresentation, prepareGameSourcePlayer } from "./game-play-source.mjs";
 import { chooseGameVersion, getGameFamilyKey, getVersionMetadata, readChosenVersion } from "./game-versions.mjs";
@@ -30,7 +31,7 @@ export default function GamePlayFrame({ game, catalogUrl, artwork, officialUrl, 
   const zip = useSyncExternalStore(subscribeToHash, readGameZip, serverGameZip);
 
   useEffect(() => {
-    if (zip === undefined) return;
+    if (zip === undefined || document.documentElement.getAttribute("data-playback") !== "supported") return;
     const controller = new AbortController();
     const select = (value) => setSelection({ ...value, zip });
     if (zip === null && !game.importRequired && new URLSearchParams(window.location.search).get("edition") === "included") {
@@ -90,9 +91,15 @@ export default function GamePlayFrame({ game, catalogUrl, artwork, officialUrl, 
 
   if (!selection || selection.zip !== zip) {
     return (
-      <div className="game-route-shell" role="status" aria-busy="true">
-        <GameBootOverlay game={game} bootStatusText="Loading game…" showBootOverlay />
-      </div>
+      <>
+        <div className="game-route-shell playback-supported" role="status" aria-busy="true">
+          <GameBootOverlay game={game} bootStatusText="Loading game…" showBootOverlay />
+        </div>
+        <div className="page-shell playback-unsupported">
+          <p className="playback-warning" role="status">{unsupportedBrowserMessage}</p>
+          <a href={game.href}>Return to game</a>
+        </div>
+      </>
     );
   }
   if (selection.catalogUnavailable) return <div className="page-shell">

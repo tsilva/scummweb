@@ -5,6 +5,7 @@ import { HeroPrivacyControls } from "../../lib/privacy-consent/controls";
 import { readCachedSave } from "../browser-save-cache.mjs";
 import LaunchButton from "../launch-button";
 import GameHeroScene from "../game-player/GameHeroScene";
+import UnsupportedPlayButton from "../game-player/UnsupportedPlayButton";
 import HeroScrollCue from "./hero-scroll-cue";
 import GameScreenshots from "./game-screenshots";
 import { getHeroImageProps } from "./hero-images.mjs";
@@ -39,6 +40,9 @@ export default function HeroStage({
   const versionLabel = selectedVersion?.label || featuredGame.badge || "Included version";
   const hasMultipleVersions = versions.length > 1;
   const browseHref = hasMultipleVersions ? undefined : "#library";
+  const license = <a className="hero-license" href={featuredGame.infoHref || undefined}
+    data-reserved={!featuredGame.infoHref || undefined} aria-hidden={!featuredGame.infoHref || undefined}
+    {...(featuredGame.infoHref ? getDialogLinkProps(featuredGame.infoHref) : {})}>Readme / License</a>;
   const hasScreenshots = featuredGame.screenshots?.length > 0;
   const backdrop = getHeroImageProps(featuredGame, useArtworkDelivery(), "hero");
   // React automatically preloads the eager WebP <img>, but skips images in <picture>.
@@ -60,15 +64,16 @@ export default function HeroStage({
           </div> : null
         }>
           <div className="hero-launch">
-            {initialState && <div className="hero-actions hero-initial-actions" ref={initialContainer}
+            {initialState && <div className="hero-actions hero-initial-actions playback-supported" ref={initialContainer}
               key={`${isHomePage}:${includedEdition}:${initialState}`} data-initial-actions={initialState}
               data-included={includedEdition || undefined}
               data-entry-point={isHomePage ? "hero" : "game_detail"}
               suppressHydrationWarning dangerouslySetInnerHTML={{ __html: initialActionsMarkup }} />}
-            {!actionsReady && !includedEdition && <div className="hero-actions-placeholder" role="status">
+            {!actionsReady && !includedEdition && <div className="hero-actions-placeholder playback-supported" role="status">
               Loading play options…
             </div>}
-            <div className="hero-actions" data-ready={actionsReady ? undefined : "false"} data-included={includedEdition || undefined}>
+            <div className="hero-actions playback-supported" data-ready={actionsReady ? undefined : "false"}
+              data-included={includedEdition || undefined}>
               {!sourceVersion && sourceAction ? (
                 <>
                   <button type="button" className="launch-button" title={sourceAction.label}
@@ -96,9 +101,7 @@ export default function HeroStage({
                   <ChevronDown size={16} aria-hidden="true" />
                 </label>}
               </div>
-              <a className="hero-license" href={featuredGame.infoHref || undefined}
-                data-reserved={!featuredGame.infoHref || undefined} aria-hidden={!featuredGame.infoHref || undefined}
-                {...(featuredGame.infoHref ? getDialogLinkProps(featuredGame.infoHref) : {})}>Readme / License</a>
+              {license}
               {notice ? <p className="file-access-help hero-notice" id="hero-file-access-help"
                 role="status" data-tone={notice.tone}>{notice.message}</p>
                 : (sourceVersion?.action.needsAccess || sourceAction?.needsAccess) && <p className="file-access-help" id="hero-file-access-help">
@@ -109,8 +112,11 @@ export default function HeroStage({
                 This game is not included due to copyright restrictions. If you own a copy, drop its ZIP or ISO onto this page to add it to your library.
               </p>}
             </div>
-            <noscript><style>{`.hero-actions[data-ready="false"] { visibility: visible; }
-              .hero-actions-placeholder { display: none; }`}</style></noscript>
+            <div className="hero-actions playback-unsupported">
+              <UnsupportedPlayButton />
+              <a className="secondary-button browse-games-button" href="#library">Browse Games</a>
+              {featuredGame.infoHref && license}
+            </div>
           </div>
         </GameHeroScene>
       </section>

@@ -232,7 +232,7 @@ test("the standalone head script recognizes autosaves and respects a pending sav
   runInNewContext(initialActionsScript, {
     window, URL, URLSearchParams, atob, DataView, Uint8Array, TextDecoder,
     setTimeout(callback) { checkAgain = callback; },
-    document: { querySelector: () => f.container, documentElement: {}, addEventListener() {} },
+    document: { querySelector: () => f.container, documentElement: { getAttribute: () => "supported" }, addEventListener() {} },
     MutationObserver: class {
       constructor(callback) { onMutation = callback; }
       observe() {} disconnect() { disconnected = true; }

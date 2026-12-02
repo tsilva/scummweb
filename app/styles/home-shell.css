@@ -324,6 +324,28 @@ button.nav-icon-link {
   content: none;
 }
 
+html[data-playback="unsupported"] .playback-supported,
+html[data-playback="supported"] .playback-unsupported,
+html[data-playback="unsupported"] .game-hero-scene .hero-edition {
+  display: none;
+}
+
+html[data-playback="unsupported"] .launch-button.launch-button-unsupported:disabled {
+  background: #2b2b2b;
+  border: 1px solid #696969;
+  color: #b0b0b0;
+  cursor: default;
+  transform: none;
+}
+
+.playback-warning {
+  margin: 0.6rem 0 0;
+  color: #ffc869;
+  font-size: 0.9rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 .secondary-button {
   background: rgba(43, 43, 43, 0.64);
   color: var(--ink);
@@ -1539,6 +1561,20 @@ button.nav-icon-link {
   grid-column: 2;
   grid-row: 1;
   padding: 0.5rem 0.75rem;
+}
+
+.hero-stage-library .hero-actions.playback-unsupported {
+  grid-template-rows: var(--hero-action-height) auto;
+}
+
+.hero-actions.playback-unsupported > .playback-warning {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  margin: 0;
+}
+
+.hero-actions.playback-unsupported > .hero-license {
+  grid-row: 3;
 }
 
 .hero-actions > .file-access-help {

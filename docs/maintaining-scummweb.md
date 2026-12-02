@@ -17,6 +17,11 @@ same description. Demos have separate cards. **Game not included** means you
 need your own copy. Check the
 [compatibility results](game-testing.md) for tested editions.
 
+Browsers that lack the features needed to start the player show a disabled
+**Play** button with **Browser not supported.** below it. The game version is
+hidden, and the library remains browsable. Opening a game’s play URL directly
+shows the same message and a link back to the game page.
+
 Each Recently Played card shows the cover of the last played copy beside its
 stacked **Played** and **Last played** stats. The full-width button below shows
 **Continue** when a compatible save exists and **Play** otherwise. Imported
