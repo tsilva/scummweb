@@ -20,10 +20,10 @@ export function installPlayerControls(scope, requestMenu) {
   let startupLoad;
   let exitSave;
 
-  function finishExitSave() {
+  function finishExitSave(saved = false) {
     if (!exitSave) return;
     scope.clearTimeout(exitSave.timer);
-    exitSave.resolve();
+    exitSave.resolve(saved);
     exitSave = undefined;
   }
 
@@ -249,7 +249,7 @@ export function installPlayerControls(scope, requestMenu) {
           scope.__scummwebAutosaves.retry();
         }
       } finally {
-        if (exitRequest ? exitRequest === exitSave : saved) finishExitSave();
+        if (exitRequest ? exitRequest === exitSave : saved) finishExitSave(saved);
       }
       return;
     }

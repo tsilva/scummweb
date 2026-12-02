@@ -44,7 +44,7 @@ function send(response, type, body) {
   response.end(body);
 }
 
-test("low reported storage in Brave evicts only verified idle saves and restores on launch", {
+test("Brave retains working saves under storage pressure and restores legacy cloud-only saves on launch", {
   skip: enabled ? false : "Set SCUMMWEB_RUN_BROWSER_INTEGRATION=1 and open the printed URL in Brave",
   timeout: 120_000,
 }, async () => {
@@ -110,9 +110,9 @@ test("low reported storage in Brave evicts only verified idle saves and restores
     assert.equal(report.ok, true, report.error);
     assert.deepEqual(report.checks, [
       "working copies verified in the cloud",
-      "low estimate evicted only the verified idle edition",
+      "low estimate kept all working saves",
       "pending bytes and running edition retained",
-      "background sync left the evicted edition cloud-only",
+      "export includes the legacy cloud-only edition",
       "launch restored the exact files without a cloud write",
       "66 MiB library round-tripped through IndexedDB",
     ]);

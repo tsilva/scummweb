@@ -111,7 +111,7 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
     editionTransport() {
       const token = accessToken();
       if (!token) throw new DropboxError("Reconnect Dropbox to sync your saves.", "auth");
-      return createEditionTransport({ token, signal, progress, expired: expireSession });
+      return createEditionTransport({ token, accountId, signal, progress, expired: expireSession });
     },
     parallelDownloads: provider === "dropbox" && accessToken() ? 4 : 1,
     activityClient() {

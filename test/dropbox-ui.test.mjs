@@ -155,7 +155,7 @@ test("syncing before the first named game has no placeholder row", async () => {
   assert.equal(nodes(tree).some(({ props }) => props?.className === "dropbox-progress"), false);
 });
 
-async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false } = {}) {
+async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false, priorConnection = false } = {}) {
   const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
   const active = { destination, hash: "current", files: [{}] };
   const copies = ["older", "oldest"].map((hash, index) => ({ destination, hash, files: [{}], id: hash, preservedAt: 1700000000000 - index * 1000 }));
@@ -171,15 +171,22 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
   let currentActive = active, currentRevision = "fresh-revision";
   const backups = { matchDestination: () => destination.key, getSaveDestinations: async () => [destination],
     getActiveSaveSets: async () => ({ sets: [currentActive], revision: currentRevision, hasRoot: true }), readStoredSets: async () => copies,
-    withSaveLock: run => run(), applyImport: async options => { writes++; calls.push(options); } };
+    readSaveImportStamp: () => null, withSaveLock: run => run(), applyImport: async options => {
+      if (!options.validateOnly) { writes++; calls.push(options); }
+    } };
   const View = await component("../app/home-shell/settings-content.js", {
     "lucide-react": Object.fromEntries(["ArrowDownUp", "Check", "ChevronDown", "Download", "Info", "Save", "Shield", "Upload"].map(name => [name, () => null])),
     "../../lib/privacy-consent/controls": { PrivacySettingsSwitches: () => null },
     "../styles/settings-details.css": {}, "../game-sources.mjs": { readGameSources: readSources || (async () => []) },
     "./dropbox-row": { __esModule: true, default: "dropbox-row" },
-    "../dropbox/runtime.mjs": { collectSaveExport: async ({ sets, stored }) => [...sets, ...stored],
-      subscribeDropbox: () => {}, hasDropboxSaveConnection: () => connected },
+    "../dropbox/runtime.mjs": { collectSaveExport: async readBrowser => {
+      const { sets, stored } = await readBrowser();
+      return { sets: [...sets, ...stored], issues: [] };
+    },
+      subscribeDropbox: () => {}, hasDropboxSaveConnection: () => connected,
+      dropboxSaveAccount: () => priorConnection ? "previously-linked-account" : null },
     "../save-backups/backups.mjs": backups, "../../web-shell/save-storage.mjs": { openSaveStorage: async () => ({}) },
+    "../save-backups/incomplete-writes.mjs": { readIncompleteSaveWrites: () => [] },
     "../dropbox/save-merge.mjs": { preferredSaveMerge: async (sets) => { merges.push(sets); return { set: markMerged ? { ...sets[0], hash: "merged-for-review" } : sets[0] }; } },
     "../save-backups/scummvm-transfer.mjs": { exportScummvmSaves: async () => new Blob(["export"]), readSaveImport: async (files, destinations, game) => {
       imports.push({ files, destinations, game });
@@ -207,6 +214,11 @@ test("Export all is enabled immediately after connecting Dropbox on an empty bro
   const fixture = await settingsFixture({ empty: true });
   assert.equal(button(fixture.render(), "Export all").props.disabled, true);
   fixture.connectDropbox();
+  assert.equal(button(fixture.render(), "Export all").props.disabled, false);
+});
+
+test("a disconnected device can export a remaining local outbox even with no working copies", async () => {
+  const fixture = await settingsFixture({ empty: true, priorConnection: true });
   assert.equal(button(fixture.render(), "Export all").props.disabled, false);
 });
 

@@ -1,3 +1,5 @@
+const recordsIn = (store, prefix) => store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, true));
+
 async function operate(mode, action) {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open("scummweb.dropbox-sync", 1);
@@ -39,6 +41,12 @@ export const syncStore = {
     return request;
   }),
   all(prefix) {
-    return operate("readonly", (store) => store.getAll(IDBKeyRange.bound(prefix, `${prefix}\uffff`, false, true)));
+    return operate("readonly", store => recordsIn(store, prefix));
+  },
+  allPrefixes(prefixes) {
+    return operate("readonly", (store) => {
+      const queries = prefixes.map(prefix => recordsIn(store, prefix));
+      return { get result() { return queries.map(query => query.result); } };
+    });
   },
 };

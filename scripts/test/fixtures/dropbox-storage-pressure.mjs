@@ -1,6 +1,6 @@
 import { prepareDropboxLaunch } from "/app/dropbox/bridge.mjs";
 import { connectionKey } from "/app/dropbox/client.mjs";
-import { recordKey, workingSaveBudget } from "/app/dropbox/local-cache.mjs";
+import { recordKey } from "/app/dropbox/local-cache.mjs";
 import { readSnapshot, saveProfileId } from "/app/dropbox/protocol.mjs";
 import { createEditionCollection } from "/app/dropbox/edition-collection.mjs";
 import { fakeNativeStorage } from "/fixture-provider.mjs";
@@ -27,29 +27,24 @@ async function run() {
   const destinations = await getSaveDestinations(games, []);
   const active = async () => (await getActiveSaveSets(await openSaveStorage(), destinations)).sets;
   let headroom = 64 * mib;
-  let estimateReads = 0;
   Object.defineProperty(navigator.storage, "estimate", {
     configurable: true,
     value: async () => {
-      estimateReads++;
       return { usage: 100 * mib, quota: 100 * mib + headroom };
     },
   });
 
   const cloud = fakeNativeStorage();
-  const reads = new Map();
-  let raceWhenRead, pendingWrite;
+  let raceAtListing, pendingWrite;
   window.answerFixtureCloudRequest = async ({ op, config: suppliedConfig }) => {
     expect(op === "init" && suppliedConfig === config, "Unexpected provider initialization.");
     return {};
   };
   const nativeFetch = window.fetch.bind(window);
   window.fetch = (url, options) => cloud.editionFetch(url, options, nativeFetch);
-  cloud.onRequest = async ({ op, name }) => {
-    if (op !== "download") return;
-    reads.set(name, (reads.get(name) || 0) + 1);
-    if (name === raceWhenRead) {
-      raceWhenRead = undefined;
+  cloud.onRequest = async ({ op }) => {
+    if (op === "list" && raceAtListing) {
+      raceAtListing = false;
       await syncStore.put(pendingWrite);
     }
   };
@@ -72,8 +67,6 @@ async function run() {
   const baseline = await archived();
   const complete = await active();
   expect(complete.length === originals.length, "Initial sync changed the working edition count.");
-  expect(complete.reduce((total, set) => total + set.files.reduce((bytes, file) => bytes + file.data.length, 0), 0)
-    < workingSaveBudget, "The fixture must stay below the independent working-save limit.");
   for (const set of originals) expect(baseline.head(set.profile).active === set.hash, `Missing verified cloud copy for ${set.destination.key}.`);
   checks.push("working copies verified in the cloud");
 
@@ -93,20 +86,16 @@ async function run() {
     }));
   try {
     await playingReady.promise;
-    const readsBefore = new Map(reads);
-    raceWhenRead = pending.profile + ".zip";
+    raceAtListing = true;
     headroom = 8 * mib;
-    const estimateReadsBefore = estimateReads;
     await syncDropbox();
-    expect(estimateReads > estimateReadsBefore, "The coordinator did not read the browser storage estimate.");
     const remaining = await active();
-    expect(remaining.length === 2 && !remaining.some(set => set.hash === evict.hash), "Only the verified idle edition should be evicted.");
-    const victimArchive = evict.profile + ".zip";
-    expect(reads.get(victimArchive) > (readsBefore.get(victimArchive) || 0), "Eviction did not read back the exact cloud copy.");
-    expect(await requiresDropboxRestore(evict.destination.key), "The browser did not record the cloud-only edition.");
-    checks.push("low estimate evicted only the verified idle edition");
+    expect(remaining.length === originals.length && remaining.some(set => set.hash === evict.hash),
+      "A low storage estimate removed a working copy.");
+    expect(!await requiresDropboxRestore(evict.destination.key), "Sync should not have made a working edition cloud-only.");
+    checks.push("low estimate kept all working saves");
 
-    expect(!raceWhenRead && remaining.some(set => set.hash === playing.hash)
+    expect(!raceAtListing && remaining.some(set => set.hash === playing.hash)
       && remaining.some(set => set.hash === pending.hash), "A running or newly pending edition was lost.");
     const queued = await syncStore.get(pendingWrite.id);
     const afterPressure = await archived();
@@ -119,12 +108,20 @@ async function run() {
   }
 
   headroom = 64 * mib;
+  // Recreate the state left by an earlier release that could evict working saves.
+  const legacyView = await openSaveStorage();
+  const empty = { ...evict, files: [] };
+  empty.hash = await identifySet(empty);
+  await applyImport({ storage: legacyView, destinations, revision: legacyView.revision, preserve: () => {},
+    rows: [{ set: empty, destinationKey: evict.destination.key, choice: "imported" }] });
+  await syncStore.put({ id: recordKey(account, "evicted", evict.destination.key), hash: evict.hash });
   await syncDropbox();
   const working = await active();
   expect(!working.some(set => set.destination.key === evict.destination.key), "Background sync eagerly restored the evicted edition.");
-  const portable = await collectSaveExport({ sets: working, stored: [] });
-  expect(portable.some(set => set.hash === evict.hash && !set.id), "Export all missed the cloud-only edition.");
-  checks.push("background sync left the evicted edition cloud-only");
+  const portable = await collectSaveExport(async () => ({ sets: await active(), stored: [], destinations }));
+  expect(!portable.issues.length && portable.sets.some(set => set.hash === evict.hash && !set.id),
+    "Export all missed the cloud-only edition.");
+  checks.push("export includes the legacy cloud-only edition");
 
   const beforeLaunchWrites = cloud.uploads;
   await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));

@@ -1,4 +1,4 @@
-import { captureFilesystem, restoreSaveGroups, safePath } from "./filesystem.mjs";
+import { captureFilesystem, rejectOverlappingSavePaths, restoreSaveGroups, safePath } from "./filesystem.mjs";
 import { getVersionSaveNamespace } from "../game-versions.mjs";
 import { introCleanupPrefix, saveIndexPrefix } from "../../web-shell/continue-saves.mjs";
 import { editionKey, saveLockName } from "../../web-shell/save-editions.mjs";
@@ -21,9 +21,32 @@ export function destinationMatches(destination, name) { return rootFamily(name) 
 async function digest(bytes) {
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-export async function identifySet(set) {
+export async function identifySet(set, { manifestOrder = false } = {}) {
   const parts = await Promise.all(set.files.map(async (file) => [file.path, await digest(file.data)]));
-  return digest(new TextEncoder().encode(JSON.stringify(parts.sort(([a], [b]) => a.localeCompare(b)))));
+  if (!manifestOrder) parts.sort(([a], [b]) => a.localeCompare(b));
+  return digest(new TextEncoder().encode(JSON.stringify(parts)));
+}
+
+export function identifySaveTimes({ files }) {
+  const times = files.map(({ path, modifiedAt }) => [path, modifiedAt]).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0);
+  return digest(new TextEncoder().encode(JSON.stringify(times)));
+}
+
+export const saveImportKey = (destinationKey) => `scummweb.save-import.v1:${destinationKey}`;
+
+export function readSaveImportStamp(storage, destinationKey) {
+  try { return JSON.parse(storage.getItem(saveImportKey(destinationKey))); }
+  catch { return null; }
+}
+
+export async function withoutIncompleteFiles(set, incomplete) {
+  const pending = new Set(incomplete.filter(entry => entry.destinationKey === set.destination.key)
+    .flatMap(entry => entry.files.map(({ name }) => name.toLowerCase())));
+  if (!pending.size) return set;
+  const files = set.files.filter(({ path }) => !pending.has(path.toLowerCase()));
+  if (files.length === set.files.length) return set;
+  const safe = { ...set, files };
+  return { ...safe, hash: await identifySet(safe) };
 }
 
 export async function getSaveDestinations(catalog, sources) {
@@ -182,6 +205,7 @@ export async function readBackupEntries(archiveEntries, read, withManifest = fal
         if (await digest(data) !== fileInfo.sha256) throw new Error("A save file failed its integrity check.");
         files.push({ path, data, modifiedAt: fileInfo.modifiedAt });
       }
+      rejectOverlappingSavePaths(names);
       const set = { destination, files };
       sets.push({ ...set, hash: await identifySet(set) });
     }
@@ -274,7 +298,8 @@ export async function withSaveLock(action) {
   throw new Error("Saved games are busy. Close games in other ScummWEB tabs or wait for syncing to finish, then try again.");
 }
 
-export async function applyImport({ storage, rows, destinations, revision, initialConfig, scoped, preserve = preserveSets, check = () => {} }) {
+export async function applyImport({ storage, rows, destinations, revision, initialConfig, scoped, explicit = false,
+  importAccount = null, validateOnly = false, restoreTimes = false, preserve = preserveSets, check = () => {} }) {
   if (scoped && (scoped === "shared" || rows.length !== 1 || rows[0].destinationKey !== scoped)) {
     throw new Error("A running player requires an isolated save restore.");
   }
@@ -284,6 +309,8 @@ export async function applyImport({ storage, rows, destinations, revision, initi
   const archived = [];
   const updates = [];
   const updated = new Set();
+  const selected = new Map();
+  const incomplete = explicit ? readIncompleteSaveWrites(storage, destinations, current.sets) : [];
   const confirmedCatalogSaves = new Set();
   for (const row of rows) {
     const destination = destinations.find(({ key }) => key === row.destinationKey);
@@ -294,13 +321,18 @@ export async function applyImport({ storage, rows, destinations, revision, initi
     const [active] = activeSets;
     if (imported.files.length && destination.key.startsWith("catalog:") && row.choice !== "stored"
       && (!active || active.hash === imported.hash || row.choice === "imported")) confirmedCatalogSaves.add(destination.key);
-    if (active?.hash === imported.hash) continue;
-    archived.push(imported);
-    archived.push(...activeSets);
-    if (row.choice === "stored") continue;
-    if (active && row.choice !== "imported") continue;
+    if (row.choice === "stored" || active && row.choice !== "imported") {
+      if (!activeSets.some(({ hash }) => hash === imported.hash)) archived.push(imported);
+      continue;
+    }
+    if (explicit) selected.set(destination.key, imported.hash);
+    if (active?.hash === imported.hash && (!restoreTimes || await identifySaveTimes(active) === await identifySaveTimes(imported))) continue;
     if (updated.has(destination.key)) throw new Error("Activate only one save set per game. Keep the others as separate sets.");
     updated.add(destination.key);
+    for (const old of activeSets) {
+      const safe = await withoutIncompleteFiles(old, incomplete);
+      if (safe.files.length && safe.hash !== imported.hash) archived.push(safe);
+    }
     if (!destination.namespace && !isolated && imported.files.some(({ path }) => !destinationMatches(destination, path.split("/")[0]))) {
       throw new Error("These files cannot be restored to that shared game. Choose the matching imported version instead.");
     }
@@ -309,13 +341,15 @@ export async function applyImport({ storage, rows, destinations, revision, initi
     updates.push({ edition: scoped || isolated || current.editionKeys.has(edition) ? edition : "",
       namespace: destination.namespace, matches: (name) => destinationMatches(destination, name), files: imported.files });
   }
-  // Preserve both sides durably before any active files change.
-  await preserve(archived);
+  if (validateOnly) return restoreSaveGroups(storage, updates, revision, initialConfig, true);
+  // The committed active tree already holds the incoming bytes.
+  if (archived.length) await preserve(archived);
   check();
   const beforeRoot = storage.getItem("/");
+  const checkpoint = storage.checkpoint?.();
   const invalidated = new Map();
   try {
-    if (updates.length && typeof storage.key === "function") {
+    if ((updates.length || selected.size) && typeof storage.key === "function") {
       // Native save metadata belongs to the old bytes, even if sizes/times match.
       // Invalidate before the root swap so interruption cannot leave a positive
       // record attached to replacement bytes. Keep unfinished-write markers.
@@ -327,19 +361,28 @@ export async function applyImport({ storage, rows, destinations, revision, initi
         let index;
         try { index = JSON.parse(value); } catch { /* Invalid metadata has no usable index. */ }
         if (scoped && key !== saveIndexPrefix + scoped && index?.destinationKey !== scoped) continue;
-        if (index?.emptyAfterDelete === true && !updated.has(index.destinationKey)) continue;
+        const indexDestination = index?.destinationKey ?? key.slice(saveIndexPrefix.length);
+        if (!updated.has(indexDestination) && !selected.has(indexDestination) && !updates.length) continue;
+        if (index?.emptyAfterDelete === true && !updated.has(indexDestination) && !selected.has(indexDestination)) continue;
         invalidated.set(key, value);
-        if (Array.isArray(index?.pending) && index.pending.length) {
+        if (Array.isArray(index?.pending) && index.pending.length && !selected.has(indexDestination)) {
           storage.setItem(key, JSON.stringify({ ...index, saves: [], revision: null }));
         } else storage.removeItem(key);
       }
     }
     restoreSaveGroups(storage, updates, revision, initialConfig);
+    for (const key of updated) if (!selected.has(key)) storage.removeItem(saveImportKey(key));
+    for (const [key, hash] of selected) {
+      const record = JSON.stringify({ hash, generation: crypto.randomUUID(), account: importAccount });
+      if (storage.setValue) storage.setValue(saveImportKey(key), record);
+      else storage.setItem(saveImportKey(key), record);
+    }
     for (const key of confirmedCatalogSaves) storage.setItem(introCleanupPrefix + key, "1");
     await storage.commit?.();
   } catch (error) {
     // A staged restore that never swapped the root left the old save index valid.
-    if (storage.getItem("/") === beforeRoot) {
+    if (checkpoint) storage.rollback(checkpoint);
+    else if (storage.getItem("/") === beforeRoot) {
       for (const [key, value] of invalidated) {
         try { storage.setItem(key, value); } catch { /* A later native scan can rebuild this index. */ }
       }

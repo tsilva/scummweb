@@ -28,6 +28,15 @@ export function safePath(path) {
     && path.split("/").every((part) => part && ![".", "..", "__proto__", "constructor", "prototype", "hasOwnProperty"].includes(part) && !part.includes(":"));
 }
 
+export function rejectOverlappingSavePaths(paths) {
+  for (const path of paths) {
+    const parts = path.split("/");
+    if (parts.slice(0, -1).some((_, index) => paths.has(parts.slice(0, index + 1).join("/")))) {
+      throw new Error("A save filename overlaps a folder.");
+    }
+  }
+}
+
 export function captureFilesystem(storage, skipEditionContents = false) {
   const values = new Map();
   const seen = new Set();
@@ -88,7 +97,7 @@ export function captureFilesystem(storage, skipEditionContents = false) {
   return { root, files: skipEditionContents ? [] : saveFiles(root), editions, values, revision };
 }
 
-function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionContents = false) {
+function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionContents = false, validateOnly = false) {
   const { root } = snapshot;
   const dirty = new Set([root]);
   function descend(node, parts) {
@@ -115,6 +124,7 @@ function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionConte
     for (const child of node.children?.values() || []) validateTree(child, depth + 1);
   }
   validateTree(snapshot.root);
+  if (validateOnly) return;
   function put(key, value) {
     staged.push(key);
     if (storage.setValue) storage.setValue(key, value);
@@ -228,7 +238,7 @@ export function replaceEmptySaveFile(storage, { edition, namespace, path, replac
   return true;
 }
 
-export function restoreSaveGroups(storage, updates, expectedRevision, initialConfig) {
+export function restoreSaveGroups(storage, updates, expectedRevision, initialConfig, validateOnly = false) {
   const snapshot = captureFilesystem(storage);
   if (snapshot.revision !== expectedRevision) throw new Error("Saves changed after the review opened. Review the backup again.");
   if (!updates.length) return;
@@ -255,5 +265,5 @@ export function restoreSaveGroups(storage, updates, expectedRevision, initialCon
         parent.children.set(parts.at(-1), reusable ? existing : { data: file.data, mode: 0x81b6, modifiedAt: file.modifiedAt });
       }
     }
-  });
+  }, false, validateOnly);
 }

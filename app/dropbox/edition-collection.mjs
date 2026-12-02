@@ -1,4 +1,4 @@
-import { exportBackup, identifySet, readBackup } from "../save-backups/backups.mjs";
+import { exportBackup, identifySaveTimes, identifySet, readBackup } from "../save-backups/backups.mjs";
 import { baseballRecordsPath, newestBaseballRecords } from "../save-backups/baseball-records.mjs";
 import { DropboxError } from "./client.mjs";
 import { saveProfileId } from "./protocol.mjs";
@@ -8,9 +8,9 @@ const format = "scummweb-edition";
 const currentName = profile => `${profile}.zip`;
 const recoveryName = (profile, hash) => `${profile}-${hash}.zip`;
 
-export async function createEditionCollection(transport, cache) {
+export async function createEditionCollection(transport, cache, { profile: scope } = {}) {
   let nodes = new Map(), damaged = new Map();
-  let latest;
+  let latest, outsideScope = false;
 
   async function read(name, revision, title, live = false) {
     const blob = await transport.download(name, { revision, title, live });
@@ -21,28 +21,35 @@ export async function createEditionCollection(transport, cache) {
     const profile = await saveProfileId(set);
     const { cloud } = decoded.manifest;
     const role = name === currentName(profile) ? "current" : "recovery";
+    // Older writers sorted save paths using their browser's locale. They
+    // still provide verified file checksums and a bound edition in the ZIP.
+    const recoveryIdentity = role === "recovery" && cloud?.order === "manifest"
+      ? recoveryName(profile, await identifySet(set, { manifestOrder: true })) : null;
     if (decoded.sets.length !== 1 || cloud?.format !== format || cloud.version !== 1 || cloud.role !== role
-      || name !== (role === "current" ? currentName(profile) : recoveryName(profile, set.hash))) {
+      || role === "recovery" && (recoveryIdentity ? name !== recoveryIdentity
+        : name.slice(0, 65) !== `${profile}-` || !/^[a-f0-9]{64}\.zip$/.test(name.slice(65)))) {
       throw new DropboxError("A Dropbox save ZIP does not match its game edition.", "integrity");
     }
-    const node = { id: name, revision, profile, hash: set.hash, savedAt: saveSetTime(set), fileCount: set.files.length, title: set.destination.title };
+    const node = { id: name, revision, profile, hash: set.hash, times: await identifySaveTimes(set),
+      savedAt: saveSetTime(set), fileCount: set.files.length, title: set.destination.title };
     latest = { node, set };
     transport.verified?.(name, set);
     return { node, set };
   }
 
   async function refresh() {
-    const names = await transport.list();
+    const listed = await transport.list();
+    const names = scope ? listed.filter(name => name.slice(0, 64) === scope) : listed;
+    outsideScope = names.length !== listed.length;
     const next = new Map(), invalid = new Map();
     let changed = names.length !== nodes.size + damaged.size;
     for (const name of names) {
       const revision = transport.revision(name);
       if (damaged.get(name) === revision && damaged.has(name)) { invalid.set(name, revision); continue; }
       const previous = nodes.get(name);
-      if (previous?.revision !== revision) changed = true;
       try {
         let node = previous?.revision === revision ? previous : await cache?.load(name, revision);
-        if (!node) {
+        if (!node?.times) {
           ({ node } = await read(name, revision));
           await cache?.save(node);
         }
@@ -51,25 +58,36 @@ export async function createEditionCollection(transport, cache) {
         if (error.kind !== "integrity") throw error;
         invalid.set(name, revision);
       }
+      if (nodes.has(name) !== next.has(name) || previous?.revision !== next.get(name)?.revision
+        || damaged.has(name) !== invalid.has(name) || damaged.get(name) !== invalid.get(name)) changed = true;
     }
     nodes = next;
     damaged = invalid;
-    cache?.retainListed?.(new Set(nodes.keys()));
+    if (!scope) cache?.retainListed?.(new Set(nodes.keys()));
     return changed;
   }
 
   await refresh();
   const current = profile => nodes.get(currentName(profile));
-  const recoveries = profile => [...nodes.values()].filter(node => node.profile === profile && node.id !== currentName(profile));
+  function recoveries(profile) {
+    const copies = new Map();
+    for (const node of nodes.values()) {
+      if (node.profile !== profile || node.id === currentName(profile)) continue;
+      const previous = copies.get(node.hash);
+      if (!previous || node.savedAt > previous.savedAt) copies.set(node.hash, node);
+    }
+    return [...copies.values()];
+  }
   function head(profile) {
     const active = current(profile);
     const alternatives = recoveries(profile).map(node => node.hash).filter(hash => hash !== active?.hash);
-    return { active: active?.hash ?? null, tips: active ? [active.revision] : [], fileCount: active?.fileCount ?? 0,
+    return { active: active?.hash ?? null, times: active?.times ?? null,
+      tips: active ? [active.revision] : [], fileCount: active?.fileCount ?? 0,
       snapshots: [...(active ? [active.hash] : []), ...alternatives], alternatives };
   }
   function find(profile, hash) {
     const active = current(profile);
-    const node = active?.hash === hash ? active : nodes.get(recoveryName(profile, hash));
+    const node = active?.hash === hash ? active : recoveries(profile).find(item => item.hash === hash);
     if (!node) throw new DropboxError("This Dropbox save copy is missing.", "integrity");
     return node;
   }
@@ -79,11 +97,19 @@ export async function createEditionCollection(transport, cache) {
   }
   async function write(name, set, role, check, revision) {
     check();
-    const blob = await exportBackup([set], { cloud: { format, version: 1, role } });
+    let blob;
+    try {
+      const files = role === "recovery" ? set.files.toSorted((a, b) => a.path.localeCompare(b.path)) : set.files;
+      blob = await exportBackup([{ ...set, files }], { cloud: { format, version: 1, role,
+        ...(role === "recovery" && { order: "manifest" }) } });
+    }
+    catch (error) { throw new DropboxError(error.message, "edition"); }
     check();
     const committed = await transport.upload(name, blob, { title: set.destination.title, revision });
     const { node } = await read(name, committed, set.destination.title);
-    if (node.hash !== set.hash) throw new DropboxError("Dropbox save readback changed. Your local copy is retained.", "integrity");
+    if (node.hash !== set.hash || node.times !== await identifySaveTimes(set)) {
+      throw new DropboxError("Dropbox save readback changed. Your local copy is retained.", "integrity");
+    }
     check();
     nodes.set(name, node);
     await cache?.save(node);
@@ -91,18 +117,32 @@ export async function createEditionCollection(transport, cache) {
   }
   async function preserve(profile, set, check, force = false) {
     const name = recoveryName(profile, set.hash);
-    if ((!force && current(profile)?.hash === set.hash) || nodes.has(name)) return false;
+    if ((!force && current(profile)?.hash === set.hash) || recoveries(profile).some(node => node.hash === set.hash)) return false;
+    if (damaged.has(name)) throw new DropboxError("A Dropbox recovery ZIP for this game could not be verified.", "integrity");
     return write(name, set, "recovery", check);
   }
-  async function stage({ profile, local, alternatives = [], base, baseTips = [], check = () => {} }) {
-    if (damaged.size) throw new DropboxError("Dropbox save contents could not be verified.", "integrity");
+  async function stage({ profile, local, alternatives = [], base, baseTimes, baseTips = [], explicitImport = false, check = () => {} }) {
+    if (damaged.has(currentName(profile)) || !profile && damaged.size) {
+      throw new DropboxError("This game’s Dropbox current save could not be verified.", "integrity");
+    }
     const active = current(profile);
+    const localTimes = local && await identifySaveTimes(local);
+    const canReplace = !active || baseTips.includes(active.revision)
+      || active.hash === base && (!baseTimes || active.times === baseTimes);
+    const localChanged = local && (!active || local.hash !== (base ?? null) || baseTimes && localTimes !== baseTimes);
+    const becomesCurrent = local && (local.hash !== active?.hash || localTimes !== active.times)
+      && (localChanged || explicitImport || local.hash === active?.hash && baseTips.includes(active.revision) && !baseTimes)
+      && (canReplace || explicitImport);
     let wrote = false;
-    for (const set of alternatives) wrote = await preserve(profile, set, check) || wrote;
-    if (!local || local.hash === active?.hash || local.hash === base) return wrote;
-    if (!active || active.hash === base || baseTips.includes(active.revision)) {
+    for (const set of alternatives) {
+      if (becomesCurrent && local.hash === set.hash) continue;
+      wrote = await preserve(profile, set, check) || wrote;
+    }
+    if (becomesCurrent) {
+      if (explicitImport && active && active.hash !== local.hash) await preserve(profile, await get(active), check, true);
       return write(currentName(profile), local, "current", check, active?.revision);
     }
+    if (!localChanged || local.hash === active?.hash) return wrote;
     // Divergent edits stay recoverable as a complete edition. Keep the known
     // remote current copy so two devices do not repeatedly publish over it.
     return await preserve(profile, local, check) || wrote;
@@ -116,6 +156,9 @@ export async function createEditionCollection(transport, cache) {
     refresh, stage, reconcile, head,
     profiles: () => [...new Set([...nodes.values()].map(({ profile }) => profile))],
     hasDamagedArchives: () => damaged.size > 0,
+    damagedArchives: () => [...damaged.keys()].map(name => ({ profile: name.slice(0, 64), current: name.length === 68 })),
+    currentDamaged: profile => damaged.has(currentName(profile)),
+    hasOutsideScope: () => outsideScope,
     async *verifiedFallbacks(profile) {
       const node = current(profile) ?? recoveries(profile).filter(node => node.fileCount)
         .sort((a, b) => b.savedAt - a.savedAt)[0];

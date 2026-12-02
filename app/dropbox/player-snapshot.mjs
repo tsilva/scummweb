@@ -1,5 +1,6 @@
 import { saveIndexKey, defaultSavePath } from "../../web-shell/continue-saves.mjs";
 import { safePath } from "../save-backups/filesystem.mjs";
+import { readSaveImportStamp } from "../save-backups/backups.mjs";
 
 // Called synchronously from the host's save-list message. Same-origin frames
 // share this thread; the native writer cannot interleave another task here.
@@ -46,7 +47,8 @@ export function capturePlayerSaveSet(player, game, change) {
   if (storage.getItem(saveIndexKey(namespace, status.target)) !== index) return null;
   if (!files.length && parsed.emptyAfterDelete !== true) return null;
   const changed = Number.isSafeInteger(change) && status.saveChange === change && parsed.saveChange === change;
-  return { ...(changed && { changed }), destination: namespace
+  const importGeneration = readSaveImportStamp(storage, namespace || `catalog:${target}`)?.generation;
+  return { ...(changed && { changed }), importGeneration, destination: namespace
     ? { key: namespace, namespace, title: game?.displayTitle || status.target, fingerprint: null }
     : { key: `catalog:${target}`, namespace: "", family: target, title: game?.displayTitle || target, isolated: true }, files };
 }

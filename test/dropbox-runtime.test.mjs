@@ -296,76 +296,38 @@ test("successive restores retain one current ZIP and use Dropbox revisions for o
   assert.equal(idb.databases.get("scummweb.save-backups").get("sets").size, 0);
 });
 
-test("storage pressure evicts a verified idle edition, keeps a newer outbox, and restores the evicted copy only on launch", async (t) => {
-  const sky = { target: "sky", engineId: "sky", gameId: "sky", displayTitle: "Beneath a Steel Sky" };
-  const queen = { target: "queen", engineId: "queen", gameId: "queen", displayTitle: "Flight of the Amazon Queen" };
-  const { runtime, destinations, server } = await setup(t, null, [sky, queen]);
-  const sets = await Promise.all(destinations.filter(({ key }) => key !== "shared").map(async destination => {
-    const name = destination.family === "sky" ? "SKY-VM.001" : "queen.s01";
-    const set = { destination, files: [{ path: name, data: bytes(destination.family), modifiedAt: 100 }] };
-    return { ...set, hash: await identifySet(set) };
-  }));
-  const storageView = await openSaveStorage();
-  await applyImport({ storage: storageView, destinations, revision: storageView.revision,
-    initialConfig: "[scummvm]\n", preserve: () => {},
-    rows: sets.map(set => ({ set, destinationKey: set.destination.key, choice: "imported" })) });
+test("storage pressure preserves working saves and completed outbox bytes", async t => {
+  const { runtime, destinations, server } = await setup(t, "initial save");
   await runtime.syncDropbox();
-  const skySet = sets.find(set => set.destination.family === "sky");
-  const queenSet = sets.find(set => set.destination.family === "queen");
-  const skyProfile = await saveProfileId(skySet);
-  const upcoming = { ...skySet, files: [{ ...skySet.files[0], data: bytes("completed while selection was in flight") }] };
-  upcoming.hash = await identifySet(upcoming);
-  const newPending = { id: key("pending", skyProfile), profile: skyProfile, set: upcoming };
-  const originalDownload = server.download.bind(server);
-  const skyName = skyProfile + ".zip";
-  const cloudFiles = server.files.size;
-  let raced = false;
-  server.download = async (name, options) => {
-    if (name === skyName && !raced) {
-      raced = true;
-      await syncStore.put(newPending);
-    }
-    return originalDownload(name, options);
-  };
+  const [before] = (await activeSets(destinations)).sets;
+  const profile = await saveProfileId(before);
+  const next = await changedSet(before, "later durable progress");
+  const pending = { id: key("pending", profile), profile, set: next };
+  await syncStore.put(pending);
   navigator.storage = { estimate: async () => ({ usage: 1024, quota: 1024 }) };
   await runtime.syncDropbox();
-  const remaining = (await activeSets(destinations)).sets;
-  assert.deepEqual(remaining.map(({ hash }) => hash), [skySet.hash]);
-  assert.equal(raced, true);
-  const pending = await syncStore.get(newPending.id);
-  if (pending) assert.equal(pending.set.hash, upcoming.hash);
-  else assert.deepEqual((await readSnapshot(await createSaveCollection(server), skyProfile, upcoming.hash)).files, upcoming.files);
-  assert.equal((await syncStore.get(key("evicted", queenSet.destination.key))).hash, queenSet.hash);
-  assert.equal(await syncStore.get(key("evicted", skySet.destination.key)), undefined);
-  navigator.storage = undefined;
-  navigator.onLine = false;
-  await assert.rejects(prepareDropboxLaunch(queenSet.destination.key, queen), /Connect to Dropbox to restore/);
-  assert.equal((await activeSets(destinations)).sets.length, 1);
-  navigator.onLine = true;
-  server.download = originalDownload;
-  await prepareDropboxLaunch(queenSet.destination.key, queen);
-  assert.deepEqual((await activeSets(destinations)).sets.find(set => set.destination.key === queenSet.destination.key).files, queenSet.files);
-  assert.equal(await syncStore.get(key("evicted", queenSet.destination.key)), undefined);
-  assert.equal(server.files.size, cloudFiles, "the pending change replaces its edition ZIP");
-});
-
-test("storage pressure keeps the working files when the exact cloud archive fails fresh verification", async (t) => {
-  const { runtime, destinations, server } = await setup(t);
-  await runtime.syncDropbox();
-  const before = (await activeSets(destinations)).sets[0];
-  const download = server.download.bind(server);
-  const name = await saveProfileId(before) + ".zip";
-  let attempts = 0;
-  server.download = (...args) => {
-    if (args[0] !== name) return download(...args);
-    attempts++;
-    return new Blob(["damaged archive with unchanged listing revision"]);
-  };
-  navigator.storage = { estimate: async () => ({ usage: 1024, quota: 1024 }) };
-  await runtime.syncDropbox();
-  assert.ok(attempts >= 1);
   assert.deepEqual((await activeSets(destinations)).sets[0].files, before.files);
   assert.equal(await syncStore.get(key("evicted", before.destination.key)), undefined);
+  assert.equal((await createSaveCollection(server)).head(profile).active, next.hash);
+});
+
+test("launch still restores a legacy cloud-only edition and clears its receipt", async t => {
+  const sky = { target: "sky", engineId: "sky", gameId: "sky", displayTitle: "Beneath a Steel Sky" };
+  const { runtime, destinations, server } = await setup(t, null, [sky]);
+  const set = { destination: { ...destinations[0], isolated: true },
+    files: [{ path: "SKY-VM.001", data: bytes("previously evicted"), modifiedAt: 100 }] };
+  set.hash = await identifySet(set);
+  await writeSnapshot(server, await makeSnapshot(set));
+  const receipt = key("evicted", set.destination.key);
+  await syncStore.put({ id: receipt, hash: set.hash });
+  navigator.onLine = false;
+  await assert.rejects(prepareDropboxLaunch(set.destination.key, sky), /Connect to Dropbox to restore/);
+  assert.deepEqual((await activeSets(destinations)).sets, []);
+  navigator.onLine = true;
+  await prepareDropboxLaunch(set.destination.key, sky);
+  await runtime.syncDropbox();
+  assert.deepEqual((await activeSets(destinations)).sets[0].files, set.files);
+  assert.equal(await syncStore.get(receipt), undefined);
 });
 
 test("a quota failure in verified metadata caching does not stop opening a cloud save", async (t) => {
@@ -463,13 +425,12 @@ test("Continue uses an intact local save while an unrelated cloud archive is sti
   };
   const flight = runtime.syncDropbox();
   await downloading;
-  const before = new Map(storage.values);
+  const before = (await activeSets(destinations)).sets[0];
   const launch = prepareDropboxLaunch("catalog:sky", sky);
   try {
     assert.equal(await Promise.race([launch.then(() => true), new Promise(resolve => setTimeout(() => resolve(false), 100))]), true);
-    assert.deepEqual(storage.values, before);
-    assert.equal(server.files.size, 1);
-  } finally { release(); await flight; await launch; }
+    assert.deepEqual((await activeSets(destinations)).sets[0].files, before.files);
+  } finally { release(); await flight; await launch; await runtime.syncDropbox(); }
   const { sets } = await activeSets(destinations);
   assert.deepEqual(sets.find(({ destination }) => destination.key === "catalog:sky").files[0].data, bytes(contents));
   assert.equal(sets.some(({ destination }) => destination.key === "catalog:lure"), false);
@@ -563,7 +524,7 @@ test("a full browser defers the requested restore, retains cloud bytes and retri
   assert.equal(runtime.getDropboxState().phase, "connected");
 });
 
-test("a damaged newer cloud archive quietly falls back to verified progress on an empty device", async (t) => {
+test("a damaged newer cloud archive falls back to verified progress and leaves a warning", async (t) => {
   const { runtime, storage, destinations, server, locks } = await setup(t, null);
   const set = { destination: destinations[0], files: [{ path: "SKY-VM.001", data: bytes("previous save"), modifiedAt: 100 }] };
   set.hash = await identifySet(set);
@@ -575,19 +536,19 @@ test("a damaged newer cloud archive quietly falls back to verified progress on a
   const before = new Map(server.files);
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: set.destination.key });
   assert.equal((await activeSets(destinations)).sets[0].hash, set.hash);
-  assert.equal(runtime.getDropboxState().phase, "connected");
-  assert.equal(runtime.getDropboxState().message, "");
+  assert.equal(runtime.getDropboxState().phase, "waiting");
+  assert.match(runtime.getDropboxState().message, /current ZIP.*could not be verified/);
   assert.deepEqual(server.files, before, "recovery must not rewrite damaged or missing ancestry");
   const request = locks.request.bind(locks);
   t.mock.method(locks, "request", (name, options, run) => {
     if (name === saveLockName) assert.equal(options.mode, "shared", "a populated edition requires no repair lock");
     return request(name, options, run);
   });
-  await runtime.syncDropbox({ beforeLaunch: true });
+  await runtime.syncDropbox();
   assert.deepEqual((await activeSets(destinations)).sets[0].files, set.files);
 });
 
-test("an empty-edition fallback preserves local progress that arrived after the scan", async (t) => {
+test("a restore retry preserves an explicit import that arrived after the first scan", async (t) => {
   const { runtime, destinations, server, locks } = await setup(t, null);
   await activeSets(destinations);
   const destination = destinations[0];
@@ -604,7 +565,7 @@ test("an empty-edition fallback preserves local progress that arrived after the 
       arrived = true;
       const storage = await openSaveStorage();
       const { revision } = await getActiveSaveSets(storage, destinations);
-      await applyImport({ storage, destinations, revision, initialConfig: "[scummvm]\n",
+      await applyImport({ storage, destinations, revision, initialConfig: "[scummvm]\n", explicit: true, importAccount: account,
         rows: [{ set: local, destinationKey: destination.key, choice: "imported" }] });
     }
     return request(name, options, run);
@@ -948,6 +909,7 @@ test("a running isolated game publishes first while another edition restores saf
   await runtime.queuePlayerSave(playerSave);
   await runtime.syncDropbox();
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: queen.key });
+  await runtime.syncDropbox();
   const during = (await activeSets(destinations)).sets;
   assert.equal(await saveProfileId((await readNode(server, uploads[0].slice(0, -4))).set), skyProfile);
   assert.ok(server.files.has(expectedUpload));
@@ -1146,7 +1108,9 @@ test("Baseball recovery keeps both originals, restores verified history and comp
   assert.ok(working.files.some(file => file.path === "baseball.s01" && file.data.length > 0));
   const olderCopies = (await readStoredSets()).filter(set => set.destination.key === destination.key);
   assert.ok(olderCopies.some(set => set.files.length === 1 && !set.files[0].data.length));
-  assert.ok(olderCopies.some(set => set.files.some(file => Buffer.from(file.data).toString() === "another local slot")));
+  const cloudCopies = await Promise.all((await runtime.listDropboxBackups(destination)).map(({ hash }) =>
+    runtime.downloadDropboxBackup(destination, hash)));
+  assert.ok([...olderCopies, ...cloudCopies].some(set => set.files.some(file => Buffer.from(file.data).toString() === "another local slot")));
   assert.deepEqual(JSON.parse((await openSaveStorage()).getItem(marker))?.pending ?? [], []);
   assert.deepEqual(await (await server.download(original.id + ".zip")).arrayBuffer(), await before.arrayBuffer());
   assert.deepEqual((await readBackup(await server.download((await makeSnapshot(bad, [], false)).id + ".zip")))[0].files, (await readBackup(damagedBefore))[0].files);
@@ -1275,7 +1239,8 @@ test("Export all includes cloud-only editions and protects a completed unsynced 
   await writeSnapshot(server, await makeSnapshot(queen));
   const profile = await saveProfileId(pending);
   await syncStore.put({ id: key("pending", profile), profile, set: pending });
-  const exported = await runtime.collectSaveExport({ ...browser, stored: [] });
+  const { sets: exported, issues } = await runtime.collectSaveExport(async () => ({ ...await activeSets(destinations), destinations, stored: [] }));
+  assert.deepEqual(issues, []);
   assert.deepEqual(exported.filter(set => !set.id).map(set => set.hash), [pending.hash, queen.hash]);
   assert.deepEqual(new Set(exported.filter(set => set.id).map(set => set.hash)), new Set([local.hash, remote.hash]));
   assert.deepEqual((await activeSets(destinations)).sets.map(set => set.hash), [local.hash]);
@@ -1345,7 +1310,7 @@ test("damaged cloud history restores the durable working copy ahead of older clo
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: "catalog:sky" });
   assert.equal((await activeSets(destinations)).sets[0].hash, latest.hash);
   assert.equal((await syncStore.get(key("pending", profile))).set.hash, latest.hash);
-  assert.equal(runtime.getDropboxState().phase, "connected");
+  assert.equal(runtime.getDropboxState().phase, "waiting");
 });
 
 test("a committed deletion of the final slot syncs and cannot resurrect on launch", async t => {

@@ -251,10 +251,10 @@ function installPlayerControls(scope, requestMenu) {
   let startupLoad;
   let exitSave;
 
-  function finishExitSave() {
+  function finishExitSave(saved = false) {
     if (!exitSave) return;
     scope.clearTimeout(exitSave.timer);
-    exitSave.resolve();
+    exitSave.resolve(saved);
     exitSave = undefined;
   }
 
@@ -480,7 +480,7 @@ function installPlayerControls(scope, requestMenu) {
           scope.__scummwebAutosaves.retry();
         }
       } finally {
-        if (exitRequest ? exitRequest === exitSave : saved) finishExitSave();
+        if (exitRequest ? exitRequest === exitSave : saved) finishExitSave(saved);
       }
       return;
     }
@@ -1201,7 +1201,7 @@ function captureFilesystem(storage, skipEditionContents = false) {
   return { root, files: skipEditionContents ? [] : saveFiles(root), editions, values, revision };
 }
 
-function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionContents = false) {
+function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionContents = false, validateOnly = false) {
   const { root } = snapshot;
   const dirty = new Set([root]);
   function descend(node, parts) {
@@ -1228,6 +1228,7 @@ function editFilesystem(storage, snapshot, initialConfig, edit, skipEditionConte
     for (const child of node.children?.values() || []) validateTree(child, depth + 1);
   }
   validateTree(snapshot.root);
+  if (validateOnly) return;
   function put(key, value) {
     staged.push(key);
     if (storage.setValue) storage.setValue(key, value);
@@ -1341,7 +1342,7 @@ function replaceEmptySaveFile(storage, { edition, namespace, path, replacement, 
   return true;
 }
 
-function restoreSaveGroups(storage, updates, expectedRevision, initialConfig) {
+function restoreSaveGroups(storage, updates, expectedRevision, initialConfig, validateOnly = false) {
   const snapshot = captureFilesystem(storage);
   if (snapshot.revision !== expectedRevision) throw new Error("Saves changed after the review opened. Review the backup again.");
   if (!updates.length) return;
@@ -1368,7 +1369,7 @@ function restoreSaveGroups(storage, updates, expectedRevision, initialConfig) {
         parent.children.set(parts.at(-1), reusable ? existing : { data: file.data, mode: 0x81b6, modifiedAt: file.modifiedAt });
       }
     }
-  });
+  }, false, validateOnly);
 }
 const indexedSaveStorage = (() => {
 

@@ -70,8 +70,8 @@ test("conflicts keep complete sets, skip identical contents, and preserve the ot
   const imported = await set(sky, [file("SKY-VM.003", "imported"), file("SKY-VM.INF", "imported index")]);
   const preserved = await restore(storage, [imported], ["current"]);
   assert.equal(captureFilesystem(storage).files[0].path, "SKY-VM.001");
-  assert.equal(preserved.length, 2);
-  await restore(storage, [imported]);
+  assert.deepEqual(preserved, [imported]);
+  assert.equal((await restore(storage, [imported])).length, 1, "only the displaced working copy needs a backup");
   assert.deepEqual(captureFilesystem(storage).files.map((item) => item.path).sort(), ["SKY-VM.003", "SKY-VM.INF"]);
   assert.equal((await restore(storage, [imported])).length, 0, "identical data is not duplicated");
 });
@@ -224,7 +224,7 @@ test("multiple histories can be preserved while only one set is activated", asyn
   const first = await set(sky, [file("SKY-VM.001", "first")]);
   const second = await set(sky, [file("SKY-VM.002", "second")]);
   const preserved = await restore(storage, [first, second], ["imported", "stored"]);
-  assert.equal(preserved.length, 2);
+  assert.deepEqual(preserved, [second]);
   assert.deepEqual(captureFilesystem(storage).files.map((item) => item.path), ["SKY-VM.001"]);
 });
 

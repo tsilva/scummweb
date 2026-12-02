@@ -1,6 +1,7 @@
 import { identifySet, maxSaveFiles, maxSaveZipBytes, readBackupEntries, withSaveZip } from "./backups.mjs";
-import { safePath } from "./filesystem.mjs";
+import { rejectOverlappingSavePaths, safePath } from "./filesystem.mjs";
 import { editionKey, matchesLegacySave } from "../../web-shell/save-editions.mjs";
+import { parseAutosave } from "../../web-shell/rotating-autosaves.mjs";
 
 const ignored = /^(?:timestamps|scummvm\.ini|desktop\.ini|thumbs\.db|\.ds_store)$/i;
 const maxLibraryZipBytes = 512 * 1024 * 1024;
@@ -8,6 +9,7 @@ const maxLibraryFiles = 32_768;
 const slug = (title) => title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "game";
 const identity = (destination) => destination.fingerprint ? `edition-${destination.fingerprint}` : destination.key.replace(":", "-");
 const exportCopy = /^(?:current|recovery-[a-f0-9]{64})$/;
+const desktopCheckpoints = "Desktop ScummVM checkpoints";
 
 // The ZIP is only a container. Every save keeps its native name and bytes;
 // separate game/copy folders prevent editions and recovery copies colliding.
@@ -18,7 +20,25 @@ export async function exportScummvmSaves(sets) {
     if (set.files.length && (!unique.has(key) || !set.id)) unique.set(key, set);
   }
   sets = [...unique.values()];
-  const files = sets.flatMap(({ files }) => files);
+  const files = [];
+  const current = new Set();
+  for (const set of sets) {
+    const game = identity(set.destination);
+    const copy = set.id || current.has(game) ? `recovery-${set.hash}` : "current";
+    if (copy === "current") current.add(game);
+    const folder = `${slug(set.destination.title)}--${game}/${copy}`;
+    for (const file of set.files) {
+      files.push({ ...file, path: `${folder}/${file.path}` });
+      const checkpoint = /^\.scummweb-autosave\.([0-2])$/.exec(file.path);
+      if (!checkpoint) continue;
+      const record = parseAutosave(new TextDecoder().decode(file.data));
+      if (!record) continue;
+      for (const { name, contents } of record.files) {
+        files.push({ path: `${desktopCheckpoints}/${folder}/autosave-${checkpoint[1]}/${name}`,
+          data: Uint8Array.from(atob(contents), char => char.charCodeAt(0)), modifiedAt: record.savedAt });
+      }
+    }
+  }
   if (!files.length) throw new Error("There are no saved games to export yet.");
   if (files.length > maxLibraryFiles || files.reduce((total, { data }) => total + data.length, 0) > maxLibraryZipBytes) {
     throw new Error("This collection exceeds the browser export limit of 512 MiB or 32,768 files.");
@@ -28,21 +48,14 @@ export async function exportScummvmSaves(sets) {
   }
   const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
   const writer = new ZipWriter(new BlobWriter("application/zip"), { useWebWorkers: false, level: 0 });
-  const entries = new Set(), current = new Set();
-  for (const set of sets) {
-    const game = identity(set.destination);
-    const recovery = set.id || current.has(game);
-    const folder = `${slug(set.destination.title)}--${game}/${recovery ? `recovery-${set.hash}` : "current"}`;
-    if (!recovery) current.add(game);
-    for (const file of set.files) {
-      const path = `${folder}/${file.path}`;
-      if (!safePath(path) || entries.has(path.toLowerCase())) throw new Error("Save filenames overlap. Export each game separately.");
-      entries.add(path.toLowerCase());
-      const date = new Date(file.modifiedAt);
-      await writer.add(path, new Uint8ArrayReader(file.data), {
-        ...(Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1980 && date.getUTCFullYear() <= 2107 && { lastModDate: date }),
-      });
-    }
+  const entries = new Set();
+  for (const { path, data, modifiedAt } of files) {
+    if (!safePath(path) || entries.has(path.toLowerCase())) throw new Error("Save filenames overlap. Export each game separately.");
+    entries.add(path.toLowerCase());
+    const date = new Date(modifiedAt);
+    await writer.add(path, new Uint8ArrayReader(data), {
+      ...(Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1980 && date.getUTCFullYear() <= 2107 && { lastModDate: date }),
+    });
   }
   const blob = await writer.close();
   if (blob.size > maxLibraryZipBytes) throw new Error("The finished ZIP exceeds the 512 MiB browser export limit.");
@@ -112,7 +125,7 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
           return readBackupEntries(entries, read, true);
         }
         for (const entry of entries) {
-          if (entry.directory) continue;
+          if (entry.directory || entry.filename.startsWith(`${desktopCheckpoints}/`)) continue;
           add(entry.filename, await read(entry, "A save file has an invalid size."), entry.lastModDate?.getTime() || 0);
         }
       });
@@ -151,12 +164,7 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
       if (paths.has(path.toLowerCase())) throw new Error("Duplicate save filename for the same game.");
       paths.add(path.toLowerCase());
     }
-    for (const path of paths) {
-      const parts = path.split("/");
-      if (parts.slice(0, -1).some((_, index) => paths.has(parts.slice(0, index + 1).join("/")))) {
-        throw new Error("A save filename overlaps a folder.");
-      }
-    }
+    rejectOverlappingSavePaths(paths);
     if (!exported && set.destination.family === "sky" && !paths.has("sky-vm.sav")) throw new Error("Include SKY-VM.SAV together with the Beneath a Steel Sky save slots.");
     sets.push({ ...set, hash: await identifySet(set), ...(recovery && { recovery: true }) });
   }

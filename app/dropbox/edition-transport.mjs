@@ -4,10 +4,18 @@ const folder = "/saves-v2";
 const archiveName = /^[a-f0-9]{64}(?:-[a-f0-9]{64})?\.zip$/;
 const revisionPattern = /^[a-f0-9]{9,}$/;
 const metadataLimit = 4 * 1024 * 1024;
+export const dropboxRetryPrefix = "scummweb.dropbox-retry.v1:";
+const retryMessage = "Dropbox is limiting save requests. Sync will retry automatically.";
 
-export function createEditionTransport({ token, signal, progress = () => {}, expired = () => {}, fetcher = fetch }) {
+export function createEditionTransport({ token, accountId, signal, progress = () => {}, expired = () => {}, fetcher = fetch }) {
   let entries = new Map();
   let folderExists = false;
+  let retryUntil = 0;
+  const retryKey = accountId && dropboxRetryPrefix + accountId;
+  function retryDeadline() {
+    try { return Math.max(retryUntil, retryKey ? Number(localStorage.getItem(retryKey)) || 0 : 0); }
+    catch { return retryUntil; }
+  }
 
   function path(name) {
     if (!archiveName.test(name)) throw new DropboxError("Invalid Dropbox save name.", "integrity");
@@ -15,6 +23,7 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
   }
 
   async function request(operation, args, { content = false, body } = {}) {
+    if (Date.now() < retryDeadline()) throw new DropboxError(retryMessage, "rate-limit");
     const requestSignal = AbortSignal.any([signal, AbortSignal.timeout(120_000)].filter(Boolean));
     requestSignal.throwIfAborted();
     const response = await fetcher(`https://${content ? "content" : "api"}.dropboxapi.com/2/files/${operation}`, {
@@ -36,7 +45,14 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
       await expired();
       throw new DropboxError("Dropbox needs to renew the save session. Sync will retry.", "expired");
     }
-    if (response.status === 429) throw new DropboxError("Dropbox is limiting save requests. Sync will retry automatically.");
+    if (response.status === 429) {
+      const after = response.headers.get("Retry-After");
+      const now = Date.now();
+      const next = after && /^\d+$/.test(after) ? now + 1000 * Number(after) : Date.parse(after);
+      retryUntil = Math.max(retryDeadline(), Number.isFinite(next) && next > now ? next : now + 30_000 + Math.random() * 5_000);
+      try { if (retryKey) localStorage.setItem(retryKey, String(retryUntil)); } catch { /* This transport still backs off. */ }
+      throw new DropboxError(retryMessage, "rate-limit");
+    }
     throw new DropboxError("Could not sync Dropbox saves. Your local copies are retained.");
   }
 
@@ -66,7 +82,7 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
     for (;;) {
       if (!response.ok || !Array.isArray(page.entries)) throw new DropboxError("Could not list Dropbox saves.");
       for (const entry of page.entries) {
-        if (entry[".tag"] === "file" && archiveName.test(entry.name)) next.set(entry.name, saveEntry(entry));
+        if (entry[".tag"] === "file" && archiveName.test(entry.name)) next.set(entry.name, entry);
       }
       if (!page.has_more) break;
       if (typeof page.cursor !== "string" || !page.cursor || cursors.has(page.cursor)) {
@@ -83,6 +99,7 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
 
   async function download(name, { onProgress, onRevision, revision = entries.get(name)?.rev, live = false } = {}) {
     path(name);
+    if (entries.has(name)) saveEntry(entries.get(name));
     const response = await request("download", { path: revision && !live ? `rev:${revision}` : path(name) }, { content: true });
     if (!response.ok) {
       await response.body?.cancel();
@@ -113,7 +130,7 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
     list, download,
     revision: name => entries.get(name)?.rev,
     async upload(name, blob, { revision, onProgress } = {}) {
-      if (blob.size > maxBackupBytes) throw new DropboxError("This game edition exceeds the 64 MiB Dropbox ZIP limit.");
+      if (blob.size > maxBackupBytes) throw new DropboxError("This game edition exceeds the 64 MiB Dropbox ZIP limit.", "edition");
       if (!folderExists) {
         const response = await request("create_folder_v2", { path: folder, autorename: false });
         const result = await json(response);
@@ -129,7 +146,7 @@ export function createEditionTransport({ token, signal, progress = () => {}, exp
       if (response.status === 409 && result.error?.path?.[".tag"] === "conflict") {
         throw new DropboxError("Dropbox saves changed during sync. Checking them again shortly.", "changed");
       }
-      if (!response.ok) throw new DropboxError("Could not upload this Dropbox save. Your local copy is retained.");
+      if (!response.ok) throw new DropboxError("Could not upload this Dropbox save. Your local copy is retained.", "edition");
       const entry = saveEntry(result);
       if (entry.name !== name || entry.size !== blob.size) throw new DropboxError("Dropbox returned an unexpected upload result.", "integrity");
       entries.set(name, entry);

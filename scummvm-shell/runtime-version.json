@@ -1,5 +1,5 @@
 {
-  "version": "sha-3629780d196564d51be39cfd",
+  "version": "sha-0786f8e4bc726050290e85c5",
   "files": {
     "/scummvm.js": "sha-8b4766e8aca408bc32fa05bf",
     "/scummvm.wasm": "sha-130e290785a8f2928c5426fd",
@@ -7,6 +7,6 @@
     "/audio-start-control.mjs": "sha-5be22420debc1de1477fe594",
     "/scummvm.ini": "sha-8c24e022760c52e6e07134cc",
     "/games.json": "sha-a6845e3d2c3e9dfe1ed83fd3",
-    "/scummvm.html": "sha-3629780d196564d51be39cfd"
+    "/scummvm.html": "sha-0786f8e4bc726050290e85c5"
   }
 }

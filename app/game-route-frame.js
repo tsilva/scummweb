@@ -194,6 +194,11 @@ export default function GameRouteFrame({
   const [gameMenuOpen, setGameMenuOpen] = useState(false);
   const [gameMenuPage, setGameMenuPage] = useState("menu");
   const [isExiting, setIsExiting] = useState(false);
+  const [exitFailure, setExitFailure] = useState(null);
+  const exitFailureDialog = useRef(null);
+  useEffect(() => {
+    if (exitFailure && !exitFailureDialog.current?.open) exitFailureDialog.current?.showModal();
+  }, [exitFailure]);
   const [dungeonTouchMode, setDungeonTouchMode] = useState("cursor");
   const restoreFullscreenOnResume = useRef(false);
   const fullscreenExitExpected = useRef(false);
@@ -233,24 +238,40 @@ export default function GameRouteFrame({
     exitStarted.current = true;
     const player = frameRef.current?.contentWindow;
     // Saving can take several frames. Keep the runtime running without audio.
-    try { player?.scummwebPlayerControls?.setSettings?.({ volume: 0 }); }
+    let volume;
+    try {
+      volume = player?.scummwebPlayerControls?.read?.().volume;
+      player?.scummwebPlayerControls?.setSettings?.({ volume: 0 });
+    }
     catch { /* An unavailable player must not prevent exiting. */ }
-    const flushPlayHistory = stopPlayHistory.current?.();
     // Remove every overlay control before fullscreen teardown or navigation can wait.
     flushSync(() => setIsExiting(true));
     fullscreenExitExpected.current = true;
     // Keep the landscape lock until the mobile player has left the screen.
     if (!isTouchMobileClient()) await immersiveMode.exitImmersiveMode();
+    let saveFailed = false;
     if (saveOnExit) {
       try {
         const checkpoint = player?.scummwebPlayerControls?.saveOnExit?.();
-        if (checkpoint) await checkpoint;
-      } catch { /* Exit still flushes any saves already made. */ }
+        if (checkpoint) saveFailed = await checkpoint === false;
+      } catch { saveFailed = true; }
     }
     if (player?.__scummwebFlushSaveStorage) {
-      try { await player.__scummwebFlushSaveStorage(); }
-      catch { /* The previous committed copy remains available after a failed write. */ }
+      try {
+        if (player.__scummwebSaveWriteInProgress?.()) saveFailed = true;
+        else await player.__scummwebFlushSaveStorage();
+      } catch { saveFailed = true; }
     }
+    if (saveOnExit && saveFailed) {
+      try { if (Number.isFinite(volume)) player?.scummwebPlayerControls?.setSettings?.({ volume }); }
+      catch { /* The warning still needs to appear if the player is unavailable. */ }
+      exitStarted.current = false;
+      fullscreenExitExpected.current = false;
+      setIsExiting(false);
+      setExitFailure({ href });
+      return;
+    }
+    const flushPlayHistory = stopPlayHistory.current?.();
     if (flushPlayHistory) await flushPlayHistory;
     // Release this frame's save locks before revealing the launcher again.
     flushSync(() => setFrame(null));
@@ -710,7 +731,8 @@ export default function GameRouteFrame({
         if (!launchSrc) {
           const isolatedSave = new URLSearchParams(window.location.search).has("agentSaveScope");
           if (!isolatedSave && hasDropboxLaunchState(dropboxDestination)) {
-            await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
+            const saveNotice = await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
+            if (saveNotice && !controller.signal.aborted) setCompatibilityWarnings(warnings => [...warnings, saveNotice]);
           }
           if (controller.signal.aborted) return;
           launchSrc = buildLaunchSrc(isolatedSave);
@@ -1056,6 +1078,18 @@ export default function GameRouteFrame({
         showBundledTags={catalogLaunch}
         title={title}
       />
+      {exitFailure && <dialog ref={exitFailureDialog} className="game-route-warning" aria-labelledby="game-exit-save-title"
+        aria-describedby="game-exit-save-description" onClose={() => setExitFailure(null)}>
+        <h2 id="game-exit-save-title">Latest progress could not be saved</h2>
+        <p id="game-exit-save-description">Keep playing to try saving again, or exit using your previous saved progress.</p>
+        <form method="dialog">
+          <button type="submit" autoFocus>Keep playing</button>
+          <button type="button" onClick={() => {
+            exitFailureDialog.current?.close();
+            void navigateHome(exitFailure.href);
+          }}>Exit anyway</button>
+        </form>
+      </dialog>}
       {!isExiting && <GamePlayerControls
         backupDestinationKey={dropboxDestination}
         reportGame={{ ...game, source: catalogLaunch ? "catalog" : "local" }}

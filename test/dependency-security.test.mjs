@@ -15,13 +15,14 @@ const commonjsRequire = createRequire(commonjsPath);
 const pluginutilsPath = commonjsRequire.resolve("@rollup/pluginutils");
 
 function lockedVersions(lockfile, name) {
+  const packages = lockfile.split("\npackages:\n")[1]?.split("\nsnapshots:\n")[0] ?? "";
   const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const packageEntry = new RegExp(
     `^  ['"]?${escapedName}@([0-9][^:'"(]*)(?:\\([^:]*\\))?['"]?:`,
     "gm",
   );
 
-  return new Set([...lockfile.matchAll(packageEntry)].map((match) => match[1]));
+  return new Set([...packages.matchAll(packageEntry)].map((match) => match[1]));
 }
 
 function isOnFixedReleaseLine(version, minimum) {
@@ -60,7 +61,10 @@ test("all formerly vulnerable runtime families resolve only to fixed versions", 
   const minimumFixedVersions = [
     ["brace-expansion", "5.0.12"],
     ["fast-uri", "3.1.9"],
+    ["minimatch", "11.0.8"],
     ["nanoid", "3.3.19"],
+    ["terser", "5.51.3"],
+    ["ws", "8.23.0"],
   ];
 
   for (const [name, minimum] of minimumFixedVersions) {

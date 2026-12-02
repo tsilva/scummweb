@@ -6,7 +6,7 @@ import { PrivacySettingsSwitches } from "../../lib/privacy-consent/controls";
 import { readGameSources } from "../game-sources.mjs";
 import "../styles/settings-details.css";
 import DropboxRow from "./dropbox-row";
-import { collectSaveExport, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
+import { collectSaveExport, dropboxSaveAccount, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
 import { openSaveStorage } from "../../web-shell/save-storage.mjs";
 
 const formatSaveCount = (count) => `${count} save ${count === 1 ? "file" : "files"}`;
@@ -26,6 +26,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
   const dropboxConnected = useSyncExternalStore(subscribeDropbox, hasDropboxSaveConnection, disconnected);
+  const dropboxAccount = useSyncExternalStore(subscribeDropbox, dropboxSaveAccount, disconnected);
 
   useEffect(() => {
     if (!exported) return;
@@ -43,7 +44,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     ]);
     const destinations = await getSaveDestinations(catalog, sources);
     const [active, stored] = await Promise.all([
-      (storage ? Promise.resolve(storage) : openSaveStorage()).then(view => getActiveSaveSets(view, destinations)),
+      (storage ? Promise.resolve(storage) : openSaveStorage()).then(view => getActiveSaveSets(view, destinations, { includeDeleted: true })),
       readStoredSets(),
     ]);
     const result = { ...active, stored, destinations };
@@ -73,7 +74,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  async function prepareReview(sets, current) {
+  async function prepareReview(sets, current, incomplete) {
     const { matchDestination } = await import("../save-backups/backups.mjs");
     const { preferredSaveMerge } = await import("../dropbox/save-merge.mjs");
     const used = new Set();
@@ -83,32 +84,43 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       const choice = used.has(destinationKey) || set.recovery ? "stored" : "imported";
       used.add(destinationKey);
       const active = current.sets.find((item) => item.destination.key === destinationKey);
-      if (choice === "imported" && active && active.hash !== set.hash) {
+      if (choice === "imported" && active && active.hash !== set.hash
+          && !incomplete.some(entry => entry.destinationKey === destinationKey)) {
         set = (await preferredSaveMerge([set, active])).set;
       }
       return { set, sourceSet, destinationKey, choice };
     }));
-    setReview({ rows });
+    return rows;
   }
 
-  async function download() {
+  async function download(localOnly = false) {
     if (exported) return;
     await run(async () => {
       let href;
       try {
-        const [{ withSaveLock }, { exportScummvmSaves }] = await Promise.all([
+        const [{ withSaveLock, readSaveImportStamp }, { exportScummvmSaves }, { readIncompleteSaveWrites }] = await Promise.all([
           import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
+          import("../save-backups/incomplete-writes.mjs"),
         ]);
-        const current = await withSaveLock(() => refresh());
-        const blob = await exportScummvmSaves(await collectSaveExport(current));
+        const { sets, issues } = await collectSaveExport(() => withSaveLock(async db => {
+          const storage = await openSaveStorage(db);
+          const current = await refresh(storage);
+          return { ...current, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets),
+            imports: new Map(current.sets.map(({ destination }) => [destination.key, readSaveImportStamp(storage, destination.key)])) };
+        }), { localOnly });
+        if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));
+        const blob = await exportScummvmSaves(sets);
         href = URL.createObjectURL(blob);
         const link = document.createElement("a");
         link.href = href;
-        link.download = `scummweb-saves-${new Date().toISOString().slice(0, 10)}.zip`;
+        const scope = localOnly ? "-browser" : "";
+        link.download = `scummweb-saves${scope}${issues.length ? "-partial" : ""}-${new Date().toISOString().slice(0, 10)}.zip`;
         document.body.appendChild(link);
         try { link.click(); }
         finally { link.remove(); }
         setExported(true);
+        if (issues.length) setNotice(`Downloaded available saves. ${issues.join(" ")}`);
+        else if (localOnly) setNotice("Downloaded saves available in this browser.");
       } finally {
         // Give the browser time to resolve the download before releasing its URL.
         if (href) setTimeout(() => URL.revokeObjectURL(href), 1000);
@@ -118,13 +130,23 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
 
   async function reviewImport(files, game = importGame) {
     await run(async () => {
-      const [{ readSaveImport }, { withSaveLock }] = await Promise.all([
+      const [{ readSaveImport }, { applyImport, withSaveLock }, { readIncompleteSaveWrites }] = await Promise.all([
         import("../save-backups/scummvm-transfer.mjs"), import("../save-backups/backups.mjs"),
+        import("../save-backups/incomplete-writes.mjs"),
       ]);
       const current = await withSaveLock(() => refresh());
       try {
         const sets = await readSaveImport(files, current.destinations, game);
-        await prepareReview(sets, current);
+        const rows = await withSaveLock(async db => {
+          const storage = await openSaveStorage(db);
+          const fresh = await refresh(storage);
+          const incomplete = readIncompleteSaveWrites(storage, fresh.destinations, fresh.sets);
+          const planned = await prepareReview(sets, fresh, incomplete);
+          await applyImport({ storage, rows: planned, destinations: fresh.destinations, revision: fresh.revision,
+            initialConfig: "[scummvm]\n", explicit: true, validateOnly: true });
+          return planned;
+        });
+        setReview({ rows });
         pendingImport.current = null;
         setNeedsImportGame(false);
         setImportGame("");
@@ -152,8 +174,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
 
   async function confirmImport() {
     await run(async () => {
-      const [{ applyImport, matchDestination, withSaveLock }, { preferredSaveMerge }] = await Promise.all([
-        import("../save-backups/backups.mjs"), import("../dropbox/save-merge.mjs"),
+      const [{ applyImport, withSaveLock }, { readIncompleteSaveWrites }] = await Promise.all([
+        import("../save-backups/backups.mjs"), import("../save-backups/incomplete-writes.mjs"),
       ]);
       await withSaveLock(async (db) => {
         const storage = await openSaveStorage(db);
@@ -168,17 +190,10 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
         // open. Recompute from the original incoming files under the lock, so
         // newly saved compatible slots are retained and current progress is
         // preserved before an intentional incoming overwrite.
-        const rows = await Promise.all(review.rows.map(async (row) => {
-          let set = row.sourceSet || row.set;
-          const destinationKey = matchDestination(set, current.destinations);
-          const active = current.sets.find((item) => item.destination.key === destinationKey);
-          if (row.choice === "imported" && active && active.hash !== set.hash) {
-            set = (await preferredSaveMerge([set, active])).set;
-          }
-          return { ...row, set, destinationKey };
-        }));
+        const incomplete = readIncompleteSaveWrites(storage, current.destinations, current.sets);
+        const rows = await prepareReview(review.rows.map(row => row.sourceSet), current, incomplete);
         await applyImport({ storage, rows, revision: current.revision,
-          destinations: current.destinations, initialConfig });
+          destinations: current.destinations, initialConfig, explicit: true, importAccount: dropboxSaveAccount() });
         await refresh(storage);
       });
       window.dispatchEvent(new Event("scummweb:saves-changed"));
@@ -208,11 +223,14 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
           <div><h3>Transfer saves</h3><p>Export your saves, including synced Dropbox saves, or import ScummVM saves.</p></div>
           <div className="settings-transfer-actions" aria-busy={loadingSaves}>
-            <button type="button" className="secondary-button settings-wide" disabled={transferDisabled || exported || !(hasSaves || dropboxConnected)} onClick={download}>
+            <button type="button" className="secondary-button settings-wide"
+              disabled={transferDisabled || exported || !(hasSaves || dropboxConnected || dropboxAccount)} onClick={() => download()}>
               {exported ? <Check size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
               <span aria-live="polite" aria-atomic="true">{exported ? "Downloaded" : "Export all"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
+            {dropboxConnected && <button type="button" className="secondary-button settings-browser-export" disabled={transferDisabled || exported}
+              onClick={() => download(true)}>Export browser saves</button>}
           </div>
           {needsImportGame && <label className="settings-save-choice">Game for imported saves
             <select value={importGame} disabled={busy} onChange={chooseImportGame}>

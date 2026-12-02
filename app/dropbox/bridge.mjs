@@ -1,6 +1,6 @@
 import { connectionKey } from "./client.mjs";
 import { readStoredBrowserSave } from "../browser-saves.mjs";
-import { cloudSaveStatus, recordSaveAccess, reserveSaveAccess } from "./local-cache.mjs";
+import { cloudSaveStatus } from "./local-cache.mjs";
 
 function connection() {
   try { return JSON.parse(window.localStorage.getItem(connectionKey)); } catch { return null; }
@@ -16,31 +16,35 @@ export async function prepareDropboxLaunch(launchDestinationKey = null, resumeGa
   const auth = connection();
   if (!auth?.accountId && !cloudSaveStatus(launchDestinationKey)) return;
   const sync = await import("./runtime.mjs");
-  const { local, needsRestore } = await reserveSaveAccess(launchDestinationKey, signal, async () => {
-    if (auth?.enabled) await recordSaveAccess(auth.accountId, launchDestinationKey).catch(() => {});
-    const cloud = await sync.requiresDropboxRestore(launchDestinationKey);
-    const slot = game && await readStoredBrowserSave(game).catch(() => null);
-    return {
-      local: slot != null || cloud && await sync.hasLocalDropboxFiles(launchDestinationKey).catch(() => false),
-      needsRestore: cloud,
-    };
-  });
+  signal?.throwIfAborted();
+  const [slot, needsRestore] = await Promise.all([
+    game ? readStoredBrowserSave(game).catch(() => null) : null, sync.requiresDropboxRestore(launchDestinationKey),
+  ]);
+  const local = slot != null || (needsRestore || resumeGame) && await sync.hasLocalDropboxFiles(launchDestinationKey).catch(() => false);
   const unavailable = "Connect to Dropbox to restore this game’s saves.";
+  const localNotice = "Using saves on this device. Dropbox progress could not be checked.";
   if (!auth?.enabled || navigator.onLine === false) {
     if (!await sync.restorePendingForLaunch(launchDestinationKey, { signal }) && !local && needsRestore) throw new Error(unavailable);
-    return;
+    return auth?.enabled && local ? localNotice : undefined;
   }
   if (resumeGame && await sync.waitForDownloadedSave(launchDestinationKey)) return;
-  if (resumeGame && local && !needsRestore && !await sync.hasPendingSave(launchDestinationKey)) return;
+  let deadline, notice;
   try {
-    await sync.syncDropbox({ beforeLaunch: true, launchDestinationKey });
+    const checking = sync.syncDropbox({ beforeLaunch: true, launchDestinationKey });
+    if (local && resumeGame) {
+      const timeout = new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error(localNotice)), 5000); });
+      notice = await Promise.race([checking, timeout]);
+    } else notice = await checking;
+    signal?.throwIfAborted();
   } catch (error) {
-    if (await sync.restorePendingForLaunch(launchDestinationKey, { signal }) || local) return;
+    signal?.throwIfAborted();
+    if (await sync.restorePendingForLaunch(launchDestinationKey, { signal }) || local) return localNotice;
     throw error;
-  }
+  } finally { clearTimeout(deadline); }
   if (!local && await sync.requiresDropboxRestore(launchDestinationKey)) {
     if (!await sync.hasLocalDropboxFiles(launchDestinationKey).catch(() => false)) throw new Error(unavailable);
   }
+  return notice;
 }
 
 export function prioritizeDropboxGameplay(destination) {
