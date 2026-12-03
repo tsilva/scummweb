@@ -6,6 +6,7 @@ export default function GameBootOverlay({
   archiveBytes,
   bootStatusDetail,
   bootStatusText,
+  exitDestination,
   game,
   graphicsRecovery,
   hasBootFailed,
@@ -39,6 +40,7 @@ export default function GameBootOverlay({
               {graphicsRecovery === "restarting" ? "Restarting…" : "Restart game"}
             </button>
           ) : null}
+          {exitDestination && <a className="secondary-button game-hero-restart" href={exitDestination}>Return to launcher</a>}
         </div>
       </GameHeroScene>
     </div>

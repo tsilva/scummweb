@@ -81,7 +81,7 @@ function getSafeHref(href) {
   try {
     const resolvedUrl = new URL(href, window.location.href);
 
-    if (resolvedUrl.origin !== window.location.origin) {
+    if (resolvedUrl.origin !== window.location.origin || resolvedUrl.pathname.startsWith("//")) {
       return "/";
     }
 
@@ -208,6 +208,7 @@ export default function GameRouteFrame({
   const [gameMenuOpen, setGameMenuOpen] = useState(false);
   const [gameMenuPage, setGameMenuPage] = useState("menu");
   const [isExiting, setIsExiting] = useState(false);
+  const [exitDestination, setExitDestination] = useState(null);
   const [exitFailure, setExitFailure] = useState(null);
   const exitFailureDialog = useRef(null);
   useEffect(() => {
@@ -292,11 +293,19 @@ export default function GameRouteFrame({
       const flushPlayHistory = stopPlayHistory.current?.();
       if (flushPlayHistory) await waitForExitStep(flushPlayHistory, EXIT_TRANSITION_TIMEOUT_MS);
     } catch { /* Play history must not block leaving with the saved game. */ }
-    // Release this frame's save locks before revealing the launcher again.
-    flushSync(() => setFrame(null));
     const destination = getSafeHref(href);
-    if (catalogLaunch) window.location.replace(destination);
-    else router.replace(destination);
+    setExitDestination(destination);
+    try {
+      if (catalogLaunch) {
+        // Full navigation unloads the player and releases its locks. Avoid
+        // tearing it down synchronously before the browser can start leaving.
+        window.location.replace(destination);
+      } else {
+        // A client-side transition keeps the document alive.
+        flushSync(() => setFrame(null));
+        router.replace(destination);
+      }
+    } catch { /* The exit overlay offers a direct link after saves finish. */ }
   }, [catalogLaunch, router, immersiveMode.exitImmersiveMode]);
   async function restartAfterGraphicsLoss() {
     const failedFrame = frameRef.current;
@@ -1088,7 +1097,8 @@ export default function GameRouteFrame({
       </div>}
       <GameBootOverlay
         archiveBytes={!isExiting && loadArchive && !archivePrepared ? archiveProgress?.loaded : undefined}
-        bootStatusText={isExiting ? "Exiting game…" : bootStatusText}
+        bootStatusText={exitDestination ? "Returning to the launcher…" : isExiting ? "Exiting game…" : bootStatusText}
+        exitDestination={exitDestination}
         game={game}
         hasBootFailed={!isExiting && hasBootFailed}
         graphicsRecovery={isExiting ? null : graphicsRecovery}

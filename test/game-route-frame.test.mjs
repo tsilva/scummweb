@@ -127,7 +127,7 @@ for (const [message, mobile, installed] of [
     assert.equal(controls.props.showExitControl, true);
     await controls.props.onExit();
     const exitOverlay = render().find(({ type }) => type === Overlay);
-    assert.equal(exitOverlay.props.bootStatusText, "Exiting game…");
+    assert.equal(exitOverlay.props.bootStatusText, "Returning to the launcher…");
     assert.equal(exitOverlay.props.hasBootFailed, false);
     assert.deepEqual(navigations, mobile ? ["/#library"] : ["exit immersive mode", "/#library"]);
   });
@@ -984,13 +984,14 @@ test("save-lock contention returns to the launcher only for the active player fr
   assert.deepEqual(player.exits, []);
   player.saveSessionBusy();
   await new Promise(setImmediate);
-  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  player.render();
+  assert.equal(player.overlay.exitDestination, "/");
   assert.equal(player.overlay.hasBootFailed, false);
   assert.deepEqual(player.exits, ["/"]);
   player.unmount();
 });
 
-test("exit waits for a checkpoint and then the save flush before removing the frame or navigating", async () => {
+test("bundled game exit finishes saving before letting the browser unload the frame", async () => {
   const player = pendingArchivePlayer();
   player.render();
   const checkpoint = Promise.withResolvers();
@@ -1013,6 +1014,7 @@ test("exit waits for a checkpoint and then the save flush before removing the fr
   assert.ok(player.children.some(({ type }) => type === "iframe"));
   assert.equal(player.overlay.showBootOverlay, true);
   assert.equal(player.overlay.bootStatusText, "Exiting game…");
+  assert.equal(player.overlay.exitDestination, null);
   assert.equal(player.overlay.archiveBytes, undefined);
   assert.deepEqual(player.exits, []);
   assert.deepEqual(saves, ["mute", "checkpoint"]);
@@ -1022,10 +1024,23 @@ test("exit waits for a checkpoint and then the save flush before removing the fr
   assert.deepEqual(player.exits, []);
   flush.resolve();
   await exit;
-  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  player.render();
+  assert.ok(player.children.some(({ type }) => type === "iframe"), "only the document navigation should unload the frame");
   assert.equal(player.overlay.showBootOverlay, true);
-  assert.equal(player.overlay.bootStatusText, "Exiting game…");
+  assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
+  assert.equal(player.overlay.exitDestination, "/", "a normal link remains when the browser stays on the player route");
   assert.deepEqual(player.exits, ["/"]);
+  player.unmount();
+});
+
+test("an imported game's client-side exit releases its frame before returning to the launcher", async () => {
+  const player = pendingArchivePlayer({ catalog: false });
+  player.render();
+  assert.ok(player.children.some(({ type }) => type === "iframe"));
+  await player.controls.onExit();
+  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  assert.deepEqual(player.exits, ["/"]);
+  assert.equal(player.overlay.exitDestination, "/");
   player.unmount();
 });
 
@@ -1049,7 +1064,8 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   [...player.timers.values()].find(({ delay }) => delay === 1500).callback();
   await exit;
   assert.deepEqual(player.exits, ["/"]);
-  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  player.render();
+  assert.equal(player.overlay.exitDestination, "/");
   player.unmount();
 });
 
@@ -1408,9 +1424,10 @@ test("portrait mobile play keeps Exit available and shows the exit overlay when 
   assert.equal(player.cursorPad.showTouchCursorPad, false);
   assert.equal(player.mobileOrientation, "landscape");
   await player.controls.onExit();
+  player.render();
   assert.equal(player.mobileOrientation, undefined);
   assert.equal(player.overlay.showBootOverlay, true);
-  assert.equal(player.overlay.bootStatusText, "Exiting game…");
+  assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
 });
 
 test("Mystery House opens a command field from the keyboard control on mobile", () => {
