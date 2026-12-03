@@ -40,6 +40,9 @@ import "./styles/game-menu.css";
 const SCUMMWEB_FRAME_MESSAGE_SOURCE = "scummweb";
 const SCUMMWEB_ASPECT_RATIO_MESSAGE_TYPE = "scummweb-aspect-ratio";
 const ARCHIVE_FRAME_NAVIGATION_TIMEOUT_MS = 8000;
+const EXIT_TRANSITION_TIMEOUT_MS = 1500;
+const EXIT_CHECKPOINT_TIMEOUT_MS = 6000;
+const EXIT_SAVE_FLUSH_TIMEOUT_MS = 5000;
 const GRAPHICS_LOST_MESSAGE = "Unsaved progress may be lost.";
 const BOOT_ERROR_MESSAGES = new Map([
   ["script-load", "Could not load a player script"],
@@ -148,6 +151,17 @@ function focusGameCanvas(frame) {
   }
 }
 
+async function waitForExitStep(operation, timeoutMs) {
+  let timer;
+  try {
+    return await Promise.race([operation, new Promise(resolve => {
+      timer = window.setTimeout(() => resolve(false), timeoutMs);
+    })]);
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 export default function GameRouteFrame({
   game = null,
   src,
@@ -233,7 +247,7 @@ export default function GameRouteFrame({
   const immersiveMode = useImmersiveMode({ shellRef });
   const stopPlayHistory = useRef(null);
   const exitStarted = useRef(false);
-  const navigateHome = useCallback(async (href, saveOnExit = false) => {
+  const navigateHome = useCallback(async (href, { saveOnExit = false, skipSaveFlush = false } = {}) => {
     if (exitStarted.current) return;
     exitStarted.current = true;
     const player = frameRef.current?.contentWindow;
@@ -248,20 +262,23 @@ export default function GameRouteFrame({
     flushSync(() => setIsExiting(true));
     fullscreenExitExpected.current = true;
     // Keep the landscape lock until the mobile player has left the screen.
-    if (!isTouchMobileClient()) await immersiveMode.exitImmersiveMode();
+    if (!isTouchMobileClient()) {
+      try { await waitForExitStep(immersiveMode.exitImmersiveMode(), EXIT_TRANSITION_TIMEOUT_MS); }
+      catch { /* Fullscreen is best effort when leaving the game. */ }
+    }
     let saveFailed = false;
     if (saveOnExit) {
       try {
         const checkpoint = player?.scummwebPlayerControls?.saveOnExit?.();
-        if (checkpoint) saveFailed = await checkpoint === false;
+        if (checkpoint) saveFailed = await waitForExitStep(checkpoint, EXIT_CHECKPOINT_TIMEOUT_MS) === false;
       } catch { saveFailed = true; }
     }
-    if (player?.__scummwebFlushSaveStorage) {
-      try {
+    try {
+      if (!skipSaveFlush && player?.__scummwebFlushSaveStorage) {
         if (player.__scummwebSaveWriteInProgress?.()) saveFailed = true;
-        else await player.__scummwebFlushSaveStorage();
-      } catch { saveFailed = true; }
-    }
+        else if (await waitForExitStep(player.__scummwebFlushSaveStorage(), EXIT_SAVE_FLUSH_TIMEOUT_MS) === false) saveFailed = true;
+      }
+    } catch { saveFailed = true; }
     if (saveOnExit && saveFailed) {
       try { if (Number.isFinite(volume)) player?.scummwebPlayerControls?.setSettings?.({ volume }); }
       catch { /* The warning still needs to appear if the player is unavailable. */ }
@@ -271,8 +288,10 @@ export default function GameRouteFrame({
       setExitFailure({ href });
       return;
     }
-    const flushPlayHistory = stopPlayHistory.current?.();
-    if (flushPlayHistory) await flushPlayHistory;
+    try {
+      const flushPlayHistory = stopPlayHistory.current?.();
+      if (flushPlayHistory) await waitForExitStep(flushPlayHistory, EXIT_TRANSITION_TIMEOUT_MS);
+    } catch { /* Play history must not block leaving with the saved game. */ }
     // Release this frame's save locks before revealing the launcher again.
     flushSync(() => setFrame(null));
     const destination = getSafeHref(href);
@@ -886,7 +905,7 @@ export default function GameRouteFrame({
   }, [frameSrc, waitingForLandscape]);
 
   function handleExitClick() {
-    return navigateHome(exitHref, !graphicsRecovery);
+    return navigateHome(exitHref, { saveOnExit: !graphicsRecovery });
   }
 
   function handleControlMouseDown(event) {
@@ -1086,7 +1105,7 @@ export default function GameRouteFrame({
           <button type="submit" autoFocus>Keep playing</button>
           <button type="button" onClick={() => {
             exitFailureDialog.current?.close();
-            void navigateHome(exitFailure.href);
+            void navigateHome(exitFailure.href, { skipSaveFlush: true });
           }}>Exit anyway</button>
         </form>
       </dialog>}

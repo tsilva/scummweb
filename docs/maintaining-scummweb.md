@@ -905,7 +905,9 @@ restore does not count as gameplay. A fatal restore error opens a replacement
 player with fresh game files and tries the next eligible save.
 
 The player mutes game audio before showing **Exiting game…**, finishes saving,
-and returns to the launcher. Exiting during startup cancels the launch.
+and returns to the launcher. If saving fails or takes too long, choose **Keep
+playing** to try again or **Exit anyway** to leave using previous saved
+progress. Exiting during startup cancels the launch.
 
 If the browser loses the game's WebGL context during launch or play, the player
 offers **Restart game**. Restarting flushes completed save writes, tears down

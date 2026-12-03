@@ -55,7 +55,7 @@ for (const [message, mobile, installed] of [
     function Controls() {}
     function Overlay() {}
     const compiled = { exports: {} };
-    const window = { matchMedia: (query) => ({ matches: installed && query.includes("display-mode: standalone") }), location: {
+    const window = { setTimeout, clearTimeout, matchMedia: (query) => ({ matches: installed && query.includes("display-mode: standalone") }), location: {
       href: "https://example.test/beneath-a-steel-sky/play", origin: "https://example.test",
       hash: "", search: "", replace: (href) => navigations.push(href),
     } };
@@ -135,7 +135,7 @@ for (const [message, mobile, installed] of [
 
 function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = false, catalog = true, launchHash = "", exitTo,
   fetchShell = async () => ({ ok: true, text: async () => "<html><head></head><body></body></html>" }),
-  agentSaveScope, storyMaps = {}, diagnosticsEnabled = true,
+  agentSaveScope, storyMaps = {}, diagnosticsEnabled = true, exitImmersiveMode = () => {}, flushPlayHistory,
   skipIntro, visualViewport, virtualKeyboard, shellBottom = visualViewport?.height,
   realBoot = false, game = { target: "sky", slug: "sky", engineId: "sky" }, loadArchive, transferFiles = files => files,
   downloadDetails = { downloading: true, loaded: 12_400_000, total: 85_200_000 } } = {}) {
@@ -265,7 +265,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
       if (name.endsWith("/play-history.mjs")) return { observePlayHistory: (_scope, version) => {
         const observer = { version, stopped: false };
         playObservers.push(observer);
-        return () => { observer.stopped = true; };
+        return () => { observer.stopped = true; return flushPlayHistory?.(); };
       } };
       if (name.endsWith("/game-progress/index.json")) return { games: storyMaps };
       if (name === "next/navigation") return { useRouter: () => ({ replace: href => exits.push(href) }) };
@@ -289,7 +289,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
         return bootModule.exports;
       }
       if (name.endsWith("/useImmersiveMode")) return { useImmersiveMode: () => ({
-        isMobileViewport: Boolean(visualViewport), exitImmersiveMode() {},
+        isMobileViewport: Boolean(visualViewport), exitImmersiveMode,
       }) };
       if (name.endsWith("/useTouchClickMode")) return { useTouchClickActions: () => ({ unlockTouchControls() {} }) };
       if (name.endsWith("/useTouchCursorPad")) return { useTouchCursorPad: () => ({}) };
@@ -1029,6 +1029,58 @@ test("exit waits for a checkpoint and then the save flush before removing the fr
   player.unmount();
 });
 
+test("a stalled fullscreen transition and play-history flush cannot trap the player on the exit screen", async () => {
+  const pending = new Promise(() => {});
+  const player = pendingArchivePlayer({ exitImmersiveMode: () => pending, flushPlayHistory: () => pending });
+  player.render();
+  player.setBootCompleted();
+  player.gameReady(player.frame.contentDocument.URL);
+  player.render();
+  assert.equal(player.playObservers.length, 1);
+  const save = [];
+  player.frame.contentWindow.scummwebPlayerControls = { saveOnExit: async () => { save.push("checkpoint"); return true; } };
+  player.frame.contentWindow.__scummwebFlushSaveStorage = async () => { save.push("flush"); };
+  const exit = player.controls.onExit();
+  assert.deepEqual(save, []);
+  [...player.timers.values()].find(({ delay }) => delay === 1500).callback();
+  await new Promise(setImmediate);
+  assert.deepEqual(save, ["checkpoint", "flush"]);
+  assert.deepEqual(player.exits, []);
+  [...player.timers.values()].find(({ delay }) => delay === 1500).callback();
+  await exit;
+  assert.deepEqual(player.exits, ["/"]);
+  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  player.unmount();
+});
+
+for (const checkpointStalls of [true, false]) {
+  test(`a stalled ${checkpointStalls ? "checkpoint" : "save flush"} offers a choice before leaving the game`, async () => {
+    const pending = new Promise(() => {});
+    const player = pendingArchivePlayer();
+    player.render();
+    const volumes = [];
+    player.frame.contentWindow.scummwebPlayerControls = {
+      read: () => ({ volume: 67 }), setSettings: ({ volume }) => volumes.push(volume),
+      saveOnExit: () => checkpointStalls ? pending : Promise.resolve(true),
+    };
+    player.frame.contentWindow.__scummwebFlushSaveStorage = () => checkpointStalls ? Promise.resolve() : pending;
+    const exit = player.controls.onExit();
+    await new Promise(setImmediate);
+    [...player.timers.values()].find(({ delay }) => delay === (checkpointStalls ? 6000 : 5000)).callback();
+    await exit;
+    player.render();
+    assert.deepEqual(player.exits, []);
+    assert.deepEqual(volumes, [0, 67]);
+    assert.ok(player.children.some(({ type }) => type === "iframe"));
+    const warning = player.children.find(({ type }) => type === "dialog");
+    assert.equal(warning.props.children[0].props.children, "Latest progress could not be saved");
+    warning.props.children[2].props.children[1].props.onClick();
+    await new Promise(setImmediate);
+    assert.deepEqual(player.exits, ["/"]);
+    player.unmount();
+  });
+}
+
 test("a slow archive keeps the fallback frame identity through the first-frame message", async () => {
   const player = pendingArchivePlayer({ stalledNavigation: true });
   player.render();
@@ -1201,6 +1253,8 @@ function readyPlayer(game, { ready = true, failed = false, mobile = false, lands
     module, exports: module.exports, URL, URLSearchParams,
     window: {
       location: { href: "https://example.test/play", origin: "https://example.test", hash: "", search: "", replace: (href) => navigations.push(href) },
+      setTimeout,
+      clearTimeout,
       requestAnimationFrame: (callback) => callback(),
     },
     require(name) {
