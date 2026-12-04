@@ -907,10 +907,10 @@ validated ready signal clears that timeout and cancels its watchdog. With
 restore does not count as gameplay. A fatal restore error opens a replacement
 player with fresh game files and tries the next eligible save.
 
-The player mutes game audio before showing **Exiting game…**, finishes saving,
-and returns to the launcher. If saving fails or takes too long, choose **Keep
-playing** to try again or **Exit anyway** to leave using previous saved
-progress. Once the player starts returning to the launcher, **Return to
+The player mutes game audio before showing **Exiting game…** and gives the game
+a limited time to save before returning to the launcher. If the save fails or
+times out, the player still returns to the launcher and the previous saves
+remain available. Once the player starts returning to the launcher, **Return to
 launcher** is available if the browser stays on the player page. Exiting during
 startup cancels the launch.
 

@@ -1067,30 +1067,39 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   player.unmount();
 });
 
-for (const checkpointStalls of [true, false]) {
-  test(`a stalled ${checkpointStalls ? "checkpoint" : "save flush"} offers a choice before leaving the game`, async () => {
-    const pending = new Promise(() => {});
+for (const [step, failure, fail, timeout] of [
+  ["checkpoint", "stalls", () => new Promise(() => {}), 6000],
+  ["checkpoint", "reports failure", async () => false],
+  ["save flush", "stalls", () => new Promise(() => {}), 5000],
+  ["save flush", "rejects", async () => { throw new Error("Storage unavailable"); }],
+]) {
+  test(`exit returns to the launcher when the ${step} ${failure}`, async () => {
     const player = pendingArchivePlayer();
     player.render();
-    const volumes = [];
+    const saves = [];
     player.frame.contentWindow.scummwebPlayerControls = {
-      read: () => ({ volume: 67 }), setSettings: ({ volume }) => volumes.push(volume),
-      saveOnExit: () => checkpointStalls ? pending : Promise.resolve(true),
+      setSettings: ({ volume }) => saves.push(`volume ${volume}`),
+      saveOnExit() {
+        saves.push("checkpoint");
+        return step === "checkpoint" ? fail() : Promise.resolve(true);
+      },
     };
-    player.frame.contentWindow.__scummwebFlushSaveStorage = () => checkpointStalls ? Promise.resolve() : pending;
+    player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
+      saves.push("flush");
+      return step === "save flush" ? fail() : Promise.resolve();
+    };
     const exit = player.controls.onExit();
-    await new Promise(setImmediate);
-    [...player.timers.values()].find(({ delay }) => delay === (checkpointStalls ? 6000 : 5000)).callback();
+    if (timeout) {
+      await new Promise(setImmediate);
+      assert.deepEqual(player.exits, []);
+      [...player.timers.values()].find(({ delay }) => delay === timeout).callback();
+    }
     await exit;
     player.render();
-    assert.deepEqual(player.exits, []);
-    assert.deepEqual(volumes, [0, 67]);
-    assert.ok(player.children.some(({ type }) => type === "iframe"));
-    const warning = player.children.find(({ type }) => type === "dialog");
-    assert.equal(warning.props.children[0].props.children, "Latest progress could not be saved");
-    warning.props.children[2].props.children[1].props.onClick();
-    await new Promise(setImmediate);
+    assert.deepEqual(saves, ["volume 0", "checkpoint", "flush"]);
     assert.deepEqual(player.exits, ["/"]);
+    assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
+    assert.equal(player.children.some(({ type }) => type === "dialog"), false);
     player.unmount();
   });
 }
