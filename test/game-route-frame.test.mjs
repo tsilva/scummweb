@@ -991,10 +991,9 @@ test("save-lock contention returns to the launcher only for the active player fr
   player.unmount();
 });
 
-test("bundled game exit finishes saving before letting the browser unload the frame", async () => {
+test("bundled game exit skips autosave and flushes queued saves before unloading the frame", async () => {
   const player = pendingArchivePlayer();
   player.render();
-  const checkpoint = Promise.withResolvers();
   const flush = Promise.withResolvers();
   const saves = [];
   player.frame.contentWindow.scummwebPlayerControls = {
@@ -1003,7 +1002,7 @@ test("bundled game exit finishes saving before letting the browser unload the fr
       assert.notEqual(player.overlay.bootStatusText, "Exiting game…");
       saves.push("mute");
     },
-    saveOnExit() { saves.push("checkpoint"); return checkpoint.promise; },
+    saveOnExit() { saves.push("autosave"); },
   };
   player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
     saves.push("flush");
@@ -1016,11 +1015,7 @@ test("bundled game exit finishes saving before letting the browser unload the fr
   assert.equal(player.overlay.bootStatusText, "Exiting game…");
   assert.equal(player.overlay.archiveBytes, undefined);
   assert.deepEqual(player.exits, []);
-  assert.deepEqual(saves, ["mute", "checkpoint"]);
-  checkpoint.resolve();
-  await new Promise(setImmediate);
-  assert.deepEqual(saves, ["mute", "checkpoint", "flush"]);
-  assert.deepEqual(player.exits, []);
+  assert.deepEqual(saves, ["mute", "flush"]);
   flush.resolve();
   await exit;
   player.render();
@@ -1051,13 +1046,12 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   player.render();
   assert.equal(player.playObservers.length, 1);
   const save = [];
-  player.frame.contentWindow.scummwebPlayerControls = { saveOnExit: async () => { save.push("checkpoint"); return true; } };
   player.frame.contentWindow.__scummwebFlushSaveStorage = async () => { save.push("flush"); };
   const exit = player.controls.onExit();
   assert.deepEqual(save, []);
   [...player.timers.values()].find(({ delay }) => delay === 1500).callback();
   await new Promise(setImmediate);
-  assert.deepEqual(save, ["checkpoint", "flush"]);
+  assert.deepEqual(save, ["flush"]);
   assert.deepEqual(player.exits, []);
   [...player.timers.values()].find(({ delay }) => delay === 1500).callback();
   await exit;
@@ -1067,27 +1061,14 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   player.unmount();
 });
 
-for (const [step, failure, fail, timeout] of [
-  ["checkpoint", "stalls", () => new Promise(() => {}), 6000],
-  ["checkpoint", "reports failure", async () => false],
-  ["save flush", "stalls", () => new Promise(() => {}), 5000],
-  ["save flush", "rejects", async () => { throw new Error("Storage unavailable"); }],
+for (const [failure, flush, timeout] of [
+  ["stalls", () => new Promise(() => {}), 5000],
+  ["rejects", async () => { throw new Error("Storage unavailable"); }],
 ]) {
-  test(`exit returns to the launcher when the ${step} ${failure}`, async () => {
+  test(`exit returns to the launcher when the save flush ${failure}`, async () => {
     const player = pendingArchivePlayer();
     player.render();
-    const saves = [];
-    player.frame.contentWindow.scummwebPlayerControls = {
-      setSettings: ({ volume }) => saves.push(`volume ${volume}`),
-      saveOnExit() {
-        saves.push("checkpoint");
-        return step === "checkpoint" ? fail() : Promise.resolve(true);
-      },
-    };
-    player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
-      saves.push("flush");
-      return step === "save flush" ? fail() : Promise.resolve();
-    };
+    player.frame.contentWindow.__scummwebFlushSaveStorage = flush;
     const exit = player.controls.onExit();
     if (timeout) {
       await new Promise(setImmediate);
@@ -1096,7 +1077,6 @@ for (const [step, failure, fail, timeout] of [
     }
     await exit;
     player.render();
-    assert.deepEqual(saves, ["volume 0", "checkpoint", "flush"]);
     assert.deepEqual(player.exits, ["/"]);
     assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
     assert.equal(player.children.some(({ type }) => type === "dialog"), false);
