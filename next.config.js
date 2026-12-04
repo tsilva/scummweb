@@ -4,6 +4,7 @@ const socialCards = require("./data/social-cards.json");
 const runtimeAssets = require("./scummvm-shell/runtime-assets.json");
 const assetConfig = require("./lib/scummvm-shell-assets.js");
 const prebuiltDeploymentId = process.env.SCUMMWEB_DEPLOYMENT_ID;
+const handoffSourceMaps = process.env.SENTRY_MAP_HANDOFF === "true";
 
 function getScummvmAssetVersion() {
   const rawVersion =
@@ -47,7 +48,28 @@ function getSentryEnvironment() {
 const nextConfig = {
   ...(prebuiltDeploymentId ? { deploymentId: prebuiltDeploymentId } : {}),
   distDir: getDistDir(),
+  ...(handoffSourceMaps ? {
+    productionBrowserSourceMaps: true,
+    compiler: {
+      runAfterProductionCompile({ distDir }) {
+        const { execFileSync } = require("node:child_process");
+        const { isAbsolute, resolve } = require("node:path");
+        const cli = process.env.SENTRY_HANDOFF_CLI;
+        if (!cli || !isAbsolute(cli)) {
+          throw new Error("Missing the verified Sentry CLI for the source-map handoff.");
+        }
+        // Turbopack omits Debug IDs in some server entrypoints. Add them
+        // before Vercel copies the JavaScript into the deployment.
+        execFileSync(cli, ["sourcemaps", "inject", "."], {
+          cwd: resolve(distDir, "server"),
+          env: { HOME: process.env.RUNNER_TEMP },
+          stdio: "inherit",
+        });
+      },
+    },
+  } : {}),
   turbopack: {
+    ...(handoffSourceMaps ? { debugIds: true } : {}),
     rules: {
       "**/lib/artwork-data.mjs": {
         condition: "browser",
@@ -132,16 +154,13 @@ const nextConfig = {
 };
 
 const isHostedBuild = process.env.VERCEL === "1" && Boolean(
-  process.env.VERCEL_DEPLOYMENT_ID || (prebuiltDeploymentId && process.env.SENTRY_AUTH_TOKEN),
+  process.env.VERCEL_DEPLOYMENT_ID || prebuiltDeploymentId,
 );
 
 module.exports = withSentryConfig(nextConfig, {
-  sourcemaps: { disable: !isHostedBuild },
-  useRunAfterProductionCompileHook: isHostedBuild ? undefined : false,
-  // For all available options, see:
-  // https://www.npmjs.com/package/@sentry/webpack-plugin#options
-
-  authToken: isHostedBuild ? process.env.SENTRY_AUTH_TOKEN : undefined,
+  // The trusted workflow uploads the exact build's maps after staging.
+  sourcemaps: { disable: true },
+  useRunAfterProductionCompileHook: false,
   org: process.env.SENTRY_ORG || "tsilva",
   project: process.env.SENTRY_PROJECT || "scummweb",
 
@@ -150,9 +169,6 @@ module.exports = withSentryConfig(nextConfig, {
 
   // For all available options, see:
   // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
-
-  // Upload a larger set of source maps for prettier stack traces (increases build time)
-  widenClientFileUpload: true,
 
   // Route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers.
   // This can increase your server load as well as your hosting bill.

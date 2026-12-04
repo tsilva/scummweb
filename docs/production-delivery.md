@@ -71,11 +71,14 @@ runtime secrets at deployment. Keep **Require Separate Values** enabled and
 classify public settings in the pinned `configNames` list. Disable redundant
 native Infisical syncs once delivery has successfully replaced them.
 
-The GitHub Production environment holds `VERCEL_TOKEN` and the source-map
-credential `SENTRY_AUTH_TOKEN`. Rotate the deployment token before its
-one-year expiry. When rotating the Sentry credential in Infisical, update
-the GitHub environment secret before running delivery. The build reads the
-public browser DSN from Vercel.
+The build reads the public browser DSN from Vercel and generates browser
+and server source maps with Debug IDs. A credential-free compile hook adds IDs
+to server entrypoints when the compiler omits them. The shared Sentry handoff seals the matching assets and removes the maps from the deployment
+before staging. The trusted uploader obtains the upload credential through
+Infisical OIDC and waits for Sentry to process the exact commit's maps.
+Promotion requires that upload and the existing staged runtime checks to
+pass. The GitHub Production environment supplies `VERCEL_TOKEN` for Vercel
+operations.
 
 The Infisical webhook relay can dispatch the same workflow on `main`.
 Its signed webhook is scoped to `prod`, `/`, and `secrets.modified`.

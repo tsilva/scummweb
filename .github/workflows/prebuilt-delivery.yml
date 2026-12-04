@@ -11,8 +11,6 @@ on:
     secrets:
       VERCEL_TOKEN:
         required: false
-      SENTRY_AUTH_TOKEN:
-        required: false
 
 permissions:
   contents: read
@@ -33,6 +31,9 @@ jobs:
     runs-on: ubuntu-24.04
     environment: Production
     timeout-minutes: 90
+    outputs:
+      deployment: ${{ steps.deploy.outputs.id }}
+      sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -95,26 +96,34 @@ jobs:
       - name: Prepare the ScummVM runtime
         uses: ./.github/actions/prepare-scummvm
 
+      - name: Check out the pinned Sentry CLI verifier
+        if: inputs.promote
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tsilva/.github
+          ref: 06fa755dada20369912fb9d391a4d3055f4d1ac2
+          path: .sentry-handoff-tools
+          sparse-checkout: .github/actions/production-delivery/sentry_cli.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify the standalone Sentry CLI
+        if: inputs.promote
+        run: bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh
+
       - name: Build the Vercel artifact
         env:
           VERCEL_ENV: production
           VERCEL_TARGET_ENV: production
           SCUMMVM_ASSET_VERSION: ${{ github.sha }}
           SCUMMWEB_DEPLOYMENT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
-          REQUIRE_SOURCE_MAPS: ${{ inputs.promote || false }}
-          SENTRY_AUTH_TOKEN: ${{ inputs.promote && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SENTRY_MAP_HANDOFF: ${{ inputs.promote || false }}
         run: |
           set -euo pipefail
-          if [[ "$REQUIRE_SOURCE_MAPS" == true ]]; then
-            test -n "$SENTRY_AUTH_TOKEN" || { echo 'Missing Production SENTRY_AUTH_TOKEN' >&2; exit 1; }
-            vercel build --prod --non-interactive 2>&1 | awk '
-              { print }
-              /Successfully uploaded source maps to Sentry/ { uploaded=1 }
-              END { if (!uploaded) { print "Sentry source map upload was not confirmed" > "/dev/stderr"; exit 1 } }
-            '
-          else
-            vercel build --prod --non-interactive
+          if [[ "$SENTRY_MAP_HANDOFF" == true ]]; then
+            export SENTRY_HANDOFF_CLI="$RUNNER_TEMP/trusted-sentry-cli"
           fi
+          vercel build --prod --non-interactive
           test -s .vercel/output/config.json
           jq -e --arg id "$SCUMMWEB_DEPLOYMENT_ID" '.deploymentId == $id' .vercel/output/config.json
           test -s .vercel/output/static/scummvm.html
@@ -126,6 +135,27 @@ jobs:
       - name: Publish game landings as static files
         run: node scripts/materialize-static-landings.mjs
 
+      - name: Prepare compiled server assets for the handoff
+        if: inputs.promote
+        run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"
+
+      - name: Seal browser and server source maps
+        if: inputs.promote
+        uses: tsilva/.github/.github/actions/production-delivery@06fa755dada20369912fb9d391a4d3055f4d1ac2
+        with:
+          output-directory: ${{ github.workspace }}/.vercel/output
+          next-server-source: ${{ runner.temp }}/sentry-next-server
+
+      - name: Publish only the encrypted source-map file
+        if: inputs.promote
+        id: sentry-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Stage the artifact without assigning production domains
         id: deploy
         env:
@@ -136,7 +166,8 @@ jobs:
             --meta "scummwebBuildCommit=$GITHUB_SHA" \
             --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
             --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
-            --meta "prebuiltRunAttempt=$GITHUB_RUN_ATTEMPT")
+            --meta "prebuiltRunAttempt=$GITHUB_RUN_ATTEMPT" \
+            --meta "prebuiltAttempt=$GITHUB_RUN_ATTEMPT")
           deployment_url=$(jq -er 'select(.status == "ok") | .deployment.url' <<< "$result")
           deployment_id=$(jq -er 'select(.status == "ok") | .deployment.id' <<< "$result")
           [[ "$deployment_url" =~ ^https://scummweb-[a-z0-9-]+-tsilvas-projects\.vercel\.app$ ]]
@@ -174,27 +205,32 @@ jobs:
                  | all(. as $name | $functions | index($name) != null))
                 and ($functions | index("out/beneath-a-steel-sky") == null)'
 
+  upload:
+    needs: stage
+    if: inputs.promote
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@06fa755dada20369912fb9d391a4d3055f4d1ac2
+    with:
+      artifact_id: ${{ needs.stage.outputs.sentry-artifact }}
+
+  promote:
+    needs: [stage, upload]
+    if: inputs.promote && needs.upload.result == 'success' && needs.stage.outputs.sentry-artifact != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: Production
+      deployment: false
+    permissions:
+      actions: read
+      contents: read
+    steps:
       - name: Promote the verified deployment
-        if: inputs.promote
+        uses: tsilva/.github/.github/actions/production-delivery/promote-sentry@06fa755dada20369912fb9d391a4d3055f4d1ac2
         env:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}
-        run: |
-          set -euo pipefail
-          current_main=$(gh api repos/tsilva/scummweb/git/ref/heads/main --jq .object.sha)
-          test "$current_main" = "$GITHUB_SHA" || { echo 'A newer commit is on main' >&2; exit 1; }
-          vercel api "/v10/projects/$VERCEL_PROJECT_ID/promote/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" \
-            --method POST
-          for _ in {1..24}; do
-            if vercel api "/v4/aliases/scummweb.tsilva.eu?teamId=$VERCEL_ORG_ID" |
-              jq -e --arg id "$DEPLOYMENT_ID" --arg project "$VERCEL_PROJECT_ID" '
-                .projectId == $project and .alias == "scummweb.tsilva.eu" and .deploymentId == $id
-              ' >/dev/null; then
-              printf 'Production is serving %s\n' "$DEPLOYMENT_ID"
-              exit 0
-            fi
-            sleep 5
-          done
-          echo 'Timed out waiting for the production alias' >&2
-          exit 1
+          SENTRY_STAGED_DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
