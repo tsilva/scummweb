@@ -146,7 +146,9 @@
 
 .game-route-warning form {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .game-route-warning button {

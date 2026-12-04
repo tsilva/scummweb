@@ -64,6 +64,8 @@ ISOs detect games at the archive root first, then search subfolders and launch
 from the detected data directory. Installers beside the game data can stay in
 place. Import checks the file contents to distinguish editions; large discs can
 take longer to scan.
+The library excludes Sierra’s 1986, 1988, 1990 and 1992 Christmas Cards from new
+imports and hides saved entries when their archive name or data identifies them.
 UDF-only images, raw BIN/CUE images, interleaved files and multi-extent files
 need to be extracted and packed as a ZIP first. Disc images must contain
 ScummVM game data; installer-only discs need installation/extraction first.
@@ -150,7 +152,8 @@ each axis to preserve symmetric spacing around cutouts.
   Games with optional subtitles show a **Subtitles** switch;
   changes apply to the running game for the current session. **Resume Game**
   returns focus to the game. **Exit game** in the menu or toolbar immediately
-  hides the controls and returns to the game page or library.
+  hides the controls and returns automatically to the game page or library
+  after handling pending saves.
 - **Save Game** writes to the next unused manual slot for the selected edition.
   After a successful save, the button stays disabled and reads **Saved** until
   the player closes the menu. When all slots are in use, the player can

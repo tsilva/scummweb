@@ -154,6 +154,29 @@ test("mixed ZIP, ISO and invalid input preserve readable siblings and in-memory 
   assert.equal(f.state.pending.length, 0);
 });
 
+test("Christmas Card imports are rejected before opening the files and keep supported siblings", async () => {
+  const unsupported = [
+    "Christmas Card 1986 (AGI).zip", "Christmas Card 1988 (SCI).zip",
+    "Christmas Card 1990 - The Seasoned Professional (SCI).zip", "Christmas Card 1992 (SCI).iso",
+    "xmascard-dos-en.zip", "christmas1988.zip", "christmas1990.zip", "CHRISTMAS1992.ZIP",
+  ];
+  const f = processing();
+  const folder = handleNode({ kind: "directory", name: "Collection", async *values() {
+    for (const name of unsupported) {
+      yield { kind: "file", name, getFile: () => assert.fail(`Opened ${name}`) };
+    }
+    const file = await zip();
+    yield { kind: "file", name: file.name, getFile: async () => file };
+  } });
+  await importLibraryRoots([folder], null, f.context);
+  assert.deepEqual(f.state.result.items.slice(0, -1), unsupported.map((label) => ({
+    label, status: "error", message: "Sierra Christmas Cards are not supported.",
+  })));
+  assert.deepEqual(f.state.entries.map(({ source }) => source.name), ["fixture.zip"]);
+  assert.equal(f.state.result.savedIds.size, 1);
+  assert.equal(f.context.sessionSources.size, 1);
+});
+
 test("duplicate archives retain a single source and do not double-count temporary games", async () => {
   const f = processing(), file = await zip();
   await importLibraryRoots([fileNode(file), fileNode(file)], null, f.context);

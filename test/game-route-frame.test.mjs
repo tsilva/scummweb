@@ -985,7 +985,7 @@ test("save-lock contention returns to the launcher only for the active player fr
   player.saveSessionBusy();
   await new Promise(setImmediate);
   player.render();
-  assert.equal(player.overlay.exitDestination, "/");
+  assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
   assert.equal(player.overlay.hasBootFailed, false);
   assert.deepEqual(player.exits, ["/"]);
   player.unmount();
@@ -1014,7 +1014,6 @@ test("bundled game exit finishes saving before letting the browser unload the fr
   assert.ok(player.children.some(({ type }) => type === "iframe"));
   assert.equal(player.overlay.showBootOverlay, true);
   assert.equal(player.overlay.bootStatusText, "Exiting game…");
-  assert.equal(player.overlay.exitDestination, null);
   assert.equal(player.overlay.archiveBytes, undefined);
   assert.deepEqual(player.exits, []);
   assert.deepEqual(saves, ["mute", "checkpoint"]);
@@ -1028,7 +1027,6 @@ test("bundled game exit finishes saving before letting the browser unload the fr
   assert.ok(player.children.some(({ type }) => type === "iframe"), "only the document navigation should unload the frame");
   assert.equal(player.overlay.showBootOverlay, true);
   assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
-  assert.equal(player.overlay.exitDestination, "/", "a normal link remains when the browser stays on the player route");
   assert.deepEqual(player.exits, ["/"]);
   player.unmount();
 });
@@ -1040,7 +1038,7 @@ test("an imported game's client-side exit releases its frame before returning to
   await player.controls.onExit();
   assert.equal(player.children.some(({ type }) => type === "iframe"), false);
   assert.deepEqual(player.exits, ["/"]);
-  assert.equal(player.overlay.exitDestination, "/");
+  assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
   player.unmount();
 });
 
@@ -1065,7 +1063,7 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   await exit;
   assert.deepEqual(player.exits, ["/"]);
   player.render();
-  assert.equal(player.overlay.exitDestination, "/");
+  assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
   player.unmount();
 });
 

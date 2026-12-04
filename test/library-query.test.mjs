@@ -18,6 +18,23 @@ const remote = { source: { id: "link", url: "https://example.com/game.zip" }, ti
 const items = libraryItems(catalog, [local, remote]);
 const titles = (query = {}) => queryLibrary(items, { ...defaultLibraryQuery, ...query }).map(({ title }) => title);
 
+test("saved Christmas Cards stay out of the library, including renamed archives", () => {
+  const signatures = [
+    [["LOGDIR", 372, 3889777941], ["VOL.0", 179887, 2654463609]],
+    [["RESOURCE.MAP", 426, 760234491], ["RESOURCE.001", 129739, 2244372950]],
+    [["RESOURCE.MAP", 600, 3274741109], ["RESOURCE.001", 272629, 2244616784]],
+    [["RESOURCE.MAP", 318, 1973929855], ["RESOURCE.000", 203396, 128637253]],
+  ];
+  const retired = signatures.map((files, index) => ({
+    source: { id: `retired-${index}`, name: `Renamed ${index}.zip`,
+      archiveFiles: files.map(([name, ...signature]) => [`Disc/Game/${name}`, ...signature]) },
+    archiveFiles: [], game: {},
+  }));
+  retired.push({ source: { id: "legacy-card", name: "Christmas Card 1986 (AGI).zip" }, game: {} });
+  const other = { ...local, archiveFiles: signatures[1].map(([name, size, crc]) => [name, size, crc + 1]) };
+  assert.deepEqual(libraryItems(catalog, [...retired, other, remote]), libraryItems(catalog, [other, remote]));
+});
+
 test("Featured keeps full games first and shares the bundled demo order with the slideshow", async () => {
   const { games } = JSON.parse(await readFile(new URL("../scummvm-shell/games.json", import.meta.url), "utf8"));
   const catalog = libraryItems(getRecognizedGames(getBundledGameLibrary({ games }).games), [

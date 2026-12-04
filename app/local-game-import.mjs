@@ -1,5 +1,6 @@
-import { localGameArchiveKind } from "./local-game-selection.mjs";
+import { ArchiveError, localGameArchiveKind } from "./local-game-selection.mjs";
 import { gameFileFingerprint } from "./local-game-matching.mjs";
+import { isExcludedGameArchive } from "./excluded-game-archives.mjs";
 
 export { fileNode, handleNode, captureGameDrop } from "./game-import-nodes.mjs";
 export { inspectLocalSourceFiles } from "./game-source-inspection.mjs";
@@ -33,9 +34,13 @@ export async function collectGameImportNodes(roots) {
 export async function prepareLocalArchive(node) {
   if (node.kind === "error") throw node.error;
   if (node.kind !== "file") throw new Error("Only ZIP or ISO files containing ScummVM games are supported. Choose a game ZIP or ISO.");
+  const excludedMessage = "Sierra Christmas Cards are not supported.";
+  if (isExcludedGameArchive(node.name)) throw new ArchiveError(excludedMessage);
   const file = await node.getFile();
+  if (isExcludedGameArchive(file.name)) throw new ArchiveError(excludedMessage);
   const { scanLocalGameArchive } = await import("./local-game-archive.mjs");
   const files = await scanLocalGameArchive(file);
+  if (isExcludedGameArchive(undefined, files)) throw new ArchiveError(excludedMessage);
   const kind = localGameArchiveKind(file);
   const fingerprint = await gameFileFingerprint(kind, files);
   return { name: file.name, handle: node.handle, data: file, kind, fingerprint, archiveFiles: files,
