@@ -9,6 +9,7 @@ import { preloadHeroWindow, disposeHeroPreload } from "./hero-preload.mjs";
 import { useArtworkDelivery } from "./artwork-delivery";
 import { chooseGameVersion, getGameFamilyKey, readChosenVersion, readPreferredGameVersion, rememberGameVersion } from "../game-versions.mjs";
 import { orderHeroGroups } from "./hero-order.mjs";
+import { setHeroSaveOrder, slideshowSaveOrder } from "../dropbox/hero-save-order.mjs";
 import { buildGameExitHref } from "./hero-selection.mjs";
 import { useGameNavigation } from "./game-navigation";
 import { initialActionState, readRememberedLaunchVersions, rememberInitialActions } from "./initial-actions.mjs";
@@ -59,6 +60,8 @@ export default function HomeHero({ groups, featuredGame, isHomePage = true, sele
   const includedFallback = !actionsReady && currentSlide.versions.find(({ game, source }) => !source && !game.importRequired && game.playHref);
   const shownVersion = includedFallback || version;
   const controlsReady = actionsReady || (selectionReady && Boolean(includedFallback));
+  const saveOrderKey = JSON.stringify(slideshowSaveOrder(slides, slideIndex, shownVersion.key));
+  useLayoutEffect(() => setHeroSaveOrder(JSON.parse(saveOrderKey)), [saveOrderKey]);
   const versions = includedFallback && selectionReady && chosen.cachedVersions?.length
     ? [...currentSlide.versions, ...chosen.cachedVersions.filter(({ key }) => !currentSlide.versions.some(copy => copy.key === key))]
     : currentSlide.versions;

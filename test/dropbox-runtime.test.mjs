@@ -9,6 +9,7 @@ import { captureFilesystem, initializeSaveEdition } from "../app/save-backups/fi
 import { publishProfile, readSnapshot, saveProfileId } from "../app/dropbox/protocol.mjs";
 import { createEditionCollection as createSaveCollection } from "../app/dropbox/edition-collection.mjs";
 import { recordKey } from "../app/dropbox/local-cache.mjs";
+import { setHeroSaveOrder, slideshowSaveOrder } from "../app/dropbox/hero-save-order.mjs";
 import { openSaveStorage } from "../web-shell/save-storage.mjs";
 import { editionKey, readSaveTree, saveLaunchBlocked, saveLockName } from "../web-shell/save-editions.mjs";
 import { syncStore } from "../app/dropbox/store.mjs";
@@ -441,6 +442,134 @@ test("a flagged launch restores the selected game before an unrelated upload fin
   assert.equal(count.selected, 1);
   assert.equal(count.readbacks, 1);
   assert.equal(server.files.get(cloudName), archived);
+});
+
+test("the featured edition can finish while another tab's background download is stalled", async (t) => {
+  const catalog = ["sky", "queen"].map(target => ({ target, displayTitle: target }));
+  const { runtime, server, destinations, locks } = await setup(t, null, catalog);
+  const otherTab = await import(`../app/dropbox/runtime.mjs?test=${crypto.randomUUID()}`);
+  const archive = async (target, path) => {
+    const destination = destinations.find(({ family }) => family === target);
+    const set = { destination, files: [{ path, data: bytes(target), modifiedAt: 200 }] };
+    set.hash = await identifySet(set);
+    const node = await writeSnapshot(server, await makeSnapshot(set));
+    return { name: `${node.id}.zip`, set };
+  };
+  const unrelated = await archive("queen", "queen.s01");
+  const selected = await archive("sky", "SKY-VM.001");
+
+  const request = locks.request.bind(locks);
+  let coordinator = Promise.resolve();
+  locks.request = (name, options, run) => {
+    if (name !== "scummweb-dropbox-sync") return request(name, options, run);
+    const acquired = coordinator.then(() => {
+      options.signal.throwIfAborted();
+      return run({ name });
+    });
+    coordinator = acquired.catch(() => {});
+    return acquired;
+  };
+  const { promise: downloading, resolve: entered } = Promise.withResolvers();
+  const { promise: downloadBlocked, resolve: release } = Promise.withResolvers();
+  server.onRequest = async ({ op, name }) => {
+    if (op === "download" && name === unrelated.name) {
+      entered();
+      await downloadBlocked;
+    }
+  };
+  const background = otherTab.syncDropbox();
+  await downloading;
+  const featured = runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: selected.set.destination.key, featured: true });
+  let timeout;
+  try {
+    const result = await Promise.race([featured.then(() => "ready"), new Promise(resolve => {
+      timeout = setTimeout(() => resolve("blocked"), 1000);
+    })]);
+    assert.equal(result, "ready");
+    assert.deepEqual((await activeSets(destinations)).sets.map(({ hash }) => hash), [selected.set.hash]);
+  } finally {
+    clearTimeout(timeout);
+    release();
+    await Promise.all([background, featured, runtime.syncDropbox()]);
+  }
+  assert.equal(runtime.getDropboxState().verified, true);
+});
+
+test("a save from another edition does not restart the featured edition's check", async (t) => {
+  const catalog = ["sky", "queen"].map(target => ({ target, displayTitle: target }));
+  const { runtime, server, destinations } = await setup(t, "local Sky progress", catalog);
+  await runtime.syncDropbox();
+  const other = { destination: destinations.find(({ family }) => family === "queen"),
+    files: [{ path: "queen.s01", data: bytes("new Queen save"), modifiedAt: 200 }] };
+  const otherProfile = await saveProfileId(other);
+  const { promise: uploading, resolve: entered } = Promise.withResolvers();
+  const { promise: uploadBlocked, resolve: release } = Promise.withResolvers();
+  let listings = 0;
+  server.onRequest = async ({ op, name }) => {
+    if (op === "list" && ++listings === 2) await runtime.queuePlayerSave(other);
+    if (op === "upload" && name === `${otherProfile}.zip`) {
+      entered(listings);
+      await uploadBlocked;
+    }
+  };
+
+  const featured = runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: "catalog:sky", featured: true });
+  try {
+    assert.equal(await uploading, 3, "background upload starts after one selected-edition check");
+    const launch = featured.then(() => runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: "catalog:sky" }));
+    const outcome = await Promise.race([launch.then(() => "ready"), new Promise(resolve => setImmediate(() => resolve("blocked")))]);
+    assert.equal(outcome, "ready");
+    assert.ok(await syncStore.get(key("pending", otherProfile)), "the unrelated save remains queued during launch");
+  } finally {
+    release();
+    await Promise.all([featured, runtime.syncDropbox()]);
+  }
+  assert.equal(await syncStore.get(key("pending", otherProfile)), undefined);
+});
+
+test("sync finishes the selected edition, its other editions, then wraps through the slideshow", async (t) => {
+  const catalog = ["sky", "queen", "lure", "drascula"].map(target => ({ target, displayTitle: target }));
+  const { runtime, server } = await setup(t, "existing Sky save", catalog);
+  const source = { id: "imported-queen-edition", name: "Queen CD.zip", fingerprint: "a".repeat(64) };
+  await saveGameSources([source]);
+  const destinations = await getSaveDestinations(catalog, [source]);
+  const selectedVersion = `source:${source.id}`;
+  const slides = catalog.map(({ target }) => ({ versions: [{ key: `catalog:${target}` }] }));
+  slides[1].versions.push({ key: selectedVersion });
+  t.after(setHeroSaveOrder(slideshowSaveOrder(slides, 1, selectedVersion)));
+
+  async function save(destinationKey, path) {
+    const destination = destinations.find(({ key }) => key === destinationKey);
+    const set = { destination, files: [{ path, data: bytes(destination.title), modifiedAt: 200 }] };
+    return { ...set, hash: await identifySet(set) };
+  }
+  const imported = await save(destinations.find(({ fingerprint }) => fingerprint === source.fingerprint).key, "queen.s01");
+  const queen = await save("catalog:queen", "queen.s01");
+  const lure = await save("catalog:lure", "lure.001");
+  const drascula = await save("catalog:drascula", "drascula.001");
+  const [importedProfile, queenProfile, lureProfile, drasculaProfile, skyProfile] = await Promise.all(
+    [imported, queen, lure, drascula, { destination: destinations[0] }].map(saveProfileId));
+  // Dropbox returns the later slide first, while both earlier editions have local work to upload.
+  await writeSnapshot(server, await makeSnapshot(drascula));
+  await writeSnapshot(server, await makeSnapshot(queen));
+  for (const [profile, set] of [[importedProfile, imported], [lureProfile, lure]]) {
+    await syncStore.put({ id: key("pending", profile), profile, set });
+  }
+  const transfers = [];
+  let listings = 0;
+  server.onRequest = ({ op, name }) => {
+    if (op === "list") listings++;
+    if (op === "upload" || op === "download") transfers.push([op, name.slice(0, 64)]);
+  };
+
+  await runtime.syncDropbox();
+  assert.deepEqual(transfers, [
+    ["upload", importedProfile], ["download", importedProfile], ["download", queenProfile],
+    ["upload", lureProfile], ["download", lureProfile], ["download", drasculaProfile],
+    ["upload", skyProfile], ["download", skyProfile],
+  ]);
+  assert.equal(listings, 2, "the ordered editions share the same opening and closing folder listings");
+  assert.equal(runtime.getDropboxState().verified, true);
 });
 
 test("Continue uses an intact local save while an unrelated cloud archive is still downloading", async (t) => {

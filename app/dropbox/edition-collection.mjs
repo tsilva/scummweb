@@ -8,8 +8,11 @@ const format = "scummweb-edition";
 const currentName = profile => `${profile}.zip`;
 const recoveryName = (profile, hash) => `${profile}-${hash}.zip`;
 
-export async function createEditionCollection(transport, cache, { profile: scope } = {}) {
-  let nodes = new Map(), damaged = new Map();
+const profileOf = (name) => name.slice(0, 64);
+
+export async function createEditionCollection(transport, cache, { profile: scope, deferArchives = false } = {}) {
+  const nodes = new Map(), damaged = new Map();
+  let revisions = new Map(), namesByProfile = new Map();
   let latest, outsideScope = false;
 
   async function read(name, revision, title, live = false) {
@@ -37,33 +40,47 @@ export async function createEditionCollection(transport, cache, { profile: scope
     return { node, set };
   }
 
-  async function refresh() {
-    const listed = await transport.list();
-    const names = scope ? listed.filter(name => name.slice(0, 64) === scope) : listed;
-    outsideScope = names.length !== listed.length;
-    const next = new Map(), invalid = new Map();
-    let changed = names.length !== nodes.size + damaged.size;
+  async function loadProfile(profile) {
+    const names = profile ? namesByProfile.get(profile) ?? [] : revisions.keys();
     for (const name of names) {
-      const revision = transport.revision(name);
-      if (damaged.get(name) === revision && damaged.has(name)) { invalid.set(name, revision); continue; }
-      const previous = nodes.get(name);
+      if (nodes.has(name) || damaged.has(name)) continue;
+      const revision = revisions.get(name);
       try {
-        let node = previous?.revision === revision ? previous : await cache?.load(name, revision);
+        let node = await cache?.load(name, revision);
         if (!node?.times) {
           ({ node } = await read(name, revision));
           await cache?.save(node);
         }
-        next.set(name, node);
+        nodes.set(name, node);
       } catch (error) {
         if (error.kind !== "integrity") throw error;
-        invalid.set(name, revision);
+        damaged.set(name, revision);
       }
-      if (nodes.has(name) !== next.has(name) || previous?.revision !== next.get(name)?.revision
-        || damaged.has(name) !== invalid.has(name) || damaged.get(name) !== invalid.get(name)) changed = true;
     }
-    nodes = next;
-    damaged = invalid;
-    if (!scope) cache?.retainListed?.(new Set(nodes.keys()));
+  }
+
+  async function refresh() {
+    const listed = await transport.list();
+    const names = scope ? listed.filter(name => profileOf(name) === scope) : listed;
+    outsideScope = names.length !== listed.length;
+    const next = new Map(names.map(name => [name, transport.revision(name)]));
+    let changed = next.size !== revisions.size;
+    for (const [name, revision] of revisions) {
+      if (next.has(name) && next.get(name) === revision) continue;
+      nodes.delete(name);
+      damaged.delete(name);
+      changed = true;
+    }
+    revisions = next;
+    if (deferArchives) {
+      namesByProfile = new Map();
+      for (const name of names) {
+        const profile = profileOf(name);
+        if (!namesByProfile.has(profile)) namesByProfile.set(profile, []);
+        namesByProfile.get(profile).push(name);
+      }
+    } else await loadProfile();
+    if (!scope) cache?.retainListed?.(new Set(names));
     return changed;
   }
 
@@ -111,6 +128,7 @@ export async function createEditionCollection(transport, cache, { profile: scope
       throw new DropboxError("Dropbox save readback changed. Your local copy is retained.", "integrity");
     }
     check();
+    revisions.set(name, committed);
     nodes.set(name, node);
     await cache?.save(node);
     return true;
@@ -153,10 +171,11 @@ export async function createEditionCollection(transport, cache, { profile: scope
     return { action, head: info };
   }
   return {
-    refresh, stage, reconcile, head,
-    profiles: () => [...new Set([...nodes.values()].map(({ profile }) => profile))],
+    refresh, loadProfile, stage, reconcile, head,
+    profiles: () => deferArchives ? [...namesByProfile.keys()] : [...new Set([...nodes.keys()].map(profileOf))],
     hasDamagedArchives: () => damaged.size > 0,
-    damagedArchives: () => [...damaged.keys()].map(name => ({ profile: name.slice(0, 64), current: name.length === 68 })),
+    damagedArchives: (profile) => [...damaged.keys()].filter(name => !profile || profileOf(name) === profile)
+      .map(name => ({ profile: profileOf(name), current: name.length === 68 })),
     currentDamaged: profile => damaged.has(currentName(profile)),
     hasOutsideScope: () => outsideScope,
     async *verifiedFallbacks(profile) {
@@ -172,6 +191,7 @@ export async function createEditionCollection(transport, cache, { profile: scope
     snapshot: (profile, hash) => get(find(profile, hash)),
     verifySnapshot: (profile, hash) => get(find(profile, hash), true),
     async recoverBaseballRecords(profile, local, check) {
+      if (deferArchives) await loadProfile(profile);
       const active = current(profile);
       const set = active && await get(active);
       let intact = set ? newestBaseballRecords([set], local) : local;
@@ -189,7 +209,8 @@ export async function createEditionCollection(transport, cache, { profile: scope
       return intact;
     },
     async publish({ refreshUnchanged = true, ...input }) {
-      if (await stage(input) || refreshUnchanged) await refresh();
+      const wrote = await stage(input);
+      if (!deferArchives && (wrote || refreshUnchanged)) await refresh();
       return reconcile(input);
     },
   };

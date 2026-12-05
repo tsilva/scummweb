@@ -9,6 +9,7 @@ import swc from "next/dist/build/swc/index.js";
 import { getHeroImageProps } from "../app/home-shell/hero-images.mjs";
 import { getArtworkPlaceholderStyle } from "../app/home-shell/artwork-image-props.mjs";
 import * as heroOrder from "../app/home-shell/hero-order.mjs";
+import * as heroSaveOrder from "../app/dropbox/hero-save-order.mjs";
 import { chooseGameVersion, formatVersionLabel, getVersionMetadata, readChosenVersion, rememberGameVersion } from "../app/game-versions.mjs";
 import * as initialActions from "../app/home-shell/initial-actions.mjs";
 import * as browserPlayback from "../app/game-player/browser-playback.mjs";
@@ -100,6 +101,7 @@ const HomeHero = await loadComponent("../app/home-shell/home-hero.js", {
   "next/navigation": { useRouter: () => ({ push() {} }) },
   "./hero-stage": HeroStage,
   "./hero-order.mjs": heroOrder,
+  "../dropbox/hero-save-order.mjs": heroSaveOrder,
   "./hero-images.mjs": { getHeroPreloadImages: () => { preloadCalls += 1; return []; } },
   "../game-versions.mjs": { getGameFamilyKey: (game) => game.target, chooseGameVersion, readChosenVersion, rememberGameVersion },
 }, staticHooks);

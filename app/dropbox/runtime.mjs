@@ -6,6 +6,7 @@ import { createEditionCollection } from "./edition-collection.mjs";
 import { dropboxRetryPrefix } from "./edition-transport.mjs";
 import { syncStore } from "./store.mjs";
 import { cloudSaveStatus, openHistoryCache, recordKey, rememberCloudSave } from "./local-cache.mjs";
+import { readHeroSaveOrder } from "./hero-save-order.mjs";
 import { syncPlayActivity } from "./activity-sync.mjs";
 import { activityCacheKey } from "../game-player/activity.mjs";
 import { applyImport, destinationMatches, getActiveSaveSets, getSaveDestinations, identifySaveTimes, identifySet, matchDestination,
@@ -14,6 +15,7 @@ import { captureFilesystem, replaceEmptySaveFile } from "../save-backups/filesys
 import { baseballRecordsPath, hasEmptyBaseballRecords, newestBaseballRecords } from "../save-backups/baseball-records.mjs";
 import { readIncompleteSaveWrites } from "../save-backups/incomplete-writes.mjs";
 import { readGameSources } from "../game-sources.mjs";
+import { readVersionSaveNamespace } from "../game-versions.mjs";
 import { editionDirectory, editionKey, editionLockName, matchesLegacySave, readSaveTree, saveDirectory } from "../../web-shell/save-editions.mjs";
 import { ensureSaveStorage, openSaveStorage } from "../../web-shell/save-storage.mjs";
 
@@ -25,6 +27,8 @@ let connecting = false, localGeneration = 0;
 let flightPriority, flightPlayback, playing;
 let launchSyncSnapshot = null;
 let preparedFeaturedLaunch;
+const editionGenerations = new Map();
+const syncLockName = "scummweb-dropbox-sync";
 const backgroundSyncIntervalMs = 30_000;
 let activityController;
 const restoreSpaceWait = new Map();
@@ -32,6 +36,7 @@ const downloadedRestores = new Map();
 const restoreSpaceMessage = "Browser storage is full. Saves that could not be restored are retained in Dropbox.";
 const cloudChangedMessage = "Cloud saves changed during sync. Checking them again shortly.";
 const isQuotaError = (error) => [error?.name, error?.cause?.name].includes("QuotaExceededError");
+const editionGeneration = (keys) => Math.max(0, ...keys.map(key => editionGenerations.get(key) ?? 0));
 const appKey = () => process.env.NEXT_PUBLIC_DROPBOX_APP_KEY || "";
 export function dropboxConfigured() { return Boolean(appKey()); }
 export function getDropboxState() { return state; }
@@ -471,7 +476,7 @@ async function enqueue(account, set, passive) {
 export function queuePlayerSave(set, { passive = false } = {}) {
   const account = session()?.accountId;
   if (!account) return Promise.resolve();
-  localGeneration++;
+  editionGenerations.set(set.destination.key, ++localGeneration);
   update({ phase: "preparing", message: "", verified: false });
   queue = queue.catch(() => {}).then(async () => {
     const { destinations } = await context();
@@ -525,39 +530,55 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
   const transport = await createNativeCloudClient(auth, { signal, progress });
   try {
     const { destinations, sources } = await context();
+    const profiles = await Promise.all(destinations.map(async destination => [await saveProfileId({ destination }), destination]));
+    const destinationsByProfile = new Map(profiles);
+    const profilesByDestination = new Map(profiles.map(([profile, { key }]) => [key, profile]));
     const launchDestination = destinations.find(({ key }) => key === priority?.destination);
-    const launchProfile = launchDestination && await saveProfileId({ destination: launchDestination });
-    const playingDestination = destinations.find(({ key }) => key === playback?.destination);
-    const playingProfile = playingDestination && await saveProfileId({ destination: playingDestination });
+    const launchProfile = profilesByDestination.get(priority?.destination);
+    const playingProfile = profilesByDestination.get(playback?.destination);
     const focusProfile = launchProfile ?? playingProfile;
     check();
     syncAccountActivity(transport.activityClient(), auth, sources);
     const launchOnly = Boolean(priority?.waiting && launchProfile);
+    const heroProfiles = new Set();
+    if (!launchOnly) for (const version of readHeroSaveOrder()) {
+      const key = version.startsWith("source:") ? readVersionSaveNamespace(version.slice("source:".length))
+        : version === "catalog:dreamweb" ? "catalog:dreamweb-cd" : version;
+      const profile = profilesByDestination.get(key);
+      if (profile) heroProfiles.add(profile);
+    }
+    const orderedByHero = heroProfiles.size > 0;
     const client = await createEditionCollection(trackCloudTransfers(transport.editionTransport(), activity),
-      await openHistoryCache(account), { profile: launchOnly ? launchProfile : undefined });
+      await openHistoryCache(account), { profile: launchOnly ? launchProfile : undefined, deferArchives: orderedByHero });
     check();
     const sameHead = (profile, head) => {
       const current = client.head(profile);
       return current.active === head.active && current.times === head.times && current.tips.join() === head.tips.join();
     };
-    const prepared = preparedFeaturedLaunch;
-    if (prepared && (!launchOnly || prepared.profile === launchProfile)
-      && (client.currentDamaged(prepared.profile) || !sameHead(prepared.profile, prepared.head))) {
-      preparedFeaturedLaunch = undefined;
+    function checkPrepared(profile) {
+      const prepared = preparedFeaturedLaunch;
+      if (prepared && (!profile || prepared.profile === profile)
+        && (client.currentDamaged(prepared.profile) || !sameHead(prepared.profile, prepared.head))) {
+        preparedFeaturedLaunch = undefined;
+      }
     }
-    const scanGeneration = localGeneration;
+    if (!orderedByHero) checkPrepared(launchOnly ? launchProfile : undefined);
+    const launchKeys = launchOnly ? destinations.filter(({ key, fingerprint }) => key === launchDestination.key
+      || fingerprint && fingerprint === launchDestination.fingerprint).map(({ key }) => key) : [];
+    const scanGeneration = editionGeneration(launchKeys);
     const scanned = await scanLocalSaves(destinations, client, check);
     check();
-    const destinationsByProfile = new Map(await Promise.all(destinations.map(async destination =>
-      [await saveProfileId({ destination }), destination])));
     const blockedProfiles = new Set();
     const deferredIssues = new Set();
     let dropboxFull = false;
-    for (const { profile, current } of client.damagedArchives()) {
-      if (current) blockedProfiles.add(profile);
-      const title = destinationsByProfile.get(profile)?.title ?? "an unrecognized game";
-      deferredIssues.add(`A Dropbox ${current ? "current" : "recovery"} ZIP for ${title} could not be verified.`);
+    function noteDamagedArchives(edition) {
+      for (const { profile, current } of client.damagedArchives(edition)) {
+        if (current) blockedProfiles.add(profile);
+        const title = destinationsByProfile.get(profile)?.title ?? "an unrecognized game";
+        deferredIssues.add(`A Dropbox ${current ? "current" : "recovery"} ZIP for ${title} could not be verified.`);
+      }
     }
+    if (!orderedByHero) noteDamagedArchives();
     if (launchOnly && client.currentDamaged(launchProfile)) {
       const available = !scanned.busy && scanned.active.sets.some(set => set.destination.key === launchDestination.key && set.files.length)
         || await restorePendingForLaunch(launchDestination.key, { check });
@@ -570,12 +591,6 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       return { retry: true };
     }
     const cloudOnly = await knownCloudOnlySaves(account, destinations);
-    for (const { destination, profile } of cloudOnly) {
-      if (launchOnly && profile !== launchProfile) continue;
-      if (profile && client.head(profile).active || !scanned.busy && destination && scanned.active.sets.some(set =>
-        set.destination.key === destination.key && set.files.length)) continue;
-      deferredIssues.add(`No current Dropbox saves were found for ${destination?.title ?? "a previously evicted game"}.`);
-    }
     const baselinePrefix = recordKey(account, "base", "");
     const baselines = new Map((await syncStore.all(baselinePrefix)).map(record => [record.id.slice(baselinePrefix.length), record]));
     const recoveries = new Map();
@@ -584,6 +599,12 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       recoveries.get(profile).push({ set, remove });
     };
     const groups = new Map();
+    let otherLocalProfiles = false;
+    const inScope = (profile) => {
+      if (!launchOnly || profile === launchProfile) return true;
+      otherLocalProfiles = true;
+      return false;
+    };
     const collected = scanned.busy ? scanned : await (async () => {
       const { active, incomplete } = scanned;
       const blocked = new Set();
@@ -597,7 +618,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       check();
       for (const set of active.sets) {
         const profile = await saveProfileId(set);
-        if (blocked.has(profile)) continue;
+        if (!inScope(profile) || blocked.has(profile)) continue;
         const usable = await withoutEmptyRecords(set);
         if (!usable) continue;
         let group = groups.get(profile);
@@ -608,7 +629,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       }
       for (const set of stored) {
         const profile = await saveProfileId(set);
-        if (blocked.has(profile)) continue;
+        if (!inScope(profile) || blocked.has(profile)) continue;
         const usable = await withoutEmptyRecords(set);
         if (!usable) continue;
         if (!groups.has(profile)) groups.set(profile, { local: null, alternatives: [] });
@@ -632,7 +653,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     })();
     check();
     for (const item of await syncStore.all(recordKey(account, "pending", ""))) {
-      if (collected.blocked?.has(item.profile) || collected.incomplete) continue;
+      if (!inScope(item.profile) || collected.blocked?.has(item.profile) || collected.incomplete) continue;
       const set = await withoutEmptyRecords(item.set);
       if (set !== item.set) {
         await preserveSets([item.set]);
@@ -654,6 +675,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       } else group.local = set;
     }
     for (const item of await syncStore.all(recordKey(account, "preserved", ""))) {
+      if (!inScope(item.profile)) continue;
       const set = await withoutEmptyRecords(item.set);
       if (!set) continue;
       if (!groups.has(item.profile)) groups.set(item.profile, { local: null, alternatives: [] });
@@ -665,6 +687,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     }
     const ordered = new Map();
     if (focusProfile) ordered.set(focusProfile, groups.get(focusProfile) ?? { local: null, alternatives: [] });
+    for (const profile of heroProfiles) if (groups.has(profile)) ordered.set(profile, groups.get(profile));
     if (!launchOnly) for (const [profile, group] of groups) ordered.set(profile, group);
     const inputFor = (profile, group) => {
       const baseline = baselines.get(profile);
@@ -711,12 +734,19 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     let stagedBackground = false;
     for (const [profile, group] of ordered) {
       check();
+      // Load and publish this edition before reading the next one's archives.
+      if (orderedByHero) {
+        await client.loadProfile(profile);
+        check();
+        checkPrepared(profile);
+        noteDamagedArchives(profile);
+      }
       if (collected.blocked?.has(profile) || blockedProfiles.has(profile)) continue;
       const focused = profile === focusProfile;
       const restoreOnLaunch = profile === launchProfile;
       if (!focused && !stagedBackground) {
         if (playback) playback.background = true;
-        await stageBackground();
+        if (!orderedByHero) await stageBackground();
         stagedBackground = true;
       }
       const input = inputFor(profile, group);
@@ -725,7 +755,8 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       if (blockedProfiles.has(profile)) continue;
       let result;
       try {
-        result = focused || independent ? await client.publish({ ...input, refreshUnchanged: false }) : await client.reconcile(input);
+        result = focused || orderedByHero || independent
+          ? await client.publish({ ...input, refreshUnchanged: false }) : await client.reconcile(input);
         if (independent) {
           // Keep the separately committed browser copy recoverable alongside the outbox.
           result = await publishProfile({ client, profile, local: group.browserSet, base: baseline?.hash ?? null,
@@ -872,6 +903,12 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       readyProfiles.add(profile);
       committedHeads.set(profile, result.head);
     }
+    for (const { destination, profile } of cloudOnly) {
+      if (launchOnly && profile !== launchProfile) continue;
+      if (profile && client.head(profile).active || !scanned.busy && destination && scanned.active.sets.some(set =>
+        set.destination.key === destination.key && set.files.length)) continue;
+      deferredIssues.add(`No current Dropbox saves were found for ${destination?.title ?? "a previously evicted game"}.`);
+    }
     if (spaceBlocked.size) {
       deferred = true;
       deferredMessage ||= restoreSpaceMessage;
@@ -899,14 +936,14 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     // Keep incomplete scans and every pending profile blocked.
     const pendingProfiles = new Set(pending.map((item) => item.profile));
     if (launchOnly && !collected.busy && !collected.incomplete && readyProfiles.has(launchProfile)) {
-      if (scanGeneration !== localGeneration || pendingProfiles.has(launchProfile)) return { retry: true };
+      if (scanGeneration !== editionGeneration(launchKeys) || pendingProfiles.has(launchProfile)) return { retry: true };
       if (priority.featured && !priority.signal?.aborted) {
         preparedFeaturedLaunch = {
           destination: launchDestination.key, profile: launchProfile, head: committedHeads.get(launchProfile),
-          account, connectionId: auth.connectionId, epoch, localGeneration, flight, checkedAt: Date.now(),
+          account, connectionId: auth.connectionId, epoch, launchKeys, editionGeneration: scanGeneration, flight, checkedAt: Date.now(),
         };
       }
-      if (client.hasOutsideScope() || [...groups.keys()].some(profile => profile !== launchProfile)) {
+      if (client.hasOutsideScope() || otherLocalProfiles || pending.some(({ profile }) => profile !== launchProfile)) {
         priority.ready();
         return { retry: true };
       }
@@ -988,7 +1025,7 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
   const prepared = preparedFeaturedLaunch;
   if (beforeLaunch && launchDestinationKey && prepared?.destination === launchDestinationKey
     && prepared.account === auth.accountId && prepared.connectionId === auth.connectionId
-    && prepared.epoch === generation && prepared.localGeneration === localGeneration
+    && prepared.epoch === generation && prepared.editionGeneration === editionGeneration(prepared.launchKeys)
     && (flight && prepared.flight === flight || Date.now() - prepared.checkedAt < backgroundSyncIntervalMs)
     && !cloudSaveStatus(launchDestinationKey)?.needsRestore) return;
   if (beforeLaunch && launchDestinationKey && flight
@@ -1018,6 +1055,19 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
     flightPriority = priority;
     const playback = playing && { destination: playing.destination, background: false };
     flightPlayback = playback;
+    let yieldBackground = false;
+    const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(syncLockName) : null;
+    if (channel) channel.onmessage = ({ data }) => {
+      if (data !== "launch" || controller.signal.aborted) return;
+      if (priority?.waiting && !priority.signal?.aborted) {
+        yieldBackground = true;
+        return;
+      }
+      // The requesting tab is already queued for the lock. Release background
+      // work so it can check its edition, even if a transfer is in progress.
+      controller.abort(new DropboxError("Prioritizing a game in another tab.", "priority"));
+      if (state.phase === "syncing") markWaiting("Save sync will continue shortly.");
+    };
     let deadline;
     const progress = () => {
       if (controller.signal.aborted) return;
@@ -1031,7 +1081,7 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
     update({ checking: true, ...(state.phase === "disconnected" ? { phase: "connected", verified: false } : {}) });
     const work = (async () => {
       if (!navigator.locks) throw new DropboxError("This browser cannot safely coordinate cloud saves.");
-      await navigator.locks.request("scummweb-dropbox-sync", { mode: "exclusive", signal: controller.signal }, async (lock) => {
+      await navigator.locks.request(syncLockName, { mode: "exclusive", signal: controller.signal }, async (lock) => {
         if (!lock) throw new DropboxError("Another ScummWEB tab is syncing. Try again shortly.");
         controller.signal.throwIfAborted();
         for (let attempt = 0; attempt < 3; attempt++) {
@@ -1041,18 +1091,20 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
               update({ phase: "waiting", message: error.message, verified: false });
               return { retry: true };
             });
-          if (!result?.retry || attempt === 2) break;
+          if (!result?.retry || attempt === 2 || yieldBackground && !priority?.waiting) break;
           controller.signal.throwIfAborted();
           update({ conflicts: [] });
         }
       });
     })();
+    if (priority) channel?.postMessage("launch");
     flight = Promise.race([work, aborted]).catch((error) => {
       if (controller.signal.aborted) contextPromise = null;
       if (epoch === generation) failure(error);
       throw error;
     })
       .finally(() => {
+        channel?.close();
         clearTimeout(deadline); flight = null; flightPriority = null; flightPlayback = null;
         if (flightController === controller) flightController = null;
         if (epoch === generation) update({ checking: false });

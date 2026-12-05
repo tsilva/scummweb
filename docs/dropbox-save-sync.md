@@ -106,12 +106,16 @@ edition's backups when available. If no copy exists, the remaining saves
 still sync.
 Continue chooses the newest intact manual save or autosave at launch. If
 Dropbox has already downloaded progress for that edition, Continue lets the
-restore finish before choosing. The featured game gets save-sync priority while
-its launch button shows **Syncing saves…**. Play and Continue become available
-when that check finishes, even if other games are still syncing. Background
-checks discover cloud progress and keep the **Continue** action available for
-games whose saves are in Dropbox. Featuring or opening a game restores the
-selected edition when it needs cloud progress. Other editions stay in Dropbox.
+restore finish before choosing. The launch button shows **Syncing saves…**
+while ScummWEB checks the selected edition. Play and Continue become available
+when that check finishes. Background sync yields to the selected edition's
+check across ScummWEB tabs and resumes automatically. On the slideshow, sync
+starts with the selected edition, then checks the other editions of that game
+in version-picker order. It continues with the next game in the slideshow and
+wraps around to the first slide. Background checks
+discover cloud progress and keep the **Continue** action available for games
+whose saves are in Dropbox. Featuring or opening a game restores the selected
+edition when it needs cloud progress. Other editions stay in Dropbox.
 ScummWEB downloads and verifies unseen archives one at a time. Subsequent
 checks reuse verified metadata for unchanged Dropbox revisions. Changed editions
 share a folder refresh. Sync also runs after saves change, when returning to

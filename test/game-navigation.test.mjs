@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import swc from "next/dist/build/swc/index.js";
 import * as heroOrder from "../app/home-shell/hero-order.mjs";
+import * as heroSaveOrder from "../app/dropbox/hero-save-order.mjs";
 import * as selection from "../app/home-shell/hero-selection.mjs";
 import * as versions from "../app/game-versions.mjs";
 import * as playSources from "../app/game-play-source.mjs";
@@ -30,6 +31,7 @@ async function component(file, imports, globals = {}) {
       if (name === "react/jsx-runtime") return createRequire(url)(name);
       if (name === "react-dom") return imports[name] ?? { flushSync: (fn) => fn() };
       if (name === "./hero-order.mjs") return heroOrder;
+      if (name === "../dropbox/hero-save-order.mjs") return heroSaveOrder;
       if (name === "./initial-actions.mjs") return initialActions;
       if (name === "./library-removal.mjs") return imports[name] ?? libraryRemoval;
       if (name === "../game-player/telemetry.mjs") return telemetry;
