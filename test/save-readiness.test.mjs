@@ -344,6 +344,31 @@ test("a featured game's completed check lets Continue open while another game is
   } finally { release(); await Promise.allSettled([background, launch, runtime.syncDropbox()]); }
 });
 
+test("unchanged featured saves reuse the Dropbox session and verify with two listings", async t => {
+  const { runtime, destinations, server } = await setup(t);
+  await runtime.syncDropbox();
+  const requests = [];
+  server.onRequest = ({ op }) => requests.push(op);
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: destinations[0].key, featured: true });
+  assert.deepEqual(requests, ["list", "list"]);
+  assert.equal(runtime.getDropboxState().verified, true);
+});
+
+test("the final featured save listing catches a newer revision before Continue", async t => {
+  const { runtime, destinations, server } = await setup(t, null);
+  const old = await makeSet(destinations[0], [{ path: "SKY-VM.001", data: bytes("old cloud save"), modifiedAt: 100 }]);
+  const latest = await changed(old, "new cloud save");
+  await writeSnapshot(server, await makeSnapshot(old));
+  const newer = await makeSnapshot(latest);
+  let listings = 0;
+  server.onRequest = async ({ op }) => {
+    if (op === "list" && ++listings === 2) await writeSnapshot(server, newer);
+  };
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: old.destination.key, featured: true });
+  assert.equal((await activeSets(destinations)).sets[0].hash, latest.hash);
+  assert.equal(runtime.getDropboxState().verified, true);
+});
+
 test("a fresh Dropbox revision invalidates the featured game's earlier check", async t => {
   const { runtime, destinations, server } = await setup(t, null);
   const first = await makeSet(destinations[0], [{ path: "SKY-VM.001", data: bytes("first device save"), modifiedAt: 100 }]);

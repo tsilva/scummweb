@@ -91,7 +91,7 @@ test("verified routine checks show an up-to-date status and only the disconnect 
   await actions[0].props.onClick();
   assert.deepEqual(calls, ["disconnect"]);
   const firstCheck = await row({ phase: "connected", checking: true, verified: false, message: "" });
-  assert.match(text(firstCheck.tree), /Checking saves/);
+  assert.match(text(firstCheck.tree), /Syncing saves/);
   assert.doesNotMatch(text(firstCheck.tree), /Saves up to date/);
 });
 

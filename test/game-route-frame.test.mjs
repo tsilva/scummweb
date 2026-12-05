@@ -1181,7 +1181,7 @@ test("direct Continue identifies the save check before starting the game downloa
   const saves = Promise.withResolvers();
   const player = pendingArchivePlayer({ launchHash: "#continue", prepareDropboxLaunch: () => saves.promise });
   player.render();
-  assert.equal(player.overlay.bootStatusText, "Checking saves…");
+  assert.equal(player.overlay.bootStatusText, "Syncing saves…");
   assert.equal(player.children.some(({ type }) => type === "iframe"), false);
   saves.resolve();
   await new Promise(setImmediate); player.render();

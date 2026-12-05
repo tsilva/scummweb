@@ -1,5 +1,5 @@
 export const GAME_LOADING_STATUS = "Loading game…";
-export const SAVE_LOADING_STATUS = "Checking saves…";
+export const SAVE_LOADING_STATUS = "Syncing saves…";
 
 const downloadStatus = "Downloading game…";
 const megabytes = new Intl.NumberFormat("en", {

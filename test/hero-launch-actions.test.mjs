@@ -118,7 +118,7 @@ test("the featured game's launch waits for its own saves, then Continue becomes 
   checkingTarget = "sky";
   try {
     const waiting = renderToStaticMarkup(LaunchButton({ game, prepareSaves: true }));
-    assert.match(waiting, /<button[^>]+disabled=""[^>]+aria-busy="true">Checking saves…<\/button>/);
+    assert.match(waiting, /<button[^>]+disabled=""[^>]+aria-busy="true">Syncing saves…<\/button>/);
     assert.match(waiting, /aria-disabled="true">Start from beginning/);
     assert.doesNotMatch(waiting, /#continue/);
     const anotherGame = { target: "queen", playHref: "/queen/play" };
@@ -384,7 +384,7 @@ test("hero stays actionable while unrelated sources and version preferences rest
   savedIdentity = undefined;
   const checking = renderToStaticMarkup(slideFor(versions));
   assert.match(checking, />Play<\/a>/);
-  assert.doesNotMatch(checking, /Checking saves|launch-button-pending/);
+  assert.doesNotMatch(checking, /Syncing saves|launch-button-pending/);
   savedIdentity = "sky";
   const restored = [...versions, { key: "source:other", game, source: { id: "other" }, status: "checking" }];
   const choosing = renderToStaticMarkup(slideFor(restored));

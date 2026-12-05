@@ -66,7 +66,7 @@ in a normal save slot. The backup list appears in games that support
 loading through the ScummWEB menu.
 The status is read-only. Routine metadata checks keep **Saves up to date** and
 its checkmark visible after verification. Before verification, the status shows
-**Checking saves…** or **Connected**. A completed new save shows
+**Syncing saves…** or **Connected**. A completed new save shows
 **Preparing saves…** while being queued. Actual backup uploads, downloads and
 local restoration show **Syncing saves…**, with an inline activity line such as
 **42% · Beneath a Steel Sky · Downloading**. The percentage measures bytes for the
@@ -107,7 +107,7 @@ still sync.
 Continue chooses the newest intact manual save or autosave at launch. If
 Dropbox has already downloaded progress for that edition, Continue lets the
 restore finish before choosing. The featured game gets save-sync priority while
-its launch button shows **Checking saves…**. Play and Continue become available
+its launch button shows **Syncing saves…**. Play and Continue become available
 when that check finishes, even if other games are still syncing. Background
 checks discover cloud progress and keep the **Continue** action available for
 games whose saves are in Dropbox. Featuring or opening a game restores the
@@ -240,7 +240,8 @@ edition can wait for attention while other editions sync. A browser's saves are
 bound to its first connected Dropbox account.
 
 A hidden `cloud.html` service refreshes the scoped Dropbox session using
-ScummVM's cloud API. Save transfers use the Dropbox API's revision checks. Import,
+ScummVM's cloud API. Save transfers reuse a current session without starting the
+service and use the Dropbox API's revision checks. Import,
 export and activation briefly retry a busy save lock so short sync operations
 can finish. Close running games before transferring saves.
 

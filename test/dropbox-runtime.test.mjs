@@ -67,6 +67,46 @@ async function setup(t, contents = "browser progress", catalog = [{ target: "sky
   return { storage, sessions, idb, server, locks, runtime, destinations };
 }
 
+test("a current Dropbox session starts the native helper only for a native operation", async t => {
+  const { server } = await setup(t, null);
+  const id = "native/dropbox/" + account;
+  await syncStore.put({ ...await syncStore.get(id), refreshAfter: Date.now() + 60_000 });
+  const requests = [];
+  server.onRequest = ({ op }) => requests.push(op);
+  const transport = await createNativeCloudClient({ accountId: account });
+  try {
+    await transport.editionTransport().list();
+    assert.deepEqual(requests, ["list"]);
+    await transport.list();
+    assert.deepEqual(requests, ["list", "init", "list"]);
+  } finally { transport.close(); }
+});
+
+for (const concurrentRenewal of [false, true]) {
+  test(`an expired HTTP session ${concurrentRenewal ? "cannot invalidate a newer renewal" : "renews through the native helper on retry"}`, async t => {
+    const { server } = await setup(t, null);
+    const id = "native/dropbox/" + account;
+    const original = { ...await syncStore.get(id), refreshAfter: Date.now() + 60_000 };
+    const renewed = { ...original, refreshAfter: original.refreshAfter + 60_000 };
+    await syncStore.put(original);
+    const requests = [];
+    server.onRequest = ({ op }) => requests.push(op);
+    const transport = await createNativeCloudClient({ accountId: account });
+    const fixtureFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = async () => {
+        if (concurrentRenewal) await syncStore.put(renewed);
+        return new Response(null, { status: 401 });
+      };
+      await assert.rejects(transport.editionTransport().list(), { kind: "expired" });
+      assert.equal((await syncStore.get(id)).refreshAfter, concurrentRenewal ? renewed.refreshAfter : 0);
+    } finally { globalThis.fetch = fixtureFetch; transport.close(); }
+    const retried = await createNativeCloudClient({ accountId: account });
+    retried.close();
+    assert.deepEqual(requests, concurrentRenewal ? [] : ["init", "refresh"]);
+  });
+}
+
 test("the native bridge lists more than 10,000 archived saves without downloading or pruning them", async (t) => {
   const { server } = await setup(t, null);
   const archive = new Blob(["list-only fixture"]);
@@ -534,8 +574,10 @@ test("a damaged newer cloud archive falls back to verified progress and leaves a
   const latest = await makeSnapshot(newer, [older.id]);
   server.files.set(`${latest.id}.zip`, new Blob(["damaged"]));
   const before = new Map(server.files);
-  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: set.destination.key });
+  const notice = await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: set.destination.key });
   assert.equal((await activeSets(destinations)).sets[0].hash, set.hash);
+  assert.match(notice, /verified recovery copy/);
+  await runtime.syncDropbox();
   assert.equal(runtime.getDropboxState().phase, "waiting");
   assert.match(runtime.getDropboxState().message, /current ZIP.*could not be verified/);
   assert.deepEqual(server.files, before, "recovery must not rewrite damaged or missing ancestry");
@@ -1347,6 +1389,7 @@ test("damaged cloud history restores the durable working copy ahead of older clo
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: "catalog:sky" });
   assert.equal((await activeSets(destinations)).sets[0].hash, latest.hash);
   assert.equal((await syncStore.get(key("pending", profile))).set.hash, latest.hash);
+  await runtime.syncDropbox();
   assert.equal(runtime.getDropboxState().phase, "waiting");
 });
 

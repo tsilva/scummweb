@@ -71,7 +71,7 @@ test("first-paint launch controls wait for Dropbox when online", t => {
   f.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
   window.navigator = { onLine: true };
   prepareInitialActions(f.container, () => ({ slot: 1 }));
-  assert.equal(f.primary.textContent, "Checking saves…");
+  assert.equal(f.primary.textContent, "Syncing saves…");
   assert.equal(f.primary.attributes["aria-busy"], "true");
   assert.equal(f.primary.href, undefined);
   assert.equal(f.restart.href, undefined);

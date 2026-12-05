@@ -48,7 +48,7 @@ export default function DropboxRow() {
   const busy = !offline && ["connecting", "preparing", "syncing", "disconnecting"].includes(phase);
   const upToDate = !offline && phase === "connected" && state.verified;
   const transfer = !offline && phase === "syncing" ? transferProgressDetails(state.transferProgress) : null;
-  let label = labels[phase] || (state.checking ? "Checking saves…" : "Connected");
+  let label = labels[phase] || (state.checking ? labels.syncing : "Connected");
   if (offline) label = "Offline · New saves stay on this device";
   if (upToDate) label = "Saves up to date";
 

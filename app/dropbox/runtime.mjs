@@ -703,7 +703,6 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       if (wrote) await client.refresh();
     }
     const readyProfiles = new Set();
-    let featuredResult;
     const committedHeads = new Map();
     const spaceBlocked = new Set();
     const hasIncomplete = Boolean(collected.incomplete || collected.blocked?.size);
@@ -872,40 +871,14 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       await acknowledgePending(group);
       readyProfiles.add(profile);
       committedHeads.set(profile, result.head);
-      if (profile === launchProfile && !collected.busy && !collected.incomplete && scanGeneration === localGeneration) {
-        // Check the selected edition again before letting it start. The
-        // account-wide pass still verifies all editions before reporting done.
-        await client.refresh();
-        check();
-        if (client.currentDamaged(profile)) return { retry: true };
-        if (!sameHead(profile, result.head)) {
-          update({ phase: "waiting", message: cloudChangedMessage });
-          return { retry: true };
-        }
-        await queue.catch(() => {});
-        const pending = await syncStore.get(recordKey(account, "pending", profile));
-        check();
-        if (pending || scanGeneration !== localGeneration) return { retry: true };
-        if (priority.featured && !priority.signal?.aborted) {
-          featuredResult = {
-            destination: destinationKey, profile, head: result.head, account, connectionId: auth.connectionId,
-            epoch, localGeneration, flight, checkedAt: Date.now(),
-          };
-        }
-        if (launchOnly && (client.hasOutsideScope() || [...groups.keys()].some(other => other !== profile))) {
-          if (featuredResult) preparedFeaturedLaunch = featuredResult;
-          priority.ready();
-          return { retry: true };
-        }
-      }
     }
     if (spaceBlocked.size) {
       deferred = true;
       deferredMessage ||= restoreSpaceMessage;
     }
     check();
-    // Unchanged profiles share a listing. A final fresh listing fences remote
-    // arrivals/deletions before launch, without one network trip per game.
+    // Both scoped launches and account-wide sync use this final fresh listing
+    // to fence remote arrivals and deletions.
     const cloudChanged = await client.refresh();
     check();
     const reconciliationChanged = client.profiles().some(profile => !ordered.has(profile))
@@ -925,9 +898,18 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     check();
     // Keep incomplete scans and every pending profile blocked.
     const pendingProfiles = new Set(pending.map((item) => item.profile));
-    if (featuredResult && featuredResult.localGeneration === localGeneration
-      && !pendingProfiles.has(featuredResult.profile) && !priority.signal?.aborted) {
-      preparedFeaturedLaunch = featuredResult;
+    if (launchOnly && !collected.busy && !collected.incomplete && readyProfiles.has(launchProfile)) {
+      if (scanGeneration !== localGeneration || pendingProfiles.has(launchProfile)) return { retry: true };
+      if (priority.featured && !priority.signal?.aborted) {
+        preparedFeaturedLaunch = {
+          destination: launchDestination.key, profile: launchProfile, head: committedHeads.get(launchProfile),
+          account, connectionId: auth.connectionId, epoch, localGeneration, flight, checkedAt: Date.now(),
+        };
+      }
+      if (client.hasOutsideScope() || [...groups.keys()].some(profile => profile !== launchProfile)) {
+        priority.ready();
+        return { retry: true };
+      }
     }
     const scanComplete = !collected.incomplete && observedGeneration === localGeneration;
     launchSyncSnapshot = { epoch, account, localGeneration: observedGeneration,

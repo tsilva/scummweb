@@ -26,21 +26,19 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
   const saved = await syncStore.get(key);
   signal?.throwIfAborted();
   if (!saved?.config || saved.connectionId !== connectionId) throw new DropboxError("Reconnect Dropbox to sync your saves.", "auth");
-  const frame = document.createElement("iframe");
-  frame.hidden = true;
-  frame.title = "Save sync";
-  frame.setAttribute("aria-hidden", "true");
-  frame.src = "/cloud.html";
-  let pending, counter = 0, closed = false;
+  let frame, starting, pending, counter = 0, closed = false;
   let entries = new Map();
-  let refreshAfter = saved.refreshAfter || 0;
+  let refreshAfter = Number.isFinite(saved.refreshAfter) ? saved.refreshAfter : 0;
   let config = saved.config;
   const accessToken = () => /^storage_Dropbox_access_token[ \t]*=[ \t]*([^\r\n]+)/m.exec(config)?.[1].trim();
   async function expireSession() {
     if (refreshAfter === 0) return;
+    const previousRefresh = refreshAfter;
+    const previousConfig = config;
     refreshAfter = 0;
-    await syncStore.putIf({ id: key, config, refreshAfter, connectionId },
-      (current) => current.connectionId === connectionId);
+    await syncStore.putIf({ id: key, config: previousConfig, refreshAfter, connectionId },
+      (current) => current.connectionId === connectionId && current.config === previousConfig
+        && current.refreshAfter === previousRefresh);
   }
   const request = (op, extra = {}, onProgress) => new Promise((resolve, reject) => {
     if (closed || pending) { reject(new DropboxError("Cloud sync is unavailable. Try again.")); return; }
@@ -49,10 +47,24 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
     pending = { id, op, resolve, reject, timer, onProgress };
     frame.contentWindow.postMessage({ type: "scummweb:cloud", id, op, ...extra }, location.origin);
   });
-  const ready = new Promise((resolve, reject) => {
-    const timer = setTimeout(() => { reject(new DropboxError("Could not start save sync. Try again.")); close(); }, 90000);
-    pending = { id: 0, resolve, reject, timer };
-  });
+  function startNative() {
+    if (closed) return Promise.reject(new DropboxError("Cloud sync is unavailable. Try again."));
+    if (starting) return starting;
+    frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.title = "Save sync";
+    frame.setAttribute("aria-hidden", "true");
+    frame.src = "/cloud.html";
+    starting = new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { reject(new DropboxError("Could not start save sync. Try again.")); close(); }, 90000);
+      pending = { id: 0, resolve, reject, timer };
+      window.addEventListener("message", receive);
+      document.body.append(frame);
+    }).then(async () => {
+      if (Date.now() >= refreshAfter || !accessToken()) await request("refresh");
+    }).catch(error => { close(); throw error; });
+    return starting;
+  }
   async function receive(event) {
     if (event.origin !== location.origin || event.source !== frame.contentWindow || event.data?.type !== "scummweb:cloud") return;
     const data = event.data;
@@ -94,7 +106,7 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
     closed = true;
     window.removeEventListener("message", receive);
     signal?.removeEventListener("abort", abort);
-    frame.remove();
+    frame?.remove();
     if (pending) { clearTimeout(pending.timer); pending.reject(new DropboxError("Cloud sync stopped. Your local saves are retained.", "cancelled")); pending = null; }
   }
   function abort() {
@@ -102,10 +114,9 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
     close();
   }
   signal?.addEventListener("abort", abort, { once: true });
-  window.addEventListener("message", receive);
-  document.body.append(frame);
-  try { await ready; if (Date.now() >= refreshAfter) await request("refresh"); }
-  catch (error) { close(); throw error; }
+  // HTTP transfers can use the current session without booting the native
+  // helper. It still owns token renewal and operations that use its bridge.
+  if (Date.now() >= refreshAfter || !accessToken()) await startNative();
   return {
     close,
     editionTransport() {
@@ -121,6 +132,7 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
       return token ? createDropboxActivityClient(token) : null;
     },
     async list() {
+      await startNative();
       let result;
       try { result = await request("list"); }
       catch (error) {
@@ -150,12 +162,14 @@ export async function createNativeCloudClient({ provider = "dropbox", accountId,
       if (size !== undefined && (!Number.isSafeInteger(size) || size < 0 || size > maxBackupBytes)) {
         throw new DropboxError("A cloud snapshot exceeds the save limit.", "integrity");
       }
+      await startNative();
       const result = await request("download", { name, size }, onProgress);
       if (!(result.bytes instanceof Uint8Array) || result.bytes.length > maxBackupBytes) throw new DropboxError("Invalid cloud snapshot.", "integrity");
       return new Blob([result.bytes]);
     },
     async upload(name, blob, { onProgress } = {}) {
       if (blob.size > maxBackupBytes) throw new DropboxError("This save backup exceeds the 64 MiB limit.");
+      await startNative();
       await request("upload", { name, bytes: new Uint8Array(await blob.arrayBuffer()) }, onProgress);
     },
   };
