@@ -311,6 +311,52 @@ test("cold Continue restores the selected game while an unrelated ZIP is stalled
   } finally { release(); await Promise.all([launch, runtime.syncDropbox()]); }
 });
 
+test("a featured game's completed check lets Continue open while another game is still syncing", async t => {
+  const { runtime, destinations, server } = await setup(t, null, catalog);
+  const featured = await makeSet(destinations[0], [{ path: "SKY-VM.001", data: bytes("featured progress"), modifiedAt: 100 }]);
+  const other = await makeSet(destinations[1], [{ path: "queen.s01", data: bytes("background progress"), modifiedAt: 100 }]);
+  const featuredName = `${(await writeSnapshot(server, await makeSnapshot(featured))).id}.zip`;
+  const otherName = `${(await writeSnapshot(server, await makeSnapshot(other))).id}.zip`;
+  const { promise: otherStarted, resolve: startOther } = Promise.withResolvers();
+  const { promise: hold, resolve: release } = Promise.withResolvers();
+  const downloads = [];
+  server.onRequest = async ({ op, name }) => {
+    if (op !== "download") return;
+    downloads.push(name);
+    if (name === otherName) { startOther(); await hold; }
+  };
+  const background = runtime.syncDropbox();
+  let launch;
+  const signal = new AbortController().signal;
+  try {
+    await otherStarted;
+    await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: featured.destination.key, featured: true, signal });
+    assert.ok(downloads.includes(featuredName));
+    assert.equal((await activeSets(destinations)).sets[0].hash, featured.hash);
+    assert.equal(runtime.getDropboxState().checking, true);
+    launch = runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: featured.destination.key });
+    const outcome = await Promise.race([
+      launch.then(() => "ready"),
+      new Promise(resolve => setImmediate(() => resolve("waiting for sync"))),
+    ]);
+    assert.equal(outcome, "ready");
+    assert.equal(runtime.getDropboxState().checking, true);
+  } finally { release(); await Promise.allSettled([background, launch, runtime.syncDropbox()]); }
+});
+
+test("a fresh Dropbox revision invalidates the featured game's earlier check", async t => {
+  const { runtime, destinations, server } = await setup(t, null);
+  const first = await makeSet(destinations[0], [{ path: "SKY-VM.001", data: bytes("first device save"), modifiedAt: 100 }]);
+  const newer = await changed(first, "newer device save");
+  await writeSnapshot(server, await makeSnapshot(first));
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: first.destination.key, featured: true });
+  assert.equal((await activeSets(destinations)).sets[0].hash, first.hash);
+  await writeSnapshot(server, await makeSnapshot(newer));
+  await runtime.syncDropbox();
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: first.destination.key });
+  assert.equal((await activeSets(destinations)).sets[0].hash, newer.hash);
+});
+
 test("a connected offline browser can export its own saves without contacting Dropbox", async t => {
   const { runtime, destinations, server } = await setup(t, "available on the browser while offline");
   await runtime.syncDropbox();

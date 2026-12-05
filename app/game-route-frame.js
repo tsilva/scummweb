@@ -8,7 +8,7 @@ import { flushSync } from "react-dom";
 import { buildSkipIntroLaunchSrc } from "./skip-intro-config.mjs";
 import { readCatalogGameArchive } from "./game-bucket.mjs";
 import { dropboxEnabled, hasDropboxLaunchState, prepareDropboxLaunch, prioritizeDropboxGameplay, reportDropboxSave } from "./dropbox/bridge.mjs";
-import { gameLoadingStatus } from "./game-loading-status.mjs";
+import { gameLoadingStatus, SAVE_LOADING_STATUS } from "./game-loading-status.mjs";
 import { isTvBrowser } from "./controller-device.mjs";
 import GameBootOverlay from "./game-player/GameBootOverlay";
 import GamePlayerControls from "./game-player/GamePlayerControls";
@@ -189,6 +189,7 @@ export default function GameRouteFrame({
   const [archivePrepared, setArchivePrepared] = useState(false);
   const [archiveError, setArchiveError] = useState("");
   const [archiveProgress, setArchiveProgress] = useState(null);
+  const [checkingSaves, setCheckingSaves] = useState(false);
   const [graphicsRecovery, setGraphicsRecovery] = useState(null);
   const [launchAttempt, setLaunchAttempt] = useState({});
   const [launchAnalytics] = useState(() => createGameLaunchAnalytics(catalogLaunch ? game?.slug : null));
@@ -687,6 +688,7 @@ export default function GameRouteFrame({
     setCompatibilityWarnings([]);
     setArchiveProgress(null);
     setArchivePrepared(false);
+    setCheckingSaves(false);
     archiveStartup.reset();
     setSkipIntroConsumed(Boolean(catalogIntroLaunch));
 
@@ -730,8 +732,13 @@ export default function GameRouteFrame({
         if (!launchSrc) {
           const isolatedSave = new URLSearchParams(window.location.search).has("agentSaveScope");
           if (!isolatedSave && hasDropboxLaunchState(dropboxDestination)) {
-            const saveNotice = await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
-            if (saveNotice && !controller.signal.aborted) setCompatibilityWarnings(warnings => [...warnings, saveNotice]);
+            setCheckingSaves(true);
+            try {
+              const saveNotice = await prepareDropboxLaunch(dropboxDestination, window.location.hash === "#continue" ? game : null, game, controller.signal);
+              if (saveNotice && !controller.signal.aborted) setCompatibilityWarnings(warnings => [...warnings, saveNotice]);
+            } finally {
+              if (!controller.signal.aborted) setCheckingSaves(false);
+            }
           }
           if (controller.signal.aborted) return;
           launchSrc = buildLaunchSrc(isolatedSave);
@@ -1045,7 +1052,8 @@ export default function GameRouteFrame({
     </div>
   ) : keyboardAction;
   const showBottomActions = showSkipIntroBottomAction || showTouchMouse || Boolean(touchActions);
-  const bootStatusText = (graphicsRecovery ? GRAPHICS_LOST_MESSAGE : archiveError) || (loadArchive && !archivePrepared && !bootState.hasBootFailed
+  const bootStatusText = (graphicsRecovery ? GRAPHICS_LOST_MESSAGE : archiveError) || (checkingSaves ? SAVE_LOADING_STATUS : null)
+    || (loadArchive && !archivePrepared && !bootState.hasBootFailed
     ? gameLoadingStatus(archiveProgress ?? undefined)
     : bootState.bootStatusText);
 

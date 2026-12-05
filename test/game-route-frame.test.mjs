@@ -12,7 +12,7 @@ import * as gameMenu from "../app/game-player/game-menu.mjs";
 import * as mobileControls from "../app/game-player/mobile-controls.mjs";
 import * as voiceCommands from "../app/game-player/voice-command.mjs";
 import * as controllerDevice from "../app/controller-device.mjs";
-import { GAME_LOADING_STATUS, gameLoadingStatus } from "../app/game-loading-status.mjs";
+import { GAME_LOADING_STATUS, SAVE_LOADING_STATUS, gameLoadingStatus } from "../app/game-loading-status.mjs";
 import { encodeAutosave, installRotatingAutosaves } from "../web-shell/rotating-autosaves.mjs";
 
 const componentUrl = new URL("../app/game-route-frame.js", import.meta.url);
@@ -138,7 +138,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
   agentSaveScope, storyMaps = {}, diagnosticsEnabled = true, exitImmersiveMode = () => {}, flushPlayHistory,
   skipIntro, visualViewport, virtualKeyboard, shellBottom = visualViewport?.height,
   realBoot = false, game = { target: "sky", slug: "sky", engineId: "sky" }, loadArchive, transferFiles = files => files,
-  downloadDetails = { downloading: true, loaded: 12_400_000, total: 85_200_000 } } = {}) {
+  prepareDropboxLaunch, downloadDetails = { downloading: true, loaded: 12_400_000, total: 85_200_000 } } = {}) {
   const archive = Promise.withResolvers();
   const hooks = [];
   const messages = new Set();
@@ -220,7 +220,8 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
     fetch: fetchShell,
     require: function require(name) {
       if (name.endsWith("/archive-startup.mjs")) return archiveStartup;
-      if (name === "./dropbox/bridge.mjs") return { dropboxEnabled: () => false, hasDropboxLaunchState: () => false, reportDropboxSave() {} };
+      if (name === "./dropbox/bridge.mjs") return { dropboxEnabled: () => false, hasDropboxLaunchState: () => Boolean(prepareDropboxLaunch),
+        prepareDropboxLaunch, reportDropboxSave() {} };
       if (name === "react") return {
         useState(initial) {
           const index = cursor++;
@@ -269,7 +270,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
       } };
       if (name.endsWith("/game-progress/index.json")) return { games: storyMaps };
       if (name === "next/navigation") return { useRouter: () => ({ replace: href => exits.push(href) }) };
-      if (name === "./game-loading-status.mjs") return { gameLoadingStatus };
+      if (name === "./game-loading-status.mjs") return { gameLoadingStatus, SAVE_LOADING_STATUS };
       if (name === "../game-loading-status.mjs") return { GAME_LOADING_STATUS };
       if (name === "./game-bucket.mjs") return { readCatalogGameArchive: (_url, options) => {
         archiveOptions.push(options);
@@ -1173,6 +1174,19 @@ test("a startup timeout keeps prepared files available for a late runtime receiv
   assert.equal(player.deliveries.length, 1, "late startup must not lose the selected game files");
   player.ready();
   assert.equal(player.deliveries.length, 1, "recovery preserves one handoff");
+  player.unmount();
+});
+
+test("direct Continue identifies the save check before starting the game download", async () => {
+  const saves = Promise.withResolvers();
+  const player = pendingArchivePlayer({ launchHash: "#continue", prepareDropboxLaunch: () => saves.promise });
+  player.render();
+  assert.equal(player.overlay.bootStatusText, "Checking saves…");
+  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  saves.resolve();
+  await new Promise(setImmediate); player.render();
+  assert.ok(player.children.some(({ type }) => type === "iframe"));
+  assert.equal(player.overlay.bootStatusText, "Downloading game… 12.4 of 85.2 MB");
   player.unmount();
 });
 

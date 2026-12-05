@@ -23,6 +23,7 @@ runInNewContext(code, {
     if (name === "./use-browser-save") return () => savedVersion === null ? null : 0;
     if (name === "./dropbox/use-cloud-save") return () => false;
     if (name === "./use-save-launch-block") return () => false;
+    if (name === "./dropbox/use-featured-save-check") return () => false;
     if (name === "./game-player/useLaunchFeedback") return () => () => {};
     if (name === "./game-player/immersive-mode.mjs") return { beginGameLaunch: () => false };
     if (name === "./browser-saves.mjs") return { cancelBrowserSaveQueries() {} };

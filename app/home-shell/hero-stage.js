@@ -84,6 +84,7 @@ export default function HeroStage({
                 </>
               ) : <LaunchButton key={sourceVersion?.key} game={featuredGame} version={sourceVersion}
                 entryPoint={isHomePage ? "hero" : "game_detail"} helpId="hero-file-access-help"
+                prepareSaves={actionsReady}
                 includedEdition={includedEdition} onLaunch={includedEdition ? undefined : onLaunch}
                 browseHref={browseHref} primaryOnly={hasMultipleVersions} />}
               <div className="hero-version-control" data-reserved={!hasMultipleVersions || undefined}

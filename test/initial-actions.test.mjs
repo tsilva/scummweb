@@ -4,6 +4,7 @@ import { runInNewContext } from "node:vm";
 import { initialActionState, initialActionsScript, prepareInitialActions } from "../app/home-shell/initial-actions.mjs";
 import { captureFilesystem, restoreSaveGroups } from "../app/save-backups/filesystem.mjs";
 import { encodeAutosave } from "../web-shell/rotating-autosaves.mjs";
+import { connectionKey } from "../app/dropbox/client.mjs";
 
 const game = { target: "sky", engineId: "sky", gameId: "sky", playHref: "/beneath-a-steel-sky/play",
   infoHref: "/launcher/notices/sky.txt" };
@@ -63,6 +64,26 @@ test("no indexed save shows Play immediately with no restart link", t => {
   assert.equal(f.chooser.attributes["data-reserved"], "true");
   assert.equal(f.chooser.attributes["aria-hidden"], "true");
   assert.equal(f.chooser.innerHTML, "");
+});
+
+test("first-paint launch controls wait for Dropbox when online", t => {
+  const f = fixture(t);
+  f.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
+  window.navigator = { onLine: true };
+  prepareInitialActions(f.container, () => ({ slot: 1 }));
+  assert.equal(f.primary.textContent, "Checking saves…");
+  assert.equal(f.primary.attributes["aria-busy"], "true");
+  assert.equal(f.primary.href, undefined);
+  assert.equal(f.restart.href, undefined);
+});
+
+test("first-paint launch controls allow the local save when Dropbox is offline", t => {
+  const offline = fixture(t);
+  offline.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
+  window.navigator = { onLine: false };
+  prepareInitialActions(offline.container, () => ({ slot: 1 }));
+  assert.equal(offline.primary.textContent, "Continue");
+  assert.match(offline.primary.href, /#continue$/);
 });
 
 test("blocked browser storage still shows the included game's Play action", t => {

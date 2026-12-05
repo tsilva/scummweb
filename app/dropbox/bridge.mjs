@@ -30,7 +30,7 @@ export async function prepareDropboxLaunch(launchDestinationKey = null, resumeGa
   if (resumeGame && await sync.waitForDownloadedSave(launchDestinationKey)) return;
   let deadline, notice;
   try {
-    const checking = sync.syncDropbox({ beforeLaunch: true, launchDestinationKey });
+    const checking = sync.syncDropbox({ beforeLaunch: true, launchDestinationKey, signal });
     if (local && resumeGame) {
       const timeout = new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error(localNotice)), 5000); });
       notice = await Promise.race([checking, timeout]);

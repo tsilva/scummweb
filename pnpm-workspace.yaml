@@ -14,7 +14,7 @@ overrides:
   '@sentry/bundler-plugins@10.69.0>glob': 14.0.6
   '@sentry/bundler-plugins@11.10.0>glob': 14.0.6
   'glob@14.0.6>path-scurry': 3.0.0
-  'minimatch': 11.0.8
+  'minimatch': 11.0.10
   'ws@8': 8.23.0
   'terser@5': 5.51.3
   "fast-uri": "3.1.9"
@@ -30,10 +30,10 @@ overrides:
 packageExtensions:
   '@rollup/plugin-commonjs@28.0.1':
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.10
   '@rollup/pluginutils@5.4.0':
     dependencies:
-      minimatch: 11.0.8
+      minimatch: 11.0.10
 
 patchedDependencies:
   '@rollup/plugin-commonjs@28.0.1': patches/dependencies/@rollup__plugin-commonjs@28.0.1.patch

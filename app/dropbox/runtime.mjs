@@ -24,6 +24,8 @@ let flight = null, flightController, queue = Promise.resolve(), generation = 0, 
 let connecting = false, localGeneration = 0;
 let flightPriority, flightPlayback, playing;
 let launchSyncSnapshot = null;
+let preparedFeaturedLaunch;
+const backgroundSyncIntervalMs = 30_000;
 let activityController;
 const restoreSpaceWait = new Map();
 const downloadedRestores = new Map();
@@ -534,6 +536,15 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     const client = await createEditionCollection(trackCloudTransfers(transport.editionTransport(), activity),
       await openHistoryCache(account), { profile: launchOnly ? launchProfile : undefined });
     check();
+    const sameHead = (profile, head) => {
+      const current = client.head(profile);
+      return current.active === head.active && current.times === head.times && current.tips.join() === head.tips.join();
+    };
+    const prepared = preparedFeaturedLaunch;
+    if (prepared && (!launchOnly || prepared.profile === launchProfile)
+      && (client.currentDamaged(prepared.profile) || !sameHead(prepared.profile, prepared.head))) {
+      preparedFeaturedLaunch = undefined;
+    }
     const scanGeneration = localGeneration;
     const scanned = await scanLocalSaves(destinations, client, check);
     check();
@@ -655,10 +666,6 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     const ordered = new Map();
     if (focusProfile) ordered.set(focusProfile, groups.get(focusProfile) ?? { local: null, alternatives: [] });
     if (!launchOnly) for (const [profile, group] of groups) ordered.set(profile, group);
-    const sameHead = (profile, head) => {
-      const latest = client.head(profile);
-      return latest.active === head.active && latest.tips.join() === head.tips.join();
-    };
     const inputFor = (profile, group) => {
       const baseline = baselines.get(profile);
       const explicitImport = group.local?.hash === group.importStamp?.hash && group.importStamp?.account === account
@@ -696,6 +703,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       if (wrote) await client.refresh();
     }
     const readyProfiles = new Set();
+    let featuredResult;
     const committedHeads = new Map();
     const spaceBlocked = new Set();
     const hasIncomplete = Boolean(collected.incomplete || collected.blocked?.size);
@@ -878,7 +886,14 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
         const pending = await syncStore.get(recordKey(account, "pending", profile));
         check();
         if (pending || scanGeneration !== localGeneration) return { retry: true };
+        if (priority.featured && !priority.signal?.aborted) {
+          featuredResult = {
+            destination: destinationKey, profile, head: result.head, account, connectionId: auth.connectionId,
+            epoch, localGeneration, flight, checkedAt: Date.now(),
+          };
+        }
         if (launchOnly && (client.hasOutsideScope() || [...groups.keys()].some(other => other !== profile))) {
+          if (featuredResult) preparedFeaturedLaunch = featuredResult;
           priority.ready();
           return { retry: true };
         }
@@ -910,6 +925,10 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     check();
     // Keep incomplete scans and every pending profile blocked.
     const pendingProfiles = new Set(pending.map((item) => item.profile));
+    if (featuredResult && featuredResult.localGeneration === localGeneration
+      && !pendingProfiles.has(featuredResult.profile) && !priority.signal?.aborted) {
+      preparedFeaturedLaunch = featuredResult;
+    }
     const scanComplete = !collected.incomplete && observedGeneration === localGeneration;
     launchSyncSnapshot = { epoch, account, localGeneration: observedGeneration,
       complete: !collected.busy && scanComplete, checkEmptyEdition: Boolean(collected.busy && scanComplete),
@@ -978,26 +997,36 @@ async function launchIsVerified(destinationKey) {
     && (!snapshot.scanned.has(profile) || snapshot.ready.has(profile));
 }
 
-export async function syncDropbox({ beforeLaunch = false, launchDestinationKey = null } = {}) {
+export async function syncDropbox({ beforeLaunch = false, launchDestinationKey = null, featured = false, signal } = {}) {
+  signal?.throwIfAborted();
   const auth = session();
   if (!auth) { update({ phase: "disconnected", message: "", conflicts: [], dropboxFull: false }); return; }
-  if (beforeLaunch && launchDestinationKey && flight && !flightPriority?.waiting) {
-    // Outbox entries remain durable until acknowledged. Restart a
-    // background-only pass with this game first.
+  // Use the featured game's verified check while its sync pass finishes
+  // other editions. On an idle connection it lasts one background interval.
+  const prepared = preparedFeaturedLaunch;
+  if (beforeLaunch && launchDestinationKey && prepared?.destination === launchDestinationKey
+    && prepared.account === auth.accountId && prepared.connectionId === auth.connectionId
+    && prepared.epoch === generation && prepared.localGeneration === localGeneration
+    && (flight && prepared.flight === flight || Date.now() - prepared.checkedAt < backgroundSyncIntervalMs)
+    && !cloudSaveStatus(launchDestinationKey)?.needsRestore) return;
+  if (beforeLaunch && launchDestinationKey && flight
+    && (!flightPriority?.waiting || flightPriority.signal?.aborted)) {
+    // Outbox entries remain durable until acknowledged. Restart background
+    // work or an abandoned featured-game check with this game first.
     flightController?.abort(new DropboxError("Prioritizing the game being launched.", "priority"));
     await flight.catch(() => {});
-    return syncDropbox({ beforeLaunch, launchDestinationKey });
+    return syncDropbox({ beforeLaunch, launchDestinationKey, featured, signal });
   }
   if (beforeLaunch && launchDestinationKey && flightPriority && launchDestinationKey !== flightPriority.destination) {
     await Promise.race([flight, flightPriority.promise]).catch(() => {});
-    return syncDropbox({ beforeLaunch, launchDestinationKey });
+    return syncDropbox({ beforeLaunch, launchDestinationKey, featured, signal });
   }
   if (!flight) {
     launchSyncSnapshot = null;
     const epoch = generation;
     const controller = new AbortController();
     flightController = controller;
-    const priority = beforeLaunch && launchDestinationKey ? { destination: launchDestinationKey } : null;
+    const priority = beforeLaunch && launchDestinationKey ? { destination: launchDestinationKey, featured, signal } : null;
     if (priority) {
       priority.waiting = true;
       priority.promise = new Promise(resolve => {
@@ -1131,7 +1160,7 @@ export function startDropboxSync() {
     if (event.key === connectionKey) stopAccountActivity();
     if (event.key !== activityCacheKey && !event.key?.startsWith(dropboxRetryPrefix)) changed();
   };
-  const timer = setInterval(retry, 30000);
+  const timer = setInterval(retry, backgroundSyncIntervalMs);
   window.addEventListener("online", retry);
   window.addEventListener("focus", retry);
   document.addEventListener("visibilitychange", retry);
