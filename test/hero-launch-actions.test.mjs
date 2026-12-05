@@ -21,6 +21,7 @@ await swc.loadBindings();
 let savedIdentity = null;
 let blockedTarget = null;
 let checkingTarget = null;
+let cloudSaveTarget = null;
 const saveHooks = { useState: () => [savedIdentity, () => {}], useEffect() {} };
 let stateIndex = 0, preferredVersion = null, heroMedia = null, preloadCalls = 0;
 let heroImageProps = {};
@@ -50,7 +51,7 @@ async function loadComponent(path, imports = {}, hooks = saveHooks, globals = {}
       if (name === "react/jsx-runtime" || name === "lucide-react") return nativeRequire(name);
       if (name === "./initial-actions.mjs") return imports[name] || initialActions;
       if (name.endsWith("/useLaunchFeedback")) return imports[name] || (() => () => {});
-      if (name.endsWith("/use-cloud-save")) return imports[name] || (() => false);
+      if (name.endsWith("/use-cloud-save")) return imports[name] || ((game) => game.target === cloudSaveTarget);
       if (name.endsWith("/use-save-launch-block")) return useSaveLaunchBlock;
       if (name.endsWith("/use-featured-save-check")) return (game, enabled) => enabled && game.target === checkingTarget;
       if (name === "./game-loading-status.mjs") return { SAVE_LOADING_STATUS };
@@ -115,9 +116,9 @@ function slideFor(versions, launchPending = false, options = {}) {
 
 const unsupportedActionsStart = '<div class="hero-actions playback-unsupported">';
 
-test("the featured game's launch waits for its own saves, then Continue becomes available", () => {
-  savedIdentity = "sky";
+test("the featured launch waits for a cloud-only save and keeps a local Continue available", () => {
   checkingTarget = "sky";
+  cloudSaveTarget = "sky";
   try {
     const waiting = renderToStaticMarkup(LaunchButton({ game, prepareSaves: true }));
     assert.match(waiting, /<button[^>]+disabled=""[^>]+aria-busy="true">Syncing saves…<\/button>/);
@@ -125,10 +126,12 @@ test("the featured game's launch waits for its own saves, then Continue becomes 
     assert.doesNotMatch(waiting, /#continue/);
     const anotherGame = { target: "queen", playHref: "/queen/play" };
     assert.match(renderToStaticMarkup(LaunchButton({ game: anotherGame, prepareSaves: true })), /href="\/queen\/play">Play<\/a>/);
-    assert.match(renderToStaticMarkup(LaunchButton({ game })), /#continue">Continue<\/a>/);
+    savedIdentity = "sky";
+    assert.match(renderToStaticMarkup(LaunchButton({ game, prepareSaves: true })), /#continue">Continue<\/a>/);
+    savedIdentity = null;
     checkingTarget = null;
     assert.match(renderToStaticMarkup(LaunchButton({ game, prepareSaves: true })), /#continue">Continue<\/a>/);
-  } finally { checkingTarget = null; savedIdentity = null; }
+  } finally { checkingTarget = null; savedIdentity = null; cloudSaveTarget = null; }
 });
 
 test("the first-paint probe enables playback only with the required browser features", () => {

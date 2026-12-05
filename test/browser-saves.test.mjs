@@ -7,6 +7,8 @@ import { encodeAutosave } from "../web-shell/rotating-autosaves.mjs";
 import { readCachedSave } from "../app/browser-save-cache.mjs";
 import { getVersionSaveNamespace } from "../app/game-versions.mjs";
 import { readQueenSaveSnapshot } from "../lib/game-progress/queen-save.mjs";
+import { openSaveStorage } from "../web-shell/save-storage.mjs";
+import { browserSaveStorage, indexedDbFixture } from "./helpers/dropbox-fixtures.mjs";
 
 function makeBrowserStorage(files, namespaces = {}) {
   const values = new Map();
@@ -380,4 +382,35 @@ test("background reconciliation yields while a game or restore owns the filesyst
   t.after(() => { if (previous === undefined) delete globalThis.document; else globalThis.document = previous; });
   globalThis.document = { createElement() { assert.fail("a repair must not boot a competing runtime"); } };
   assert.equal(await getLatestBrowserSave(game, "test"), null);
+});
+
+test("a fresh subscription offers an intact IndexedDB save before the native scan runs", { timeout: 3000 }, async (t) => {
+  const game = { target: "sky", gameId: "sky", engineId: "sky" };
+  const save = new TextEncoder().encode("intact local save");
+  const storage = browserSaveStorage({ "SKY-VM.001": save });
+  useStorage(t, storage);
+  const browser = new EventTarget();
+  Object.assign(window, {
+    addEventListener: browser.addEventListener.bind(browser), removeEventListener: browser.removeEventListener.bind(browser),
+    dispatchEvent: browser.dispatchEvent.bind(browser), setTimeout: () => 1, clearTimeout() {},
+  });
+  for (const [name, value] of Object.entries({ localStorage: storage, indexedDB: indexedDbFixture(),
+    navigator: { locks: { request: async (name, options, run) => (run ?? options)({ name }) } } })) {
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
+    Object.defineProperty(globalThis, name, { configurable: true, value });
+    t.after(() => { if (descriptor) Object.defineProperty(globalThis, name, descriptor); else delete globalThis[name]; });
+  }
+  const view = await openSaveStorage();
+  view.setItem(saveIndexKey("", "sky"), JSON.stringify({ schemaVersion: 1, supported: true,
+    target: "sky", engineId: "sky", gameId: "sky", saves: [{ name: "SKY-VM.001", slot: 1, size: save.length, modifiedAt: 100 }] }));
+  await view.commit();
+  assert.equal(getCachedBrowserSave(game), null);
+
+  const { promise: notified, resolve: ready } = Promise.withResolvers();
+  const unsubscribe = subscribeBrowserSaves(game, "test", () => {
+    const slot = getCachedBrowserSave(game);
+    if (slot != null) ready(slot);
+  });
+  try { assert.equal(await notified, 1); }
+  finally { unsubscribe(); }
 });

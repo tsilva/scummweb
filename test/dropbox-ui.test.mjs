@@ -5,6 +5,7 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import swc from "next/dist/build/swc/index.js";
 import { connectionKey } from "../app/dropbox/client.mjs";
+import { cloudSaveEvent, cloudSavePrefix } from "../app/dropbox/local-cache.mjs";
 import * as transfers from "../app/cloud/transfer-progress.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -28,6 +29,45 @@ function nodes(root) {
 const text = (node) => typeof node === "string" || typeof node === "number" ? String(node)
   : !node || typeof node !== "object" ? "" : [node.props?.children].flat(Infinity).map(text).join("");
 const button = (root, name) => nodes(root).find((node) => node.type === "button" && text(node) === name);
+
+test("the featured check runs in the background until its own cloud restore is known", { timeout: 3000 }, async () => {
+  const states = [], effects = [], cloudSaves = new Map();
+  let cursor = 0;
+  const { promise: started, resolve: start } = Promise.withResolvers();
+  const { promise: hold, resolve: finish } = Promise.withResolvers();
+  const useFeaturedSaveCheck = await component("../app/dropbox/use-featured-save-check.js", {
+    "../game-versions.mjs": {}, "./client.mjs": { connectionKey },
+    "./local-cache.mjs": { cloudSaveEvent, cloudSavePrefix, cloudSaveStatus: key => cloudSaves.get(key) },
+    "./runtime.mjs": { requiresDropboxRestore: async () => false, async syncDropbox({ launchDestinationKey }) {
+      assert.equal(launchDestinationKey, "catalog:sky");
+      start();
+      await hold;
+    } },
+    window: Object.assign(new EventTarget(), { localStorage: {
+      getItem: () => JSON.stringify({ enabled: true, accountId: "fixture" }),
+    } }), navigator: { onLine: true },
+  }, {
+    useState(initial) {
+      const index = cursor++;
+      if (!(index in states)) states[index] = initial;
+      return [states[index], value => { states[index] = value; }];
+    },
+    useEffect(effect) { effects.push(effect); },
+    useSyncExternalStore(_subscribe, read) { return read(); },
+  }, { AbortController, document: Object.assign(new EventTarget(), { hidden: false }) });
+  const render = () => { cursor = 0; return useFeaturedSaveCheck({ target: "sky" }, true); };
+  assert.equal(render(), false);
+  const cleanup = effects[0]();
+  try {
+    await started;
+    cloudSaves.set("catalog:queen", { hash: "unrelated", needsRestore: true });
+    assert.equal(render(), false);
+    cloudSaves.set("catalog:sky", { hash: "selected", needsRestore: true });
+    assert.equal(render(), true);
+    cloudSaves.set("catalog:sky", { hash: "selected", needsRestore: false });
+    assert.equal(render(), false);
+  } finally { finish(); cleanup(); }
+});
 
 for (const phase of ["waiting", "reconnect"]) {
   test(`${phase} sync coordinator starts after a Dropbox connection on a plain URL`, async () => {

@@ -12,8 +12,8 @@ let queryQueue = Promise.resolve();
 let cachedStorage, storageLoad, storageFactory;
 let cachedSignal;
 
-function activeStorage() {
-  if (!globalThis.indexedDB) return Promise.resolve(window.localStorage);
+async function activeStorage() {
+  if (!globalThis.indexedDB) return window.localStorage;
   const signal = window.localStorage.getItem(saveStorageKey);
   if (!storageLoad || signal !== cachedSignal || storageFactory !== globalThis.indexedDB) {
     storageFactory = globalThis.indexedDB;
@@ -205,6 +205,9 @@ export function subscribeBrowserSaves(game, assetVersion, notify) {
     if (!active) return;
     notify();
     if (timer !== undefined) return;
+    // Show intact indexed saves as soon as the browser snapshot is ready.
+    // A native scan for missing or stale index entries can finish later.
+    if (globalThis.indexedDB) void activeStorage().then(() => { if (active) notify(); }, () => {});
     timer = window.setTimeout(() => {
       timer = undefined;
       void getLatestBrowserSave(game, assetVersion).finally(() => { if (active) notify(); });

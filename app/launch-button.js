@@ -22,7 +22,8 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const cloudSave = useCloudSave(game);
   const canContinue = canPlay && (slot != null || cloudSave);
   const savesLocked = useSaveLaunchBlock(game, canPlay);
-  const checkingSaves = useFeaturedSaveCheck(game, canPlay && prepareSaves);
+  const needsCloudRestore = useFeaturedSaveCheck(game, canPlay && prepareSaves);
+  const checkingSaves = slot == null && needsCloudRestore;
   const updating = savesLocked || checkingSaves;
   const query = [entryPoint && `launch_from=${entryPoint}`, includedEdition && "edition=included"].filter(Boolean).join("&");
   const separator = game.playHref?.includes("?") ? "&" : "?";

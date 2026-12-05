@@ -1,5 +1,6 @@
 import { readCachedSave } from "../browser-save-cache.mjs";
 import { connectionKey } from "../dropbox/client.mjs";
+import { cloudSavePrefix } from "../dropbox/local-cache.mjs";
 import { SAVE_LOADING_STATUS } from "../game-loading-status.mjs";
 import { parseAutosave } from "../../web-shell/rotating-autosaves.mjs";
 import { supportsContinue } from "../../web-shell/continue-saves.mjs";
@@ -85,6 +86,10 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       ? readSave(state.game, storage, namespace) : null;
     if (save && state.source && (!state.game.engineId || state.nativeIdentity)
       && JSON.stringify(state.nativeIdentity) !== JSON.stringify([save.engineId, save.gameId, save.extra || ""])) return;
+    const destination = state.game.saveVersionId ? namespace : `catalog:${state.game.target}`;
+    let cloudSave;
+    try { if (destination) cloudSave = JSON.parse(stored(cloudSavePrefix + destination)); } catch {}
+    const canContinue = Boolean(save || state.canContinue && cloudSave?.hash);
     const href = state.playHref + (state.playHref.includes("?") ? "&" : "?") + "launch_from=" + container.dataset.entryPoint +
       (included ? "&edition=included" : "");
     // Copy the server's actual controls so layout changes have one source of
@@ -93,8 +98,8 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
     const primary = container.querySelector(".launch-button");
     primary.classList.toggle("game-unavailable", state.unavailable);
     primary.textContent = state.unavailable ? "Game not included" : state.locate ? "Locate ZIP or ISO"
-      : state.access ? "Allow file access" : save ? "Continue" : "Play";
-    if (!state.unavailable && !state.source) primary.href = href + (save ? "#continue" : "");
+      : state.access ? "Allow file access" : canContinue ? "Continue" : "Play";
+    if (!state.unavailable && !state.source) primary.href = href + (canContinue ? "#continue" : "");
     else if (state.source) {
       primary.removeAttribute("href");
       primary.setAttribute("role", "button");
@@ -116,7 +121,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
         primary.after(restart);
       }
       restart.href = href;
-      restart.hidden = !save;
+      restart.hidden = !canContinue;
       if (state.source) { restart.removeAttribute("href"); restart.setAttribute("aria-disabled", "true"); }
       if (!browse) {
         browse = document.createElement("a");
@@ -125,7 +130,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
         primary.after(browse);
       }
       browse.href = "#library";
-      browse.hidden = Boolean(save);
+      browse.hidden = canContinue;
     }
     const importHelp = container.querySelector(".hero-import-help");
     if (importHelp) importHelp.hidden = !state.unavailable;
@@ -161,7 +166,8 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
     container.dataset.prepared = "true";
     let dropbox;
     try { dropbox = JSON.parse(stored(connectionKey)); } catch {}
-    if (!state.unavailable && !state.source && dropbox?.enabled && dropbox.accountId && window.navigator?.onLine !== false) {
+    if (!state.unavailable && !state.source && !save && cloudSave?.needsRestore
+      && dropbox?.enabled && dropbox.accountId && window.navigator?.onLine !== false) {
       primary.classList.add("launch-button-pending");
       primary.textContent = SAVE_LOADING_STATUS;
       primary.setAttribute("aria-busy", "true");
@@ -205,6 +211,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
 export const initialActionsScript = `(() => {
   if (document.documentElement.getAttribute("data-playback") !== "supported") return;
   const connectionKey = ${JSON.stringify(connectionKey)};
+  const cloudSavePrefix = ${JSON.stringify(cloudSavePrefix)};
   const SAVE_LOADING_STATUS = ${JSON.stringify(SAVE_LOADING_STATUS)};
   const layout = ${JSON.stringify({ editionDirectory, saveDirectory })};
   const editionKey = ${editionKey.toString()};

@@ -40,7 +40,7 @@ export function readCachedSave(game, storage, namespace = "", {
       const file = inode(files[save.name]);
       return file?.type === 0x8000 && file.size > 0 && Number.isFinite(file.modifiedAt)
         && file.size === save.size && file.modifiedAt === save.modifiedAt
-        && Boolean(storage.getBytes ? storage.getBytes(file.dataKey)?.length : storage.getItem(file.dataKey));
+        && (storage.getBytes ? storage.getBytes(file.dataKey)?.length === file.size : Boolean(storage.getItem(file.dataKey)));
     }).sort((a, b) => b.modifiedAt - a.modifiedAt || a.slot - b.slot)[0];
     if (checkpoint && (!latest || checkpoint.savedAt > latest.modifiedAt)) {
       const suffix = checkpoint.engineId === "queen"

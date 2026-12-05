@@ -5,6 +5,7 @@ import { initialActionState, initialActionsScript, prepareInitialActions } from 
 import { captureFilesystem, restoreSaveGroups } from "../app/save-backups/filesystem.mjs";
 import { encodeAutosave } from "../web-shell/rotating-autosaves.mjs";
 import { connectionKey } from "../app/dropbox/client.mjs";
+import { cloudSavePrefix } from "../app/dropbox/local-cache.mjs";
 
 const game = { target: "sky", engineId: "sky", gameId: "sky", playHref: "/beneath-a-steel-sky/play",
   infoHref: "/launcher/notices/sky.txt" };
@@ -66,11 +67,26 @@ test("no indexed save shows Play immediately with no restart link", t => {
   assert.equal(f.chooser.innerHTML, "");
 });
 
-test("first-paint launch controls wait for Dropbox when online", t => {
+test("first-paint Continue stays available online with an intact local save", t => {
   const f = fixture(t);
+  f.values.set(cloudSavePrefix + "catalog:sky", JSON.stringify({ hash: "cloud", needsRestore: true }));
   f.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
   window.navigator = { onLine: true };
   prepareInitialActions(f.container, () => ({ slot: 1 }));
+  assert.equal(f.primary.textContent, "Continue");
+  assert.match(f.primary.href, /#continue$/);
+  assert.equal(f.primary.attributes["aria-busy"], undefined);
+});
+
+test("first-paint launch controls wait only for a known cloud-only save of the selected edition", t => {
+  const f = fixture(t);
+  f.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
+  f.values.set(cloudSavePrefix + "catalog:queen", JSON.stringify({ hash: "unrelated", needsRestore: true }));
+  window.navigator = { onLine: true };
+  prepareInitialActions(f.container, () => null);
+  assert.equal(f.primary.textContent, "Play");
+  f.values.set(cloudSavePrefix + "catalog:sky", JSON.stringify({ hash: "cloud", needsRestore: true }));
+  prepareInitialActions(f.container, () => null);
   assert.equal(f.primary.textContent, "Syncing saves…");
   assert.equal(f.primary.attributes["aria-busy"], "true");
   assert.equal(f.primary.href, undefined);

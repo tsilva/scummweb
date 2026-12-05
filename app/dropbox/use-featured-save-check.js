@@ -33,6 +33,11 @@ function subscribeConnection(notify) {
   };
 }
 
+function pendingRestore(destination) {
+  const current = cloudSaveStatus(destination);
+  return current?.needsRestore ? current.hash : null;
+}
+
 export default function useFeaturedSaveCheck(game, enabled) {
   const connection = useSyncExternalStore(enabled ? subscribeConnection : noSubscription, enabled ? readConnection : noConnection, noConnection);
   const destination = connection && (game.saveVersionId
@@ -40,6 +45,9 @@ export default function useFeaturedSaveCheck(game, enabled) {
     : game.target && `catalog:${game.target}`);
   const key = destination ? JSON.stringify([connection, destination]) : null;
   const [checked, setChecked] = useState(null);
+  const [legacyRestore, setLegacyRestore] = useState(null);
+  const restoreHash = useSyncExternalStore(destination ? subscribeRestore : noSubscription,
+    destination ? () => pendingRestore(destination) : noConnection, noConnection);
 
   useEffect(() => {
     if (!key) return;
@@ -48,30 +56,32 @@ export default function useFeaturedSaveCheck(game, enabled) {
     let started = false;
     let lastRestore;
 
-    function pendingRestore() {
-      const current = cloudSaveStatus(destination);
-      return current?.needsRestore ? current.hash : null;
-    }
-
     async function prepare() {
       if (checking || document.hidden || controller.signal.aborted) return;
       checking = true;
       started = true;
       setChecked(null);
       try {
-        const { syncDropbox } = await import("./runtime.mjs");
+        const { requiresDropboxRestore, syncDropbox } = await import("./runtime.mjs");
+        if (!pendingRestore(destination) && await requiresDropboxRestore(destination).catch(() => false)
+          && !controller.signal.aborted) {
+          setLegacyRestore(key);
+        }
         await syncDropbox({ beforeLaunch: true, launchDestinationKey: destination, featured: true, signal: controller.signal });
       } catch {
         // The play route can retry or use an intact local save after a sync failure.
       } finally {
         checking = false;
-        lastRestore = pendingRestore();
-        if (!controller.signal.aborted) setChecked(key);
+        lastRestore = pendingRestore(destination);
+        if (!controller.signal.aborted) {
+          setLegacyRestore(null);
+          setChecked({ key, restoreHash: lastRestore });
+        }
       }
     }
 
     function cloudChanged() {
-      const current = pendingRestore();
+      const current = pendingRestore(destination);
       if (current && current !== lastRestore) void prepare();
       lastRestore = current;
     }
@@ -79,7 +89,7 @@ export default function useFeaturedSaveCheck(game, enabled) {
       if (event.key === null || event.key === cloudSavePrefix + destination) cloudChanged();
     }
     function onVisibilityChange() {
-      if (!document.hidden && (!started || pendingRestore() !== lastRestore)) void prepare();
+      if (!document.hidden && (!started || pendingRestore(destination) !== lastRestore)) void prepare();
     }
     window.addEventListener(cloudSaveEvent, cloudChanged);
     window.addEventListener("storage", onStorage);
@@ -93,5 +103,17 @@ export default function useFeaturedSaveCheck(game, enabled) {
     };
   }, [destination, key]);
 
-  return Boolean(key && checked !== key);
+  return Boolean(key && (legacyRestore === key || restoreHash && (checked?.key !== key || checked.restoreHash !== restoreHash)));
+}
+
+function subscribeRestore(notify) {
+  function onStorage(event) {
+    if (event.key === null || event.key.startsWith(cloudSavePrefix)) notify();
+  }
+  window.addEventListener(cloudSaveEvent, notify);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(cloudSaveEvent, notify);
+    window.removeEventListener("storage", onStorage);
+  };
 }

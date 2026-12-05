@@ -273,7 +273,7 @@ test("a clean-browser import keeps a single active copy locally and in Dropbox",
   for (const archive of server.files.values()) assert.equal((await readBackup(archive))[0].hash, imported.hash);
 });
 
-test("online Continue checks for newer progress for the selected edition", async t => {
+test("online Continue restores newer progress already discovered for the selected edition", async t => {
   const contents = "older device progress";
   const { runtime, destinations, server } = await setup(t, contents);
   await launchAndWait(runtime);
@@ -281,11 +281,38 @@ test("online Continue checks for newer progress for the selected edition", async
   const [local] = (await activeSets(destinations)).sets;
   const newer = await changed(local, "newer progress uploaded by another device");
   await writeSnapshot(server, await makeSnapshot(newer));
+  await runtime.syncDropbox();
   const requests = [];
   server.onRequest = request => requests.push(request);
   await prepareDropboxLaunch(local.destination.key, skyGame);
   assert.ok(requests.some(({ op }) => op === "download"));
   assert.equal((await activeSets(destinations)).sets[0].hash, newer.hash);
+});
+
+test("Continue with an intact local save does not wait for a fresh Dropbox check", async t => {
+  const contents = "playable browser progress";
+  const { runtime, destinations, server } = await setup(t, contents);
+  await launchAndWait(runtime);
+  await nativeIndex(contents);
+  const sharedRuntime = await import("../app/dropbox/runtime.mjs");
+  const { promise: checking, resolve: started } = Promise.withResolvers();
+  const { promise: hold, resolve: release } = Promise.withResolvers();
+  server.onRequest = async ({ op }) => { if (op === "list") { started(); await hold; } };
+  const flight = sharedRuntime.syncDropbox({ beforeLaunch: true, launchDestinationKey: destinations[0].key });
+  await checking;
+  const launch = prepareDropboxLaunch(destinations[0].key, skyGame);
+  let deadline;
+  try {
+    const result = await Promise.race([launch.then(() => "ready"), new Promise(resolve => {
+      deadline = setTimeout(() => resolve("blocked"), 500);
+    })]);
+    assert.equal(result, "ready");
+    assert.equal(sharedRuntime.getDropboxState().checking, true);
+  } finally {
+    clearTimeout(deadline);
+    release();
+    await Promise.all([flight, launch]);
+  }
 });
 
 test("cold Continue restores the selected game while an unrelated ZIP is stalled", async t => {

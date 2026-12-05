@@ -104,11 +104,12 @@ write that left an empty `baseball-records.bbl`. ScummWEB keeps the empty
 file in the recovery export and uses the newest intact copy from that game
 edition's backups when available. If no copy exists, the remaining saves
 still sync.
-Continue chooses the newest intact manual save or autosave at launch. If
-Dropbox has already downloaded progress for that edition, Continue lets the
-restore finish before choosing. The launch button shows **Syncing saves…**
-while ScummWEB checks the selected edition. Play and Continue become available
-when that check finishes. Background sync yields to the selected edition's
+Continue uses the newest intact manual save or autosave on this device. On
+refresh, a verified local save makes **Continue** available while Dropbox checks
+for newer progress in the background. The button shows **Syncing saves…** when
+the selected edition needs a Dropbox restore and has no playable local save.
+If Dropbox has found newer progress by launch time, ScummWEB lets that restore
+finish before choosing a save. Background sync yields to the selected edition's
 check across ScummWEB tabs and resumes automatically. On the slideshow, sync
 starts with the selected edition, then checks the other editions of that game
 in version-picker order. It continues with the next game in the slideshow and

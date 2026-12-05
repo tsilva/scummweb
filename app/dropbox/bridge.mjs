@@ -28,6 +28,14 @@ export async function prepareDropboxLaunch(launchDestinationKey = null, resumeGa
     return auth?.enabled && local ? localNotice : undefined;
   }
   if (resumeGame && await sync.waitForDownloadedSave(launchDestinationKey)) return;
+  if (!needsRestore && (slot != null || !resumeGame)) {
+    if (resumeGame) {
+      await sync.restorePendingForLaunch(launchDestinationKey, { signal }).catch(() => false);
+      signal?.throwIfAborted();
+    }
+    // The background coordinator can check Dropbox after the player opens.
+    return;
+  }
   let deadline, notice;
   try {
     const checking = sync.syncDropbox({ beforeLaunch: true, launchDestinationKey, signal });
