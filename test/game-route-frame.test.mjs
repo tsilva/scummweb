@@ -136,7 +136,7 @@ for (const [message, mobile, installed] of [
 function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = false, catalog = true, launchHash = "", exitTo,
   fetchShell = async () => ({ ok: true, text: async () => "<html><head></head><body></body></html>" }),
   agentSaveScope, storyMaps = {}, diagnosticsEnabled = true, exitImmersiveMode = () => {}, flushPlayHistory,
-  skipIntro, visualViewport, virtualKeyboard, shellBottom = visualViewport?.height,
+  skipIntro, touchMobile = false, visualViewport, virtualKeyboard, shellBottom = visualViewport?.height,
   realBoot = false, game = { target: "sky", slug: "sky", engineId: "sky" }, loadArchive, transferFiles = files => files,
   prepareDropboxLaunch, downloadDetails = { downloading: true, loaded: 12_400_000, total: 85_200_000 } } = {}) {
   const archive = Promise.withResolvers();
@@ -255,7 +255,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
       };
       if (name === "./skip-intro-config.mjs") return skipIntroConfig;
       if (name === "./controller-device.mjs") return controllerDevice;
-      if (name.endsWith("/immersive-mode.mjs")) return { isTouchMobileClient: () => false };
+      if (name.endsWith("/immersive-mode.mjs")) return { isTouchMobileClient: () => touchMobile };
       if (name.endsWith("/game-menu.mjs")) return gameMenu;
       if (name.endsWith("/telemetry.mjs")) return telemetry;
       if (name.endsWith("/story-progress.mjs")) return { getStoryProgressRevision, observeStoryProgress: (_scope, frame, game) => {
@@ -290,7 +290,8 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
         return bootModule.exports;
       }
       if (name.endsWith("/useImmersiveMode")) return { useImmersiveMode: () => ({
-        isMobileViewport: Boolean(visualViewport), exitImmersiveMode,
+        isMobileViewport: touchMobile || Boolean(visualViewport), isTouchMobile: touchMobile, isLandscapeViewport: true,
+        exitImmersiveMode,
       }) };
       if (name.endsWith("/useTouchClickMode")) return { useTouchClickActions: () => ({ unlockTouchControls() {} }) };
       if (name.endsWith("/useTouchCursorPad")) return { useTouchCursorPad: () => ({}) };
@@ -992,9 +993,11 @@ test("save-lock contention returns to the launcher only for the active player fr
   player.unmount();
 });
 
-test("bundled game exit skips autosave and flushes queued saves before unloading the frame", async () => {
-  const player = pendingArchivePlayer();
+async function checkDreamWebExit(touchMobile) {
+  const player = pendingArchivePlayer({ touchMobile, game: { target: "dreamweb-cd", slug: "dreamweb", engineId: "dreamweb" } });
   player.render();
+  player.setBootCompleted();
+  const checkpoint = Promise.withResolvers();
   const flush = Promise.withResolvers();
   const saves = [];
   player.frame.contentWindow.scummwebPlayerControls = {
@@ -1003,7 +1006,11 @@ test("bundled game exit skips autosave and flushes queued saves before unloading
       assert.notEqual(player.overlay.bootStatusText, "Exiting game…");
       saves.push("mute");
     },
-    saveOnExit() { saves.push("autosave"); },
+    saveOnExit() {
+      assert.equal(player.overlay.bootStatusText, "Exiting game…");
+      saves.push("autosave");
+      return checkpoint.promise;
+    },
   };
   player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
     saves.push("flush");
@@ -1016,13 +1023,33 @@ test("bundled game exit skips autosave and flushes queued saves before unloading
   assert.equal(player.overlay.bootStatusText, "Exiting game…");
   assert.equal(player.overlay.archiveBytes, undefined);
   assert.deepEqual(player.exits, []);
-  assert.deepEqual(saves, ["mute", "flush"]);
+  assert.deepEqual(saves, ["mute", "autosave"]);
+  checkpoint.resolve(true);
+  await new Promise(setImmediate);
+  assert.deepEqual(saves, ["mute", "autosave", "flush"]);
+  assert.deepEqual(player.exits, []);
   flush.resolve();
   await exit;
   player.render();
   assert.ok(player.children.some(({ type }) => type === "iframe"), "only the document navigation should unload the frame");
   assert.equal(player.overlay.showBootOverlay, true);
   assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
+  assert.deepEqual(player.exits, ["/"]);
+  player.unmount();
+}
+
+for (const touchMobile of [false, true]) {
+  test(`DreamWeb exit captures and flushes a checkpoint on ${touchMobile ? "mobile" : "desktop"}`,
+    () => checkDreamWebExit(touchMobile));
+}
+
+test("exiting during startup skips the checkpoint", async () => {
+  const player = pendingArchivePlayer();
+  player.render();
+  let captures = 0;
+  player.frame.contentWindow.scummwebPlayerControls = { saveOnExit() { captures++; } };
+  await player.controls.onExit();
+  assert.equal(captures, 0);
   assert.deepEqual(player.exits, ["/"]);
   player.unmount();
 });
@@ -1062,14 +1089,22 @@ test("a stalled fullscreen transition and play-history flush cannot trap the pla
   player.unmount();
 });
 
-for (const [failure, flush, timeout] of [
-  ["stalls", () => new Promise(() => {}), 5000],
-  ["rejects", async () => { throw new Error("Storage unavailable"); }],
+for (const [step, failure, operation, timeout] of [
+  ["checkpoint", "stalls", () => new Promise(() => {}), 6000],
+  ["checkpoint", "reports failure", async () => false],
+  ["save flush", "stalls", () => new Promise(() => {}), 5000],
+  ["save flush", "rejects", async () => { throw new Error("Storage unavailable"); }],
 ]) {
-  test(`exit returns to the launcher when the save flush ${failure}`, async () => {
+  test(`exit returns to the launcher when the ${step} ${failure}`, async () => {
     const player = pendingArchivePlayer();
     player.render();
-    player.frame.contentWindow.__scummwebFlushSaveStorage = flush;
+    player.setBootCompleted();
+    let flushes = 0;
+    if (step === "checkpoint") player.frame.contentWindow.scummwebPlayerControls = { saveOnExit: operation };
+    player.frame.contentWindow.__scummwebFlushSaveStorage = () => {
+      flushes++;
+      return step === "save flush" ? operation() : Promise.resolve();
+    };
     const exit = player.controls.onExit();
     if (timeout) {
       await new Promise(setImmediate);
@@ -1078,6 +1113,7 @@ for (const [failure, flush, timeout] of [
     }
     await exit;
     player.render();
+    assert.equal(flushes, 1);
     assert.deepEqual(player.exits, ["/"]);
     assert.equal(player.overlay.bootStatusText, "Returning to the launcher…");
     assert.equal(player.children.some(({ type }) => type === "dialog"), false);

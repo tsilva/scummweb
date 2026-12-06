@@ -907,11 +907,12 @@ validated ready signal clears that timeout and cancels its watchdog. With
 restore does not count as gameplay. A fatal restore error opens a replacement
 player with fresh game files and tries the next eligible save.
 
-The player mutes game audio before showing **Exiting game…**. Exit skips the
-autosave attempt and gives queued browser storage writes up to five seconds to
-finish before returning to the launcher. Once the player starts returning to
-the launcher, **Return to launcher** is available if the browser stays on the
-player page. Exiting during startup cancels the launch.
+The player mutes game audio before showing **Exiting game…**. In a running
+game, Exit requests an autosave and then waits up to five seconds for queued
+browser storage writes. If the checkpoint or storage flush stalls, the player
+still returns to the launcher and the previous saves remain available. Once the
+player starts returning to the launcher, **Return to launcher** is available if
+the browser stays on the player page. Exiting during startup cancels the launch.
 
 If the browser loses the game's WebGL context during launch or play, the player
 offers **Restart game**. Restarting flushes completed save writes, tears down

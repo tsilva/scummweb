@@ -41,6 +41,7 @@ const SCUMMWEB_FRAME_MESSAGE_SOURCE = "scummweb";
 const SCUMMWEB_ASPECT_RATIO_MESSAGE_TYPE = "scummweb-aspect-ratio";
 const ARCHIVE_FRAME_NAVIGATION_TIMEOUT_MS = 8000;
 const EXIT_TRANSITION_TIMEOUT_MS = 1500;
+const EXIT_CHECKPOINT_TIMEOUT_MS = 6000;
 const EXIT_SAVE_FLUSH_TIMEOUT_MS = 5000;
 const GRAPHICS_LOST_MESSAGE = "Unsaved progress may be lost.";
 const BOOT_ERROR_MESSAGES = new Map([
@@ -243,7 +244,7 @@ export default function GameRouteFrame({
   const immersiveMode = useImmersiveMode({ shellRef });
   const stopPlayHistory = useRef(null);
   const exitStarted = useRef(false);
-  const navigateHome = useCallback(async (href) => {
+  const navigateHome = useCallback(async (href, { saveOnExit = false } = {}) => {
     if (exitStarted.current) return;
     exitStarted.current = true;
     const player = frameRef.current?.contentWindow;
@@ -257,6 +258,12 @@ export default function GameRouteFrame({
     if (!isTouchMobileClient()) {
       try { await waitForExitStep(immersiveMode.exitImmersiveMode(), EXIT_TRANSITION_TIMEOUT_MS); }
       catch { /* Fullscreen is best effort when leaving the game. */ }
+    }
+    if (saveOnExit) {
+      try {
+        const checkpoint = player?.scummwebPlayerControls?.saveOnExit?.();
+        if (checkpoint) await waitForExitStep(checkpoint, EXIT_CHECKPOINT_TIMEOUT_MS);
+      } catch { /* Continue exiting if the engine cannot save. */ }
     }
     try {
       if (player?.__scummwebFlushSaveStorage && !player.__scummwebSaveWriteInProgress?.()) {
@@ -892,7 +899,7 @@ export default function GameRouteFrame({
   }, [frameSrc, waitingForLandscape]);
 
   function handleExitClick() {
-    return navigateHome(exitHref);
+    return navigateHome(exitHref, { saveOnExit: !showBootOverlay });
   }
 
   function handleControlMouseDown(event) {
