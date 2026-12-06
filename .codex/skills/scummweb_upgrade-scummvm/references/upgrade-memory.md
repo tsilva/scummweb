@@ -298,8 +298,13 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
   checkpoint available until the native quick restore returns, including when
   the browser has already marked the first frame ready. In full Elvira II,
   preset the native opening skip only when a transient startup slot is selected.
-  Playing the full credits delays Continue by more than a minute in the Amiga
-  edition. A fresh start still needs the original character selection.
+  The English Amiga startup subroutine also pairs publisher pictures 9500 and
+  9501 with syncs 5 and 6. Bypass each picture and its wait together for the
+  fingerprinted edition on Continue. Keep the surrounding initialization and
+  clear-screen syncs and keep startup drawing off-screen until the native
+  restore attempt returns. Verify that fresh Play still shows the publisher
+  and reaches character selection, and that the first displayed Continue
+  frame shows the saved scene without input.
 - Living Books demo saves record the page, subpage, mode and language. A book
   can number several visible pages as subpages of one logical page. Reopen
   through the original page loader once the book and resources are initialized.
