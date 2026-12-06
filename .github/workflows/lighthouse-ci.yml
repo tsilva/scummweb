@@ -27,18 +27,13 @@ jobs:
         with:
           node-version: 22
       - name: Install locked dependencies without lifecycle scripts
-        run: corepack enable && corepack prepare pnpm@10.27.0 --activate && pnpm install --frozen-lockfile --ignore-scripts
-      - name: Audit Production three times
-        env:
-          LIGHTHOUSE_URL: https://scummweb.tsilva.eu/
-          LIGHTHOUSE_EXPECTED_DEPLOYMENT: ${{ github.event_name == 'workflow_run' && format('gha-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || '' }}
-        run: node scripts/lighthouse-ci.mjs
-      - name: Preserve all reports and traces
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        uses: tsilva/.github/.github/actions/corepack-pnpm@8d641bed8870649b574620247d080acac86c9208
         with:
-          name: lighthouse
-          path: .internal/evidence/lighthouse-ci/
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 7
+          pnpm-version: pnpm@10.27.0
+      - name: Audit Production and preserve redacted reports
+        if: always()
+        uses: tsilva/.github/.github/actions/deployment-lighthouse@8d641bed8870649b574620247d080acac86c9208
+        with:
+          url: https://scummweb.tsilva.eu/
+          expected-deployment: ${{ github.event_name == 'workflow_run' && format('gha-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || '' }}
+          run-audit: ${{ job.status == 'success' }}
