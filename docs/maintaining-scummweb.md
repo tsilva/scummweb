@@ -268,8 +268,10 @@ compatible story map is available. In the game hero, the version picker appears 
 version, **Start from beginning** appears beside **Continue** and keeps your saves.
 Games without compatible save and startup-load support use their in-game menu.
 Both full Elvira games restore existing native saves and rotating
-checkpoints once the opening scripts reach playable input. Goblins Quest 3 DOS CD v1.02 and the interactive DOS
-demo restore their native saves once the game reaches its playable input loop.
+checkpoints once the opening scripts reach playable input. Elvira II uses its
+native intro skip when Continue has a save to load. Goblins Quest 3 DOS CD v1.02
+and the interactive DOS demo restore their native saves once the game reaches
+its playable input loop.
 
 The browser-local index supplies launch actions from checked save files.
 Changed or unknown entries trigger a background native metadata query that

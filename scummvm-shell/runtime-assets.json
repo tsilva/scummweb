@@ -1,8 +1,8 @@
 {
-  "version": "sha-2c90141ace798fb9f505ad19",
+  "version": "sha-7875bac22a517e8626caced9",
   "files": {
     "/scummvm.js": "sha-8b4766e8aca408bc32fa05bf",
-    "/scummvm.wasm": "sha-6fff2e48c027c229c73e064d",
+    "/scummvm.wasm": "sha-d6597bb1769a0680626e9fd3",
     "/scummvm_fs.js": "sha-2ad07c01f6a87d406c611213",
     "/audio-start-control.mjs": "sha-5be22420debc1de1477fe594",
     "/scummvm.ini": "sha-8c24e022760c52e6e07134cc",
@@ -25,18 +25,18 @@
     "/data/gui-icons.dat": "sha-e772a8bb64ad3d7a807e859a",
     "/data/helpdialog.zip": "sha-9ff3c7964a63b18ffa0e9cfc",
     "/data/hugo.dat": "sha-228dd029399ce7318a60aebe",
-    "/data/index.json": "sha-c04abee86ddf02661a31df32",
+    "/data/index.json": "sha-f29ea297a174233f862e5a18",
     "/data/kyra.dat": "sha-6b2cc168d3201305039e78bc",
     "/data/lure.dat": "sha-9c17cfb5349c4bd13e56b065",
     "/data/macgui.dat": "sha-5e55c29903809bf5297a28fe",
     "/data/monkey4-patch.m4b": "sha-6d0141a132bf34eb4c81d7db",
     "/data/mort.dat": "sha-ed4f797fd4aff885000ebe58",
     "/data/neverhood.dat": "sha-b86cb788237ace2988f7a8b7",
-    "/data/plugins/index.json": "sha-884713474dea39e47c7f5027",
+    "/data/plugins/index.json": "sha-8ded1330d63bbb07d33c829f",
     "/data/plugins/libaccess.so": "sha-1f094a7e9d6b686c3dd58f90",
     "/data/plugins/libadl.so": "sha-82b18d9b3a8c589fbbd74a3a",
     "/data/plugins/libagi.so": "sha-d06d9611a5e3139241eed2f5",
-    "/data/plugins/libagos.so": "sha-0bc4b86dadde2bb59d634560",
+    "/data/plugins/libagos.so": "sha-463fc2c7f6f001f566cd9776",
     "/data/plugins/libags.so": "sha-eb3da793512d079fc0630cc8",
     "/data/plugins/libbbvs.so": "sha-212a0901f323bba0c3238631",
     "/data/plugins/libcge.so": "sha-2f76084def75d59a4e5f351b",
@@ -180,6 +180,6 @@
     "/launcher/skip-intro/soltys/soltys.001": "sha-a228224141169a9874a5f13a",
     "/launcher/skip-intro/sword2-demo/sword2-demo.090": "sha-78be5e51bbb930a02ffd917b",
     "/launcher/skip-intro/sword25/sword25.000": "sha-182cf3396ee26d6ea6d3d567",
-    "/scummvm.html": "sha-2c90141ace798fb9f505ad19"
+    "/scummvm.html": "sha-7875bac22a517e8626caced9"
   }
 }

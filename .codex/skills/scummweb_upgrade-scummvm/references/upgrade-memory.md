@@ -296,7 +296,10 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
   imports, when the engine instance and its filename getter are unavailable.
   AGOS can render Elvira’s title before reading the slot. Keep the rotating
   checkpoint available until the native quick restore returns, including when
-  the browser has already marked the first frame ready.
+  the browser has already marked the first frame ready. In full Elvira II,
+  preset the native opening skip only when a transient startup slot is selected.
+  Playing the full credits delays Continue by more than a minute in the Amiga
+  edition. A fresh start still needs the original character selection.
 - Living Books demo saves record the page, subpage, mode and language. A book
   can number several visible pages as subpages of one logical page. Reopen
   through the original page loader once the book and resources are initialized.

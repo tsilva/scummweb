@@ -202,15 +202,17 @@
     {
       "path": "patches/scummvm/zz-elvira-continue.patch",
       "status": "active",
-      "sha256": "dafb8fdd2705ab89db4e9e85d69d575136a045c73c2b0e614e833e75b4bef999",
+      "sha256": "11edcf5423f236d2adb4560884939df325937bcba0f9463d3d59e56dda567c95",
       "purpose": "Continue the full Elvira games from their existing native slots after AGOS initializes the playable scene.",
       "invariants": [
         "Keep the full-game check separate from AGOS demo matching and preserve the Simon II CD restore path.",
+        "A selected startup slot in full Elvira II triggers its native opening skip. Fresh starts keep the original opening and character selection.",
         "Consume an explicit transient startup slot once and use the ordinary native Elvira redraw. Retain a rotating checkpoint until that attempt completes, even when the title already rendered.",
         "Use the detector platform for the first save scan when the imported target has no configured platform."
       ],
       "verification": [
         "In Brave import each full game, save at a distinguishable scene, then launch Continue from the library.",
+        "Compare a fresh Elvira II opening with Continue from an exit autosave. Confirm Continue skips the credits and restores the saved character without input.",
         "Check the Elvira II DOS save prefix and the Simon I and II CD demo restore paths."
       ],
       "retire_when": "Upstream restores full Elvira saves safely during startup and exposes their native listing to the browser."

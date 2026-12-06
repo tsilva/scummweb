@@ -26,6 +26,24 @@ index 03e8ffff..674f8dfe 100644
  		const int resumeSlot = scummwebReportSaves(metaEngine, game.engineId, game.gameId, target);
  		if (resumeSlot >= 0) {
  			ConfMan.setInt("save_slot", resumeSlot, Common::ConfigManager::kTransientDomain);
+diff --git a/engines/agos/agos.cpp b/engines/agos/agos.cpp
+--- a/engines/agos/agos.cpp
++++ b/engines/agos/agos.cpp
+@@ -1253,9 +1253,11 @@
+ 	}
+ 
+ #ifdef __EMSCRIPTEN__
+-	const bool continuingDemo = isSimon2CdDemo() && ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
+-	_openingScript = continuingDemo || (ScummWebIntro::nativeSkipEnabled() && !ConfMan.hasKey("save_slot"));
+-	_skipOpeningScript = continuingDemo;
++	const bool fullElvira2 = getGameType() == GType_ELVIRA2 && !(getFeatures() & GF_DEMO);
++	const bool skipOpeningOnLoad = (isSimon2CdDemo() || fullElvira2) &&
++		ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
++	_openingScript = skipOpeningOnLoad || (ScummWebIntro::nativeSkipEnabled() && !ConfMan.hasKey("save_slot"));
++	_skipOpeningScript = skipOpeningOnLoad;
+ #endif
+ 	runSubroutine101();
+ 	permitInput();
 diff --git a/engines/agos/input.cpp b/engines/agos/input.cpp
 index bcee75a9..6e67081d 100644
 --- a/engines/agos/input.cpp
