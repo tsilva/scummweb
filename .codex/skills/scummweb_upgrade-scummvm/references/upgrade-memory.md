@@ -322,7 +322,10 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
   the load there. Queen's normal tick interval is 100 milliseconds.
 - Some serializers change the active scene or rebuild graphics. Use a completed
   engine update outside renderer calls and script callbacks for these operations.
-  DreamWeb redraws through its original native load path. Nippon Safes uses its
+  DreamWeb redraws through its original native load path. Its save stores the
+  last completed path node, so defer browser saves until Ryan finishes walking.
+  Verify a mid-walk Exit followed by immediate Continue with Dropbox disconnected.
+  Nippon Safes uses its
   existing location switch and keeps the progress slot reserved. The prison's
   ten-character `estcarcere` key must match the visited-room table on restore.
   Migrate older `estcarcer` entries while reading the same save layout. A

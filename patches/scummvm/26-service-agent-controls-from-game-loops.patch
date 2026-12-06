@@ -74,7 +74,7 @@ diff --git a/engines/dreamweb/metaengine.cpp b/engines/dreamweb/metaengine.cpp
  	case kSupportsSubtitleOptions:
  		return _gameDescription->desc.flags & ADGF_CD;
  	default:
-@@ -256,12 +263,43 @@
+@@ -256,12 +263,44 @@
  namespace DreamWeb {
  
  Common::Error DreamWebEngine::loadGameState(int slot) {
@@ -107,13 +107,14 @@ diff --git a/engines/dreamweb/metaengine.cpp b/engines/dreamweb/metaengine.cpp
 +}
 +
 +#ifdef __EMSCRIPTEN__
-+bool DreamWebEngine::canSaveGameStateCurrently(Common::U32String *) {
-+	return !_quitRequested && !_wonGame && !_manIsOffScreen && !_vars._manDead &&
-+		!_vars._watchingTime && _pointerMode != 2 && _newLocation == 255 && _vars._location != 255;
++bool DreamWebEngine::canSaveGameStateCurrently(Common::U32String *msg) {
++	// The native save records the last reached path node, not an in-flight walk.
++	return canLoadGameStateCurrently(msg) && finishedWalking();
 +}
 +
-+bool DreamWebEngine::canLoadGameStateCurrently(Common::U32String *msg) {
-+	return canSaveGameStateCurrently(msg);
++bool DreamWebEngine::canLoadGameStateCurrently(Common::U32String *) {
++	return !_quitRequested && !_wonGame && !_manIsOffScreen && !_vars._manDead &&
++		!_vars._watchingTime && _pointerMode != 2 && _newLocation == 255 && _vars._location != 255;
 +}
 +#endif
  

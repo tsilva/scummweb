@@ -504,14 +504,14 @@
     {
       "path": "patches/scummvm/26-service-agent-controls-from-game-loops.patch",
       "status": "active",
-      "sha256": "e58e37b05f33e80438103d7b8998343f133821ddbeee443c481be4da479a0f43",
+      "sha256": "cd7dce75d7c7bfb09977158a37a7e3aeedb615c92450222fb04209c40a5aef3c",
       "purpose": "Service native save and load at complete game updates in DreamWeb.",
       "invariants": [
         "Native controls run once at the selected engine boundary and never reenter the renderer or count presentation callbacks from nested dialogs.",
-        "DreamWeb reuses its existing save format and redraw path. Browser runtime saves honor playable-scene restrictions."
+        "DreamWeb reuses its existing save format and redraw path. Browser runtime saves honor playable-scene restrictions and wait until Ryan finishes walking because the file stores only the last reached path node. Loading retains the existing playable-scene restrictions."
       ],
       "verification": [
-        "Exercise pause and an exact wait at the game-loop boundary. Move or interact, load, and compare the restored native state in each affected engine."
+        "Exercise pause and an exact wait at the game-loop boundary. In DreamWeb, exit partway through a walk and immediately choose Continue. Confirm that the checkpoint restores Ryan at the destination with Dropbox disconnected. Check that existing saves still load."
       ],
       "retire_when": "Upstream exposes equivalent safe game-loop boundaries and native runtime save APIs."
     },
