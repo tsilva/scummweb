@@ -108,15 +108,10 @@ and Production delivery path.
 
 ## Privacy request intake
 
-`/privacy` displays a direct email link to the existing DuckDuckGo Email
-Protection alias in `SCUMMWEB_PRIVACY_REQUEST_TO`. The page reads the value at
-runtime and displays it only if it is an `@duck.com` address. Use the public
-forwarding alias in this setting and keep the destination mailbox private.
-
-Manage the Production value in ScummWEB's Infisical `prod` root and let the
-existing delivery workflow sync it to Vercel. A change can dispatch Production
-delivery through the Infisical webhook. Verify that the deployed policy shows
-the expected alias and that the alias forwards to the monitored inbox.
+`/privacy` links directly to the dedicated Gmail inbox. The public contact
+address is set in [`app/privacy/page.js`](../app/privacy/page.js). For an address
+change, update the page and verify that the deployed link points to the
+monitored inbox.
 
 Track the date each rights request arrives. Respond within one month. If a lawful
 extension is needed, explain the reason within that month and record the revised

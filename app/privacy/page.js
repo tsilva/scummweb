@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { PrivacyChoicesButton } from "../../lib/privacy-consent/controls";
 import styles from "./privacy.module.css";
 
+const privacyEmail = "tsilvaprivacyalerts@gmail.com";
+
 export const metadata = {
   title: "Privacy Policy | ScummWEB",
   description: "How ScummWEB handles game saves, optional Dropbox sync, analytics, and privacy requests.",
@@ -11,13 +13,11 @@ export const metadata = {
 
 export default async function PrivacyPage() {
   await connection();
-  const email = process.env.SCUMMWEB_PRIVACY_REQUEST_TO?.trim() ?? "";
-  const privacyEmail = /^[a-z0-9][a-z0-9._-]{0,63}@duck\.com$/i.test(email) ? email : null;
   return (
     <main className={styles.page}>
       <Link className={styles.back} href="/">Back to ScummWEB</Link>
       <h1>ScummWEB Privacy Policy</h1>
-      <p>Last reviewed <time dateTime="2026-11-26">26 November 2026</time></p>
+      <p>Last reviewed <time dateTime="2026-12-06">6 December 2026</time></p>
       <a className={styles.controllerLink} href="#privacy-correspondence">Controller and privacy requests</a>
 
       <section aria-labelledby="local-data">
@@ -94,12 +94,10 @@ export default async function PrivacyPage() {
         <h2 id="privacy-correspondence">Controller and privacy requests</h2>
         <p>Tiago Silva is the data controller for ScummWEB.</p>
         <p>
-          {privacyEmail
-            ? <>For privacy requests, email <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>.</>
-            : "The privacy email address is temporarily unavailable. Please check back later."}
+          For privacy requests, email <a href={`mailto:${privacyEmail}`}>{privacyEmail}</a>.
         </p>
         <p>
-          DuckDuckGo Email Protection and Gmail handle correspondence. We use your address, message, and any
+          Messages go directly to our Gmail inbox. We use your address, message, and any
           information needed to respond. We handle rights requests to meet legal obligations and other enquiries
           based on our legitimate interest in responding. We retain correspondence while a request is open and
           afterward as needed for follow-up, to document our response, or to meet legal obligations.
@@ -115,12 +113,14 @@ export default async function PrivacyPage() {
           {" "}<a href="https://vercel.com/legal/dpa">Vercel transfer terms</a>
           {" · "}<a href="https://www.cloudflare.com/cloudflare-customer-dpa/">Cloudflare transfer terms</a>
           {" · "}<a href="https://sentry.io/legal/dpa/">Sentry transfer terms</a>
-          {" · "}<a href="https://business.safety.google/adsdatatransfers/">Google transfer terms</a>
+          {" · "}<a href="https://business.safety.google/adsdatatransfers/">Google Analytics transfer terms</a>
         </p>
         <p>
-          Dropbox and email providers may also process data outside the EEA. Use the
+          Google may process Gmail correspondence outside the EEA, including in the United States under the
+          EU–U.S. Data Privacy Framework where it applies. Dropbox may also process data outside the EEA. Use the
           {" "}<a href="#privacy-correspondence">privacy contact</a> to ask about a transfer destination or obtain
           a copy of the applicable safeguards.
+          {" "}<a href="https://policies.google.com/privacy/frameworks?hl=en-GB">Google’s data transfer frameworks</a>.
         </p>
       </section>
 
