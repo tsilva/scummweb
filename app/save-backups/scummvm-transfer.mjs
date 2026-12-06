@@ -13,7 +13,7 @@ const desktopCheckpoints = "Desktop ScummVM checkpoints";
 
 // The ZIP is only a container. Every save keeps its native name and bytes;
 // separate game/copy folders prevent editions and recovery copies colliding.
-export async function exportScummvmSaves(sets) {
+export async function exportScummvmSaves(sets, { includeDesktopCheckpoints = true } = {}) {
   const unique = new Map();
   for (const set of sets) {
     const key = `${identity(set.destination)}:${set.hash}`;
@@ -29,6 +29,7 @@ export async function exportScummvmSaves(sets) {
     const folder = `${slug(set.destination.title)}--${game}/${copy}`;
     for (const file of set.files) {
       files.push({ ...file, path: `${folder}/${file.path}` });
+      if (!includeDesktopCheckpoints) continue;
       const checkpoint = /^\.scummweb-autosave\.([0-2])$/.exec(file.path);
       if (!checkpoint) continue;
       const record = parseAutosave(new TextDecoder().decode(file.data));

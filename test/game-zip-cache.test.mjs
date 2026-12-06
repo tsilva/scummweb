@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cachePreparedGame, readCachedGameData } from "../app/game-zip-cache.mjs";
+import { cacheGameZip, cachePreparedGame, clearCachedGameDownloads, readCachedGameData } from "../app/game-zip-cache.mjs";
 import { installGameZipCache } from "./helpers/game-zip-cache.mjs";
 import { bucketZipUrl, catalogZipUrl } from "../app/game-bucket-sources.mjs";
 
@@ -36,4 +36,28 @@ test("a repeat launch can reuse verified bytes while their cache write is still 
   const persisted = await readCachedGameData(url);
   assert.deepEqual([...new Uint8Array(await persisted.archive.arrayBuffer())], [1, 2, 3]);
   assert.deepEqual(persisted.manifest, ready.manifest);
+});
+
+test("clearing downloads drains a pending write and only removes the two download caches", async (t) => {
+  const { cache } = installGameZipCache(t);
+  const other = await caches.open("other-site-data");
+  await other.put("https://example.test/other", new Response("Keep"));
+  const legacy = "https://example.test/legacy.zip";
+  assert.equal(await cacheGameZip(legacy, new Blob(["legacy ZIP"])), true);
+
+  const gate = Promise.withResolvers();
+  const put = cache.put.bind(cache);
+  t.mock.method(cache, "put", async (...args) => { await gate.promise; return put(...args); });
+  const prepared = "https://example.test/prepared.zip";
+  const write = cachePreparedGame(prepared, new Blob(["verified ZIP"]),
+    [{ path: "game.dat", data: Uint8Array.of(1) }], [["game.dat", 1, 0]]);
+  const clear = clearCachedGameDownloads();
+  gate.resolve();
+  assert.equal(await write, true);
+  assert.equal(await clear, true);
+  assert.equal(await readCachedGameData(prepared), null);
+  assert.equal(await readCachedGameData(legacy), null);
+  assert.equal(await (await other.match("https://example.test/other")).text(), "Keep");
+  assert.equal(await clearCachedGameDownloads(), false);
+  assert.equal(await cacheGameZip(legacy, new Blob(["fetched again"])), true);
 });

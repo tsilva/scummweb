@@ -6,6 +6,8 @@ export const maxCachedGameZips = 4;
 const preparedType = "application/x-scummweb-game-files";
 const maxManifestBytes = 32 * 1024 * 1024;
 const pendingWrites = new Map();
+const cacheWrites = new Set();
+let clearingDownloads;
 
 async function openCache(name) {
   return globalThis.caches?.open(name);
@@ -42,6 +44,29 @@ export async function deleteCachedGameZip(url) {
   }
 }
 
+export async function clearCachedGameDownloads() {
+  const storage = globalThis.caches;
+  if (!storage) throw new Error("This browser does not allow access to cached game downloads.");
+  if (!clearingDownloads) {
+    clearingDownloads = Promise.all(cacheWrites)
+      .then(async () => {
+        const results = await Promise.allSettled([preparedGameCacheName, gameZipCacheName].map(async (name) => {
+          if (!await storage.has(name)) return false;
+          const cache = await storage.open(name);
+          const hadDownloads = (await cache.keys()).length > 0;
+          await storage.delete(name);
+          return hadDownloads;
+        }));
+        if (results.some(({ status }) => status === "rejected")) {
+          throw new Error("Some cached game downloads could not be cleared. Try again.");
+        }
+        return results.some(({ value }) => value);
+      })
+      .finally(() => { clearingDownloads = null; });
+  }
+  return clearingDownloads;
+}
+
 async function prune() {
   const prepared = await openCache(preparedGameCacheName);
   const legacy = await openCache(gameZipCacheName);
@@ -54,7 +79,17 @@ async function prune() {
   }
 }
 
+function trackCacheWrite(write) {
+  const tracked = write.finally(() => cacheWrites.delete(tracked));
+  cacheWrites.add(tracked);
+  return tracked;
+}
+
 export async function cacheGameZip(url, archive) {
+  return clearingDownloads ? false : trackCacheWrite(writeGameZip(url, archive));
+}
+
+async function writeGameZip(url, archive) {
   try {
     const cache = await openCache(gameZipCacheName);
     if (!cache) return false;
@@ -70,7 +105,7 @@ export async function cacheGameZip(url, archive) {
 }
 
 export function cachePreparedGame(url, archive, files, entries) {
-  if (!globalThis.caches) return;
+  if (!globalThis.caches || clearingDownloads) return;
   let bundle;
   let ready;
   try {
@@ -87,10 +122,10 @@ export function cachePreparedGame(url, archive, files, entries) {
     return; // Optional persistence must never stop an otherwise valid launch.
   }
   const pending = { ready, done: null };
-  pending.done = writePreparedGame(url, bundle)
-    .then((stored) => stored || cacheGameZip(url, archive))
+  pending.done = trackCacheWrite(writePreparedGame(url, bundle)
+    .then((stored) => stored || writeGameZip(url, archive))
     .catch(() => false)
-    .finally(() => { if (pendingWrites.get(url) === pending) pendingWrites.delete(url); });
+    .finally(() => { if (pendingWrites.get(url) === pending) pendingWrites.delete(url); }));
   pendingWrites.set(url, pending);
   return pending.done;
 }

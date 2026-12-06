@@ -49,13 +49,13 @@ same origin, so the usual application XSS protections remain essential.
 ## Player experience
 
 Choose **Settings → Saved games → Dropbox sync → Connect**. Active browser saves and
-local recovery sets sync automatically. **Export saves** and **Import saves**
+local recovery sets sync automatically. **Download backup** and **Import saves**
 are available under **Transfer saves** with or without Dropbox.
 A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
 local saves. The transfer buttons stay disabled during that read.
-Export starts the ZIP download automatically. The export button briefly shows
-**Downloaded** when the browser takes over the download.
+The label below **Exporting…** shows what ScummWEB is doing. The ZIP downloads
+automatically when it is ready. Use **Download ZIP** if the download does not start.
 To play from a recovery copy, open the matching game edition and go to
 **Load Game → Backed-up saves**. For an older routine revision, use
 **Version history** on the edition ZIP in Dropbox. Select a dated Dropbox backup to download its
@@ -131,9 +131,9 @@ and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
 when Dropbox requires sign-in again. For other save sync failures, Settings
 shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
 If Dropbox runs out of space, Settings explains that your saves are still on
-this device. Free up Dropbox storage to resume syncing, or choose **Export saves
-from this device** to make a local ZIP. **Export saves** remains available for
-backups that include readable Dropbox saves.
+this device. Free up Dropbox storage to resume syncing. **Download backup** can
+make a local ZIP while uploads are paused. Include readable cloud saves through
+**Backup options**.
 Restores reuse unchanged save files. If one game's cloud copy exceeds the
 available browser space, its restore is deferred and other games can still sync.
 ScummWEB retains browser working saves under storage pressure. Editions left
@@ -145,16 +145,20 @@ when it reopens. Clearing site data removes local progress, including unsynced
 saves. Deleting a Dropbox ZIP while its browser copy is still connected can
 cause the browser to upload that copy again.
 
-**Export saves** includes current saves and explicit recovery copies from the
-browser and connected Dropbox. If a browser has newer unsynced data, the export
-keeps that as current and includes any different Dropbox copy for recovery.
-The download is labeled `partial` if a known copy is missing or fails verification.
-When Dropbox is connected and the browser is offline or needs to reconnect, use
-**Export saves from this device**. The device-only option also appears after a
-failed Dropbox export. It includes local saves, recovery copies and queued saves.
-Saves stored only in Dropbox are omitted. Add `?debug=1` to the page URL to show
-**Export browser saves** for troubleshooting.
+**Download backup** defaults to current saves on this device, including
+completed saves waiting to sync. In **Backup options**, choose one game or all
+games and optionally include recovery copies. Select **Include Dropbox saves**
+while connected and online to include cloud progress. When the browser has
+newer unsynced data, that progress stays current and any different Dropbox copy
+can be included as recovery. ScummWEB labels the download `partial` if a copy
+in the requested export is missing or fails verification.
 Ordinary revision history for a current ZIP remains in Dropbox.
+
+**Settings → Saved games → Browser storage → Free up space** clears cached
+game downloads after confirmation. Saves and imported game files stay on this
+device. ScummWEB downloads cleared game files again when needed. If the device
+is out of disk space, free up space on the device and retry. Downloading a ZIP
+requires room on the destination drive.
 
 ### Transfer saves to and from desktop ScummVM
 
@@ -177,11 +181,12 @@ review preserves newly completed compatible slots. A confirmed import supersedes
 earlier queued progress for that edition and keeps distinct earlier copies for
 recovery. Games absent from an exported collection remain unchanged.
 
-**Export saves** downloads a ZIP of ScummVM save files with original
+**Download backup** downloads a ZIP of ScummVM save files with original
 filenames and unchanged bytes. Each game edition has its own folder, with
 `current` and separate `recovery-…` copies so matching filenames never overwrite
 each other. Extract the chosen copy's contents into desktop ScummVM's save
-folder. For a rotating autosave, extract the native slot and its companions
+folder. To use rotating autosaves on desktop, select **Include autosaves for
+desktop ScummVM** in **Backup options**. Extract the native slot and its companions
 together from one subfolder under `Desktop ScummVM checkpoints`. Re-importing
 the ZIP into ScummWEB uses the original checkpoint in the edition folder.
 Edition identities in folder names preserve matching across browsers. Manual

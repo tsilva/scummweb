@@ -120,23 +120,28 @@ async function acknowledgePending({ pending }) {
   if (pending) await syncStore.removeIf(pending.id, latest => sameQueuedSave(latest, pending));
 }
 
-export async function collectSaveExport(readBrowser, { localOnly = false } = {}) {
-  const account = connection()?.accountId;
-  async function collect(client) {
+export async function collectSaveExport(readBrowser, {
+  localOnly = false, includeRecovery = true, destination = null, requireDropbox = false, onStage,
+} = {}) {
+  const selectedProfile = destination && await saveProfileId({ destination });
+  const selected = set => !destination || Boolean(matchDestination(set, [destination]));
+  async function collect(client, account = connection()?.accountId) {
+    onStage?.("read-device");
     // Read tracking before capturing the active tree. A cloud restore commits
     // the tree before advancing its baseline, so a newer baseline cannot be
     // paired with an older browser snapshot and misclassified as a local edit.
     const prefix = recordKey(account, "base", "");
-    const [tracked, queued, preserved] = account ? await syncStore.allPrefixes([
-      prefix, recordKey(account, "pending", ""), recordKey(account, "preserved", ""),
+    const [tracked, queued = [], preserved = []] = account ? await syncStore.allPrefixes([
+      prefix, recordKey(account, "pending", ""), ...(includeRecovery ? [recordKey(account, "preserved", "")] : []),
     ]) : [[], [], []];
     const baselines = new Map(tracked.map(record => [record.id.slice(prefix.length), record]));
-    const { sets, stored, destinations, incomplete = [], imports = new Map() } = await readBrowser();
+    const { sets, stored = [], destinations, incomplete = [], imports = new Map() } = await readBrowser();
     const pending = new Set();
     const active = new Map(), recovery = new Map();
     const pendingIssues = new Map(), issues = new Set();
     const titles = new Map(await Promise.all(destinations.map(async destination => [await saveProfileId({ destination }), destination.title])));
     const retain = set => {
+      if (!includeRecovery || !selected(set)) return;
       const key = `${set.destination.fingerprint || set.destination.key}:${set.hash}`;
       if (set.files.length && !recovery.has(key)) recovery.set(key, { ...set, id: set.hash });
     };
@@ -149,20 +154,23 @@ export async function collectSaveExport(readBrowser, { localOnly = false } = {})
     };
     for (const set of [...stored, ...preserved.map(item => item.set)]) retain(set);
     for (const entry of incomplete) {
-      const destination = destinations.find(item => item.key === entry.destinationKey);
+      if (destination && entry.destinationKey !== destination.key) continue;
+      const interruptedDestination = destinations.find(item => item.key === entry.destinationKey);
       const message = `An interrupted write for ${entry.title} was excluded.`;
-      if (destination) pendingIssues.set(await saveProfileId({ destination }), message);
+      if (interruptedDestination) pendingIssues.set(await saveProfileId({ destination: interruptedDestination }), message);
       else issues.add(message);
     }
     for (const set of sets) {
+      if (!selected(set)) continue;
       const profile = await saveProfileId(set);
       if (pendingIssues.has(profile) || incomplete.some(entry => entry.destinationKey === set.destination.key)) {
-        retain(await withoutIncompleteFiles(set, incomplete));
+        if (includeRecovery) retain(await withoutIncompleteFiles(set, incomplete));
       } else if (active.has(profile)) retain(set);
       else active.set(profile, set);
     }
     for (const item of queued) {
       const { profile, set } = item;
+      if (!selected(set)) continue;
       const browser = active.get(profile);
       const imported = browser && imports.get(browser.destination.key);
       const head = client?.head(profile);
@@ -176,13 +184,15 @@ export async function collectSaveExport(readBrowser, { localOnly = false } = {})
       pending.add(profile);
     }
     if (client) {
+      onStage?.("collect-dropbox");
       for (const { profile, current } of client.damagedArchives()) {
+        if ((!current && !includeRecovery) || (selectedProfile && profile !== selectedProfile)) continue;
         issues.add(`A Dropbox ${current ? "current" : "recovery"} ZIP for ${titles.get(profile) ?? "an unrecognized game"} could not be verified.`);
       }
       for (const profile of client.profiles()) {
         const { active: hash, times, fileCount, alternatives } = client.head(profile);
         const local = active.get(profile);
-        for (const other of alternatives) {
+        for (const other of includeRecovery ? alternatives : []) {
           const set = await readArchive(profile, other, "recovery");
           if (set) retain(set);
         }
@@ -193,7 +203,7 @@ export async function collectSaveExport(readBrowser, { localOnly = false } = {})
         const base = baselines.get(profile);
         const changed = local && (local.hash !== base?.hash || base?.times && await identifySaveTimes(local) !== base.times);
         if (local && (pending.has(profile) || changed) && !backedUp) {
-          if (fileCount && !sameContent) {
+          if (includeRecovery && fileCount && !sameContent) {
             const set = await readArchive(profile, hash, "current");
             if (set) retain(set);
           }
@@ -211,13 +221,18 @@ export async function collectSaveExport(readBrowser, { localOnly = false } = {})
     }
     for (const message of pendingIssues.values()) issues.add(message);
     if (account && !localOnly) for (const { key, destination, profile } of await knownCloudOnlySaves(account, destinations)) {
+      if (selectedProfile && profile !== selectedProfile) continue;
       if (profile && (active.get(profile)?.files.length || client?.head(profile).active)
         || [...active.values()].some(set => set.destination.key === key && set.files.length)) continue;
       issues.add(`No current save was found for ${destination?.title ?? "a previously evicted game"}.`);
     }
     return { sets: [...active.values(), ...recovery.values()], issues: [...issues] };
   }
-  return !localOnly && hasDropboxSaveConnection() ? withBackupCollection(collect, undefined, 900_000) : collect();
+  if (!localOnly && (requireDropbox || hasDropboxSaveConnection())) {
+    onStage?.("check-dropbox");
+    return withBackupCollection(collect, undefined, 900_000, selectedProfile || undefined);
+  }
+  return collect();
 }
 async function pendingSave(account, destinationKey) {
   if (!account || !destinationKey) return;

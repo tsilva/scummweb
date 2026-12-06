@@ -517,6 +517,9 @@ test("an autosave ZIP contains native desktop slot and companion bytes and reimp
     assert.deepEqual(await entries[2].getData(new Uint8ArrayWriter()), bytes("native companion bytes"));
   } finally { await zip.close(); }
   assert.equal((await readSaveImport([archive], destinations))[0].hash, set.hash);
+  const deviceArchive = await exportScummvmSaves([set], { includeDesktopCheckpoints: false });
+  assert.ok(deviceArchive.size < archive.size);
+  assert.equal((await readSaveImport([deviceArchive], destinations))[0].hash, set.hash);
 });
 
 test("legacy recovery ZIPs written in another locale stay readable and are not uploaded twice", async t => {

@@ -10,7 +10,7 @@ through the selected account and Brave profile. A successful request or spinner
 alone does not prove protection. Use [the product guide](../../../docs/dropbox-save-sync.md)
 for configuration and supported behavior: ScummWEB manages checksum-named cloud
 snapshots only in `/Apps/ScummWEB/saves/`; desktop transfers use **Import saves**
-and **Export saves**, with native filenames and bytes.
+and **Download backup**, with native filenames and bytes.
 
 ## Select the evidence needed
 
@@ -76,7 +76,7 @@ node .codex/skills/scummweb_verify-dropbox/scripts/audit.mjs \
   > .internal/evidence/TASK/archive-audit.json
 ```
 
-Only `--cloud` is required. Browser inputs accept **Export saves** native ZIPs
+Only `--cloud` is required. Browser inputs accept native ZIPs from **Download backup**
 with edition/current/recovery folders, or internal backup ZIPs. No conversion is
 needed. Cloud inputs contain checksum-named snapshot ZIPs, flat or under one
 Dropbox wrapper directory. If legacy loose files remain, preserve the raw archive

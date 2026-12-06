@@ -1,22 +1,31 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDownUp, Check, ChevronDown, Download, Info, LoaderCircle, Save, Shield, Upload } from "lucide-react";
+import { ArrowDownUp, Check, ChevronDown, Download, HardDrive, Info, LoaderCircle, Save, Shield, Upload } from "lucide-react";
 import { PrivacySettingsSwitches } from "../../lib/privacy-consent/controls";
 import { readGameSources } from "../game-sources.mjs";
 import "../styles/settings-details.css";
 import DropboxRow, { useBrowserOnline } from "./dropbox-row";
 import { collectSaveExport, dropboxSaveAccount, getDropboxState, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
+import { clearCachedGameDownloads } from "../game-zip-cache.mjs";
 import { openSaveStorage } from "../../web-shell/save-storage.mjs";
 
 const formatSaveCount = (count) => `${count} save ${count === 1 ? "file" : "files"}`;
 const disconnected = () => false;
+const exportStageLabels = {
+  preparing: "Preparing export…",
+  "check-dropbox": "Checking Dropbox for saves…",
+  "read-device": "Reading saves on this device…",
+  "collect-dropbox": "Collecting saves from Dropbox…",
+  zip: "Creating ZIP…",
+};
 
 export default function SettingsContent({ catalog, officialUrl, scummvmVersion, sourceInfoDate, working, transfer, setTransfer }) {
   const picker = useRef(null);
   const exportLink = useRef(null);
   const pendingImport = useRef(null);
   const reviewHeading = useRef(null);
+  const cleanupStatus = useRef(null);
   const initialReadStarted = useRef(false);
   const [section, setSection] = useState("");
   const [notice, setNotice] = useState("");
@@ -24,15 +33,20 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [data, setData] = useState(null);
   const [review, setReview] = useState(null);
   const [archive, setArchive] = useState(null);
+  const [exportStage, setExportStage] = useState(null);
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
-  const [cloudExportFailed, setCloudExportFailed] = useState(false);
+  const [exportGame, setExportGame] = useState("");
+  const [includeDropbox, setIncludeDropbox] = useState(false);
+  const [includeRecovery, setIncludeRecovery] = useState(false);
+  const [includeDesktopCheckpoints, setIncludeDesktopCheckpoints] = useState(false);
+  const [storageOpen, setStorageOpen] = useState(false);
+  const [cleanup, setCleanup] = useState("");
+  const [cleanupError, setCleanupError] = useState("");
   const dropboxConnected = useSyncExternalStore(subscribeDropbox, hasDropboxSaveConnection, disconnected);
   const dropboxAccount = useSyncExternalStore(subscribeDropbox, dropboxSaveAccount, disconnected);
   const dropboxState = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
   const online = useBrowserOnline();
-  const debugFlag = new URLSearchParams(window.location.search).get("debug");
-  const debugExport = debugFlag === "" || debugFlag === "1" || debugFlag === "true";
 
   useEffect(() => {
     if (!archive) return;
@@ -44,16 +58,17 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     if (review) reviewHeading.current?.focus();
   }, [review]);
 
+  useEffect(() => {
+    if (storageOpen && (cleanup === "cleared" || cleanup === "empty")) cleanupStatus.current?.focus();
+  }, [cleanup, storageOpen]);
+
   async function refresh(storage) {
-    const [{ getActiveSaveSets, getSaveDestinations, readStoredSets }, sources] = await Promise.all([
+    const [{ getActiveSaveSets, getSaveDestinations }, sources] = await Promise.all([
       import("../save-backups/backups.mjs"), readGameSources(catalog, officialUrl),
     ]);
     const destinations = await getSaveDestinations(catalog, sources);
-    const [active, stored] = await Promise.all([
-      (storage ? Promise.resolve(storage) : openSaveStorage()).then(view => getActiveSaveSets(view, destinations, { includeDeleted: true })),
-      readStoredSets(),
-    ]);
-    const result = { ...active, stored, destinations };
+    const active = await getActiveSaveSets(storage ?? await openSaveStorage(), destinations, { includeDeleted: true });
+    const result = { ...active, destinations };
     setData(result);
     return result;
   }
@@ -67,7 +82,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     setNotice("");
     try { await action(); }
     catch (failure) { setError(failure?.message || "Could not update saved games. Your current progress is still available."); }
-    finally { working.current = false; setTransfer(null); }
+    finally { working.current = false; setTransfer(null); setExportStage(null); }
   }
 
   useEffect(() => {
@@ -75,7 +90,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     initialReadStarted.current = true;
     void refresh().catch((failure) => {
       setError(failure?.message || "Could not load saved games.");
-      setData({ sets: [], stored: [], destinations: [], revision: "" });
+      setData({ sets: [], destinations: [], revision: "" });
     });
     // Load once per Settings opening, including when effects replay in development.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -100,28 +115,42 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     return rows;
   }
 
-  async function download(localOnly, operation) {
-    await run(operation, async () => {
-      const [{ withSaveLock, readSaveImportStamp }, { exportScummvmSaves }, { readIncompleteSaveWrites }] = await Promise.all([
+  async function download() {
+    await run("export", async () => {
+      const localOnly = !cloudExport;
+      setExportStage("preparing");
+      const [{ withSaveLock, readSaveImportStamp, readStoredSets }, { exportScummvmSaves }, { readIncompleteSaveWrites }] = await Promise.all([
         import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
         import("../save-backups/incomplete-writes.mjs"),
       ]);
       const { sets, issues } = await collectSaveExport(() => withSaveLock(async db => {
         const storage = await openSaveStorage(db);
         const current = await refresh(storage);
-        return { ...current, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets),
+        const stored = includeRecovery ? await readStoredSets(selectedGame ? [selectedGame] : undefined) : [];
+        return { ...current, stored, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets),
           imports: new Map(current.sets.map(({ destination }) => [destination.key, readSaveImportStamp(storage, destination.key)])) };
-      }), { localOnly }).catch((failure) => {
-        if (!localOnly && dropboxConnected) setCloudExportFailed(true);
+      }), { localOnly, includeRecovery, destination: selectedGame, requireDropbox: cloudExport, onStage: setExportStage }).catch((failure) => {
+        if (!localOnly) setIncludeDropbox(false);
         throw failure;
       });
-      if (!localOnly) setCloudExportFailed(false);
       if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));
-      const blob = await exportScummvmSaves(sets);
-      const scope = localOnly ? "-browser" : "";
+      setExportStage("zip");
+      const blob = await exportScummvmSaves(sets, { includeDesktopCheckpoints });
+      const scope = localOnly ? "-device" : "";
       const filename = `scummweb-saves${scope}${issues.length ? "-partial" : ""}-${new Date().toISOString().slice(0, 10)}.zip`;
       setArchive({ href: URL.createObjectURL(blob), filename, issues });
     });
+  }
+
+  async function clearDownloads() {
+    setCleanup("clearing");
+    setCleanupError("");
+    try {
+      setCleanup(await clearCachedGameDownloads() ? "cleared" : "empty");
+    } catch (failure) {
+      setCleanupError(failure?.message || "Could not clear cached game downloads.");
+      setCleanup("");
+    }
   }
 
   async function reviewImport(files, game = importGame) {
@@ -201,15 +230,14 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const loadingSaves = !data;
   const busy = Boolean(transfer);
   const transferDisabled = busy || loadingSaves;
-  const hasSaves = data?.sets.some(({ files }) => files.length > 0) || Boolean(data?.stored.length);
-  const exportDisabled = transferDisabled || !(hasSaves || dropboxConnected || dropboxAccount);
-  const primaryExporting = transfer === "primary-export";
-  const browserExporting = transfer === "browser-export";
-  const deviceExportOnly = dropboxConnected && (!online || dropboxState.phase === "reconnect");
-  const showBrowserExport = browserExporting || !deviceExportOnly && (debugExport || dropboxConnected && (cloudExportFailed || dropboxState.dropboxFull));
-  const describeDeviceExport = dropboxConnected && (deviceExportOnly || showBrowserExport);
-  const deviceExportLabel = debugExport ? "Export browser saves" : "Export saves from this device";
-  const primaryExportLabel = deviceExportOnly ? deviceExportLabel : "Export saves";
+  const canIncludeDropbox = dropboxConnected && online && dropboxState.phase !== "reconnect";
+  const cloudExport = canIncludeDropbox && includeDropbox;
+  const activeGames = data?.sets.filter(({ files }) => files.length).map(({ destination }) => destination) ?? [];
+  const exportGames = [...new Map([...((cloudExport || includeRecovery) ? (data?.destinations ?? []) : []), ...activeGames]
+    .map(destination => [destination.key, destination])).values()].sort((a, b) => a.title.localeCompare(b.title));
+  const selectedGame = exportGames.find(({ key }) => key === exportGame);
+  const exportDisabled = transferDisabled || !(activeGames.length || dropboxAccount || cloudExport || includeRecovery);
+  const exporting = transfer === "export";
   const unmatchedCount = review?.rows.filter((row) => !row.destinationKey).length ?? 0;
   const replacingProgress = review?.rows.some((row) => row.choice === "imported" && data.sets.some((set) =>
     set.destination.key === row.destinationKey && set.hash !== row.set.hash));
@@ -225,22 +253,54 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     <section id="settings-saves" hidden={section !== "saves"} aria-busy={transfer === "import"}>
       {!review && <>
         <DropboxRow />
+        <div className="settings-action-block">
+          <HardDrive size={25} aria-hidden="true" />
+          <div>
+            <h3>Browser storage</h3>
+            <button type="button" className="secondary-button settings-inline-button" aria-expanded={storageOpen}
+              aria-controls="settings-storage-cleanup" onClick={() => setStorageOpen(!storageOpen)}>Free up space</button>
+          </div>
+          <div className="settings-action-detail" id="settings-storage-cleanup" hidden={!storageOpen}>
+            <p>Clear game downloads that ScummWEB can download again. Your saved games and imported game files stay on this device.</p>
+            {(cleanup !== "cleared" && cleanup !== "empty") && <button type="button" className="launch-button settings-inline-button"
+              disabled={cleanup === "clearing"} onClick={clearDownloads}>
+              {cleanup === "clearing" ? "Clearing cached downloads…" : "Clear cached downloads"}
+            </button>}
+            <p className="settings-status settings-cleanup-status" ref={cleanupStatus} tabIndex={-1} role="status">{cleanup === "cleared" ? <><Check size={16} aria-hidden="true" />Cached game downloads cleared.</>
+              : cleanup === "empty" ? "There are no cached game downloads to clear." : ""}</p>
+            {(cleanup === "cleared" || cleanup === "empty") && (
+              <p>If your device is out of space, free up disk space and try again. You can back up one game at a time in Backup options. The backup needs room on its destination drive and leaves the browser saves in place.</p>
+            )}
+            {cleanupError && <p className="settings-error" role="alert">{cleanupError}</p>}
+          </div>
+        </div>
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
-          <div><h3>Transfer saves</h3><p>Export your saves, including synced Dropbox saves, or import ScummVM saves.</p></div>
+          <div><h3>Transfer saves</h3><p>Download current saves on this device or import ScummVM saves.</p></div>
           <div className="settings-transfer-actions" aria-busy={loadingSaves}>
-            <button type="button" className="secondary-button settings-wide"
-              aria-describedby={deviceExportOnly ? "settings-device-export-note" : undefined}
-              disabled={exportDisabled} onClick={() => download(deviceExportOnly, "primary-export")}>
-              {primaryExporting ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
-              <span aria-live="polite" aria-atomic="true">{primaryExporting ? "Exporting…" : primaryExportLabel}</span>
+            <button type="button" className="secondary-button settings-wide" disabled={exportDisabled} onClick={download}>
+              {exporting ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
+              <span>{exporting ? "Exporting…" : "Download backup"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
-            {showBrowserExport && <button type="button" className="secondary-button settings-browser-export" disabled={exportDisabled}
-              aria-describedby={describeDeviceExport ? "settings-device-export-note" : undefined} onClick={() => download(true, "browser-export")}>
-              {browserExporting ? <LoaderCircle size={16} className="settings-export-spinner" aria-hidden="true" /> : <Download size={16} aria-hidden="true" />}
-              <span aria-live="polite" aria-atomic="true">{browserExporting ? "Exporting…" : deviceExportLabel}</span>
-            </button>}
-            {describeDeviceExport && <p id="settings-device-export-note" className="settings-device-export-note">A device-only ZIP may be missing saves stored only in Dropbox.</p>}
+            <p className="settings-export-progress" role="status">{exporting && exportStageLabels[exportStage]}</p>
+            <details className="settings-export-options">
+              <summary>Backup options</summary>
+              <fieldset disabled={transferDisabled}>
+                <label className="settings-save-choice">Games to back up
+                  <select value={selectedGame?.key ?? ""} onChange={(event) => setExportGame(event.target.value)}>
+                    <option value="">All games</option>
+                    {exportGames.map(({ key, title }) => <option key={key} value={key}>{title}</option>)}
+                  </select>
+                </label>
+                {dropboxConnected && <label>
+                  <input type="checkbox" checked={cloudExport} disabled={!canIncludeDropbox} onChange={(event) => setIncludeDropbox(event.target.checked)} />
+                  Include Dropbox saves
+                </label>}
+                {dropboxConnected && !canIncludeDropbox && <p>Reconnect Dropbox or go online to include cloud saves.</p>}
+                <label><input type="checkbox" checked={includeRecovery} onChange={(event) => setIncludeRecovery(event.target.checked)} />Include recovery copies</label>
+                <label><input type="checkbox" checked={includeDesktopCheckpoints} onChange={(event) => setIncludeDesktopCheckpoints(event.target.checked)} />Include autosaves for desktop ScummVM</label>
+              </fieldset>
+            </details>
             <p className="settings-status settings-export-status" role="status">{archive && <>
               Save ZIP ready. <a ref={exportLink} href={archive.href} download={archive.filename}>Download ZIP</a>
               {archive.issues.length > 0 && <>. {archive.issues.join(" ")}</>}

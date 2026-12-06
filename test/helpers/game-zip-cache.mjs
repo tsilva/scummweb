@@ -25,7 +25,11 @@ export function installGameZipCache(t) {
   const { entries, cache } = open("scummweb.game-files.v2");
   const { entries: legacyEntries, cache: legacyCache } = open("scummweb.game-zips.v1");
   const previous = Object.getOwnPropertyDescriptor(globalThis, "caches");
-  Object.defineProperty(globalThis, "caches", { configurable: true, value: { open: async (name) => open(name).cache } });
+  Object.defineProperty(globalThis, "caches", { configurable: true, value: {
+    open: async (name) => open(name).cache,
+    has: async (name) => stores.has(name),
+    delete: async (name) => stores.delete(name),
+  } });
   t.after(async () => {
     // Let background persistence finish before restoring another test's store.
     for (const url of requests) await readCachedGameData(url);

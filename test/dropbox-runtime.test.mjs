@@ -905,11 +905,22 @@ test("full Dropbox storage keeps the queued save exportable until sync can finis
   assert.match(waiting.message, /Dropbox is full\. Your saves are still on this device\. Free up space/);
   assert.equal((await syncStore.get(key("pending", profile))).set.hash, latest.hash);
   assert.equal((await readNode(server, profile)).set.hash, base.hash);
-  const readBrowser = async () => ({ ...await activeSets(destinations), destinations, stored: [] });
-  const deviceExport = await runtime.collectSaveExport(readBrowser, { localOnly: true });
+  const readBrowser = async () => ({ ...await activeSets(destinations), destinations, stored: [{ ...base, id: base.hash }] });
+  const stages = [];
+  const onStage = stage => stages.push(stage);
+  const deviceExport = await runtime.collectSaveExport(readBrowser, {
+    localOnly: true, includeRecovery: false, destination: latest.destination, onStage,
+  });
+  assert.equal(deviceExport.sets.length, 1);
   assert.deepEqual(deviceExport.sets[0].files, latest.files);
-  const fullExport = await runtime.collectSaveExport(readBrowser);
+  assert.deepEqual(stages.splice(0), ["read-device"]);
+  const cloudCurrent = await runtime.collectSaveExport(readBrowser, {
+    includeRecovery: false, destination: latest.destination, requireDropbox: true,
+  });
+  assert.deepEqual(cloudCurrent.sets.map(set => set.hash), [latest.hash]);
+  const fullExport = await runtime.collectSaveExport(readBrowser, { onStage });
   assert.ok(fullExport.sets.some(set => set.hash === base.hash));
+  assert.deepEqual(stages, ["check-dropbox", "read-device", "collect-dropbox"]);
 
   full = false;
   await runtime.syncDropbox();
