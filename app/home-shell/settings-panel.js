@@ -16,7 +16,7 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
   const trigger = useRef(null);
   const working = useRef(false);
   const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [transfer, setTransfer] = useState(null);
   const [SettingsContent, setSettingsContent] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
 
@@ -77,12 +77,12 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
       onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => { if (event.target === dialog.current) close(); }}>
       <div className="settings-content">
         <header className="settings-heading"><h2 id="settings-title">Settings</h2>
-          {busy && <SettingsSpinner className="settings-header-loader" size={20}>Transferring saves…</SettingsSpinner>}
-          <button type="button" className="settings-close" aria-label="Close settings" aria-disabled={busy || undefined} onClick={close}><X size={24} /></button>
+          {transfer === "import" && <SettingsSpinner className="settings-header-loader" size={20}>Transferring saves…</SettingsSpinner>}
+          <button type="button" className="settings-close" aria-label="Close settings" aria-disabled={Boolean(transfer) || undefined} onClick={close}><X size={24} /></button>
         </header>
         <div className="settings-body">
           {open && (Content
-            ? <Content {...props} catalog={catalogUrl ? SettingsContent.games : catalog} working={working} busy={busy} setBusy={setBusy} />
+            ? <Content {...props} catalog={catalogUrl ? SettingsContent.games : catalog} working={working} transfer={transfer} setTransfer={setTransfer} />
             : loadFailed
               ? <p className="settings-status" role="alert">Could not load settings. Reload this page to try again.</p>
               : loadingIndicator)}

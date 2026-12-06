@@ -149,12 +149,12 @@ from a failed/stalled operation. Connected text alone is not verified sync: wait
 for the synced checkmark. Capture it before a focused transfer control scrolls it
 out of view.
 
-**Export saves** starts downloading automatically. **Exporting → Downloading →
-Downloaded** reports browser handoff; verify the actual completed ZIP and its
-integrity. There is no second Download ZIP link. Record filenames before the
-action to distinguish duplicates. Blob download events can be absent despite a
-successful download; discover the actual directory through supported runtime or
-observed download information, then checksum the evidence copy before removing
+**Export saves** shows an in-button spinner while preparing the ZIP, then starts
+the download automatically. If it does not start, use **Download ZIP** below the
+transfer buttons. Verify the actual completed ZIP and its integrity. Record
+filenames before the action to distinguish duplicates. Blob download events can
+be absent despite a successful download. Use supported runtime or observed
+download information to locate the file, then checksum the evidence copy before removing
 a task-owned duplicate. Never hardcode a personal download path in the skill.
 Dropbox folder Download normally provides a regular download event. If it fails,
 inspect the visible error and retry boundedly through a fresh authorized task tab.
