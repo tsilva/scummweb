@@ -268,10 +268,10 @@ compatible story map is available. In the game hero, the version picker appears 
 version, **Start from beginning** appears beside **Continue** and keeps your saves.
 Games without compatible save and startup-load support use their in-game menu.
 Both full Elvira games restore existing native saves and rotating
-checkpoints once the opening scripts reach playable input. Elvira II skips the
-credits on Continue and also bypasses the publisher cards in the English Amiga
-floppy edition. That edition shows the saved scene once startup has restored
-it. Goblins Quest 3 DOS CD v1.02
+checkpoints once the opening scripts reach playable input. Continue skips the
+publisher opening in the English Amiga floppy editions of Elvira I and II and
+shows the saved scene once startup has restored it. Elvira II also skips the
+credits and shortens the title-screen waits on that edition. Goblins Quest 3 DOS CD v1.02
 and the interactive DOS demo restore their native saves once the game reaches
 its playable input loop.
 
@@ -302,6 +302,8 @@ saves and preserved backups automatically after connection. Configure the public
 Dropbox app key and callback before enabling it. Game archive storage is unchanged.
 
 Close every game tab, then open **Settings → Saved games → Transfer saves → Export saves**.
+The button shows **Exporting…** while ScummWEB prepares the archive. If the
+automatic download does not start, use **Download ZIP** below the transfer buttons.
 The ZIP includes active saves and explicit recovery copies from the browser and
 connected Dropbox. ScummWEB marks it partial if a known copy is unavailable.
 **Export saves from this device** is available when Dropbox is offline or the

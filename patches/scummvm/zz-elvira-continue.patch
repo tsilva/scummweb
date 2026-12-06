@@ -27,9 +27,10 @@ index 03e8ffff..674f8dfe 100644
  		if (resumeSlot >= 0) {
  			ConfMan.setInt("save_slot", resumeSlot, Common::ConfigManager::kTransientDomain);
 diff --git a/engines/agos/agos.cpp b/engines/agos/agos.cpp
+index d69ad09e..11ca151c 100644
 --- a/engines/agos/agos.cpp
 +++ b/engines/agos/agos.cpp
-@@ -1253,9 +1253,12 @@
+@@ -1253,9 +1253,13 @@ Common::Error AGOSEngine::go() {
  	}
  
  #ifdef __EMSCRIPTEN__
@@ -41,15 +42,47 @@ diff --git a/engines/agos/agos.cpp b/engines/agos/agos.cpp
 +		ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
 +	_openingScript = skipOpeningOnLoad || (ScummWebIntro::nativeSkipEnabled() && !ConfMan.hasKey("save_slot"));
 +	_skipOpeningScript = skipOpeningOnLoad;
-+	_hideElvira2Opening = _scummWebElvira2Edition && skipOpeningOnLoad;
++	_hideElviraOpening = (_scummWebElvira1Edition || _scummWebElvira2Edition) &&
++		ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
  #endif
  	runSubroutine101();
  	permitInput();
+diff --git a/engines/agos/agos.h b/engines/agos/agos.h
+index 6ab2f591..ad79a442 100644
+--- a/engines/agos/agos.h
++++ b/engines/agos/agos.h
+@@ -524,7 +524,9 @@ protected:
+ #ifdef __EMSCRIPTEN__
+ 	bool _openingScript = false;
+ 	bool _skipOpeningScript = false;
++	bool _hideElviraOpening = false;
+ 	bool wantsSkipOpening(bool canSkip);
++	bool isElviraResumeOpeningScript() const;
+ 	bool isSimon2CdDemo() const;
+ #endif
+ 
+diff --git a/engines/agos/event.cpp b/engines/agos/event.cpp
+index 79b189d4..db1f14a8 100644
+--- a/engines/agos/event.cpp
++++ b/engines/agos/event.cpp
+@@ -614,7 +614,11 @@ void AGOSEngine::delay(uint amount) {
+ 
+ 		_system->getAudioCDManager()->update();
+ 
+-		_system->updateScreen();
++#ifdef __EMSCRIPTEN__
++		// Let the startup scripts draw off-screen until the selected save is loaded.
++		if (!_hideElviraOpening)
++#endif
++			_system->updateScreen();
+ 
+ 		if (amount == 0)
+ 			break;
 diff --git a/engines/agos/input.cpp b/engines/agos/input.cpp
-index bcee75a9..6e67081d 100644
+index bcee75a9..e1aa0a63 100644
 --- a/engines/agos/input.cpp
 +++ b/engines/agos/input.cpp
-@@ -236,13 +236,18 @@ void AGOSEngine::waitForInput() {
+@@ -236,15 +236,20 @@ void AGOSEngine::waitForInput() {
  				if (!ScummWebIntro::startupFinished() && canSaveGameStateCurrently() &&
  					!getBitFlag(9)) {
  					_openingScript = false;
@@ -66,25 +99,14 @@ index bcee75a9..6e67081d 100644
 +							warning("Could not restore AGOS save slot %d at startup", slot);
 +						if (fullElvira)
 +							EM_ASM({ globalThis.__scummwebAutosaves?.finishNativeStartup(); });
-+						_hideElvira2Opening = false;
  						_scummWebAgentIdle = true;
  					}
++					_hideElviraOpening = false;
  					ScummWebIntro::gameplayStarted();
-diff --git a/engines/agos/agos.h b/engines/agos/agos.h
-index 6ab2f591..421e0433 100644
---- a/engines/agos/agos.h
-+++ b/engines/agos/agos.h
-@@ -525,6 +525,8 @@ protected:
- 	bool _openingScript = false;
- 	bool _skipOpeningScript = false;
-+	bool _hideElvira2Opening = false;
- 	bool wantsSkipOpening(bool canSkip);
-+	bool skipsElvira2PublisherIntro() const;
- 	bool isSimon2CdDemo() const;
+ 				}
  #endif
- 
 diff --git a/engines/agos/res.cpp b/engines/agos/res.cpp
-index f1dd4052..45ba142a 100644
+index f1dd4052..785e05df 100644
 --- a/engines/agos/res.cpp
 +++ b/engines/agos/res.cpp
 @@ -24,6 +24,7 @@
@@ -95,7 +117,7 @@ index f1dd4052..45ba142a 100644
  #include "common/md5.h"
  #endif
  #include "common/archive.h"
-@@ -196,17 +197,23 @@ void AGOSEngine::loadGamePcFile() {
+@@ -196,17 +197,22 @@ void AGOSEngine::loadGamePcFile() {
  
  #ifdef __EMSCRIPTEN__
  		if ((getGameType() == GType_ELVIRA1 || getGameType() == GType_ELVIRA2) &&
@@ -112,9 +134,8 @@ index f1dd4052..45ba142a 100644
 -			}, indexMd5.c_str());
 +				getPlatform() == Common::kPlatformAmiga) {
 +			const bool queryEnabled = EM_ASM_INT({ return Boolean(globalThis.__scummwebTelemetryQueryEnabled); });
-+			const bool resumingElvira2 = getGameType() == GType_ELVIRA2 &&
-+				ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
-+			if (queryEnabled || resumingElvira2) {
++			const bool resuming = ConfMan.hasKey("save_slot", Common::ConfigManager::kTransientDomain);
++			if (queryEnabled || resuming) {
 +				const Common::String indexMd5 = Common::computeStreamMD5AsString(in);
 +				in.seek(0);
 +				// Script-specific behavior applies only to these English floppy databases.
@@ -131,17 +152,16 @@ index f1dd4052..45ba142a 100644
  #endif
  		if (getFeatures() & GF_CRUNCHED_GAMEPC) {
 diff --git a/engines/agos/script.cpp b/engines/agos/script.cpp
-index 40fdf682..b4a17240 100644
+index 40fdf682..ca7335dd 100644
 --- a/engines/agos/script.cpp
 +++ b/engines/agos/script.cpp
-@@ -547,11 +547,23 @@ void AGOSEngine::o_getChildren() {
+@@ -547,11 +547,25 @@ void AGOSEngine::o_getChildren() {
  		_objectItem = derefItem(i->child);
  }
  
 +#ifdef __EMSCRIPTEN__
-+bool AGOSEngine::skipsElvira2PublisherIntro() const {
-+	// The English Amiga startup script draws two publisher cards before the credits.
-+	return _hideElvira2Opening && _currentTable && _currentTable->id == 1;
++bool AGOSEngine::isElviraResumeOpeningScript() const {
++	return _hideElviraOpening && _currentTable && _currentTable->id == 1;
 +}
 +#endif
 +
@@ -151,41 +171,48 @@ index 40fdf682..b4a17240 100644
  	uint mode = getVarOrByte();
  
 +#ifdef __EMSCRIPTEN__
-+	if ((vga_res == 9500 || vga_res == 9501) && skipsElvira2PublisherIntro())
-+		return;
++	if (isElviraResumeOpeningScript()) {
++		const bool publisherPicture = _scummWebElvira1Edition ? vga_res == 2702 : vga_res == 9500 || vga_res == 9501;
++		if (publisherPicture)
++			return;
++	}
 +#endif
 +
  	// WORKAROUND: For a script bug in the Amiga AGA/CD32 versions
  	// When selecting locations on the magical map, the script looks
  	// for vga_res 12701, but only vga_res 12700 exists.
-@@ -743,7 +755,13 @@ void AGOSEngine::o_waitSync() {
+@@ -743,6 +757,16 @@ void AGOSEngine::o_waitSync() {
  	uint var = getVarOrWord();
  	_scriptVar2 = (var == 200);
  
--	if (var != 200 || !_skipVgaWait)
 +#ifdef __EMSCRIPTEN__
-+	// Syncs 5 and 6 are sent by the omitted publisher animations.
-+	const bool skipPublisherWait = (var == 5 || var == 6) && skipsElvira2PublisherIntro();
-+#else
-+	const bool skipPublisherWait = false;
++	if (isElviraResumeOpeningScript()) {
++		// Keep Elvira I's sync 3. Its sprite turns the mouse back on.
++		const bool publisherWait = _scummWebElvira1Edition ? var == 1 || var == 2 : var == 5 || var == 6;
++		if (publisherWait) {
++			_skipVgaWait = false;
++			return;
++		}
++	}
 +#endif
-+	if (!skipPublisherWait && (var != 200 || !_skipVgaWait))
+ 	if (var != 200 || !_skipVgaWait)
  		waitForSync(var);
  	_skipVgaWait = false;
- }
-diff --git a/engines/agos/event.cpp b/engines/agos/event.cpp
---- a/engines/agos/event.cpp
-+++ b/engines/agos/event.cpp
-@@ -614,7 +614,11 @@ void AGOSEngine::delay(uint amount) {
+diff --git a/engines/agos/vga.cpp b/engines/agos/vga.cpp
+index cf01a1c5..b676467d 100644
+--- a/engines/agos/vga.cpp
++++ b/engines/agos/vga.cpp
+@@ -978,6 +978,13 @@ void AGOSEngine::vc12_delay() {
+ 		num = vcReadVarOrWord() * _frameCount;
+ 	}
  
- 		_system->getAudioCDManager()->update();
- 
--		_system->updateScreen();
 +#ifdef __EMSCRIPTEN__
-+		// Let the startup scripts draw off-screen until the selected save is loaded.
-+		if (!_hideElvira2Opening)
++	// This Elvira II sprite only delays the title sequence and signals sync 1.
++	// Schedule its sync on the next tick so the startup script still consumes it.
++	if (_scummWebElvira2Edition && _vgaCurZoneNum == 1 && _vgaCurSpriteId == 111 &&
++			isElviraResumeOpeningScript())
++		num = 0;
 +#endif
-+			_system->updateScreen();
+ 	num += _vgaBaseDelay;
  
- 		if (amount == 0)
- 			break;
+ 	addVgaEvent(num, ANIMATE_EVENT, _vcPtr, _vgaCurSpriteId, _vgaCurZoneNum);

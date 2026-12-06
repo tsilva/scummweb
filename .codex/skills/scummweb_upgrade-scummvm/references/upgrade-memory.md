@@ -298,13 +298,15 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
   checkpoint available until the native quick restore returns, including when
   the browser has already marked the first frame ready. In full Elvira II,
   preset the native opening skip only when a transient startup slot is selected.
-  The English Amiga startup subroutine also pairs publisher pictures 9500 and
-  9501 with syncs 5 and 6. Bypass each picture and its wait together for the
-  fingerprinted edition on Continue. Keep the surrounding initialization and
-  clear-screen syncs and keep startup drawing off-screen until the native
-  restore attempt returns. Verify that fresh Play still shows the publisher
-  and reaches character selection, and that the first displayed Continue
-  frame shows the saved scene without input.
+  The fingerprinted English Amiga startup scripts pair Elvira I publisher
+  picture 2702 with syncs 1 and 2, and Elvira II pictures 9500 and 9501 with
+  syncs 5 and 6. Bypass each picture and its matching waits on Continue.
+  Elvira I still needs sprite 2710 and sync 3 to enable the mouse. In Elvira
+  II, sprite 111 in zone 1 uses variable 6 to schedule two title holds. Keep
+  its sync on the next timer tick and preserve the original variable writes.
+  Run initialization off-screen until the native restore attempt returns.
+  Verify the original fresh opening and the first visible frame of Continue
+  from an existing save in each game.
 - Living Books demo saves record the page, subpage, mode and language. A book
   can number several visible pages as subpages of one logical page. Reopen
   through the original page loader once the book and resources are initialized.

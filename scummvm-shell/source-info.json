@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-06T12:30:38.109536Z",
+  "generated_at_utc": "2026-12-06T13:10:15.992518Z",
   "scummvm": {
     "version": "v2026.4.0",
     "commit": "7d2709da5136866589f7602f5f5a7b17de03420e",
@@ -8,14 +8,14 @@
   "corresponding_source": {
     "page": "/doc/scummvm-source.html",
     "archive": "/doc/scummvm-source.zip",
-    "archive_sha256": "7cb2ddc6791bfb63f326c06d588ad3499409ba71936a1d75c4859ba67521ef0a",
+    "archive_sha256": "c990236c24fd540c5b0c030c2fdadf06a69267db60408fc042401837e2e3b66c",
     "runtime_sha256": {
-      "scummvm.wasm": "e26c48b4d120e933f6e32f443ae83dfed1b9452e8b78e7170d7dcc71f4cdad76",
+      "scummvm.wasm": "d75a4381ecd7fb2e2764292df9c5690ce0c441832517ad297d4101673554c9d7",
       "scummvm.js": "8b4766e8aca408bc32fa05bf5c7e54ea0a5dcaab12224efdc71b4c35448bebb5",
       "data/plugins/libaccess.so": "1f094a7e9d6b686c3dd58f900ab8b348b995c008a994c1d285952a7d7d49b182",
       "data/plugins/libadl.so": "82b18d9b3a8c589fbbd74a3a62ca31e34ff83142d5d6c79cb331ecdbe317c803",
       "data/plugins/libagi.so": "d06d9611a5e3139241eed2f522be9cd2f8fa071f5f5cbba4edd7a58c65e90b34",
-      "data/plugins/libagos.so": "919ba3bcfc3b77e06c28c68b0d065f23332c840a42b13de58cc0a34a9411345a",
+      "data/plugins/libagos.so": "5dd3a08869318d0cd7e1a54ccc8bae2bcc5e09e9eaaaa2ab78f932b87385e599",
       "data/plugins/libags.so": "eb3da793512d079fc0630cc84f8ee0dac372916361b53ab246f3f31693dcc837",
       "data/plugins/libbbvs.so": "212a0901f323bba0c3238631c4f0b920aa4f88721cb5874f7896ebb434988755",
       "data/plugins/libcge.so": "2f76084def75d59a4e5f351bf68082b11e6a5df56a65c389e98bbb1a0495c284",

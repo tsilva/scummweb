@@ -202,17 +202,17 @@
     {
       "path": "patches/scummvm/zz-elvira-continue.patch",
       "status": "active",
-      "sha256": "d84baf71f1d56b2957b0f75682623331c841edf2b11ca770deea3ec26a85c617",
+      "sha256": "9658c6c7e591db4eed1910ed2683ac197a95870a4b684d793523e57a9761c9b9",
       "purpose": "Continue the full Elvira games from their existing native slots after AGOS initializes the playable scene.",
       "invariants": [
         "Keep the full-game check separate from AGOS demo matching and preserve the Simon II CD restore path.",
-        "A selected startup slot in full Elvira II triggers its native credits skip. In the fingerprinted English Amiga startup subroutine, bypass both publisher pictures and their matching sync waits. Keep the surrounding setup off-screen until the restore attempt finishes. Fresh Play shows the original opening.",
+        "A selected startup slot in full Elvira II triggers its native credits skip. On the fingerprinted English Amiga releases, bypass the publisher pictures and their matching sync waits in startup subroutine 1. Preserve Elvira I's cursor setup and Elvira II's title animation syncs while reducing those two title delays. Keep the surrounding setup off-screen until the restore attempt finishes.",
         "Consume an explicit transient startup slot once and use the ordinary native Elvira redraw. Retain a rotating checkpoint until that attempt completes, even when the title already rendered.",
         "Use the detector platform for the first save scan when the imported target has no configured platform."
       ],
       "verification": [
         "In Brave import each full game, save at a distinguishable scene, then launch Continue from the library.",
-        "Compare a fresh Elvira II opening with Continue from an exit autosave. Confirm Continue skips both publisher cards and the credits in the English Amiga edition and shows the saved character as the first game frame without input.",
+        "Compare fresh Play and Continue in both English Amiga releases using existing exit autosaves. Confirm the saved scene is the first game frame, original openings still play on fresh start, and the two title waits no longer delay Elvira II Continue.",
         "Check the Elvira II DOS save prefix and the Simon I and II CD demo restore paths."
       ],
       "retire_when": "Upstream restores full Elvira saves safely during startup and exposes their native listing to the browser."
