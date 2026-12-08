@@ -1,9 +1,10 @@
 import { gameZipCacheName, preparedGameCacheName } from "../web-shell/game-download-storage.mjs";
+import { maxLocalGames, readRecentGameStorage } from "./recent-game-storage.mjs";
 
 // Keep v1 entries as real ZIPs for older open tabs. New installations use a
 // single atomic record: a length-prefixed manifest followed by verified bytes.
 export { gameZipCacheName, preparedGameCacheName };
-export const maxCachedGameZips = 4;
+export const maxCachedGameZips = maxLocalGames;
 const preparedType = "application/x-scummweb-game-files";
 const maxManifestBytes = 32 * 1024 * 1024;
 const pendingWrites = new Map();
@@ -68,16 +69,30 @@ export async function clearCachedGameDownloads() {
   return clearingDownloads;
 }
 
-async function prune() {
+async function prune(incoming) {
   const prepared = await openCache(preparedGameCacheName);
   const legacy = await openCache(gameZipCacheName);
   const keys = new Map();
-  // Migrations count as new installations. Keep not-yet-migrated ZIPs within
-  // the same four-game bound, without touching saves or other caches.
   for (const key of [...await legacy.keys(), ...await prepared.keys()]) keys.set(key.url, key);
-  for (const key of [...keys.values()].slice(0, Math.max(0, keys.size - maxCachedGameZips))) {
+  const recent = readRecentGameStorage();
+  const warm = new Set(recent.map(({ archiveUrl }) => archiveUrl).filter(Boolean));
+  // Give an in-progress download room until its launch succeeds. A failed
+  // launch must not replace a game that the player actually played.
+  const incomingUrl = incoming && recent.length && new URL(incoming, globalThis.location?.href).href;
+  const keep = new Set(warm);
+  if (incomingUrl && recent.length) keep.add(incomingUrl);
+  const remainingSlots = maxCachedGameZips - recent.length;
+  const others = [...keys.values()].filter(key => !keep.has(key.url));
+  const excess = Math.max(0, others.length - remainingSlots);
+  for (const key of others.slice(0, excess)) {
     await Promise.all([prepared.delete(key), legacy.delete(key)]);
   }
+}
+
+export async function trimCachedGameDownloads() {
+  if (!globalThis.caches) return;
+  await Promise.all(cacheWrites);
+  await prune();
 }
 
 function trackCacheWrite(write) {
@@ -98,7 +113,7 @@ async function writeGameZip(url, archive) {
       headers: { "content-type": "application/zip", "content-length": String(archive.size ?? archive.byteLength) },
     }));
     await (await openCache(preparedGameCacheName))?.delete(url);
-    await prune();
+    await prune(url);
     return true;
   } catch {
     return false;
@@ -137,7 +152,7 @@ async function writePreparedGame(url, bundle) {
     if (!cache) return false;
     await cache.put(url, new Response(bundle, { headers: { "content-type": preparedType } }));
     await (await openCache(gameZipCacheName))?.delete(url);
-    await prune();
+    await prune(url);
     return true;
   } catch {
     return false;

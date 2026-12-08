@@ -386,8 +386,11 @@ encrypted archives, and size or entry-count violations. The fragment stays
 client-side. [ZIP recognition](../app/archive-game-presentation.mjs) selects
 presentation by file signatures. ScummVM detects the actual game at startup.
 
-The browser can retain up to four verified catalog or hosted installations,
-keyed by the full archive URL. Saves are stored separately. Use a versioned
+The browser keeps redownloadable files for the three most recently played game
+editions on this device. Game downloads are keyed by the full archive URL.
+Under storage pressure, ScummWEB clears older downloads first. Saves are
+stored separately and older working copies can move to Dropbox after
+verification. Use a versioned
 URL when replacing a hosted archive so cached launches pick up the new files.
 
 ### Intro checkpoints

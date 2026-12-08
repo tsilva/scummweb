@@ -41,7 +41,9 @@ Native cloud configuration, including refresh credentials, is retained in the
 site's IndexedDB. It is separate from game configuration, portable save backups,
 application URLs, analytics and logs. This allows reconnection after a browser
 restart without repeated sign-in. Disconnect removes local cloud credentials;
-it retains browser saves, pending uploads and Dropbox archives. Clearing site
+it retains browser saves, pending uploads and Dropbox archives. If ScummWEB
+has moved older saves to Dropbox, Settings offers a chance to back them up
+before disconnecting. Clearing site
 data also removes authorization; reconnecting the same Dropbox account restores
 verified cloud saves. Browser-side credentials are accessible to scripts on the
 same origin, so the usual application XSS protections remain essential.
@@ -104,19 +106,18 @@ write that left an empty `baseball-records.bbl`. ScummWEB keeps the empty
 file in the recovery export and uses the newest intact copy from that game
 edition's backups when available. If no copy exists, the remaining saves
 still sync.
-Continue uses the newest intact manual save or autosave on this device. On
-refresh, a verified local save makes **Continue** available while Dropbox checks
-for newer progress in the background. The button shows **Syncing saves…** when
-the selected edition needs a Dropbox restore and has no playable local save.
-If Dropbox has found newer progress by launch time, ScummWEB lets that restore
-finish before choosing a save. Background sync yields to the selected edition's
-check across ScummWEB tabs and resumes automatically. On the slideshow, sync
+**Continue** uses the newest intact manual save or autosave. Local or known
+Dropbox progress makes **Continue** available while Dropbox checks revisions
+in the background. When the player selects **Continue**, the loading screen
+shows **Syncing saves…** while ScummWEB restores the selected edition if needed.
+Background sync yields to the selected edition's check across ScummWEB tabs
+and resumes automatically. On the slideshow, sync
 starts with the selected edition, then checks the other editions of that game
 in version-picker order. It continues with the next game in the slideshow and
 wraps around to the first slide. Background checks
 discover cloud progress and keep the **Continue** action available for games
-whose saves are in Dropbox. Featuring or opening a game restores the selected
-edition when it needs cloud progress. Other editions stay in Dropbox.
+whose saves are in Dropbox. The slideshow checks metadata without restoring
+working saves. Other editions stay in Dropbox until played.
 ScummWEB downloads and verifies unseen archives one at a time. Subsequent
 checks reuse verified metadata for unchanged Dropbox revisions. Changed editions
 share a folder refresh. Sync also runs after saves change, when returning to
@@ -136,8 +137,13 @@ make a local ZIP while uploads are paused. Include readable cloud saves through
 **Backup options**.
 Restores reuse unchanged save files. If one game's cloud copy exceeds the
 available browser space, its restore is deferred and other games can still sync.
-ScummWEB retains browser working saves under storage pressure. Editions left
-cloud-only by earlier versions still restore from Dropbox on demand. A missing
+ScummWEB keeps downloads and working saves for the three most recently played
+editions on each device. With Dropbox connected, it removes an older working
+copy only after verifying the current Dropbox archive against the complete
+local copy. A running game, an interrupted save, and progress waiting to sync
+keep their local files. Without Dropbox, all saves stay on the device. An
+edition with saves only in Dropbox needs a connection the next time it opens.
+A missing
 or damaged current ZIP can prevent a cloud-only edition from opening and is
 reported in Settings. A verified recovery can open when current is damaged, with
 a warning that an older copy is in use. A closed browser retries durable work
@@ -287,9 +293,9 @@ SCUMMWEB_RUN_BROWSER_INTEGRATION=1 node --test scripts/test/dropbox-storage-pres
 ```
 
 The page uses real IndexedDB and Web Locks with a fixture provider and storage
-estimate. It checks that low storage retains working copies and pending saves,
-that legacy cloud-only editions export and restore on demand, and that a
-66 MiB save library round-trips through IndexedDB.
+estimate. It checks that pending saves and a running edition survive storage
+pressure, recent copies stay local after verified eviction, cloud-only saves
+export and restore on demand, and a 66 MiB library round-trips through IndexedDB.
 
 Before rollout, verify real Dropbox authorization, renewal and two-device
 save/restore with a configured application on supported desktop, mobile,

@@ -44,7 +44,7 @@ function send(response, type, body) {
   response.end(body);
 }
 
-test("Brave retains working saves under storage pressure and restores legacy cloud-only saves on launch", {
+test("Brave protects pending saves and restores verified cold saves on demand", {
   skip: enabled ? false : "Set SCUMMWEB_RUN_BROWSER_INTEGRATION=1 and open the printed URL in Brave",
   timeout: 120_000,
 }, async () => {
@@ -74,7 +74,7 @@ test("Brave retains working saves under storage pressure and restores legacy clo
       } else if (path === "/cloud.html") {
         send(response, "text/html; charset=utf-8", cloudFrame);
       } else if (path === "/games.json") {
-        send(response, "application/json", JSON.stringify({ games: ["sky", "queen", "lure"].map(target =>
+        send(response, "application/json", JSON.stringify({ games: ["sky", "queen", "lure", "drascula", "dreamweb-cd"].map(target =>
           ({ target, displayTitle: target, engineId: target, gameId: target })) }));
       } else if (path === "/data/game-downloads.json") {
         send(response, "application/json", await readFile(new URL(path.slice(1), root)));
@@ -84,7 +84,7 @@ test("Brave retains working saves under storage pressure and restores legacy clo
         send(response, "text/javascript; charset=utf-8", await readFile(provider));
       } else if (path === "/fixture.mjs") {
         send(response, "text/javascript; charset=utf-8", await readFile(fixture));
-      } else if (/^\/(?:app|lib|web-shell)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.mjs$/.test(path)) {
+      } else if (path === "/app/recent-games.js" || /^\/(?:app|lib|web-shell)\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.mjs$/.test(path)) {
         send(response, "text/javascript; charset=utf-8", await readFile(new URL(path.slice(1), root)));
       } else if (/^\/zip\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_.-]+\.(?:js|wasm)$/.test(path)) {
         const contentType = path.endsWith(".wasm") ? "application/wasm" : "text/javascript; charset=utf-8";
@@ -112,7 +112,9 @@ test("Brave retains working saves under storage pressure and restores legacy clo
       "working copies verified in the cloud",
       "low estimate kept all working saves",
       "pending bytes and running edition retained",
-      "export includes the legacy cloud-only edition",
+      "three recent working copies retained after verified eviction",
+      "featuring an older edition left its saves in Dropbox",
+      "export includes the cloud-only edition",
       "launch restored the exact files without a cloud write",
       "66 MiB library round-tripped through IndexedDB",
     ]);

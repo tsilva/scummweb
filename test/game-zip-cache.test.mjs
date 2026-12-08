@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheGameZip, cachePreparedGame, clearCachedGameDownloads, readCachedGameData } from "../app/game-zip-cache.mjs";
+import { cacheGameZip, cachePreparedGame, clearCachedGameDownloads, readCachedGameData, trimCachedGameDownloads } from "../app/game-zip-cache.mjs";
 import { installGameZipCache } from "./helpers/game-zip-cache.mjs";
 import { bucketZipUrl, catalogZipUrl } from "../app/game-bucket-sources.mjs";
+import { recentGameStorageKey } from "../app/recent-game-storage.mjs";
 
 test("the Queen download revision cannot reuse the original cached package", async (t) => {
   installGameZipCache(t);
@@ -60,4 +61,24 @@ test("clearing downloads drains a pending write and only removes the two downloa
   assert.equal(await (await other.match("https://example.test/other")).text(), "Keep");
   assert.equal(await clearCachedGameDownloads(), false);
   assert.equal(await cacheGameZip(legacy, new Blob(["fetched again"])), true);
+});
+
+test("the download window follows successful plays rather than download order", async t => {
+  const { legacyEntries } = installGameZipCache(t);
+  const urls = ["a", "b", "c", "d"].map(game => `https://example.test/${game}.zip`);
+  const [a, b, c, d] = urls;
+  let latest = [];
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", { configurable: true, value: {
+    getItem: key => key === recentGameStorageKey ? JSON.stringify(latest.map(archiveUrl => ({ key: archiveUrl, archiveUrl }))) : null,
+  } });
+  t.after(() => previous ? Object.defineProperty(globalThis, "localStorage", previous) : delete globalThis.localStorage);
+
+  for (const url of [a, b, c]) await cacheGameZip(url, new Blob(["ZIP"]));
+  latest = [b, a, c];
+  await cacheGameZip(d, new Blob(["ZIP"]));
+  assert.deepEqual([...legacyEntries.keys()], urls, "a pending launch preserves the previously played games");
+  latest = [d, b, a];
+  await trimCachedGameDownloads();
+  assert.deepEqual([...legacyEntries.keys()], [a, b, d]);
 });

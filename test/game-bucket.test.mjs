@@ -274,7 +274,7 @@ test("cache read and write failures leave downloads usable", async (t) => {
   assert.equal((await readRemoteGameArchive(`${customUrl}/sky.zip`))[0].path, "sky.dnr");
 });
 
-test("the game ZIP cache evicts the oldest stored ZIP when adding a fifth archive", async (t) => {
+test("the game ZIP cache evicts the oldest stored ZIP when exceeding the cache limit", async (t) => {
   const { entries } = installGameZipCache(t);
   const writer = new ZipWriter(new BlobWriter());
   await writer.add("sky.dnr", new Uint8ArrayReader(Uint8Array.of(1)));

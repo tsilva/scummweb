@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { buildSkipIntroLaunchSrc } from "./skip-intro-config.mjs";
-import { readCatalogGameArchive } from "./game-bucket.mjs";
+import { catalogGameCacheUrl, readCatalogGameArchive } from "./game-bucket.mjs";
+import { trimCachedGameDownloads } from "./game-zip-cache.mjs";
 import { dropboxEnabled, hasDropboxLaunchState, prepareDropboxLaunch, prioritizeDropboxGameplay, reportDropboxSave } from "./dropbox/bridge.mjs";
 import { gameLoadingStatus, SAVE_LOADING_STATUS } from "./game-loading-status.mjs";
 import { isTvBrowser } from "./controller-device.mjs";
@@ -33,6 +34,7 @@ import { useBootState } from "./game-player/useBootState";
 import { useImmersiveMode } from "./game-player/useImmersiveMode";
 import { useTouchCursorPad } from "./game-player/useTouchCursorPad";
 import { recordRecentGameTarget } from "./recent-games";
+import { recordRecentGameStorage } from "./recent-game-storage.mjs";
 import "./styles/game-player-frame.css";
 import "./styles/game-controls.css";
 import "./styles/game-menu.css";
@@ -170,6 +172,7 @@ export default function GameRouteFrame({
   skipIntro: intro = null,
   loadArchive: loadPersonalArchive,
   catalogArchiveUrl,
+  archivedUrl,
 }) {
   const loadCatalogArchive = useCallback((signal, onProgress) => readCatalogGameArchive(catalogArchiveUrl, {
     ...catalogArchiveLimits[target], signal, onProgress,
@@ -851,7 +854,13 @@ export default function GameRouteFrame({
     if (!currentReadySignal || hasBootFailed || currentReadySignal.reason === "rendered-frame-timeout" ||
         new URL(window.location.href).searchParams.has("agentSaveScope")) return;
     recordRecentGameTarget(catalogLaunch ? target : game?.recentGameId);
-  }, [catalogLaunch, currentReadySignal, game?.recentGameId, hasBootFailed, target]);
+    const cacheUrl = catalogArchiveUrl ? catalogGameCacheUrl(catalogArchiveUrl) : game?.cachedArchiveUrl ?? archivedUrl;
+    void recordRecentGameStorage(dropboxDestination, cacheUrl).then(() => {
+      window.dispatchEvent(new Event("scummweb:saves-changed"));
+      return trimCachedGameDownloads();
+    }).catch(() => {});
+  }, [archivedUrl, catalogArchiveUrl, catalogLaunch, currentReadySignal, dropboxDestination, game?.cachedArchiveUrl,
+    game?.recentGameId, hasBootFailed, target]);
 
   useEffect(() => {
     let focusTimer = 0;

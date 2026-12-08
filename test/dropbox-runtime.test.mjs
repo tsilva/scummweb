@@ -10,6 +10,7 @@ import { publishProfile, readSnapshot, saveProfileId } from "../app/dropbox/prot
 import { createEditionCollection as createSaveCollection } from "../app/dropbox/edition-collection.mjs";
 import { recordKey } from "../app/dropbox/local-cache.mjs";
 import { setHeroSaveOrder, slideshowSaveOrder } from "../app/dropbox/hero-save-order.mjs";
+import { recordRecentGameStorage } from "../app/recent-game-storage.mjs";
 import { openSaveStorage } from "../web-shell/save-storage.mjs";
 import { editionKey, readSaveTree, saveLaunchBlocked, saveLockName } from "../web-shell/save-editions.mjs";
 import { syncStore } from "../app/dropbox/store.mjs";
@@ -67,6 +68,73 @@ async function setup(t, contents = "browser progress", catalog = [{ target: "sky
   const destinations = await getSaveDestinations(catalog, []);
   return { storage, sessions, idb, server, locks, runtime, destinations };
 }
+
+test("the three latest games remain local and Continue restores a verified older edition on demand", async t => {
+  const catalog = ["sky", "queen", "lure", "drascula", "dreamweb-cd"].map(target => ({ target, displayTitle: target }));
+  const { runtime, destinations, server, locks } = await setup(t, null, catalog);
+  const storage = await openSaveStorage();
+  const expected = new Map();
+  const rows = [];
+  for (const destination of destinations.filter(({ key }) => key !== "shared")) {
+    const set = { destination: { ...destination, isolated: true },
+      files: [{ path: "save.001", data: bytes(destination.key), modifiedAt: 123 }] };
+    set.hash = await identifySet(set);
+    expected.set(destination.key, set);
+    rows.push({ set, destinationKey: destination.key, choice: "imported" });
+    await recordRecentGameStorage(destination.key);
+  }
+  await applyImport({ storage, destinations, revision: storage.revision, initialConfig: "[scummvm]\n", rows });
+  locks.busy = "shared";
+  await runtime.syncDropbox();
+  assert.equal((await activeSets(destinations)).sets.length, 5, "a running player keeps the save tree pinned");
+  locks.busy = false;
+  await runtime.syncDropbox();
+  const [sky, queen, ...recent] = [...expected.keys()];
+  const localKeys = async () => (await getActiveSaveSets(await openSaveStorage(), destinations, { includeDeleted: true }))
+    .sets.map(({ destination }) => destination.key).sort();
+  assert.deepEqual(await localKeys(), recent.toSorted());
+  for (const destinationKey of [sky, queen]) {
+    const set = expected.get(destinationKey);
+    const profile = await saveProfileId(set);
+    assert.deepEqual((await readNode(server, profile)).set.files, set.files);
+    assert.equal((await syncStore.get(key("evicted", destinationKey))).hash, set.hash);
+    assert.equal(await syncStore.get(key("pending", profile)), undefined);
+  }
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: sky, featured: true });
+  assert.deepEqual(await localKeys(), recent.toSorted(), "featuring a game does not restore its browser files");
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: sky });
+  assert.deepEqual((await activeSets(destinations)).sets.find(({ destination }) => destination.key === sky).files,
+    expected.get(sky).files);
+  assert.equal(await syncStore.get(key("evicted", sky)), undefined);
+  await recordRecentGameStorage(sky);
+  await runtime.syncDropbox();
+  assert.deepEqual(await localKeys(), [sky, ...recent.slice(1)].toSorted());
+});
+
+test("a cold save stays in the browser until its exact current Dropbox copy is verified", async t => {
+  const { runtime, destinations, server } = await setup(t);
+  await runtime.syncDropbox();
+  const [before] = (await activeSets(destinations)).sets;
+  const profile = await saveProfileId(before);
+  const name = `${profile}.zip`;
+  const receipt = key("evicted", before.destination.key);
+  await recordRecentGameStorage("catalog:queen");
+  const fetchDropbox = server.editionFetch.bind(server);
+  let corrupt = true;
+  server.editionFetch = (url, options, fallback) => {
+    if (corrupt && url.endsWith("/2/files/download") && JSON.parse(options.headers["Dropbox-API-Arg"]).path === `/saves-v2/${name}`) {
+      return Response.json({ error_summary: "path/not_found/" }, { status: 409 });
+    }
+    return fetchDropbox(url, options, fallback);
+  };
+  await runtime.syncDropbox();
+  assert.equal((await activeSets(destinations)).sets[0].hash, before.hash);
+  assert.equal(await syncStore.get(receipt), undefined);
+  corrupt = false;
+  await runtime.syncDropbox();
+  assert.equal((await activeSets(destinations)).sets.length, 0);
+  assert.equal((await syncStore.get(receipt)).hash, before.hash);
+});
 
 test("a current Dropbox session starts the native helper only for a native operation", async t => {
   const { server } = await setup(t, null);
@@ -362,7 +430,7 @@ test("launch still restores a legacy cloud-only edition and clears its receipt",
   const receipt = key("evicted", set.destination.key);
   await syncStore.put({ id: receipt, hash: set.hash });
   navigator.onLine = false;
-  await assert.rejects(prepareDropboxLaunch(set.destination.key, sky), /Connect to Dropbox to restore/);
+  await assert.rejects(prepareDropboxLaunch(set.destination.key, sky), /Go online to load this save/);
   assert.deepEqual((await activeSets(destinations)).sets, []);
   navigator.onLine = true;
   await prepareDropboxLaunch(set.destination.key, sky);
@@ -486,7 +554,7 @@ test("the featured edition can finish while another tab's background download is
       timeout = setTimeout(() => resolve("blocked"), 1000);
     })]);
     assert.equal(result, "ready");
-    assert.deepEqual((await activeSets(destinations)).sets.map(({ hash }) => hash), [selected.set.hash]);
+    assert.deepEqual((await activeSets(destinations)).sets, []);
   } finally {
     clearTimeout(timeout);
     release();

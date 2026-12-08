@@ -85,7 +85,7 @@ for (const [message, mobile, installed] of [
         if (name.endsWith("/game-progress/index.json")) return { games: {} };
         if (name === "next/navigation") return { useRouter: () => ({ replace: (href) => navigations.push(`route ${href}`) }) };
         if (name === "./game-loading-status.mjs") return { gameLoadingStatus };
-        if (name === "./game-bucket.mjs") return { readCatalogGameArchive: async () => {
+        if (name === "./game-bucket.mjs") return { catalogGameCacheUrl: url => url, readCatalogGameArchive: async () => {
           downloads++;
           throw new Error(message);
         } };
@@ -102,6 +102,8 @@ for (const [message, mobile, installed] of [
         if (name.endsWith("/useTouchCursorPad")) return { useTouchCursorPad: () => ({}) };
         if (name.endsWith("/game-launch-analytics.mjs")) return { createGameLaunchAnalytics: () => ({ start() {}, fail() {} }) };
         if (name === "./recent-games") return { recordRecentGameTarget() {} };
+        if (name === "./recent-game-storage.mjs") return { recordRecentGameStorage: async () => {} };
+        if (name === "./game-zip-cache.mjs") return { trimCachedGameDownloads: async () => {} };
         if (name.endsWith("/startup-diagnostics.mjs")) return { observeStartupDiagnostics() {} };
         return {};
       },
@@ -272,7 +274,7 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
       if (name === "next/navigation") return { useRouter: () => ({ replace: href => exits.push(href) }) };
       if (name === "./game-loading-status.mjs") return { gameLoadingStatus, SAVE_LOADING_STATUS };
       if (name === "../game-loading-status.mjs") return { GAME_LOADING_STATUS };
-      if (name === "./game-bucket.mjs") return { readCatalogGameArchive: (_url, options) => {
+      if (name === "./game-bucket.mjs") return { catalogGameCacheUrl: url => url, readCatalogGameArchive: (_url, options) => {
         archiveOptions.push(options);
         const { onProgress } = options;
         loadCount++;
@@ -300,6 +302,8 @@ function pendingArchivePlayer({ stalledNavigation = false, queryTelemetry = fals
       }) };
       if (name.endsWith("/startup-diagnostics.mjs")) return startupDiagnostics;
       if (name === "./recent-games") return { recordRecentGameTarget() {} };
+        if (name === "./recent-game-storage.mjs") return { recordRecentGameStorage: async () => {} };
+        if (name === "./game-zip-cache.mjs") return { trimCachedGameDownloads: async () => {} };
       return {};
     },
   });

@@ -359,14 +359,18 @@ test("a featured game's completed check lets Continue open while another game is
     await otherStarted;
     await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: featured.destination.key, featured: true, signal });
     assert.ok(downloads.includes(featuredName));
-    assert.equal((await activeSets(destinations)).sets[0].hash, featured.hash);
+    assert.deepEqual((await activeSets(destinations)).sets, []);
     assert.equal(runtime.getDropboxState().checking, true);
     launch = runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: featured.destination.key });
-    const outcome = await Promise.race([
-      launch.then(() => "ready"),
-      new Promise(resolve => setImmediate(() => resolve("waiting for sync"))),
-    ]);
-    assert.equal(outcome, "ready");
+    let deadline;
+    try {
+      const outcome = await Promise.race([
+        launch.then(() => "ready"),
+        new Promise(resolve => { deadline = setTimeout(() => resolve("waiting for sync"), 1000); }),
+      ]);
+      assert.equal(outcome, "ready");
+      assert.equal((await activeSets(destinations)).sets[0].hash, featured.hash);
+    } finally { clearTimeout(deadline); }
     assert.equal(runtime.getDropboxState().checking, true);
   } finally { release(); await Promise.allSettled([background, launch, runtime.syncDropbox()]); }
 });
@@ -392,6 +396,8 @@ test("the final featured save listing catches a newer revision before Continue",
     if (op === "list" && ++listings === 2) await writeSnapshot(server, newer);
   };
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: old.destination.key, featured: true });
+  assert.deepEqual((await activeSets(destinations)).sets, []);
+  await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: old.destination.key });
   assert.equal((await activeSets(destinations)).sets[0].hash, latest.hash);
   assert.equal(runtime.getDropboxState().verified, true);
 });
@@ -402,7 +408,7 @@ test("a fresh Dropbox revision invalidates the featured game's earlier check", a
   const newer = await changed(first, "newer device save");
   await writeSnapshot(server, await makeSnapshot(first));
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: first.destination.key, featured: true });
-  assert.equal((await activeSets(destinations)).sets[0].hash, first.hash);
+  assert.deepEqual((await activeSets(destinations)).sets, []);
   await writeSnapshot(server, await makeSnapshot(newer));
   await runtime.syncDropbox();
   await runtime.syncDropbox({ beforeLaunch: true, launchDestinationKey: first.destination.key });

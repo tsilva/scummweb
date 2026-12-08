@@ -1,6 +1,6 @@
 import { connectionKey } from "./client.mjs";
 import { readStoredBrowserSave } from "../browser-saves.mjs";
-import { cloudSaveStatus } from "./local-cache.mjs";
+import { cloudSaveStatus, reserveSaveAccess } from "./local-cache.mjs";
 
 function connection() {
   try { return JSON.parse(window.localStorage.getItem(connectionKey)); } catch { return null; }
@@ -17,14 +17,19 @@ export async function prepareDropboxLaunch(launchDestinationKey = null, resumeGa
   if (!auth?.accountId && !cloudSaveStatus(launchDestinationKey)) return;
   const sync = await import("./runtime.mjs");
   signal?.throwIfAborted();
-  const [slot, needsRestore] = await Promise.all([
-    game ? readStoredBrowserSave(game).catch(() => null) : null, sync.requiresDropboxRestore(launchDestinationKey),
-  ]);
-  const local = slot != null || (needsRestore || resumeGame) && await sync.hasLocalDropboxFiles(launchDestinationKey).catch(() => false);
+  const { slot, needsRestore, local } = await reserveSaveAccess(launchDestinationKey, signal, async () => {
+    const [slot, needsRestore] = await Promise.all([
+      game ? readStoredBrowserSave(game).catch(() => null) : null, sync.requiresDropboxRestore(launchDestinationKey),
+    ]);
+    const local = slot != null || (needsRestore || resumeGame) && await sync.hasLocalDropboxFiles(launchDestinationKey).catch(() => false);
+    return { slot, needsRestore, local };
+  });
   const unavailable = "Connect to Dropbox to restore this game’s saves.";
   const localNotice = "Using saves on this device. Dropbox progress could not be checked.";
   if (!auth?.enabled || navigator.onLine === false) {
-    if (!await sync.restorePendingForLaunch(launchDestinationKey, { signal }) && !local && needsRestore) throw new Error(unavailable);
+    if (!await sync.restorePendingForLaunch(launchDestinationKey, { signal }) && !local && needsRestore) {
+      throw new Error(auth?.enabled ? "Go online to load this save from Dropbox." : unavailable);
+    }
     return auth?.enabled && local ? localNotice : undefined;
   }
   if (resumeGame && await sync.waitForDownloadedSave(launchDestinationKey)) return;

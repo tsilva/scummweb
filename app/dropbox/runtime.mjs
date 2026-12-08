@@ -5,17 +5,20 @@ import { publishProfile, readSnapshot, saveProfileId } from "./protocol.mjs";
 import { createEditionCollection } from "./edition-collection.mjs";
 import { dropboxRetryPrefix } from "./edition-transport.mjs";
 import { syncStore } from "./store.mjs";
-import { cloudSaveStatus, openHistoryCache, recordKey, rememberCloudSave } from "./local-cache.mjs";
+import { cloudSaveStatus, openHistoryCache, recordKey, rememberCloudSave, withSaveAccess } from "./local-cache.mjs";
 import { readHeroSaveOrder } from "./hero-save-order.mjs";
 import { syncPlayActivity } from "./activity-sync.mjs";
 import { activityCacheKey } from "../game-player/activity.mjs";
 import { applyImport, destinationMatches, getActiveSaveSets, getSaveDestinations, identifySaveTimes, identifySet, matchDestination,
-  preserveSets, readSaveImportStamp, readStoredSets, saveLockName, withoutIncompleteFiles } from "../save-backups/backups.mjs";
-import { captureFilesystem, replaceEmptySaveFile } from "../save-backups/filesystem.mjs";
+  preserveSets, readSaveImportStamp, readStoredSets, saveImportKey, saveLockName, withoutIncompleteFiles } from "../save-backups/backups.mjs";
+import { captureFilesystem, replaceEmptySaveFile, restoreSaveGroups } from "../save-backups/filesystem.mjs";
 import { baseballRecordsPath, hasEmptyBaseballRecords, newestBaseballRecords } from "../save-backups/baseball-records.mjs";
 import { readIncompleteSaveWrites } from "../save-backups/incomplete-writes.mjs";
 import { readGameSources } from "../game-sources.mjs";
 import { readVersionSaveNamespace } from "../game-versions.mjs";
+import { maxLocalGames, readRecentGameStorage } from "../recent-game-storage.mjs";
+import { getRecentGameTargets } from "../recent-games.js";
+import { saveIndexPrefix } from "../../web-shell/continue-saves.mjs";
 import { editionDirectory, editionKey, editionLockName, matchesLegacySave, readSaveTree, saveDirectory } from "../../web-shell/save-editions.mjs";
 import { ensureSaveStorage, openSaveStorage } from "../../web-shell/save-storage.mjs";
 
@@ -108,6 +111,21 @@ async function knownCloudOnlySaves(account, destinations) {
     const profile = destination && await saveProfileId({ destination });
     return { key, destination, profile };
   }));
+}
+
+export async function hasEvictedDropboxSaves() {
+  const account = connection()?.accountId;
+  return Boolean(account && (await syncStore.all(recordKey(account, "evicted", ""))).length);
+}
+
+function recentSaveProfiles(profilesByDestination) {
+  const recent = readRecentGameStorage().map(({ destination, key }) => destination || key);
+  for (const target of getRecentGameTargets()) {
+    const key = target.startsWith("source:") ? readVersionSaveNamespace(target.slice(7))
+      : target === "dreamweb" ? "catalog:dreamweb-cd" : `catalog:${target}`;
+    if (key) recent.push(key);
+  }
+  return new Set([...new Set(recent)].slice(0, maxLocalGames).map(key => profilesByDestination.get(key) ?? key));
 }
 
 const sameQueuedSave = (record, previous) => record.importGeneration === previous.importGeneration
@@ -384,6 +402,56 @@ async function lockedSaves(action, { readOnly = false, destination } = {}) {
   });
 }
 
+async function evictVerifiedSave({ account, client, profile, set, head, destinations, isProtected, check }) {
+  const destination = set.destination;
+  const { key: destinationKey, namespace, family, isolated } = destination;
+  if (!set.files.length || destinationKey === "shared" || head?.active !== set.hash
+    || isProtected(profile) || matchDestination(set, destinations) !== destinationKey) return;
+  check();
+  const remote = await client.verifySnapshot(profile, head.active);
+  if (remote.hash !== head.active || await identifySaveTimes(remote) !== head.times
+    || !matchDestination(remote, [destination])) return;
+
+  await withSaveAccess(destinationKey, () => lockedSaves(async storage => {
+    check();
+    if (await syncStore.get(recordKey(account, "pending", profile))) return;
+    const current = await getActiveSaveSets(storage, destinations);
+    if (readIncompleteSaveWrites(storage, destinations, current.sets).length) return;
+    const copies = current.sets.filter(item => matchDestination(item, [destination]));
+    if (copies.length !== 1 || copies[0].destination.key !== destinationKey || copies[0].hash !== remote.hash
+      || await identifySaveTimes(copies[0]) !== head.times || isProtected(profile)) return;
+
+    // Write the account-bound receipt first. If the browser stops before the
+    // filesystem commits, the local copy still exists and can be reopened.
+    const id = recordKey(account, "evicted", destinationKey);
+    const previous = await syncStore.get(id);
+    const previousStatus = cloudSaveStatus(destinationKey);
+    await syncStore.put({ id, hash: head.active, revision: head.tips[0] });
+    const checkpoint = storage.checkpoint();
+    try {
+      rememberCloudSave(destinationKey, { hash: head.active, needsRestore: true });
+      check();
+      const edition = editionKey(namespace, family);
+      restoreSaveGroups(storage, [{
+        edition: isolated || current.editionKeys.has(edition) ? edition : "",
+        namespace, matches: name => destinationMatches(destination, name), files: [],
+      }], current.revision);
+      // Unlike a deletion in the game, removing the local cache must never
+      // leave an empty-save index that would be uploaded as a cloud deletion.
+      storage.removeItem(saveIndexPrefix + destinationKey);
+      storage.removeItem(saveImportKey(destinationKey));
+      await storage.commit(check);
+    } catch (error) {
+      storage.rollback(checkpoint);
+      if (previous) await syncStore.put(previous).catch(() => {});
+      else await syncStore.remove(id).catch(() => {});
+      try { rememberCloudSave(destinationKey, previousStatus); } catch { /* Local saves still exist. */ }
+      throw error;
+    }
+    window.dispatchEvent(new Event("scummweb:saves-changed"));
+  }), { ifAvailable: true });
+}
+
 async function restoreVerifiedFallback(client, profile, destination, destinations, check) {
   for await (const candidate of client.verifiedFallbacks(profile)) {
     if (matchDestination(candidate, destinations) !== destination.key) continue;
@@ -594,7 +662,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       }
     }
     if (!orderedByHero) noteDamagedArchives();
-    if (launchOnly && client.currentDamaged(launchProfile)) {
+    if (launchOnly && !priority?.featured && client.currentDamaged(launchProfile)) {
       const available = !scanned.busy && scanned.active.sets.some(set => set.destination.key === launchDestination.key && set.files.length)
         || await restorePendingForLaunch(launchDestination.key, { check });
       if (!available && !await restoreVerifiedFallback(client, launchProfile, launchDestination, destinations, check)) {
@@ -758,7 +826,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       }
       if (collected.blocked?.has(profile) || blockedProfiles.has(profile)) continue;
       const focused = profile === focusProfile;
-      const restoreOnLaunch = profile === launchProfile;
+      const restoreOnLaunch = profile === launchProfile && !priority?.featured;
       if (!focused && !stagedBackground) {
         if (playback) playback.background = true;
         if (!orderedByHero) await stageBackground();
@@ -816,6 +884,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
         if (!hasLocal && !collected.busy && !group.local) {
           await rememberBaseline(profile, result.head);
         }
+        if (profile === launchProfile && priority?.featured) readyProfiles.add(profile);
         committedHeads.set(profile, result.head);
         continue;
       }
@@ -906,12 +975,13 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
           continue;
         }
         restoreSpaceWait.delete(restoreKey);
-        if (restored.restored) {
-          await syncStore.remove(recordKey(account, "evicted", destinationKey));
-          window.dispatchEvent(new Event("scummweb:saves-changed"));
-        }
+        if (destinationKey) await syncStore.remove(recordKey(account, "evicted", destinationKey));
+        if (restored.restored) window.dispatchEvent(new Event("scummweb:saves-changed"));
         try { rememberCloudSave(destinationKey, result.head.fileCount ? { hash: remoteHash, needsRestore: false } : null); }
         catch { /* Files are committed. */ }
+      }
+      if (hasLocal && !needsRestore && cloudOnly.some(({ key }) => key === destinationKey)) {
+        await syncStore.remove(recordKey(account, "evicted", destinationKey));
       }
       await rememberBaseline(profile, result.head);
       await acknowledgePending(group);
@@ -950,6 +1020,28 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     check();
     // Keep incomplete scans and every pending profile blocked.
     const pendingProfiles = new Set(pending.map((item) => item.profile));
+    if (!launchOnly && !collected.busy && !hasIncomplete && !dropboxFull
+      && recentSaveProfiles(profilesByDestination).size) {
+      const isProtected = profile => navigator.onLine === false || blockedProfiles.has(profile) || pendingProfiles.has(profile)
+        || profile === playingProfile || profile === launchProfile && !priority?.featured
+        || recentSaveProfiles(profilesByDestination).has(profile);
+      for (const [profile, { browserSet }] of groups) {
+        if (!browserSet) continue;
+        try {
+          await evictVerifiedSave({ account, client, profile, set: browserSet, head: committedHeads.get(profile),
+            destinations, isProtected, check });
+        } catch (error) {
+          check();
+          if (error.kind === "changed") {
+            markWaiting(cloudChangedMessage);
+            return { retry: true };
+          }
+          if (error.kind === "auth") throw error;
+          if (error.kind === "integrity") editionFailure(profile, error);
+          // A local eviction failure leaves the working copy eligible for a later pass.
+        }
+      }
+    }
     if (launchOnly && !collected.busy && !collected.incomplete && readyProfiles.has(launchProfile)) {
       if (scanGeneration !== editionGeneration(launchKeys) || pendingProfiles.has(launchProfile)) return { retry: true };
       if (priority.featured && !priority.signal?.aborted) {
@@ -1044,7 +1136,7 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
     && (flight && prepared.flight === flight || Date.now() - prepared.checkedAt < backgroundSyncIntervalMs)
     && !cloudSaveStatus(launchDestinationKey)?.needsRestore) return;
   if (beforeLaunch && launchDestinationKey && flight
-    && (!flightPriority?.waiting || flightPriority.signal?.aborted)) {
+    && (!flightPriority?.waiting || flightPriority.signal?.aborted || !featured && flightPriority.featured)) {
     // Outbox entries remain durable until acknowledged. Restart background
     // work or an abandoned featured-game check with this game first.
     flightController?.abort(new DropboxError("Prioritizing the game being launched.", "priority"));

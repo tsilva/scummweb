@@ -22,7 +22,7 @@ export default function BucketPlayFrame({ game, officialUrl, catalogUrl }) {
       if (source) {
         // Old bucket bookmarks used the default save folder. Keep it for this launch.
         selectGameArchive((signal, onProgress) => readRemoteGameArchive(source.url, { signal, onProgress }),
-          { ...game, skipIntro: null });
+          { ...game, skipIntro: null, cachedArchiveUrl: source.url });
       }
       router.replace(`${game.playHref}${window.location.hash}`);
     }

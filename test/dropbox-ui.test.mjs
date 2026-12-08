@@ -5,7 +5,6 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import swc from "next/dist/build/swc/index.js";
 import { connectionKey } from "../app/dropbox/client.mjs";
-import { cloudSaveEvent, cloudSavePrefix } from "../app/dropbox/local-cache.mjs";
 import * as transfers from "../app/cloud/transfer-progress.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -30,43 +29,26 @@ const text = (node) => typeof node === "string" || typeof node === "number" ? St
   : !node || typeof node !== "object" ? "" : [node.props?.children].flat(Infinity).map(text).join("");
 const button = (root, name) => nodes(root).find((node) => node.type === "button" && text(node) === name);
 
-test("the featured check runs in the background until its own cloud restore is known", { timeout: 3000 }, async () => {
-  const states = [], effects = [], cloudSaves = new Map();
-  let cursor = 0;
-  const { promise: started, resolve: start } = Promise.withResolvers();
-  const { promise: hold, resolve: finish } = Promise.withResolvers();
+test("the featured card requests a metadata check and cancels it when it leaves", async () => {
+  const effects = [];
+  const started = Promise.withResolvers();
   const useFeaturedSaveCheck = await component("../app/dropbox/use-featured-save-check.js", {
     "../game-versions.mjs": {}, "./client.mjs": { connectionKey },
-    "./local-cache.mjs": { cloudSaveEvent, cloudSavePrefix, cloudSaveStatus: key => cloudSaves.get(key) },
-    "./runtime.mjs": { requiresDropboxRestore: async () => false, async syncDropbox({ launchDestinationKey }) {
-      assert.equal(launchDestinationKey, "catalog:sky");
-      start();
-      await hold;
-    } },
+    "./runtime.mjs": { async syncDropbox(options) { started.resolve(options); } },
     window: Object.assign(new EventTarget(), { localStorage: {
       getItem: () => JSON.stringify({ enabled: true, accountId: "fixture" }),
     } }), navigator: { onLine: true },
   }, {
-    useState(initial) {
-      const index = cursor++;
-      if (!(index in states)) states[index] = initial;
-      return [states[index], value => { states[index] = value; }];
-    },
     useEffect(effect) { effects.push(effect); },
     useSyncExternalStore(_subscribe, read) { return read(); },
   }, { AbortController, document: Object.assign(new EventTarget(), { hidden: false }) });
-  const render = () => { cursor = 0; return useFeaturedSaveCheck({ target: "sky" }, true); };
-  assert.equal(render(), false);
+  useFeaturedSaveCheck({ target: "sky" }, true);
   const cleanup = effects[0]();
-  try {
-    await started;
-    cloudSaves.set("catalog:queen", { hash: "unrelated", needsRestore: true });
-    assert.equal(render(), false);
-    cloudSaves.set("catalog:sky", { hash: "selected", needsRestore: true });
-    assert.equal(render(), true);
-    cloudSaves.set("catalog:sky", { hash: "selected", needsRestore: false });
-    assert.equal(render(), false);
-  } finally { finish(); cleanup(); }
+  const { launchDestinationKey, featured, signal } = await started.promise;
+  assert.equal(launchDestinationKey, "catalog:sky");
+  assert.equal(featured, true);
+  cleanup();
+  assert.equal(signal.aborted, true);
 });
 
 for (const phase of ["waiting", "reconnect"]) {
@@ -104,17 +86,24 @@ for (const phase of ["waiting", "reconnect"]) {
   });
 }
 
-async function row(state, { online = true, configured = true } = {}) {
-  const calls = [];
+async function row(state, { online = true, configured = true, evicted = false } = {}) {
+  const calls = [], values = [];
+  let cursor = 0;
   const Icon = () => null;
   const Row = await component("../app/home-shell/dropbox-row.js", {
     "lucide-react": { Check: Icon, LoaderCircle: Icon },
     "../dropbox/runtime.mjs": { getDropboxState: () => state, subscribeDropbox() {}, dropboxConfigured: () => configured,
-      async connectDropbox() { calls.push("connect"); }, async disconnectDropbox() { calls.push("disconnect"); } },
+      async connectDropbox() { calls.push("connect"); }, async disconnectDropbox() { calls.push("disconnect"); },
+      hasEvictedDropboxSaves: async () => evicted },
     "../cloud/transfer-progress.mjs": transfers,
     navigator: { onLine: online },
-  }, { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(), useEffect() {}, useState: initial => [initial, () => {}] });
-  return { tree: Row(), calls };
+  }, { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(), useEffect() {}, useState(initial) {
+    const index = cursor++;
+    if (!(index in values)) values[index] = initial;
+    return [values[index], value => { values[index] = value; }];
+  } });
+  const render = () => { cursor = 0; return Row(); };
+  return { tree: render(), render, calls };
 }
 
 test("verified routine checks show an up-to-date status and only the disconnect action", async () => {
@@ -133,6 +122,17 @@ test("verified routine checks show an up-to-date status and only the disconnect 
   const firstCheck = await row({ phase: "connected", checking: true, verified: false, message: "" });
   assert.match(text(firstCheck.tree), /Syncing saves/);
   assert.doesNotMatch(text(firstCheck.tree), /Saves up to date/);
+});
+
+test("disconnect explains where evicted saves are before ending the connection", async () => {
+  const fixture = await row({ phase: "connected" }, { evicted: true });
+  await button(fixture.tree, "Disconnect").props.onClick();
+  assert.deepEqual(fixture.calls, []);
+  const confirmation = fixture.render();
+  assert.match(text(confirmation), /Some saves are only in Dropbox/);
+  assert.ok(button(confirmation, "Keep connected"));
+  await button(confirmation, "Disconnect").props.onClick();
+  assert.deepEqual(fixture.calls, ["disconnect"]);
 });
 
 test("connect is the only disconnected action and opens Dropbox authorization", async () => {

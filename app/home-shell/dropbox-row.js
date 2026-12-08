@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Check, LoaderCircle } from "lucide-react";
-import { connectDropbox, disconnectDropbox, dropboxConfigured, getDropboxState, subscribeDropbox } from "../dropbox/runtime.mjs";
+import { connectDropbox, disconnectDropbox, dropboxConfigured, getDropboxState, hasEvictedDropboxSaves, subscribeDropbox } from "../dropbox/runtime.mjs";
 import { transferProgressDetails } from "../cloud/transfer-progress.mjs";
 
 const labels = {
@@ -38,6 +38,7 @@ export default function DropboxRow() {
   const state = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
   const online = useBrowserOnline();
   const [disconnecting, setDisconnecting] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
   const [notice, setNotice] = useState("");
   const configured = dropboxConfigured();
   const phase = disconnecting ? "disconnecting" : state.phase;
@@ -65,6 +66,9 @@ export default function DropboxRow() {
 
   const message = !busy && (notice || (!offline && state.message));
   useEffect(() => setNotice(""), [state.phase, state.message]);
+  useEffect(() => {
+    if (state.phase === "disconnected") setConfirmDisconnect(false);
+  }, [state.phase]);
   async function connect() {
     setNotice("");
     try { await connectDropbox(); }
@@ -74,7 +78,14 @@ export default function DropboxRow() {
   async function disconnect() {
     setNotice("");
     setDisconnecting(true);
-    try { await disconnectDropbox(); }
+    try {
+      if (!confirmDisconnect && await hasEvictedDropboxSaves()) {
+        setConfirmDisconnect(true);
+        return;
+      }
+      await disconnectDropbox();
+      setConfirmDisconnect(false);
+    }
     catch (error) { setNotice(error.message); }
     finally { setDisconnecting(false); }
   }
@@ -94,6 +105,9 @@ export default function DropboxRow() {
           )}
         </p>}
         {message && <p className="dropbox-notice">{message}</p>}
+        {confirmDisconnect && <p className="dropbox-notice">
+          Some saves are only in Dropbox. To keep a separate copy, include Dropbox saves in Backup options before disconnecting.
+        </p>}
       </div>
       {transfer && <p className="dropbox-progress" role="status">
         {transfer.percentage !== null && <><span className="dropbox-percentage">{transfer.percentage}%</span><span aria-hidden="true"> · </span></>}
@@ -103,6 +117,8 @@ export default function DropboxRow() {
     <div className="dropbox-actions">
       {showConnect && <button type="button" className="secondary-button" aria-label={reconnect ? undefined : "Connect Dropbox"}
         disabled={busy || !configured || !online} onClick={connect}>{reconnect ? "Reconnect Dropbox" : "Connect"}</button>}
+      {connected && confirmDisconnect && <button type="button" className="secondary-button"
+        disabled={disconnecting} onClick={() => setConfirmDisconnect(false)}>Keep connected</button>}
       {connected && <button type="button" className="secondary-button" aria-label="Disconnect Dropbox"
         disabled={disconnecting} onClick={disconnect}>
         Disconnect

@@ -4,6 +4,7 @@ import { recordKey } from "/app/dropbox/local-cache.mjs";
 import { readSnapshot, saveProfileId } from "/app/dropbox/protocol.mjs";
 import { createEditionCollection } from "/app/dropbox/edition-collection.mjs";
 import { fakeNativeStorage } from "/fixture-provider.mjs";
+import { recordRecentGameStorage } from "/app/recent-game-storage.mjs";
 import { exportScummvmSaves, readSaveImport } from "/app/save-backups/scummvm-transfer.mjs";
 import { collectSaveExport, requiresDropboxRestore, syncDropbox } from "/app/dropbox/runtime.mjs";
 import { syncStore } from "/app/dropbox/store.mjs";
@@ -52,7 +53,7 @@ async function run() {
   localStorage.setItem(connectionKey, JSON.stringify({ enabled: true, accountId: account, connectionId }));
   await syncStore.put({ id: "native/dropbox/" + account, connectionId, config, refreshAfter: Date.now() + 60 * 60 * 1000 });
 
-  const names = { sky: "SKY-VM.001", queen: "queen.s01", lure: "lure.001" };
+  const names = { sky: "SKY-VM.001", queen: "queen.s01", lure: "lure.001", drascula: "drascula.001", "dreamweb-cd": "dreamweb.001" };
   const originals = await Promise.all(destinations.filter(({ family }) => names[family]).map(async destination => {
     const set = { destination: { ...destination, isolated: true },
       files: [{ path: names[destination.family], data: new TextEncoder().encode(destination.family), modifiedAt: 1000 }] };
@@ -108,23 +109,26 @@ async function run() {
   }
 
   headroom = 64 * mib;
-  // Recreate the state left by an earlier release that could evict working saves.
-  const legacyView = await openSaveStorage();
-  const empty = { ...evict, files: [] };
-  empty.hash = await identifySet(empty);
-  await applyImport({ storage: legacyView, destinations, revision: legacyView.revision, preserve: () => {},
-    rows: [{ set: empty, destinationKey: evict.destination.key, choice: "imported" }] });
-  await syncStore.put({ id: recordKey(account, "evicted", evict.destination.key), hash: evict.hash });
+  const recent = ["catalog:dreamweb-cd", pending.destination.key, playing.destination.key];
+  for (const destination of recent) await recordRecentGameStorage(destination);
   await syncDropbox();
   const working = await active();
-  expect(!working.some(set => set.destination.key === evict.destination.key), "Background sync eagerly restored the evicted edition.");
+  expect(working.length === recent.length && working.every(({ destination }) => recent.includes(destination.key)),
+    "Sync did not retain the three recently played working copies.");
+  expect((await syncStore.get(recordKey(account, "evicted", evict.destination.key)))?.hash === evict.hash,
+    "The removed working copy has no verified Dropbox receipt.");
+  checks.push("three recent working copies retained after verified eviction");
+  await syncDropbox({ beforeLaunch: true, launchDestinationKey: evict.destination.key, featured: true });
+  expect(!(await active()).some(set => set.destination.key === evict.destination.key), "Featuring an older game restored its saves.");
+  checks.push("featuring an older edition left its saves in Dropbox");
   const portable = await collectSaveExport(async () => ({ sets: await active(), stored: [], destinations }));
   expect(!portable.issues.length && portable.sets.some(set => set.hash === evict.hash && !set.id),
     "Export all missed the cloud-only edition.");
-  checks.push("export includes the legacy cloud-only edition");
+  checks.push("export includes the cloud-only edition");
 
   const beforeLaunchWrites = cloud.uploads;
   await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));
+  await recordRecentGameStorage(evict.destination.key);
   await syncDropbox();
   const restored = (await active()).find(set => set.destination.key === evict.destination.key);
   expect(restored?.hash === evict.hash && restored.files[0].modifiedAt === evict.files[0].modifiedAt,

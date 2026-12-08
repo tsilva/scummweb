@@ -10,17 +10,22 @@ export async function readRemoteGameArchive(url, options) {
   return downloadGameArchive(normalizeGameZipUrl(url), options);
 }
 
-export function readCatalogGameArchive(url, options) {
+export function catalogGameCacheUrl(url) {
   const { hostname } = window.location;
   if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") {
-    return downloadGameArchive(`/games-proxy/${new URL(url).pathname.split("/").at(-1)}`, options);
+    return `/games-proxy/${new URL(url).pathname.split("/").at(-1)}`;
   }
   const fetchUrl = normalizeGameZipUrl(url);
   // Both official hosts serve the same objects. Keep the original catalog cache
   // key so installed archives and old tabs can share a single entry per revision.
-  const cacheUrl = fetchUrl.startsWith(`${DEFAULT_GAMES_ORIGIN}/`)
+  return fetchUrl.startsWith(`${DEFAULT_GAMES_ORIGIN}/`)
     ? LEGACY_GAMES_ORIGIN + fetchUrl.slice(DEFAULT_GAMES_ORIGIN.length)
     : fetchUrl;
+}
+
+export function readCatalogGameArchive(url, options) {
+  const cacheUrl = catalogGameCacheUrl(url);
+  const fetchUrl = cacheUrl.startsWith("/") ? cacheUrl : normalizeGameZipUrl(url);
   return downloadGameArchive(fetchUrl, options, cacheUrl);
 }
 

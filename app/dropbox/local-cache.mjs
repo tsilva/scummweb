@@ -23,6 +23,21 @@ export function rememberCloudSave(destination, status) {
   window.dispatchEvent(new Event(cloudSaveEvent));
 }
 
+export function withSaveAccess(destination, action, options) {
+  if (!destination || !navigator.locks) return action();
+  return navigator.locks.request(`scummweb-dropbox-access:${destination}`, options, lock => lock && action());
+}
+
+export function reserveSaveAccess(destination, signal, read) {
+  if (!signal || !destination || !navigator.locks) return withSaveAccess(destination, read, { mode: "shared" });
+  const result = Promise.withResolvers();
+  void withSaveAccess(destination, async () => {
+    result.resolve(await read());
+    if (!signal.aborted) await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+  }, { mode: "shared", signal }).catch(result.reject);
+  return result.promise;
+}
+
 export async function openHistoryCache(account, { persist = true } = {}) {
   const prefix = recordKey(account, "history", "");
   const stored = (await syncStore.all(prefix).catch(() => [])).filter(record => Number.isFinite(record.node?.savedAt));

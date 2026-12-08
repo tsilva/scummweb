@@ -8,7 +8,6 @@ import useSaveLaunchBlock from "./use-save-launch-block";
 import { cancelBrowserSaveQueries } from "./browser-saves.mjs";
 import useCloudSave from "./dropbox/use-cloud-save";
 import useFeaturedSaveCheck from "./dropbox/use-featured-save-check";
-import { SAVE_LOADING_STATUS } from "./game-loading-status.mjs";
 
 export default function LaunchButton({ game: bundledGame, version, entryPoint, onLaunch, browseHref, primaryOnly = false,
   helpId, includedEdition = false, prepareSaves = false }) {
@@ -21,10 +20,8 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
   const slot = useBrowserSave(game, !unavailable);
   const cloudSave = useCloudSave(game);
   const canContinue = canPlay && (slot != null || cloudSave);
-  const savesLocked = useSaveLaunchBlock(game, canPlay);
-  const needsCloudRestore = useFeaturedSaveCheck(game, canPlay && prepareSaves);
-  const checkingSaves = slot == null && needsCloudRestore;
-  const updating = savesLocked || checkingSaves;
+  const updating = useSaveLaunchBlock(game, canPlay);
+  useFeaturedSaveCheck(game, canPlay && prepareSaves);
   const query = [entryPoint && `launch_from=${entryPoint}`, includedEdition && "edition=included"].filter(Boolean).join("&");
   const separator = game.playHref?.includes("?") ? "&" : "?";
   const href = query ? `${game.playHref}${separator}${query}` : game.playHref;
@@ -69,8 +66,8 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
 
   return <>
     {updating ? <button type="button" className="launch-button launch-button-pending"
-      disabled aria-busy="true" aria-label={checkingSaves ? undefined : "Updating saved games"}>
-      {checkingSaves ? SAVE_LOADING_STATUS : "Updating…"}
+      disabled aria-busy="true" aria-label="Updating saved games">
+      Updating…
     </button> : primary}
     {canContinue && !primaryOnly && (version
       ? <button type="button" className="secondary-button start-fresh-button" disabled={updating || version.action.disabled}

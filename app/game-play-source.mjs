@@ -44,7 +44,8 @@ export function getMatchingGameSources(game, sources, catalog) {
 export async function prepareGameSourcePlayer(source, game, { legacySaves = false, validatedFile } = {}) {
   const presentation = { ...game,
     recentGameId: `source:${source.id}`, saveVersionId: legacySaves ? undefined : source.id,
-    saveNamespace: legacySaves ? undefined : await getVersionSaveNamespace(source.id), skipIntro: null };
+    saveNamespace: legacySaves ? undefined : await getVersionSaveNamespace(source.id), skipIntro: null,
+    ...(source.url && { cachedArchiveUrl: source.url }) };
   return {
     game: presentation,
     loadArchive: async (signal, onProgress) => {

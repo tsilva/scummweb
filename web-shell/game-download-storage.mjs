@@ -1,5 +1,15 @@
 export const gameZipCacheName = "scummweb.game-zips.v1";
 export const preparedGameCacheName = "scummweb.game-files.v2";
+export const recentGameStorageKey = "scummweb.recentGameStorage.v1";
+export const maxLocalGames = 3;
+
+export function readRecentGameStorage() {
+  try {
+    const records = JSON.parse(globalThis.localStorage.getItem(recentGameStorageKey));
+    if (Array.isArray(records)) return records.filter(record => typeof record?.key === "string").slice(0, maxLocalGames);
+  } catch { /* Recency is optional when browser preferences are unavailable. */ }
+  return [];
+}
 
 export async function withGameDownloadRecovery(write) {
   try {
@@ -16,7 +26,9 @@ export async function withGameDownloadRecovery(write) {
       return { cache, keys: await cache.keys() };
     }));
     const caches = downloads.flatMap(result => result.status === "fulfilled" && result.value ? [result.value] : []);
-    const urls = new Set(caches.flatMap(({ keys }) => keys.map(({ url }) => url)));
+    const recency = new Map(readRecentGameStorage().map(({ archiveUrl }, index) => [archiveUrl, index]));
+    const rank = url => recency.get(url) ?? maxLocalGames;
+    const urls = [...new Set(caches.flatMap(({ keys }) => keys.map(({ url }) => url)))].sort((a, b) => rank(b) - rank(a));
     let failure = error;
     for (const url of urls) {
       const removed = await Promise.allSettled(caches.map(({ cache }) => cache.delete(url)));

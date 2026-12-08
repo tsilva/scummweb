@@ -1,7 +1,5 @@
 import { readCachedSave } from "../browser-save-cache.mjs";
-import { connectionKey } from "../dropbox/client.mjs";
 import { cloudSavePrefix } from "../dropbox/local-cache.mjs";
-import { SAVE_LOADING_STATUS } from "../game-loading-status.mjs";
 import { parseAutosave } from "../../web-shell/rotating-autosaves.mjs";
 import { supportsContinue } from "../../web-shell/continue-saves.mjs";
 import { editionDirectory, editionKey, editionLockName, readSaveTree, saveDirectory, saveLaunchBlocked, saveLockName } from "../../web-shell/save-editions.mjs";
@@ -164,20 +162,6 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
       chooser.innerHTML = "";
     }
     container.dataset.prepared = "true";
-    let dropbox;
-    try { dropbox = JSON.parse(stored(connectionKey)); } catch {}
-    if (!state.unavailable && !state.source && !save && cloudSave?.needsRestore
-      && dropbox?.enabled && dropbox.accountId && window.navigator?.onLine !== false) {
-      primary.classList.add("launch-button-pending");
-      primary.textContent = SAVE_LOADING_STATUS;
-      primary.setAttribute("aria-busy", "true");
-      for (const link of [primary, restart]) {
-        if (!link) continue;
-        link.removeAttribute("href");
-        link.setAttribute("aria-disabled", "true");
-      }
-      return;
-    }
     if (!state.unavailable && !state.source && window.navigator?.locks?.query) {
       const edition = getEdition(namespace, state.game.target);
       const label = primary.textContent;
@@ -210,9 +194,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
 
 export const initialActionsScript = `(() => {
   if (document.documentElement.getAttribute("data-playback") !== "supported") return;
-  const connectionKey = ${JSON.stringify(connectionKey)};
   const cloudSavePrefix = ${JSON.stringify(cloudSavePrefix)};
-  const SAVE_LOADING_STATUS = ${JSON.stringify(SAVE_LOADING_STATUS)};
   const layout = ${JSON.stringify({ editionDirectory, saveDirectory })};
   const editionKey = ${editionKey.toString()};
   const saveLaunchBlocked = ${saveLaunchBlocked.toString()};

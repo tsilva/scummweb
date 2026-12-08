@@ -78,7 +78,7 @@ test("first-paint Continue stays available online with an intact local save", t 
   assert.equal(f.primary.attributes["aria-busy"], undefined);
 });
 
-test("first-paint launch controls wait only for a known cloud-only save of the selected edition", t => {
+test("first-paint Continue stays available for the selected cloud-only game", t => {
   const f = fixture(t);
   f.values.set(connectionKey, JSON.stringify({ enabled: true, accountId: "test-account" }));
   f.values.set(cloudSavePrefix + "catalog:queen", JSON.stringify({ hash: "unrelated", needsRestore: true }));
@@ -87,10 +87,9 @@ test("first-paint launch controls wait only for a known cloud-only save of the s
   assert.equal(f.primary.textContent, "Play");
   f.values.set(cloudSavePrefix + "catalog:sky", JSON.stringify({ hash: "cloud", needsRestore: true }));
   prepareInitialActions(f.container, () => null);
-  assert.equal(f.primary.textContent, "Syncing saves…");
-  assert.equal(f.primary.attributes["aria-busy"], "true");
-  assert.equal(f.primary.href, undefined);
-  assert.equal(f.restart.href, undefined);
+  assert.equal(f.primary.textContent, "Continue");
+  assert.equal(f.primary.attributes["aria-busy"], undefined);
+  assert.match(f.primary.href, /#continue$/);
 });
 
 test("first-paint launch controls allow the local save when Dropbox is offline", t => {

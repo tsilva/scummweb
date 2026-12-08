@@ -17,12 +17,13 @@ import { loadArtworkStorage } from "../lib/artwork-storage.mjs";
 
 const noRecognizedGames = [];
 
-export function ArchivePlayer({ game, loadArchive }) {
+export function ArchivePlayer({ game, loadArchive, archivedUrl }) {
   return (
     <GameRouteFrame
       game={game}
       target={game?.target}
       loadArchive={loadArchive}
+      archivedUrl={archivedUrl}
       src={buildZipGamePlayerUrl(buildGameExitHref(game), { saveNamespace: game?.saveNamespace })}
       title={game?.displayTitle ?? "ScummVM game"}
     />
@@ -54,7 +55,8 @@ export function RemoteArchivePlayer({ zip, catalog = noRecognizedGames }) {
       const recognizedGames = getRecognizedGames(catalog);
       const href = getGamePlayHref(result.game, recognizedGames);
       const route = recognizedGames.find((game) => game.playHref === href);
-      const resolved = { ...result, game: result.game ? { ...result.game, ...route, skipIntro: null } : null };
+      const resolved = { ...result, archivedUrl: zip,
+        game: result.game ? { ...result.game, ...route, skipIntro: null, cachedArchiveUrl: zip } : null };
       if (window.location.pathname !== href) {
         if (resolved.game) selectGameArchive(resolved.loadArchive, resolved.game);
         router.replace(withGameTelemetry(`${href}${window.location.hash}`, window.location.href));
