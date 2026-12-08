@@ -81,14 +81,26 @@ async function saveZip({ writable, includeDesktopCheckpoints = true, signal, onP
   };
 }
 
-export async function exportScummvmSaves(sets, options) {
+export async function exportScummvmSaves(sets, { onOverallProgress, includeDesktopCheckpoints = true, ...options } = {}) {
   const unique = new Map();
   for (const set of sets) {
     const key = `${identity(set.destination)}:${set.hash}`;
     if (set.files.length && (!unique.has(key) || !set.id)) unique.set(key, set);
   }
-  const zip = await saveZip(options);
-  for (const set of unique.values()) await zip.add(set);
+  const sizes = onOverallProgress && !includeDesktopCheckpoints
+    ? new Map([...unique.values()].map(set => [set, set.files.reduce((sum, { data }) => sum + data.length, 0)])) : null;
+  const total = sizes && [...sizes.values()].reduce((sum, size) => sum + size, 0);
+  let written = 0, currentSize = 0;
+  const zip = await saveZip({ ...options, includeDesktopCheckpoints, onProgress: sizes ? activity => {
+    options.onProgress?.(activity);
+    if (activity.percentage !== null) onOverallProgress(written + currentSize * activity.percentage / 100, total);
+  } : options.onProgress });
+  if (sizes) onOverallProgress(0, total);
+  for (const set of unique.values()) {
+    currentSize = sizes?.get(set) ?? 0;
+    await zip.add(set);
+    written += currentSize;
+  }
   return zip.close();
 }
 
@@ -126,7 +138,7 @@ function exportedDestination(folder, destinations) {
 
 // Accept either a selection of ordinary saves or a ZIP. An explicit game is
 // needed only when filenames cannot identify an edition safely.
-export async function readSaveImport(inputs, destinations, destinationKey = "") {
+export async function readSaveImport(inputs, destinations, destinationKey = "", { onOverallProgress } = {}) {
   const choice = destinations.find(({ key }) => key === destinationKey);
   const selected = choice && { ...choice, ...(!choice.namespace && choice.key !== "shared" && { isolated: true }) };
   const files = [], names = new Set(), backupSets = [];
@@ -149,9 +161,12 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
     files.push({ path, data, modifiedAt: Number.isFinite(modifiedAt) && modifiedAt >= 0 ? modifiedAt : 0 });
   }
   inputs = Array.from(inputs);
-  if (!inputs.length || inputs.length > maxSaveFiles || inputs.reduce((sum, file) => sum + file.size, 0) > maxLibraryZipBytes) {
+  const inputBytes = inputs.reduce((sum, file) => sum + file.size, 0);
+  if (!inputs.length || inputs.length > maxSaveFiles || inputBytes > maxLibraryZipBytes) {
     throw new Error("Choose up to 4,096 files or ZIPs totaling 512 MiB or less.");
   }
+  let readBytes = 0;
+  onOverallProgress?.(0, inputBytes);
   for (const input of inputs) {
     const signature = new Uint8Array(await input.slice(0, 4).arrayBuffer());
     if (signature[0] === 0x50 && signature[1] === 0x4b && signature[2] === 3 && signature[3] === 4) {
@@ -165,14 +180,21 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
           accountBytes(entry.uncompressedSize);
           entries.push(entry);
         }
+        let archiveBytes = 0;
+        const readEntry = onOverallProgress ? async (entry, message) => {
+          const bytes = await read(entry, message);
+          archiveBytes += entry.compressedSize;
+          onOverallProgress(readBytes + Math.min(archiveBytes, input.size), inputBytes);
+          return bytes;
+        } : read;
         // Cloud archives remain usable for deliberate recovery. Desktop exports
         // use native filenames and require no application manifest.
         if (entries.some(({ filename, directory }) => filename === "manifest.json" && !directory)) {
-          return readBackupEntries(entries, read, true);
+          return readBackupEntries(entries, readEntry, true);
         }
         for (const entry of entries) {
           if (entry.directory || entry.filename.startsWith(`${desktopCheckpoints}/`)) continue;
-          add(entry.filename, await read(entry, "A save file has an invalid size."), entry.lastModDate?.getTime() || 0);
+          add(entry.filename, await readEntry(entry, "A save file has an invalid size."), entry.lastModDate?.getTime() || 0);
         }
       });
       if (backup) backupSets.push(...backup.sets.filter(set => set.files.length).map(set => ({ ...set,
@@ -183,6 +205,8 @@ export async function readSaveImport(inputs, destinations, destinationKey = "") 
       accountBytes(input.size);
       add(input.name, new Uint8Array(await input.arrayBuffer()), input.lastModified || 0);
     }
+    readBytes += input.size;
+    onOverallProgress?.(readBytes, inputBytes);
   }
   if (!files.length && !backupSets.length) throw new Error("No save files were found.");
   const groups = new Map();

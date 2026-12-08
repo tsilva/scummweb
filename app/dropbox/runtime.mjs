@@ -1,5 +1,6 @@
 import { createNativeCloudClient, credentialKey, dropboxNativeConfig } from "../cloud/native-client.mjs";
 import { trackCloudTransfers } from "../cloud/transfer-progress.mjs";
+import { trackSaveOperation } from "../save-backups/operation-progress.mjs";
 import { authorizationRequest, connectionKey, DropboxError, exchangeCode, sessionKey } from "./client.mjs";
 import { publishProfile, readSnapshot, saveProfileId } from "./protocol.mjs";
 import { createEditionCollection } from "./edition-collection.mjs";
@@ -24,7 +25,8 @@ import { ensureSaveStorage, openSaveStorage } from "../../web-shell/save-storage
 
 const ownerKey = "scummweb.dropbox-owner.v1";
 const listeners = new Set();
-let state = { phase: "disconnected", message: "", conflicts: [], checking: false, verified: false, dropboxFull: false, transferProgress: null };
+let state = { phase: "disconnected", message: "", conflicts: [], checking: false, verified: false, dropboxFull: false,
+  transferProgress: null, overallProgress: null };
 let flight = null, flightController, queue = Promise.resolve(), generation = 0, contextPromise;
 let connecting = false, localGeneration = 0;
 let flightPriority, flightPlayback, playing;
@@ -146,10 +148,19 @@ async function acknowledgePending({ pending }) {
 }
 
 export async function collectSaveExport(readBrowser, {
-  localOnly = false, includeRecovery = true, destination = null, requireDropbox = false, onStage, onProgress, writeSet, signal,
+  localOnly = false, includeRecovery = true, destination = null, requireDropbox = false, onStage, onProgress, onOverallProgress, writeSet, signal,
 } = {}) {
   const selectedProfile = destination && await saveProfileId({ destination });
   const selected = set => !destination || Boolean(matchDestination(set, [destination]));
+  let readingProfile, completed = 0, total = 0;
+  const reportActivity = activity => {
+    onProgress?.(activity);
+    if (readingProfile && activity?.name?.startsWith(readingProfile) && activity.direction === "download"
+      && Number.isInteger(activity.percentage)) {
+      // Leave room for verification and writing the verified files to ZIP.
+      onOverallProgress?.(completed + activity.percentage / 200, total);
+    }
+  };
   async function collect(client, account = connection()?.accountId, check = () => signal?.throwIfAborted()) {
     onStage?.("read-device");
     // Read tracking before capturing the active tree. A cloud restore commits
@@ -227,10 +238,14 @@ export async function collectSaveExport(readBrowser, {
       active.set(profile, set);
       pending.add(profile);
     }
+    const cloudProfiles = client ? new Set(client.profiles()) : new Set();
+    total = writeSet ? cloudProfiles.size + [...active.keys()].filter(profile => !cloudProfiles.has(profile)).length : 0;
+    onOverallProgress?.(0, total);
     if (client) {
       onStage?.("collect-dropbox");
-      for (const profile of client.profiles()) {
+      for (const profile of cloudProfiles) {
         check();
+        readingProfile = profile;
         const local = active.get(profile);
         const title = titles.get(profile) ?? "Dropbox saves";
         await client.loadProfile(profile, { includeRecovery, title });
@@ -270,8 +285,12 @@ export async function collectSaveExport(readBrowser, {
           const set = await readArchive(profile, other, "recovery");
           if (set) await writeRecovery(set);
         }
-        if (writeSet) client.releaseProfile(profile);
+        if (writeSet) {
+          client.releaseProfile(profile);
+          onOverallProgress?.(++completed, total);
+        }
       }
+      readingProfile = undefined;
     }
     for (const message of pendingIssues.values()) issues.add(message);
     if (account && !localOnly) for (const { key, destination, profile } of await knownCloudOnlySaves(account, destinations)) {
@@ -282,7 +301,10 @@ export async function collectSaveExport(readBrowser, {
       issues.add(`No current save was found for ${destination?.title ?? "a previously evicted game"}.`);
     }
     if (writeSet) {
-      for (const [profile, set] of active) await writeCurrent(profile, set);
+      for (const [profile, set] of active) {
+        await writeCurrent(profile, set);
+        onOverallProgress?.(++completed, total);
+      }
       for (const set of recovery.values()) await writeRecovery(set);
     }
     return { sets: [...active.values(), ...(!writeSet ? recovery.values() : [])], issues: [...issues] };
@@ -290,7 +312,7 @@ export async function collectSaveExport(readBrowser, {
   if (!localOnly && (requireDropbox || hasDropboxSaveConnection())) {
     onStage?.("check-dropbox");
     return withBackupCollection(collect, { signal, timeout: writeSet ? null : 900_000,
-      profile: selectedProfile || undefined, deferArchives: true, onProgress });
+      profile: selectedProfile || undefined, deferArchives: true, onProgress: onProgress || onOverallProgress ? reportActivity : undefined });
   }
   return collect();
 }
@@ -345,7 +367,7 @@ export async function restorePendingForLaunch(destinationKey, { signal, check = 
   }, { destination }) === true;
 }
 function update(next) {
-  if (next.phase && next.phase !== "syncing") next = { transferProgress: null, ...next };
+  if (next.phase && next.phase !== "syncing") next = { transferProgress: null, overallProgress: null, ...next };
   state = { ...state, ...next }; for (const listener of listeners) listener();
 }
 export function markWaiting(message = "Your latest saves are on this device and waiting to sync.") {
@@ -645,6 +667,13 @@ export function prioritizeDropboxGameplay(destination) {
   };
 }
 
+function* trackEditions(editions, completeEdition) {
+  for (const edition of editions) {
+    yield edition;
+    completeEdition();
+  }
+}
+
 async function syncAccount(auth, epoch, signal, progress, priority, playback) {
   if (playback) playback.background = false;
   const account = auth.accountId;
@@ -656,10 +685,17 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
   };
   check();
   await queue.catch(() => {});
+  const overall = trackSaveOperation(overallProgress => {
+    if (state.phase === "syncing") update({ overallProgress });
+  });
+  let workDone = 0, workTotal = 0;
   const activity = (transferProgress) => {
     check();
+    if (Number.isInteger(transferProgress?.percentage)) {
+      overall.update(workDone + Math.min(transferProgress.percentage, 99) / 100, workTotal);
+    }
     update({ phase: "syncing", message: "", verified: false,
-      transferProgress: transferProgress ?? state.transferProgress });
+      transferProgress: transferProgress ?? state.transferProgress, overallProgress: overall.current });
   };
   const transport = await createNativeCloudClient(auth, { signal, progress });
   try {
@@ -823,6 +859,13 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     if (focusProfile) ordered.set(focusProfile, groups.get(focusProfile) ?? { local: null, alternatives: [] });
     for (const profile of heroProfiles) if (groups.has(profile)) ordered.set(profile, groups.get(profile));
     if (!launchOnly) for (const [profile, group] of groups) ordered.set(profile, group);
+    const hasIncomplete = Boolean(collected.incomplete || collected.blocked?.size);
+    const background = orderedByHero ? [] : [...ordered].filter(([profile]) => profile !== focusProfile);
+    const evictionCandidates = !launchOnly && !collected.busy && !hasIncomplete
+      ? [...groups].filter(([, { browserSet }]) => browserSet) : [];
+    workTotal = ordered.size + background.length + evictionCandidates.length + 1;
+    const completeWork = () => { check(); overall.update(++workDone, workTotal); };
+    overall.update(0, workTotal);
     const inputFor = (profile, group) => {
       const baseline = baselines.get(profile);
       const explicitImport = group.local?.hash === group.importStamp?.hash && group.importStamp?.account === account
@@ -850,9 +893,9 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     }
     async function stageBackground() {
       let wrote = false;
-      for (const [profile, group] of ordered) {
+      for (const [profile, group] of trackEditions(background, completeWork)) {
         check();
-        if (profile === focusProfile || collected.blocked?.has(profile) || blockedProfiles.has(profile)) continue;
+        if (collected.blocked?.has(profile) || blockedProfiles.has(profile)) continue;
         const input = inputFor(profile, group);
         try { if (!hasIndependentWorkingCopy(input)) wrote = await client.stage(input) || wrote; }
         catch (error) { editionFailure(profile, error); }
@@ -862,11 +905,10 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     const readyProfiles = new Set();
     const committedHeads = new Map();
     const spaceBlocked = new Set();
-    const hasIncomplete = Boolean(collected.incomplete || collected.blocked?.size);
     let deferred = false, changedDuringRestore = false;
     let deferredMessage = "";
     let stagedBackground = false;
-    for (const [profile, group] of ordered) {
+    for (const [profile, group] of trackEditions(ordered, completeWork)) {
       check();
       // Load and publish this edition before reading the next one's archives.
       if (orderedByHero) {
@@ -1061,6 +1103,7 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       update({ phase: "waiting", conflicts: [], message: cloudChangedMessage });
       return { retry: true };
     }
+    completeWork();
     const observedGeneration = localGeneration;
     await queue.catch(() => {});
     const pending = await syncStore.all(recordKey(account, "pending", ""));
@@ -1071,13 +1114,11 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
     check();
     // Keep incomplete scans and every pending profile blocked.
     const pendingProfiles = new Set(pending.map((item) => item.profile));
-    if (!launchOnly && !collected.busy && !hasIncomplete && !dropboxFull
-      && recentSaveProfiles(profilesByDestination).size) {
+    if (evictionCandidates.length && !dropboxFull && recentSaveProfiles(profilesByDestination).size) {
       const isProtected = profile => navigator.onLine === false || blockedProfiles.has(profile) || pendingProfiles.has(profile)
         || profile === playingProfile || profile === launchProfile && !priority?.featured
         || recentSaveProfiles(profilesByDestination).has(profile);
-      for (const [profile, { browserSet }] of groups) {
-        if (!browserSet) continue;
+      for (const [profile, { browserSet }] of trackEditions(evictionCandidates, completeWork)) {
         try {
           await evictVerifiedSave({ account, client, profile, set: browserSet, head: committedHeads.get(profile),
             destinations, isProtected, check });
@@ -1113,9 +1154,12 @@ async function syncAccount(auth, epoch, signal, progress, priority, playback) {
       blockedMessage: !collected.incomplete && collected.busy ? "Finish syncing saved progress and close other ScummWEB games before playing." : "",
       scanned: new Set(groups.keys()), ready: new Set([...readyProfiles].filter((profile) => !pendingProfiles.has(profile))) };
     const pendingOther = pending.some(item => !collected.incomplete && !collected.blocked?.has(item.profile));
+    const verified = !pending.length && !deferred && !collected.busy && !hasIncomplete && !deferredIssues.size;
+    const showCompletion = verified && state.phase === "syncing";
+    if (showCompletion) overall.finish();
     update({ phase: pendingOther || deferred || deferredIssues.size ? "waiting" : "connected", conflicts: [],
       dropboxFull: dropboxFull || (launchOnly && state.dropboxFull),
-      verified: !pending.length && !deferred && !collected.busy && !hasIncomplete && !deferredIssues.size,
+      verified, overallProgress: showCompletion ? overall.current : null,
       message: deferredIssues.size ? [...deferredIssues].join(" ") : deferred ? deferredMessage || "Saved progress is waiting to be checked again."
         : pendingOther ? "Your latest saves are waiting to sync." : "" });
     return { retry: !collected.busy && !collected.incomplete
@@ -1236,7 +1280,8 @@ export async function syncDropbox({ beforeLaunch = false, launchDestinationKey =
     const aborted = new Promise((_, reject) => controller.signal.addEventListener("abort", () => reject(controller.signal.reason), { once: true }));
     // A check is not a transfer. Keep the last useful connected/error
     // status while listing metadata; beforeLaunch still awaits the full flight.
-    update({ checking: true, ...(state.phase === "disconnected" ? { phase: "connected", verified: false } : {}) });
+    update({ checking: true, overallProgress: null,
+      ...(state.phase === "disconnected" ? { phase: "connected", verified: false } : {}) });
     const work = (async () => {
       if (!navigator.locks) throw new DropboxError("This browser cannot safely coordinate cloud saves.");
       await navigator.locks.request(syncLockName, { mode: "exclusive", signal: controller.signal }, async (lock) => {

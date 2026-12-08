@@ -13,6 +13,14 @@
 .settings-content .dropbox-progress { color: var(--ink-muted); }
 .dropbox-percentage { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
 .dropbox-progress-game { color: var(--ink); }
+.save-operation-progress { display: grid; gap: .35rem; min-width: 0; margin: .4rem 0; }
+.save-operation-progress-label { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .15rem .65rem; color: var(--ink-muted); font-size: .8rem; }
+.save-operation-progress-label strong { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
+.save-operation-progress progress { display: block; width: 100%; height: .35rem; border: 0; border-radius: 999px; overflow: hidden; appearance: none; background: #373737; color: var(--accent-strong); }
+.save-operation-progress progress::-webkit-progress-bar { background: #373737; }
+.save-operation-progress progress::-webkit-progress-value { background: var(--accent-strong); border-radius: 999px; }
+.save-operation-progress progress::-moz-progress-bar { background: var(--accent-strong); border-radius: 999px; }
+.save-operation-progress progress:indeterminate { background: #373737; }
 @media (max-width: 36rem) {
   .settings-action-block.dropbox-settings { grid-template-columns: 1.6rem minmax(0, 1fr); }
   .dropbox-actions { grid-column: 1 / -1; flex-wrap: wrap; }
@@ -51,7 +59,6 @@
 .settings-spinner { display: grid; place-items: center; color: var(--accent-strong); }
 .settings-spinner > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .settings-loader { flex: 1; }
-.settings-header-loader { margin-inline: auto .5rem; }
 .settings-heading { display: flex; flex: none; align-items: center; justify-content: space-between; margin-inline: var(--settings-padding-left) var(--settings-padding-right); padding-bottom: 1rem; border-bottom: 1px solid #363636; }
 .settings-heading h2 { margin: 0; font-family: var(--font-display), sans-serif; font-size: 1.35rem; letter-spacing: -.04em; }
 .settings-close {

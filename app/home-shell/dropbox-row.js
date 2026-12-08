@@ -4,6 +4,8 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 import { connectDropbox, disconnectDropbox, dropboxConfigured, getDropboxState, hasEvictedDropboxSaves, subscribeDropbox } from "../dropbox/runtime.mjs";
 import SaveTransferProgress from "./save-transfer-progress";
+import SaveOperationProgress from "./save-operation-progress";
+import { estimatingSaveProgress } from "../save-backups/operation-progress.mjs";
 
 const labels = {
   disconnected: "New saves are stored on this device.", connecting: "Connecting…", disconnecting: "Disconnecting…",
@@ -49,6 +51,8 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
   const busy = !offline && ["connecting", "preparing", "syncing", "disconnecting"].includes(phase);
   const upToDate = !offline && phase === "connected" && state.verified;
   const transfer = !offline && phase === "syncing" ? state.transferProgress : null;
+  const overall = !offline && (phase === "syncing" ? state.overallProgress ?? estimatingSaveProgress
+    : upToDate && state.overallProgress?.percentage === 100 ? state.overallProgress : null);
   let label = labels[phase] || (state.checking ? labels.syncing : "Connected");
   if (offline) label = "Offline · New saves stay on this device";
   if (upToDate) label = "Saves up to date";
@@ -111,6 +115,7 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
             : "Reconnect Dropbox later to access those saves."}
         </p>}
       </div>
+      <SaveOperationProgress label="Sync progress" progress={overall} />
       {transfer?.title && <SaveTransferProgress activity={transfer} />}
     </div>
     <div className="dropbox-actions">

@@ -77,7 +77,6 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
       onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => { if (event.target === dialog.current) close(); }}>
       <div className="settings-content">
         <header className="settings-heading"><h2 id="settings-title">Settings</h2>
-          {transfer === "import" && <SettingsSpinner className="settings-header-loader" size={20}>Transferring saves…</SettingsSpinner>}
           <button type="button" className="settings-close" aria-label="Close settings" aria-disabled={Boolean(transfer) || undefined} onClick={close}><X size={24} /></button>
         </header>
         <div className="settings-body">

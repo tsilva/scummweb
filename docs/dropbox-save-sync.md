@@ -57,8 +57,11 @@ A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
 local saves. The transfer buttons stay disabled during that read.
 The label below **Exporting…** shows the current game and measured progress when
-available. The device ZIP downloads automatically when ready. Use **Download ZIP**
-if the download does not start.
+available. The overall bar counts processed editions for Dropbox exports and
+bytes written for device exports. It shows an approximate time remaining once
+enough work has completed. The device ZIP downloads automatically when ready.
+Use **Download ZIP** if the download does not start. Export messages appear below
+the transfer buttons.
 To play from a recovery copy, open the matching game edition and go to
 **Load Game → Backed-up saves**. For an older routine revision, use
 **Version history** on the edition ZIP in Dropbox. Select a dated Dropbox backup to download its
@@ -126,7 +129,9 @@ the app, when connectivity returns, and periodically while the page is visible.
 During play, the active game's completed local saves get priority for upload.
 Other editions can upload in the background. Incoming progress for a running
 edition is available on its next launch. The transfer row keeps the last named
-game visible until the next game is identified.
+game visible until the next game is identified. During transfers, the sync bar
+shows progress across the current pass. Routine metadata checks keep their quiet
+status.
 
 When the browser goes offline, Settings shows **Offline · New saves stay on this device**
 and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
@@ -181,6 +186,8 @@ choose the matching library game; the selected files remain available for that
 choice. Use compatible game editions and ScummVM versions. Filename recognition
 cannot guarantee that an engine can load a particular save format.
 
+Import shows overall progress while reading the chosen files, then opens the
+review. Confirmation saves the reviewed files separately from that read.
 Import checks the browser save tree before showing the confirmation. It checks
 again on confirmation because the active files may have changed. Compatible
 separate slots are combined, and incoming overlapping slots take precedence.

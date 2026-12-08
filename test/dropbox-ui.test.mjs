@@ -6,6 +6,7 @@ import test from "node:test";
 import swc from "next/dist/build/swc/index.js";
 import { connectionKey } from "../app/dropbox/client.mjs";
 import * as transfers from "../app/cloud/transfer-progress.mjs";
+import * as overallTransfers from "../app/save-backups/operation-progress.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const nativeRequire = createRequire(import.meta.url);
@@ -25,14 +26,19 @@ const SaveTransferProgress = await component("../app/home-shell/save-transfer-pr
   "../cloud/transfer-progress.mjs": transfers,
 });
 const progressComponent = { __esModule: true, default: SaveTransferProgress };
+const SaveOperationProgress = await component("../app/home-shell/save-operation-progress.js", {
+  "../save-backups/operation-progress.mjs": overallTransfers,
+});
+const operationProgressComponent = { __esModule: true, default: SaveOperationProgress };
+const sharedProgress = new Set([SaveTransferProgress, SaveOperationProgress]);
 
 function nodes(root) {
   if (!root || typeof root !== "object") return [];
-  if (root.type === SaveTransferProgress) return nodes(SaveTransferProgress(root.props));
+  if (sharedProgress.has(root.type)) return nodes(root.type(root.props));
   return [root, ...[root.props?.children].flat(Infinity).flatMap(nodes)];
 }
 const text = (node) => typeof node === "string" || typeof node === "number" ? String(node)
-  : !node || typeof node !== "object" ? "" : node.type === SaveTransferProgress ? text(SaveTransferProgress(node.props))
+  : !node || typeof node !== "object" ? "" : sharedProgress.has(node.type) ? text(node.type(node.props))
     : [node.props?.children].flat(Infinity).map(text).join("");
 const button = (root, name) => nodes(root).find((node) => node.type === "button" && text(node) === name);
 
@@ -103,6 +109,8 @@ async function row(state, { online = true, configured = true, evicted = false, c
       async connectDropbox() { calls.push("connect"); }, async disconnectDropbox() { calls.push("disconnect"); },
       hasEvictedDropboxSaves: async () => evicted },
     "./save-transfer-progress": progressComponent,
+    "./save-operation-progress": operationProgressComponent,
+    "../save-backups/operation-progress.mjs": overallTransfers,
     navigator: { onLine: online },
   }, { useSyncExternalStore: (_subscribe, getSnapshot) => getSnapshot(), useEffect() {}, useState(initial) {
     const index = cursor++;
@@ -197,6 +205,15 @@ test("an unknown transfer total shows no fabricated percentage", async () => {
   assert.match(text(tree), /Beneath a Steel Sky · Downloading/);
 });
 
+test("Dropbox sync shows separate overall and file progress", async () => {
+  const { tree } = await row({ phase: "syncing", overallProgress: { percentage: 26, remainingSeconds: 30 },
+    transferProgress: { stage: "download", direction: "download", percentage: 42, title: "Beneath a Steel Sky" } });
+  const progress = nodes(tree).find(({ type }) => type === "progress");
+  assert.equal(progress.props["aria-label"], "Sync progress");
+  assert.equal(progress.props.value, 26);
+  assert.match(text(tree), /26% · About 30 sec left.*42% · Beneath a Steel Sky/);
+});
+
 test("syncing before the first named game has no placeholder row", async () => {
   const { tree } = await row({ phase: "syncing", transferProgress: null });
   assert.match(text(tree), /Syncing saves/);
@@ -205,7 +222,7 @@ test("syncing before the first named game has no placeholder row", async () => {
 
 async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false,
   priorConnection = false, online = true, phase = "connected", dropboxFull = false, exportFailure,
-  collectDropbox, createZip, streamZip, savePicker = async () => ({}) } = {}) {
+  collectDropbox, createZip, streamZip, readImport, savePicker = async () => ({}) } = {}) {
   const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
   const active = { destination, hash: "current", files: [{}] };
   const data = { sets: empty ? [] : [active], destinations: [destination], revision: "current-revision" };
@@ -230,6 +247,8 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     "../styles/settings-details.css": {}, "../game-sources.mjs": { readGameSources: readSources || (async () => []) },
     "./dropbox-row": { __esModule: true, default: "dropbox-row", useBrowserOnline: () => online },
     "./save-transfer-progress": progressComponent,
+    "./save-operation-progress": operationProgressComponent,
+    "../save-backups/operation-progress.mjs": overallTransfers,
     "../dropbox/runtime.mjs": { collectSaveExport: async (readBrowser, { localOnly, includeRecovery, destination, onStage, onProgress, writeSet, signal }) => {
       exportScopes.push({ localOnly, includeRecovery, key: destination?.key });
       if (!localOnly && connected) onStage("check-dropbox");
@@ -251,8 +270,9 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     "../dropbox/save-merge.mjs": { preferredSaveMerge: async (sets) => { merges.push(sets); return { set: markMerged ? { ...sets[0], hash: "merged-for-review" } : sets[0] }; } },
     "../save-backups/scummvm-transfer.mjs": { exportScummvmSaves: createZip || (async () => new Blob(["export"])),
       streamScummvmSaves: streamZip || (async (_handle, collect) => collect(async () => true)),
-      readSaveImport: async (files, destinations, game) => {
+      readSaveImport: async (files, destinations, game, { onOverallProgress }) => {
         imports.push({ files, destinations, game });
+        await readImport?.(onOverallProgress);
         if (needsGame && !game) throw Object.assign(new Error("Choose the matching game."), { kind: "choose-game" });
         return [imported];
       } },
@@ -409,8 +429,11 @@ test("Dropbox export opens the save picker from the click and writes without a B
   assert.deepEqual(exportProgress(fixture.render()), ["75% · Beneath a Steel Sky · Writing ZIP"]);
   writing.resolve();
   await download;
-  assert.match(text(fixture.render()), /Backup ZIP saved/);
-  assert.equal(downloadLink(fixture.render()), undefined);
+  const finished = fixture.render();
+  const actions = nodes(finished).find(({ props }) => props?.className === "settings-transfer-actions");
+  assert.match(text(actions), /Backup ZIP saved/);
+  assert.equal(nodes(actions).find(({ type }) => type === "progress").props.value, 100);
+  assert.equal(downloadLink(finished), undefined);
 });
 
 test("leaving the page stops a Dropbox export and device export works without a save picker", async () => {
@@ -470,7 +493,8 @@ test("a failed Dropbox export surfaces the error, and an offline retry exports t
   fixture.connectDropbox();
   await submitExport(fixture.render());
   const tree = fixture.render();
-  assert.match(text(tree), /Dropbox did not respond/);
+  const actions = nodes(tree).find(({ props }) => props?.className === "settings-transfer-actions");
+  assert.match(text(actions), /Dropbox did not respond/);
   assert.equal(button(tree, "Export saves").props.disabled, false);
   assert.equal(downloadLink(tree), undefined);
   fixture.setOnline(false);
@@ -494,6 +518,27 @@ test("ordinary file selections reach import review without conflict choices and 
   await button(tree, "Import saves").props.onClick();
   assert.equal(fixture.writes(), 1);
   assert.equal(fixture.calls[0].rows[0].choice, "imported");
+});
+
+test("import shows reading progress next to the picker and replaces it with review", async () => {
+  const reading = Promise.withResolvers();
+  const fixture = await settingsFixture({ readImport: onProgress => {
+    onProgress(0, 100);
+    onProgress(45, 100);
+    return reading.promise;
+  } });
+  const picker = nodes(fixture.render()).find(({ type, props }) => type === "input" && props.type === "file");
+  const work = picker.props.onChange({ target: { files: [new File(["slot"], "SKY-VM.001")] } });
+  await new Promise(setImmediate);
+  const actions = nodes(fixture.render()).find(({ props }) => props?.className === "settings-transfer-actions");
+  const progress = nodes(actions).find(({ type }) => type === "progress");
+  assert.equal(progress.props["aria-label"], "Import progress");
+  assert.equal(progress.props.value, 45);
+  assert.ok(button(actions, "Reading saves…"));
+  reading.resolve();
+  await work;
+  assert.match(text(fixture.render()), /Review import/);
+  assert.equal(nodes(fixture.render()).find(({ type }) => type === "progress"), undefined);
 });
 
 test("choosing a game retries the same selected files without reopening a file picker", async () => {

@@ -132,16 +132,19 @@ async function run() {
   const beforeExportWrites = cloud.uploads;
   try {
     const progress = [];
+    const overall = [];
     const onProgress = activity => progress.push(activity);
     await streamScummvmSaves(file, async writeSet => {
       const { issues } = await collectSaveExport(async () => ({ sets: await active(), stored: [], destinations }),
-        { requireDropbox: true, writeSet, onProgress });
+        { requireDropbox: true, writeSet, onProgress, onOverallProgress: (done, total) => overall.push({ done, total }) });
       expect(!issues.length, issues.join(" "));
     }, { includeDesktopCheckpoints: false, onProgress });
     for (const stage of ["download", "verify", "write"]) {
       expect(progress.some(activity => activity.stage === stage && activity.title === evict.destination.title && activity.percentage === 100),
         `Expected measured ${stage} progress for the cloud-only game.`);
     }
+    expect(overall[0]?.done === 0 && overall.at(-1)?.done === overall[0]?.total
+      && overall.some(({ done, total }) => done > 0 && done < total), "The Dropbox export did not track work across editions.");
     const backup = await file.getFile();
     const copies = await readSaveImport([backup], destinations);
     expect(portable.sets.every(set => copies.some(copy => copy.hash === set.hash)), "The streamed ZIP lost save bytes.");
