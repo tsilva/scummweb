@@ -28,7 +28,7 @@ function* exportFiles(set, folder, includeDesktopCheckpoints) {
   }
 }
 
-async function saveZip({ writable, includeDesktopCheckpoints = true, signal } = {}) {
+async function saveZip({ writable, includeDesktopCheckpoints = true, signal, onProgress } = {}) {
   const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
   const zip = new ZipWriter(writable ?? new BlobWriter("application/zip"), { useWebWorkers: false, level: 0 });
   const entries = new Set(), copies = new Set(), current = new Set();
@@ -43,6 +43,15 @@ async function saveZip({ writable, includeDesktopCheckpoints = true, signal } = 
       const copy = set.id || current.has(game) ? `recovery-${set.hash}` : "current";
       if (copy === "current") current.add(game);
       const folder = `${slug(set.destination.title)}--${game}/${copy}`;
+      const total = onProgress && !includeDesktopCheckpoints ? set.files.reduce((sum, { data }) => sum + data.length, 0) : 0;
+      let written = 0, percentage;
+      const report = loaded => {
+        const next = total ? Math.floor(100 * loaded / total) : null;
+        if (next === percentage) return;
+        percentage = next;
+        onProgress?.({ stage: "write", title: set.destination.title, percentage });
+      };
+      if (onProgress) report(0);
       for (const { path, data, modifiedAt } of exportFiles(set, folder, includeDesktopCheckpoints)) {
         if (!safePath(path) || entries.has(path.toLowerCase())) throw new Error("Save filenames overlap. Export each game separately.");
         if (data.length > maxSaveZipBytes) throw new Error("An individual save file exceeds 64 MiB.");
@@ -54,8 +63,11 @@ async function saveZip({ writable, includeDesktopCheckpoints = true, signal } = 
         const date = new Date(modifiedAt);
         await zip.add(path, new Uint8ArrayReader(data), {
           signal,
+          ...(total && { onprogress: loaded => report(written + loaded) }),
           ...(Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1980 && date.getUTCFullYear() <= 2107 && { lastModDate: date }),
         });
+        written += data.length;
+        if (total) report(written);
       }
       return true;
     },

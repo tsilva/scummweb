@@ -57,10 +57,11 @@ export function trackCloudTransfers(client, report) {
   };
 }
 
+const stageLabels = new Map([["restore", "Restoring"], ["verify", "Verifying"], ["write", "Writing ZIP"]]);
+
 export function transferProgressDetails(activity) {
   if (!activity?.title) return null;
-  const direction = activity.stage === "restore" ? "Restoring" : activity.stage === "verify" ? "Verifying"
-    : activity.direction === "upload" ? "Uploading" : "Downloading";
+  const direction = stageLabels.get(activity.stage) ?? (activity.direction === "upload" ? "Uploading" : "Downloading");
   const percentage = Number.isInteger(activity.percentage) && activity.percentage >= 0 && activity.percentage <= 100
     ? activity.percentage : null;
   return { percentage, title: activity.title, direction };

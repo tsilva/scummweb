@@ -38,6 +38,7 @@ test("the streamed ZIP writes each copy before requesting the next and can be re
   const active = await set(sky, { "SKY-VM.001": "native slot", "SKY-VM.SAV": "native descriptions" });
   const older = await set(sky, { "SKY-VM.001": "earlier slot", "SKY-VM.SAV": "earlier descriptions" });
   const output = [];
+  const progress = [];
   let closed = false;
   await streamScummvmSaves({ createWritable: async () => ({
     async write(chunk) { output.push(chunk.slice()); },
@@ -47,9 +48,12 @@ test("the streamed ZIP writes each copy before requesting the next and can be re
     await add(active);
     assert.ok(output.some(chunk => chunk.length > 0));
     assert.equal(closed, false);
+    assert.deepEqual(progress[0], { stage: "write", title: sky.title, percentage: 0 });
+    assert.ok(progress.some(({ percentage }) => percentage > 0 && percentage < 100));
+    assert.equal(progress.at(-1).percentage, 100);
     assert.equal(await add({ ...active, id: "duplicate" }), false);
     await add({ ...older, id: older.hash });
-  });
+  }, { includeDesktopCheckpoints: false, onProgress: activity => progress.push(activity) });
   assert.equal(closed, true);
   const imported = await readSaveImport([new Blob(output)], destinations);
   assert.deepEqual(imported.map(({ files, recovery }) => ({ files, recovery })), [

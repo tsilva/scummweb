@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Check, LoaderCircle } from "lucide-react";
 import { connectDropbox, disconnectDropbox, dropboxConfigured, getDropboxState, hasEvictedDropboxSaves, subscribeDropbox } from "../dropbox/runtime.mjs";
-import { transferProgressDetails } from "../cloud/transfer-progress.mjs";
+import SaveTransferProgress from "./save-transfer-progress";
 
 const labels = {
   disconnected: "New saves are stored on this device.", connecting: "Connecting…", disconnecting: "Disconnecting…",
@@ -48,7 +48,7 @@ export default function DropboxRow() {
   const offline = !online && connected && !reconnect && !disconnecting;
   const busy = !offline && ["connecting", "preparing", "syncing", "disconnecting"].includes(phase);
   const upToDate = !offline && phase === "connected" && state.verified;
-  const transfer = !offline && phase === "syncing" ? transferProgressDetails(state.transferProgress) : null;
+  const transfer = !offline && phase === "syncing" ? state.transferProgress : null;
   let label = labels[phase] || (state.checking ? labels.syncing : "Connected");
   if (offline) label = "Offline · New saves stay on this device";
   if (upToDate) label = "Saves up to date";
@@ -109,10 +109,7 @@ export default function DropboxRow() {
           Some saves are only in Dropbox. To keep a separate copy, choose This device + Dropbox under Export saves before disconnecting.
         </p>}
       </div>
-      {transfer && <p className="dropbox-progress" role="status">
-        {transfer.percentage !== null && <><span className="dropbox-percentage">{transfer.percentage}%</span><span aria-hidden="true"> · </span></>}
-        <span className="dropbox-progress-game">{transfer.title}</span><span aria-hidden="true"> · </span><span>{transfer.direction}</span>
-      </p>}
+      {transfer?.title && <SaveTransferProgress activity={transfer} />}
     </div>
     <div className="dropbox-actions">
       {showConnect && <button type="button" className="secondary-button" aria-label={reconnect ? undefined : "Connect Dropbox"}

@@ -131,11 +131,17 @@ async function run() {
   const file = await directory.getFileHandle(filename, { create: true });
   const beforeExportWrites = cloud.uploads;
   try {
+    const progress = [];
+    const onProgress = activity => progress.push(activity);
     await streamScummvmSaves(file, async writeSet => {
       const { issues } = await collectSaveExport(async () => ({ sets: await active(), stored: [], destinations }),
-        { requireDropbox: true, writeSet });
+        { requireDropbox: true, writeSet, onProgress });
       expect(!issues.length, issues.join(" "));
-    });
+    }, { includeDesktopCheckpoints: false, onProgress });
+    for (const stage of ["download", "verify", "write"]) {
+      expect(progress.some(activity => activity.stage === stage && activity.title === evict.destination.title && activity.percentage === 100),
+        `Expected measured ${stage} progress for the cloud-only game.`);
+    }
     const backup = await file.getFile();
     const copies = await readSaveImport([backup], destinations);
     expect(portable.sets.every(set => copies.some(copy => copy.hash === set.hash)), "The streamed ZIP lost save bytes.");

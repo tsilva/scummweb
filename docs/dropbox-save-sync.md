@@ -56,8 +56,9 @@ are available under **Transfer saves** with or without Dropbox.
 A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
 local saves. The transfer buttons stay disabled during that read.
-The label below **Exporting…** shows what ScummWEB is doing. The ZIP downloads
-automatically when it is ready. Use **Download ZIP** if the download does not start.
+The label below **Exporting…** shows the current game and measured progress when
+available. The device ZIP downloads automatically when ready. Use **Download ZIP**
+if the download does not start.
 To play from a recovery copy, open the matching game edition and go to
 **Load Game → Backed-up saves**. For an older routine revision, use
 **Version history** on the edition ZIP in Dropbox. Select a dated Dropbox backup to download its
@@ -151,9 +152,10 @@ when it reopens. Clearing site data removes local progress, including unsynced
 saves. Deleting a Dropbox ZIP while its browser copy is still connected can
 cause the browser to upload that copy again.
 
-**Export saves** defaults to **This device** and includes completed saves
-waiting to sync. When Dropbox export is available, choose **This device +
-Dropbox** to also include current saves across the connected Dropbox library.
+When Dropbox export is available, **Export saves** opens a selector below
+the button with **This device + Dropbox** selected. Choose **This device** to
+export only the local copy. When Dropbox export is unavailable, the button
+exports from this device directly. Both include completed saves waiting to sync.
 If the browser has newer unsynced data,
 that progress stays current and a different current Dropbox copy goes in a
 recovery folder. Older recoveries remain available under **Backed-up saves** in
@@ -162,8 +164,8 @@ the game, and Dropbox keeps its own revision history.
 The Dropbox export writes to the selected file as it verifies each game. It
 requires a browser with a save file picker, such as Chrome, and room on the
 destination drive. Brave disables the save file picker by default. The ZIP
-is committed when the export finishes.
-Canceling or losing the connection before completion stops the export. If an
+is committed when the export finishes. Closing the tab or losing the connection
+before completion stops the export. If an
 archive fails verification, you can still download the current saves on this
 device. Device-only downloads are available without
 the file picker and carry a `partial` filename when a requested copy is missing.

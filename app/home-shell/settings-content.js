@@ -6,6 +6,7 @@ import { PrivacySettingsSwitches } from "../../lib/privacy-consent/controls";
 import { readGameSources } from "../game-sources.mjs";
 import "../styles/settings-details.css";
 import DropboxRow, { useBrowserOnline } from "./dropbox-row";
+import SaveTransferProgress from "./save-transfer-progress";
 import { collectSaveExport, dropboxSaveAccount, getDropboxState, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
 import { openSaveStorage } from "../../web-shell/save-storage.mjs";
 
@@ -15,8 +16,9 @@ const exportStageLabels = {
   preparing: "Preparing export…",
   "check-dropbox": "Checking Dropbox for saves…",
   "read-device": "Reading saves on this device…",
-  "collect-dropbox": "Downloading and verifying Dropbox saves…",
-  zip: "Creating ZIP…",
+  "collect-dropbox": "Downloading Dropbox saves…",
+  zip: "Writing ZIP…",
+  finish: "Finishing ZIP…",
 };
 
 export default function SettingsContent({ catalog, officialUrl, scummvmVersion, sourceInfoDate, working, transfer, setTransfer }) {
@@ -25,9 +27,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const pendingImport = useRef(null);
   const reviewHeading = useRef(null);
   const exportControl = useRef(null);
-  const exportButton = useRef(null);
   const exportScopeSelect = useRef(null);
-  const returnExportFocus = useRef(false);
   const initialReadStarted = useRef(false);
   const [section, setSection] = useState("");
   const [notice, setNotice] = useState("");
@@ -36,7 +36,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [review, setReview] = useState(null);
   const [archive, setArchive] = useState(null);
   const [exportStage, setExportStage] = useState(null);
-  const [writtenCopies, setWrittenCopies] = useState(0);
+  const [exportActivity, setExportActivity] = useState(null);
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
   const [exportScope, setExportScope] = useState(null);
@@ -58,10 +58,6 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
 
   useEffect(() => {
     if (choosingScope) exportScopeSelect.current?.focus();
-    else if (returnExportFocus.current) {
-      returnExportFocus.current = false;
-      exportButton.current?.focus();
-    }
   }, [choosingScope]);
 
   async function refresh(storage) {
@@ -84,7 +80,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     setNotice("");
     try { await action(); }
     catch (failure) { setError(failure?.message || "Could not update saved games. Your current progress is still available."); }
-    finally { working.current = false; setTransfer(null); setExportStage(null); }
+    finally { working.current = false; setTransfer(null); updateExportStage(null); }
   }
 
   useEffect(() => {
@@ -98,7 +94,14 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => () => exportControl.current?.abort(), []);
+  useEffect(() => {
+    const stopExport = () => exportControl.current?.abort();
+    window.addEventListener("pagehide", stopExport);
+    return () => {
+      window.removeEventListener("pagehide", stopExport);
+      stopExport();
+    };
+  }, []);
 
   async function prepareReview(sets, current, incomplete) {
     const { matchDestination } = await import("../save-backups/backups.mjs");
@@ -119,10 +122,14 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     return rows;
   }
 
+  function updateExportStage(stage) {
+    setExportStage(stage);
+    setExportActivity(null);
+  }
+
   async function download(cloud) {
     await run(cloud ? "export-dropbox" : "export", async () => {
-      setExportStage("preparing");
-      setWrittenCopies(0);
+      updateExportStage("preparing");
       const date = new Date().toISOString().slice(0, 10);
       let file;
       if (cloud) {
@@ -137,7 +144,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       }
 
       const controller = new AbortController();
-      if (file) exportControl.current = controller;
+      exportControl.current = controller;
       try {
         const [{ withSaveLock, readSaveImportStamp }, transferZip, { readIncompleteSaveWrites }] = await Promise.all([
           import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
@@ -151,21 +158,20 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
             imports: new Map(current.sets.map(({ destination }) => [destination.key, readSaveImportStamp(storage, destination.key)])) };
         });
         const options = { localOnly: !cloud, includeRecovery: false, requireDropbox: cloud,
-          onStage: setExportStage, signal: controller.signal };
+          onStage: updateExportStage, onProgress: setExportActivity, signal: controller.signal };
+        const zipOptions = { includeDesktopCheckpoints: false, onProgress: setExportActivity, signal: controller.signal };
         if (file) {
-          await transferZip.streamScummvmSaves(file, async add => {
-            const { issues } = await collectSaveExport(readBrowser, { ...options, async writeSet(set) {
-              if (await add(set)) setWrittenCopies(count => count + 1);
-            } });
+          await transferZip.streamScummvmSaves(file, async writeSet => {
+            const { issues } = await collectSaveExport(readBrowser, { ...options, writeSet });
             if (issues.length) throw new Error(`The Dropbox backup could not be completed. ${issues.join(" ")}`);
-            setExportStage("zip");
-          }, { includeDesktopCheckpoints: false, signal: controller.signal });
+            updateExportStage("finish");
+          }, zipOptions);
           setNotice("Backup ZIP saved.");
         } else {
           const { sets, issues } = await collectSaveExport(readBrowser, options);
           if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));
-          setExportStage("zip");
-          const blob = await transferZip.exportScummvmSaves(sets, { includeDesktopCheckpoints: false });
+          updateExportStage("zip");
+          const blob = await transferZip.exportScummvmSaves(sets, zipOptions);
           const filename = `scummweb-saves-device${issues.length ? "-partial" : ""}-${date}.zip`;
           setArchive({ href: URL.createObjectURL(blob), filename, issues });
         }
@@ -268,8 +274,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const exportDisabled = transferDisabled || (choosingScope
     ? !(exportScope === "dropbox" ? canIncludeDropbox : canExportDevice)
     : !(canExportDevice || canIncludeDropbox));
-  const exportingDropbox = transfer === "export-dropbox";
-  const exporting = transfer === "export" || exportingDropbox;
+  const exporting = transfer === "export" || transfer === "export-dropbox";
   const unmatchedCount = review?.rows.filter((row) => !row.destinationKey).length ?? 0;
   const replacingProgress = review?.rows.some((row) => row.choice === "imported" && data.sets.some((set) =>
     set.destination.key === row.destinationKey && set.hash !== row.set.hash));
@@ -278,16 +283,11 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     event.preventDefault();
     if (exportDisabled) return;
     if (!choosingScope && canIncludeDropbox) {
-      setExportScope("device");
+      setExportScope("dropbox");
       return;
     }
     setExportScope(null);
     return download(exportScope === "dropbox");
-  }
-
-  function cancelExportScope() {
-    returnExportFocus.current = true;
-    setExportScope(null);
   }
 
   return <>
@@ -304,29 +304,25 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
           <div><h3>Transfer saves</h3><p>Export a ZIP or import ScummVM saves.</p></div>
           <form className="settings-transfer-actions" aria-busy={loadingSaves} onSubmit={exportSaves}>
-            {choosingScope && <div className="settings-export-scope" id="settings-export-scope">
-              <label className="settings-save-choice">Export from
-                <select ref={exportScopeSelect} value={exportScope} onChange={(event) => setExportScope(event.target.value)}>
-                  <option value="device">This device</option>
-                  <option value="dropbox" disabled={!canIncludeDropbox}>This device + Dropbox</option>
-                </select>
-              </label>
-              <button type="button" className="secondary-button settings-export-scope-cancel" onClick={cancelExportScope}>Cancel</button>
-              {exportScope === "dropbox" && !canIncludeDropbox && <p role="status">Dropbox export is unavailable. Choose This device or try again.</p>}
-              {exportScope === "device" && !canExportDevice && <p role="status">No saves are available on this device.</p>}
-            </div>}
-            <button ref={exportButton} type="submit" className="secondary-button settings-wide" disabled={exportDisabled}
+            <button type="submit" className="secondary-button settings-wide" disabled={exportDisabled}
               aria-expanded={canIncludeDropbox || choosingScope ? choosingScope : undefined}
               aria-controls={choosingScope ? "settings-export-scope" : undefined}>
               {exporting ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
               <span>{exporting ? "Exporting…" : "Export saves"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
-            <p className="settings-export-progress" role="status">{exporting && exportStageLabels[exportStage]}
-              {exportingDropbox && writtenCopies > 0 && ` ${writtenCopies} ${writtenCopies === 1 ? "copy" : "copies"} added.`}
-            </p>
-            {exportingDropbox && <button type="button" className="secondary-button settings-wide settings-export-cancel"
-              onClick={() => exportControl.current?.abort()} disabled={!exportControl.current}>Cancel backup</button>}
+            {choosingScope && <div className="settings-export-scope" id="settings-export-scope">
+              <label className="settings-save-choice">Export from
+                <select ref={exportScopeSelect} value={exportScope} onChange={(event) => setExportScope(event.target.value)}>
+                  <option value="dropbox" disabled={!canIncludeDropbox}>This device + Dropbox</option>
+                  <option value="device" disabled={!canExportDevice}>This device</option>
+                </select>
+              </label>
+              {exportScope === "dropbox" && !canIncludeDropbox && <p role="status">Dropbox export is unavailable. Choose This device or try again.</p>}
+              {exportScope === "device" && !canExportDevice && <p role="status">No saves are available on this device.</p>}
+            </div>}
+            <SaveTransferProgress activity={exporting ? exportActivity : null} fallback={exporting ? exportStageLabels[exportStage] : ""}
+              exportProgress />
             {dropboxAvailable && !canStreamDropbox && <p className="settings-export-compatibility">To export Dropbox saves, use a browser with a save file picker, such as Chrome.</p>}
             <p className="settings-status settings-export-status" role="status">{archive && <>
               Save ZIP ready. <a ref={exportLink} href={archive.href} download={archive.filename}>Download ZIP</a>

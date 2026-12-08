@@ -40,7 +40,7 @@ export async function createEditionCollection(transport, cache, { profile: scope
     return { node, set };
   }
 
-  async function loadProfile(profile, { includeRecovery = true } = {}) {
+  async function loadProfile(profile, { includeRecovery = true, title } = {}) {
     const names = profile ? namesByProfile.get(profile) ?? [] : revisions.keys();
     for (const name of names) {
       if (!includeRecovery && name !== currentName(profile)) continue;
@@ -49,7 +49,7 @@ export async function createEditionCollection(transport, cache, { profile: scope
       try {
         let node = await cache?.load(name, revision);
         if (!node?.times) {
-          ({ node } = await read(name, revision));
+          ({ node } = await read(name, revision, title));
           await cache?.save(node);
         }
         nodes.set(name, node);

@@ -70,7 +70,7 @@ export async function hasLocalDropboxFiles(destinationKey) {
     return file?.type === 0x8000 && file.size > 0 && storage.getBytes(file.dataKey)?.length === file.size;
   });
 }
-async function withBackupCollection(action, signal, timeout = 180_000, profile, deferArchives = false) {
+async function withBackupCollection(action, { signal, timeout = 180_000, profile, deferArchives = false, onProgress } = {}) {
   const auth = session();
   if (!auth) throw new DropboxError("Connect to Dropbox to view these backups.");
   const signals = [signal, timeout === null ? null : AbortSignal.timeout(timeout)].filter(Boolean);
@@ -83,7 +83,8 @@ async function withBackupCollection(action, signal, timeout = 180_000, profile, 
   };
   const transport = await createNativeCloudClient(auth, { signal: operation });
   try {
-    const client = await createEditionCollection(transport.editionTransport(),
+    const editionTransport = transport.editionTransport();
+    const client = await createEditionCollection(onProgress ? trackCloudTransfers(editionTransport, onProgress) : editionTransport,
       await openHistoryCache(auth.accountId, { persist: false }), { profile, deferArchives });
     const result = await action(client, auth.accountId, check);
     check();
@@ -92,11 +93,11 @@ async function withBackupCollection(action, signal, timeout = 180_000, profile, 
 }
 export async function listDropboxBackups(destination, signal) {
   const profile = await saveProfileId({ destination });
-  return withBackupCollection(client => client.backups(profile), signal, undefined, profile);
+  return withBackupCollection(client => client.backups(profile), { signal, profile });
 }
 export async function downloadDropboxBackup(destination, hash, signal) {
   const profile = await saveProfileId({ destination });
-  return withBackupCollection(client => client.snapshot(profile, hash), signal, undefined, profile);
+  return withBackupCollection(client => client.snapshot(profile, hash), { signal, profile });
 }
 
 export function hasDropboxSaveConnection() {
@@ -145,7 +146,7 @@ async function acknowledgePending({ pending }) {
 }
 
 export async function collectSaveExport(readBrowser, {
-  localOnly = false, includeRecovery = true, destination = null, requireDropbox = false, onStage, writeSet, signal,
+  localOnly = false, includeRecovery = true, destination = null, requireDropbox = false, onStage, onProgress, writeSet, signal,
 } = {}) {
   const selectedProfile = destination && await saveProfileId({ destination });
   const selected = set => !destination || Boolean(matchDestination(set, [destination]));
@@ -215,7 +216,7 @@ export async function collectSaveExport(readBrowser, {
       if (!selected(set)) continue;
       const browser = active.get(profile);
       const imported = browser && imports.get(browser.destination.key);
-      if (browser && browser.hash !== set.hash && client) await client.loadProfile(profile);
+      if (browser && browser.hash !== set.hash && client) await client.loadProfile(profile, { title: browser.destination.title });
       const head = client?.head(profile);
       if (browser && browser.hash !== set.hash && (imported && item.importGeneration !== imported.generation
           || head?.active === browser.hash && head.alternatives.includes(set.hash))) {
@@ -231,9 +232,10 @@ export async function collectSaveExport(readBrowser, {
       for (const profile of client.profiles()) {
         check();
         const local = active.get(profile);
-        await client.loadProfile(profile, { includeRecovery });
+        const title = titles.get(profile) ?? "Dropbox saves";
+        await client.loadProfile(profile, { includeRecovery, title });
         const cloudHash = client.head(profile).active;
-        if (!includeRecovery && local && cloudHash && local.hash !== cloudHash) await client.loadProfile(profile);
+        if (!includeRecovery && local && cloudHash && local.hash !== cloudHash) await client.loadProfile(profile, { title });
         for (const { current } of client.damagedArchives(profile)) {
           if (!current && !includeRecovery) continue;
           issues.add(`A Dropbox ${current ? "current" : "recovery"} ZIP for ${titles.get(profile) ?? "an unrecognized game"} could not be verified.`);
@@ -287,7 +289,8 @@ export async function collectSaveExport(readBrowser, {
   }
   if (!localOnly && (requireDropbox || hasDropboxSaveConnection())) {
     onStage?.("check-dropbox");
-    return withBackupCollection(collect, signal, writeSet ? null : 900_000, selectedProfile || undefined, true);
+    return withBackupCollection(collect, { signal, timeout: writeSet ? null : 900_000,
+      profile: selectedProfile || undefined, deferArchives: true, onProgress });
   }
   return collect();
 }
