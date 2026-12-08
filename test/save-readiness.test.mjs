@@ -478,8 +478,9 @@ test("a damaged current ZIP prevents an empty launch on a fresh browser", async 
   assert.equal(await runtime.requiresDropboxRestore(destination.key), false);
 });
 
-test("import review detects the restore tree limit before any mutation", async t => {
-  const { destinations } = await setup(t, null);
+test("automatic import detects the restore tree limit before touching active or recovery saves", async t => {
+  const { destinations } = await setup(t, "existing local save");
+  const before = await activeSets(destinations);
   const files = Array.from({ length: 950 }, (_, index) => ({
     path: [`folder-${index}`, ...Array(20).fill("nested"), "file.001"].join("/"),
     data: bytes("save"), modifiedAt: 100,
@@ -487,8 +488,8 @@ test("import review detects the restore tree limit before any mutation", async t
   const set = await makeSet(destinations[0], files);
   const roundTrip = await readSaveImport([await exportScummvmSaves([set])], destinations);
   assert.equal(roundTrip[0].files.length, files.length);
-  await assert.rejects(activate(destinations, roundTrip, () => assert.fail("review must not write"), { validateOnly: true }), /too many save directories/);
-  assert.deepEqual((await activeSets(destinations)).sets, []);
+  await assert.rejects(activate(destinations, roundTrip, () => assert.fail("invalid imports must not preserve backups")), /too many save directories/);
+  assert.deepEqual(await activeSets(destinations), before);
 });
 
 test("a deleted Dropbox ZIP is recreated if its browser copy is still present", async t => {

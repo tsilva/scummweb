@@ -186,23 +186,21 @@ choose the matching library game; the selected files remain available for that
 choice. Use compatible game editions and ScummVM versions. Filename recognition
 cannot guarantee that an engine can load a particular save format.
 
-Import shows overall progress while reading the chosen files. It compares save
-contents with the browser and, when connected, verified Dropbox copies for the
-same game edition. If every copy already matches, Settings shows **No changes**
-without writing any saves. Otherwise, the review shows the copies that would be
-imported or kept as backups. The review reports when Dropbox saves could not be
-fully checked. An older recovery copy chosen as current still goes through review.
+Import compares the chosen files with browser saves and, when connected,
+verified Dropbox copies for the same game edition. It shows progress while
+reading, checking Dropbox and saving. If every copy already matches, Settings
+shows **No changes** without writing any saves. Otherwise it imports
+automatically. If Dropbox saves could not be fully checked, Settings reports
+that after the local import.
 
-Confirmation checks the browser save tree again because active files may have
-changed. Compatible separate slots are combined, and incoming overlapping slots
-take precedence.
-A changed companion/index selects the complete incoming copy. Previous progress is available under
-**Load Game → Backed-up saves**. Additional copies for the same game are retained for
-recovery. Confirmation refreshes current saves under the exclusive save lock and
-merges the original incoming files again, so background synchronization during
-review preserves newly completed compatible slots. A confirmed import supersedes
-earlier queued progress for that edition and keeps distinct earlier copies for
-recovery. Games absent from an exported collection remain unchanged.
+Import refreshes current saves under the exclusive save lock before writing, so
+compatible slots completed during the Dropbox check are kept. Compatible
+separate slots are combined, and incoming overlapping slots take precedence.
+A changed companion/index selects the complete incoming copy. Previous progress,
+additional copies and unmatched saves are kept as backups. Find them under
+**Load Game → Backed-up saves** once the matching game is available. An import
+supersedes earlier queued progress for that edition and keeps distinct earlier
+copies for recovery. Games absent from an exported collection remain unchanged.
 
 **Export saves** downloads a ZIP of ScummVM save files with original
 filenames and unchanged bytes. Each game edition has its own folder, with

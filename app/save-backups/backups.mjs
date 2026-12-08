@@ -300,13 +300,13 @@ export async function withSaveLock(action) {
 }
 
 export async function applyImport({ storage, rows, destinations, revision, initialConfig, scoped, explicit = false,
-  importAccount = null, validateOnly = false, restoreTimes = false, preserve = preserveSets, check = () => {} }) {
+  importAccount = null, restoreTimes = false, preserve = preserveSets, check = () => {} }) {
   if (scoped && (scoped === "shared" || rows.length !== 1 || rows[0].destinationKey !== scoped)) {
     throw new Error("A running player requires an isolated save restore.");
   }
   const current = await getActiveSaveSets(storage, destinations);
   check();
-  if (current.revision !== revision) throw new Error("Saves changed after review. Open the backup again before importing.");
+  if (current.revision !== revision) throw new Error("Saves changed during import. Select the backup again.");
   const archived = [];
   const updates = [];
   const updated = new Set();
@@ -342,8 +342,8 @@ export async function applyImport({ storage, rows, destinations, revision, initi
     updates.push({ edition: scoped || isolated || current.editionKeys.has(edition) ? edition : "",
       namespace: destination.namespace, matches: (name) => destinationMatches(destination, name), files: imported.files });
   }
-  if (validateOnly) return restoreSaveGroups(storage, updates, revision, initialConfig, true);
-  // The committed active tree already holds the incoming bytes.
+  // Validate an explicit restore before creating any lasting recovery copies.
+  if (explicit && archived.length && updates.length) restoreSaveGroups(storage, updates, revision, initialConfig, true);
   if (archived.length) await preserve(archived);
   check();
   const beforeRoot = storage.getItem("/");

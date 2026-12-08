@@ -146,13 +146,13 @@ test("an atomic restore can fit within quota by reusing unchanged save bytes", (
   assert.deepEqual(captureFilesystem(storage).files.map(({ path }) => path), ["SKY-VM.001", "SKY-VM.002"]);
 });
 
-test("stale reviews and failed preservation never change active progress", async () => {
+test("stale save revisions and failed preservation never change active progress", async () => {
   const storage = storageFixture({ "SKY-VM.001": bytes("current") });
   const imported = await set(sky, [file("SKY-VM.002", "new")]);
   const before = new Map(storage.values);
   await assert.rejects(restore(storage, [imported], [], { preserve: async () => { throw new Error("IndexedDB unavailable"); } }), /IndexedDB/);
   assert.deepEqual(storage.values, before);
-  await assert.rejects(restore(storage, [imported], [], { revision: "stale" }), /changed after review/);
+  await assert.rejects(restore(storage, [imported], [], { revision: "stale" }), /changed during import/);
   assert.deepEqual(storage.values, before);
 });
 

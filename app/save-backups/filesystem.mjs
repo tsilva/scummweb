@@ -240,7 +240,7 @@ export function replaceEmptySaveFile(storage, { edition, namespace, path, replac
 
 export function restoreSaveGroups(storage, updates, expectedRevision, initialConfig, validateOnly = false) {
   const snapshot = captureFilesystem(storage);
-  if (snapshot.revision !== expectedRevision) throw new Error("Saves changed after the review opened. Review the backup again.");
+  if (snapshot.revision !== expectedRevision) throw new Error("Saves changed during restore. Try again.");
   if (!updates.length) return;
   editFilesystem(storage, snapshot, initialConfig, (root, descend) => {
     for (const { edition, namespace, matches, files } of updates) {

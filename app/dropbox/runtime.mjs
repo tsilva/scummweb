@@ -102,7 +102,7 @@ export async function downloadDropboxBackup(destination, hash, signal) {
   return withBackupCollection(client => client.snapshot(profile, hash), { signal, profile });
 }
 
-export async function findDropboxImportMatches(rows) {
+export async function findDropboxImportMatches(rows, { onOverallProgress, onProgress } = {}) {
   const profiles = new Map();
   for (const row of rows) {
     const profile = await saveProfileId({ destination: row.destination });
@@ -112,6 +112,8 @@ export async function findDropboxImportMatches(rows) {
   return withBackupCollection(async (client, _account, check) => {
     const matches = new Set();
     let unavailable = false;
+    let completed = 0;
+    onOverallProgress?.(0, profiles.size);
     for (const [profile, candidates] of profiles) {
       check();
       await client.loadProfile(profile, {
@@ -128,9 +130,10 @@ export async function findDropboxImportMatches(rows) {
         else if (damaged.some(({ current }) => current || stored)) unavailable = true;
       }
       client.releaseProfile(profile);
+      onOverallProgress?.(++completed, profiles.size);
     }
     return { matches, unavailable };
-  }, { deferArchives: true });
+  }, { deferArchives: true, onProgress });
 }
 
 export function hasDropboxSaveConnection() {
