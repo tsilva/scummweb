@@ -34,7 +34,7 @@ function DropboxIcon() {
   </svg>;
 }
 
-export default function DropboxRow() {
+export default function DropboxRow({ canExportDropbox = false } = {}) {
   const state = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
   const online = useBrowserOnline();
   const [disconnecting, setDisconnecting] = useState(false);
@@ -106,7 +106,9 @@ export default function DropboxRow() {
         </p>}
         {message && <p className="dropbox-notice">{message}</p>}
         {confirmDisconnect && <p className="dropbox-notice">
-          Some saves are only in Dropbox. To keep a separate copy, choose This device + Dropbox under Export saves before disconnecting.
+          Some saves are only in Dropbox. {canExportDropbox
+            ? "Use Export saves to keep a copy before disconnecting."
+            : "Reconnect Dropbox later to access those saves."}
         </p>}
       </div>
       {transfer?.title && <SaveTransferProgress activity={transfer} />}

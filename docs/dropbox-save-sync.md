@@ -134,8 +134,7 @@ when Dropbox requires sign-in again. For other save sync failures, Settings
 shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
 If Dropbox runs out of space, Settings explains that your saves are still on
 this device. Free up Dropbox storage to resume syncing. **Export saves** can
-make a local ZIP while uploads are paused. **This device + Dropbox** can still
-export readable cloud saves.
+still include readable Dropbox saves while uploads are paused.
 Restores reuse unchanged save files. If one game's cloud copy exceeds the
 available browser space, its restore is deferred and other games can still sync.
 ScummWEB keeps downloads and working saves for the three most recently played
@@ -152,10 +151,9 @@ when it reopens. Clearing site data removes local progress, including unsynced
 saves. Deleting a Dropbox ZIP while its browser copy is still connected can
 cause the browser to upload that copy again.
 
-When Dropbox export is available, **Export saves** opens a selector below
-the button with **This device + Dropbox** selected. Choose **This device** to
-export only the local copy. When Dropbox export is unavailable, the button
-exports from this device directly. Both include completed saves waiting to sync.
+**Export saves** includes current device and Dropbox saves when Dropbox export
+is available. Otherwise, it exports directly from this device. Both include
+completed saves waiting to sync.
 If the browser has newer unsynced data,
 that progress stays current and a different current Dropbox copy goes in a
 recovery folder. Older recoveries remain available under **Backed-up saves** in
@@ -165,9 +163,8 @@ The Dropbox export writes to the selected file as it verifies each game. It
 requires a browser with a save file picker, such as Chrome, and room on the
 destination drive. Brave disables the save file picker by default. The ZIP
 is committed when the export finishes. Closing the tab or losing the connection
-before completion stops the export. If an
-archive fails verification, you can still download the current saves on this
-device. Device-only downloads are available without
+before completion stops the export. A Dropbox archive that fails verification
+also stops the export. Device-only downloads are available without
 the file picker and carry a `partial` filename when a requested copy is missing.
 
 ScummWEB automatically clears cached game downloads as storage runs low and

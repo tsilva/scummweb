@@ -93,7 +93,7 @@ for (const phase of ["waiting", "reconnect"]) {
   });
 }
 
-async function row(state, { online = true, configured = true, evicted = false } = {}) {
+async function row(state, { online = true, configured = true, evicted = false, canExportDropbox = false } = {}) {
   const calls = [], values = [];
   let cursor = 0;
   const Icon = () => null;
@@ -109,7 +109,7 @@ async function row(state, { online = true, configured = true, evicted = false } 
     if (!(index in values)) values[index] = initial;
     return [values[index], value => { values[index] = value; }];
   } });
-  const render = () => { cursor = 0; return Row(); };
+  const render = () => { cursor = 0; return Row({ canExportDropbox }); };
   return { tree: render(), render, calls };
 }
 
@@ -132,11 +132,12 @@ test("verified routine checks show an up-to-date status and only the disconnect 
 });
 
 test("disconnect explains where evicted saves are before ending the connection", async () => {
-  const fixture = await row({ phase: "connected" }, { evicted: true });
+  const fixture = await row({ phase: "connected" }, { evicted: true, canExportDropbox: true });
   await button(fixture.tree, "Disconnect").props.onClick();
   assert.deepEqual(fixture.calls, []);
   const confirmation = fixture.render();
   assert.match(text(confirmation), /Some saves are only in Dropbox/);
+  assert.match(text(confirmation), /Use Export saves to keep a copy/);
   assert.ok(button(confirmation, "Keep connected"));
   await button(confirmation, "Disconnect").props.onClick();
   assert.deepEqual(fixture.calls, ["disconnect"]);
@@ -276,21 +277,17 @@ test("Saved games includes the Dropbox row without a preview wrapper", async () 
   assert.ok(nodes(fixture.render()).some(node => node.type === "dropbox-row"));
 });
 
-const submitExport = tree => nodes(tree).find(({ type }) => type === "form").props.onSubmit({ preventDefault() {} });
+const submitExport = tree => button(tree, "Export saves").props.onClick();
 const exportScope = tree => nodes(tree).find(({ type }) => type === "select");
 
-const chooseDevice = fixture => exportScope(fixture.render()).props.onChange({ target: { value: "device" } });
-
-test("a cloud-only library can opt into a Dropbox backup", async () => {
+test("a cloud-only library can export from Dropbox directly", async () => {
   const fixture = await settingsFixture({ empty: true });
   assert.equal(button(fixture.render(), "Export saves").props.disabled, true);
   fixture.connectDropbox();
   assert.equal(button(fixture.render(), "Export saves").props.disabled, false);
-  submitExport(fixture.render());
-  assert.equal(exportScope(fixture.render()).props.value, "dropbox");
-  assert.equal(button(fixture.render(), "Export saves").props.disabled, false);
-  const device = nodes(exportScope(fixture.render())).find(({ props }) => props?.value === "device");
-  assert.equal(device.props.disabled, true);
+  await submitExport(fixture.render());
+  assert.deepEqual(fixture.exportScopes.map(scope => scope.localOnly), [false]);
+  assert.equal(exportScope(fixture.render()), undefined);
 });
 
 test("a disconnected device can back up a remaining local outbox with no working copies", async () => {
@@ -338,12 +335,9 @@ test("the device export keeps the automatic download link usable", async () => {
     readSources: () => ++reads === 1 ? Promise.resolve([]) : reading.promise, createZip: () => creatingZip.promise,
     browserGlobals: { URL: { createObjectURL: () => "blob:export", revokeObjectURL: (url) => revoked.push(url) } },
   });
-  fixture.connectDropbox();
   fixture.render();
   fixture.effects[0]();
   await new Promise(setImmediate);
-  submitExport(fixture.render());
-  chooseDevice(fixture);
   const download = submitExport(fixture.render());
   const transferring = fixture.render();
   assert.equal(button(transferring, "Saved games").props.disabled, undefined);
@@ -402,7 +396,6 @@ test("Dropbox export opens the save picker from the click and writes without a B
     browserGlobals: { URL: { createObjectURL: () => assert.fail("The cloud export must write directly to the file") } },
   });
   fixture.connectDropbox();
-  submitExport(fixture.render());
   const download = submitExport(fixture.render());
   await selecting.promise;
   assert.deepEqual(fixture.exportScopes, []);
@@ -429,7 +422,6 @@ test("leaving the page stops a Dropbox export and device export works without a 
   fixture.connectDropbox();
   fixture.render();
   const cleanup = fixture.effects[1]();
-  submitExport(fixture.render());
   const download = submitExport(fixture.render());
   await started.promise;
   assert.equal(button(fixture.render(), "Cancel backup"), undefined);
@@ -451,61 +443,40 @@ test("Settings offers transfers while saved backups are handled in Load Game", a
   const fixture = await settingsFixture();
   fixture.connectDropbox();
   const tree = fixture.render();
-  assert.match(text(tree), /Export a ZIP or import ScummVM saves/);
+  assert.match(text(tree), /Export a ZIP of current saves from this device and Dropbox/);
   assert.ok(button(tree, "Export saves") && button(tree, "Import saves"));
   assert.equal(exportScope(tree), undefined);
   assert.doesNotMatch(text(tree), /Download (Dropbox )?backup|Backup options|Browser storage|Free up space|Restore a backup|Choose a backup|Review backup/);
 });
 
-test("export defaults to Dropbox when available and offers the device scope below the button", async () => {
-  for (const options of [{}, { phase: "waiting", dropboxFull: true }, { online: false }, { phase: "reconnect" }]) {
+test("one export click includes Dropbox when available and otherwise downloads device saves", async () => {
+  for (const options of [{}, { phase: "waiting", dropboxFull: true }, { online: false }, { phase: "reconnect" }, { savePicker: null }]) {
     const fixture = await settingsFixture(options);
     fixture.connectDropbox();
-    await submitExport(fixture.render());
-    if (options.online !== false && options.phase !== "reconnect") {
-      const tree = fixture.render();
-      const controls = nodes(tree);
-      assert.equal(exportScope(tree).props.value, "dropbox");
-      assert.ok(controls.indexOf(exportScope(tree)) > controls.indexOf(button(tree, "Export saves")));
-      assert.equal(button(tree, "Cancel"), undefined);
-      assert.deepEqual(fixture.exportScopes, []);
-      chooseDevice(fixture);
-      await submitExport(fixture.render());
-    } else assert.equal(exportScope(fixture.render()), undefined);
-    assert.deepEqual(fixture.exportScopes, [{ localOnly: true, includeRecovery: false, key: undefined }]);
-    assert.match(downloadLink(fixture.render()).props.download, /^scummweb-saves-device-/);
+    const cloud = options.online !== false && options.phase !== "reconnect" && options.savePicker !== null;
+    const tree = fixture.render();
+    assert.equal(exportScope(tree), undefined);
+    assert.match(text(tree), cloud ? /saves from this device and Dropbox/ : /saves from this device\./);
+    await submitExport(tree);
+    assert.equal(exportScope(fixture.render()), undefined);
+    assert.deepEqual(fixture.exportScopes, [{ localOnly: !cloud, includeRecovery: false, key: undefined }]);
+    if (cloud) assert.match(text(fixture.render()), /Backup ZIP saved/);
+    else assert.match(downloadLink(fixture.render()).props.download, /^scummweb-saves-device-/);
   }
 });
 
-test("a failed Dropbox backup leaves the device backup available", async () => {
+test("a failed Dropbox export surfaces the error, and an offline retry exports the device", async () => {
   const fixture = await settingsFixture({ exportFailure: new Error("Dropbox did not respond.") });
   fixture.connectDropbox();
-  submitExport(fixture.render());
   await submitExport(fixture.render());
   const tree = fixture.render();
   assert.match(text(tree), /Dropbox did not respond/);
   assert.equal(button(tree, "Export saves").props.disabled, false);
-  submitExport(tree);
-  assert.equal(exportScope(fixture.render()).props.value, "dropbox");
-  chooseDevice(fixture);
+  assert.equal(downloadLink(tree), undefined);
+  fixture.setOnline(false);
   await submitExport(fixture.render());
   assert.deepEqual(fixture.exportScopes.map(scope => scope.localOnly), [false, true]);
   assert.ok(downloadLink(fixture.render()));
-});
-
-test("losing Dropbox while choosing its scope cannot start an export", async () => {
-  const fixture = await settingsFixture();
-  fixture.connectDropbox();
-  submitExport(fixture.render());
-  fixture.setOnline(false);
-  const offline = fixture.render();
-  assert.equal(button(offline, "Export saves").props.disabled, true);
-  assert.match(text(offline), /Dropbox export is unavailable/);
-  submitExport(offline);
-  assert.deepEqual(fixture.exportScopes, []);
-  chooseDevice(fixture);
-  await submitExport(fixture.render());
-  assert.deepEqual(fixture.exportScopes.map(scope => scope.localOnly), [true]);
 });
 
 test("ordinary file selections reach import review without conflict choices and preserve the existing progress", async () => {

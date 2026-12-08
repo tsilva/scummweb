@@ -27,7 +27,6 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const pendingImport = useRef(null);
   const reviewHeading = useRef(null);
   const exportControl = useRef(null);
-  const exportScopeSelect = useRef(null);
   const initialReadStarted = useRef(false);
   const [section, setSection] = useState("");
   const [notice, setNotice] = useState("");
@@ -39,12 +38,10 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [exportActivity, setExportActivity] = useState(null);
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
-  const [exportScope, setExportScope] = useState(null);
   const dropboxConnected = useSyncExternalStore(subscribeDropbox, hasDropboxSaveConnection, disconnected);
   const dropboxAccount = useSyncExternalStore(subscribeDropbox, dropboxSaveAccount, disconnected);
   const dropboxState = useSyncExternalStore(subscribeDropbox, getDropboxState, getDropboxState);
   const online = useBrowserOnline();
-  const choosingScope = exportScope !== null;
 
   useEffect(() => {
     if (!archive) return;
@@ -55,10 +52,6 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   useEffect(() => {
     if (review) reviewHeading.current?.focus();
   }, [review]);
-
-  useEffect(() => {
-    if (choosingScope) exportScopeSelect.current?.focus();
-  }, [choosingScope]);
 
   async function refresh(storage) {
     const [{ getActiveSaveSets, getSaveDestinations }, sources] = await Promise.all([
@@ -271,24 +264,11 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const dropboxAvailable = dropboxConnected && online && dropboxState.phase !== "reconnect";
   const canIncludeDropbox = dropboxAvailable && canStreamDropbox;
   const canExportDevice = Boolean(data?.sets.some(({ files }) => files.length) || dropboxAccount);
-  const exportDisabled = transferDisabled || (choosingScope
-    ? !(exportScope === "dropbox" ? canIncludeDropbox : canExportDevice)
-    : !(canExportDevice || canIncludeDropbox));
+  const exportDisabled = transferDisabled || !(canExportDevice || canIncludeDropbox);
   const exporting = transfer === "export" || transfer === "export-dropbox";
   const unmatchedCount = review?.rows.filter((row) => !row.destinationKey).length ?? 0;
   const replacingProgress = review?.rows.some((row) => row.choice === "imported" && data.sets.some((set) =>
     set.destination.key === row.destinationKey && set.hash !== row.set.hash));
-
-  function exportSaves(event) {
-    event.preventDefault();
-    if (exportDisabled) return;
-    if (!choosingScope && canIncludeDropbox) {
-      setExportScope("dropbox");
-      return;
-    }
-    setExportScope(null);
-    return download(exportScope === "dropbox");
-  }
 
   return <>
     {error && <p className="settings-error" role="alert">{error}</p>}
@@ -300,27 +280,16 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     </button>
     <section id="settings-saves" hidden={section !== "saves"} aria-busy={transfer === "import"}>
       {!review && <>
-        <DropboxRow />
+        <DropboxRow canExportDropbox={canIncludeDropbox} />
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
-          <div><h3>Transfer saves</h3><p>Export a ZIP or import ScummVM saves.</p></div>
-          <form className="settings-transfer-actions" aria-busy={loadingSaves} onSubmit={exportSaves}>
-            <button type="submit" className="secondary-button settings-wide" disabled={exportDisabled}
-              aria-expanded={canIncludeDropbox || choosingScope ? choosingScope : undefined}
-              aria-controls={choosingScope ? "settings-export-scope" : undefined}>
+          <div><h3>Transfer saves</h3><p>Export a ZIP of current saves from {canIncludeDropbox ? "this device and Dropbox" : "this device"}.</p></div>
+          <div className="settings-transfer-actions" aria-busy={loadingSaves}>
+            <button type="button" className="secondary-button settings-wide" disabled={exportDisabled}
+              onClick={() => download(canIncludeDropbox)}>
               {exporting ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
               <span>{exporting ? "Exporting…" : "Export saves"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
-            {choosingScope && <div className="settings-export-scope" id="settings-export-scope">
-              <label className="settings-save-choice">Export from
-                <select ref={exportScopeSelect} value={exportScope} onChange={(event) => setExportScope(event.target.value)}>
-                  <option value="dropbox" disabled={!canIncludeDropbox}>This device + Dropbox</option>
-                  <option value="device" disabled={!canExportDevice}>This device</option>
-                </select>
-              </label>
-              {exportScope === "dropbox" && !canIncludeDropbox && <p role="status">Dropbox export is unavailable. Choose This device or try again.</p>}
-              {exportScope === "device" && !canExportDevice && <p role="status">No saves are available on this device.</p>}
-            </div>}
             <SaveTransferProgress activity={exporting ? exportActivity : null} fallback={exporting ? exportStageLabels[exportStage] : ""}
               exportProgress />
             {dropboxAvailable && !canStreamDropbox && <p className="settings-export-compatibility">To export Dropbox saves, use a browser with a save file picker, such as Chrome.</p>}
@@ -328,7 +297,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
               Save ZIP ready. <a ref={exportLink} href={archive.href} download={archive.filename}>Download ZIP</a>
               {archive.issues.length > 0 && <>. {archive.issues.join(" ")}</>}
             </>}</p>
-          </form>
+          </div>
           {needsImportGame && <label className="settings-save-choice">Game for imported saves
             <select value={importGame} disabled={busy} onChange={chooseImportGame}>
               <option value="">Detect automatically</option>

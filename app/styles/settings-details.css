@@ -10,8 +10,7 @@
 .settings-wide { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: .65rem; width: 100%; margin-top: 1rem; min-height: 2.8rem; border-radius: 4px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
 .settings-transfer-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
 .settings-transfer-actions .settings-wide { grid-column: auto; min-width: 0; margin-top: 0; padding: .65rem .5rem; }
-.settings-export-status, .settings-export-progress, .settings-export-compatibility, .settings-export-scope { grid-column: 1 / -1; }
-.settings-export-scope .settings-save-choice { margin: 0; }
+.settings-export-status, .settings-export-progress, .settings-export-compatibility { grid-column: 1 / -1; }
 .settings-export-status:empty, .settings-export-progress:empty { position: absolute; }
 .settings-export-status a { color: var(--accent-strong); }
 .settings-content button:has(> .settings-export-spinner) { opacity: 1; cursor: progress; }
