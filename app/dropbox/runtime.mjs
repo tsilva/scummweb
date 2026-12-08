@@ -424,11 +424,11 @@ async function lockedSaves(action, { readOnly = false, destination } = {}) {
   // running. Reading it must not take the exclusive lock used to restore saves.
   if (readOnly) return locks.request(saveLockName, { mode: "shared", ifAvailable: true },
     async lock => lock ? action(await openSaveStorage(db)) : busy);
-  const exclusive = await locks.request(saveLockName, { mode: "exclusive", ifAvailable: true },
-    async (lock) => lock ? action(await openSaveStorage(db), false) : busy);
-  if (exclusive !== busy) return exclusive;
   const edition = destination?.key !== "shared" && editionKey(destination?.namespace, destination?.family);
-  if (!edition) return busy;
+  if (!edition) return locks.request(saveLockName, { mode: "exclusive", ifAvailable: true },
+    async lock => lock ? action(await openSaveStorage(db), false) : busy);
+  // An edition restore or eviction must leave other games' launch actions and
+  // save indexes alone, even when there are no running players.
   return locks.request(saveLockName, { mode: "shared", ifAvailable: true }, async root => {
     if (!root) return busy;
     return locks.request(editionLockName(edition), { mode: "exclusive", ifAvailable: true }, editionLock => {
@@ -531,10 +531,12 @@ function baseballRepairs(storage, destinations, active, incomplete) {
   return repairs;
 }
 
-async function recoverInterruptedBaseballRecords(storage, destinations, client, check) {
+async function recoverInterruptedBaseballRecords(storage, destination, client, check) {
+  const destinations = [destination];
   let active = await getActiveSaveSets(storage, destinations, { includeDeleted: true });
   const incomplete = readIncompleteSaveWrites(storage, destinations, active.sets);
-  for (const { entry, destination, index, editionSets, damaged } of baseballRepairs(storage, destinations, active, incomplete)) {
+  let repaired = false;
+  for (const { entry, index, editionSets, damaged } of baseballRepairs(storage, destinations, active, incomplete)) {
     const copy = { destination: damaged.destination, files: damaged.files.filter(file => file.path === baseballRecordsPath && !file.data.length) };
     copy.hash = await identifySet(copy);
     // Strictly commit the recovery copy before touching the working file.
@@ -548,28 +550,35 @@ async function recoverInterruptedBaseballRecords(storage, destinations, client, 
       namespace: destination.namespace, path: baseballRecordsPath, replacement, revision: active.revision })) continue;
     storage.setItem(entry.key, JSON.stringify({ ...index, pending: [], revision: null,
       saves: Array.isArray(index.saves) ? index.saves.filter(save => save?.name !== baseballRecordsPath) : [] }));
-    await storage.commit();
+    await storage.commit(check);
+    repaired = true;
     // The updated tree and cleared marker are one IndexedDB transaction.
     window.dispatchEvent(new Event("scummweb:saves-changed"));
     active = await getActiveSaveSets(storage, destinations, { includeDeleted: true });
   }
-  return active;
+  return repaired;
 }
 
 async function scanLocalSaves(destinations, client, check) {
   // Release the shared lock after the snapshot, before hashing saves or
   // touching the separate Dropbox outbox and recovery databases.
-  const snapshot = await lockedSaves(storage => storage, { readOnly: true });
+  let snapshot = await lockedSaves(storage => storage, { readOnly: true });
   if (snapshot.busy) return snapshot;
   check();
-  const active = await getActiveSaveSets(snapshot, destinations, { includeDeleted: true });
-  const incomplete = readIncompleteSaveWrites(snapshot, destinations, active.sets);
-  if (baseballRepairs(snapshot, destinations, active, incomplete).length) {
-    const repaired = await lockedSaves(async storage => {
-      const active = await recoverInterruptedBaseballRecords(storage, destinations, client, check);
-      return { active, incomplete: readIncompleteSaveWrites(storage, destinations, active.sets) };
-    });
-    if (!repaired.busy) return repaired;
+  let active = await getActiveSaveSets(snapshot, destinations, { includeDeleted: true });
+  let incomplete = readIncompleteSaveWrites(snapshot, destinations, active.sets);
+  let repaired = false;
+  const repairs = new Set(baseballRepairs(snapshot, destinations, active, incomplete).map(({ destination }) => destination));
+  for (const destination of repairs) {
+    const changed = await lockedSaves(storage => recoverInterruptedBaseballRecords(storage, destination, client, check), { destination });
+    if (changed === true) repaired = true;
+  }
+  if (repaired) {
+    snapshot = await lockedSaves(storage => storage, { readOnly: true });
+    if (snapshot.busy) return snapshot;
+    check();
+    active = await getActiveSaveSets(snapshot, destinations, { includeDeleted: true });
+    incomplete = readIncompleteSaveWrites(snapshot, destinations, active.sets);
   }
   const imports = new Map(active.sets.map(({ destination }) => [destination.key, readSaveImportStamp(snapshot, destination.key)]));
   return { active, incomplete, imports };

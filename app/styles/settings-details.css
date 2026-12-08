@@ -10,21 +10,12 @@
 .settings-wide { grid-column: 1 / -1; display: flex; justify-content: center; align-items: center; gap: .65rem; width: 100%; margin-top: 1rem; min-height: 2.8rem; border-radius: 4px; font: inherit; font-size: .875rem; font-weight: 700; cursor: pointer; }
 .settings-transfer-actions { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin-top: 1rem; }
 .settings-transfer-actions .settings-wide { grid-column: auto; min-width: 0; margin-top: 0; padding: .65rem .5rem; }
-.settings-export-status, .settings-export-progress { grid-column: 1 / -1; }
+.settings-export-status, .settings-export-progress, .settings-export-compatibility,
+.settings-transfer-actions .settings-dropbox-backup { grid-column: 1 / -1; }
 .settings-export-status:empty, .settings-export-progress:empty { position: absolute; }
 .settings-content .settings-export-progress { font-size: .8rem; }
 .settings-export-status a { color: var(--accent-strong); }
 .settings-content button:has(> .settings-export-spinner) { opacity: 1; cursor: progress; }
-.settings-action-detail, .settings-export-options { grid-column: 2 / -1; min-width: 0; }
-.settings-export-options { grid-column: 1 / -1; }
-.settings-inline-button { margin-top: .5rem; padding: .55rem .8rem; min-height: 2.5rem; font: inherit; font-size: .875rem; cursor: pointer; }
-.settings-cleanup-status { display: flex; align-items: center; gap: .45rem; }
-.settings-cleanup-status svg { flex-shrink: 0; color: var(--accent-strong); }
-.settings-cleanup-status:empty { margin: 0; }
-.settings-export-options summary { width: fit-content; padding: .35rem 0; font-size: .875rem; cursor: pointer; }
-.settings-export-options fieldset { display: grid; gap: .6rem; min-width: 0; margin: .25rem 0 0; padding: 0; border: 0; }
-.settings-export-options label:has(input) { display: flex; align-items: center; gap: .5rem; font-size: .875rem; }
-.settings-export-options input { accent-color: var(--accent-strong); }
 .settings-transfer-actions svg { flex-shrink: 0; }
 .settings-content .secondary-button { background: transparent; border: 1px solid #a6a6a6; color: #f5f5f5; }
 .settings-content .launch-button { background: var(--accent-strong); border: 1px solid var(--accent-strong); color: #101810; }

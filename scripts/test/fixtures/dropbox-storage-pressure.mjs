@@ -9,7 +9,7 @@ import { exportScummvmSaves, readSaveImport, streamScummvmSaves } from "/app/sav
 import { collectSaveExport, requiresDropboxRestore, syncDropbox } from "/app/dropbox/runtime.mjs";
 import { syncStore } from "/app/dropbox/store.mjs";
 import { applyImport, getActiveSaveSets, getSaveDestinations, identifySet } from "/app/save-backups/backups.mjs";
-import { editionKey, editionLockName, saveLockName } from "/web-shell/save-editions.mjs";
+import { editionKey, editionLockName, saveLaunchBlocked, saveLockName } from "/web-shell/save-editions.mjs";
 import { openSaveStorage } from "/web-shell/save-storage.mjs";
 
 const mib = 1024 * 1024;
@@ -159,7 +159,27 @@ async function run() {
   checks.push("Dropbox export streamed native saves to a file and preserved it on cancel");
 
   const beforeLaunchWrites = cloud.uploads;
-  await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));
+  const originalLockRequest = navigator.locks.request;
+  const restoringEdition = editionKey("", evict.destination.family);
+  const otherEdition = editionKey("", playing.destination.family);
+  let observedRestore = false;
+  navigator.locks.request = (name, options, callback) => {
+    if (name !== editionLockName(restoringEdition)) return originalLockRequest.call(navigator.locks, name, options, callback);
+    return originalLockRequest.call(navigator.locks, name, options, async lock => {
+      if (lock) {
+        const snapshot = await navigator.locks.query();
+        expect(saveLaunchBlocked(snapshot, restoringEdition), "The game being restored should show Updating.");
+        expect(!saveLaunchBlocked(snapshot, otherEdition), "An unrelated hero should keep its launch action during a Dropbox restore.");
+        observedRestore = true;
+      }
+      return callback(lock);
+    });
+  };
+  try {
+    await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));
+  } finally { delete navigator.locks.request; }
+  expect(observedRestore, "The restore did not take its own edition lock.");
+  checks.push("updating applies only to the edition being restored");
   await recordRecentGameStorage(evict.destination.key);
   await syncDropbox();
   const restored = (await active()).find(set => set.destination.key === evict.destination.key);

@@ -12,7 +12,7 @@ import { recordKey } from "../app/dropbox/local-cache.mjs";
 import { setHeroSaveOrder, slideshowSaveOrder } from "../app/dropbox/hero-save-order.mjs";
 import { recordRecentGameStorage } from "../app/recent-game-storage.mjs";
 import { openSaveStorage } from "../web-shell/save-storage.mjs";
-import { editionKey, readSaveTree, saveLaunchBlocked, saveLockName } from "../web-shell/save-editions.mjs";
+import { editionKey, editionLockName, readSaveTree, saveLaunchBlocked, saveLockName } from "../web-shell/save-editions.mjs";
 import { syncStore } from "../app/dropbox/store.mjs";
 import { applyImport, exportBackup, getActiveSaveSets, getSaveDestinations, identifySet, preserveSets, readBackup, readStoredSets } from "../app/save-backups/backups.mjs";
 import { browserSaveStorage, fakeNativeStorage, nativeCloudBrowser, indexedDbFixture, memoryStorage } from "./helpers/dropbox-fixtures.mjs";
@@ -695,7 +695,7 @@ test("Continue lets an already downloaded save for its edition commit before ope
   const { promise: downloaded, resolve: ready } = Promise.withResolvers();
   const { promise: hold, resolve: release } = Promise.withResolvers();
   t.mock.method(locks, "request", async (name, options, run) => {
-    if (name === saveLockName && options.mode === "exclusive") {
+    if (name === editionLockName(editionKey("", "sky")) && options.mode === "exclusive") {
       ready();
       await hold;
     }
@@ -800,7 +800,7 @@ test("a restore retry preserves an explicit import that arrived after the first 
   const request = locks.request.bind(locks);
   let arrived = false;
   t.mock.method(locks, "request", async (name, options, run) => {
-    if (!arrived && name === saveLockName && options.mode === "exclusive") {
+    if (!arrived && name === editionLockName(editionKey("", "sky")) && options.mode === "exclusive") {
       arrived = true;
       const storage = await openSaveStorage();
       const { revision } = await getActiveSaveSets(storage, destinations);
@@ -849,6 +849,47 @@ test("idle synchronization rechecks the collection without blocking Continue", a
   assert.ok(idleStates.some(({ checking }) => checking), "the check still runs");
   assert.ok(idleStates.every(({ phase, transferProgress, verified }) => phase === "connected" && !transferProgress && verified),
     "metadata-only checks must not paint a transfer or lose their verified status");
+});
+
+test("restoring another game's Dropbox save keeps the hero available and preserves its Continue index", async t => {
+  const catalog = ["sky", "queen"].map(target => ({ target, displayTitle: target }));
+  const { runtime, server, locks, destinations } = await setup(t, "the hero's save", catalog);
+  const queen = destinations.find(({ family }) => family === "queen");
+  const storage = await openSaveStorage();
+  const local = { destination: { ...queen, isolated: true },
+    files: [{ path: "queen.s01", data: bytes("previous Queen save"), modifiedAt: 100 }] };
+  local.hash = await identifySet(local);
+  await applyImport({ storage, destinations, revision: (await getActiveSaveSets(storage, destinations)).revision,
+    rows: [{ set: local, destinationKey: queen.key, choice: "imported" }] });
+  await runtime.syncDropbox();
+  const remote = { ...local, files: [...local.files,
+    { path: "queen.s02", data: bytes("new Queen save"), modifiedAt: 200 }] };
+  remote.hash = await identifySet(remote);
+  await writeSnapshot(server, await makeSnapshot(remote));
+
+  const index = "scummweb.continue.v1:catalog:sky";
+  await updateActive(index, { engineId: "sky", gameId: "sky", saves: [{ name: "SKY-VM.001", slot: 1 }] });
+  const before = (await openSaveStorage()).getItem(index);
+  const queenEdition = editionKey("", "queen");
+  const held = [];
+  let observedRestore = false;
+  const request = locks.request.bind(locks);
+  t.mock.method(locks, "request", (name, options, run) => request(name, options, async lock => {
+    if (!lock) return run(lock);
+    held.push({ name, mode: options.mode });
+    try {
+      assert.equal(saveLaunchBlocked({ held }, editionKey("", "sky")), false);
+      if (name === editionLockName(queenEdition)) {
+        observedRestore = true;
+        assert.equal(saveLaunchBlocked({ held }, queenEdition), true);
+      }
+      return await run(lock);
+    } finally { held.pop(); }
+  }));
+  await launchAndWait(runtime, queen.key);
+  assert.ok(observedRestore);
+  assert.deepEqual((await activeSets(destinations)).sets.find(({ destination }) => destination.key === queen.key).files, remote.files);
+  assert.equal((await openSaveStorage()).getItem(index), before);
 });
 
 test("a quiet connected label does not release the launch gate before metadata checking finishes", async (t) => {
