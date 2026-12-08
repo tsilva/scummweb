@@ -51,7 +51,7 @@ same origin, so the usual application XSS protections remain essential.
 ## Player experience
 
 Choose **Settings → Saved games → Dropbox sync → Connect**. Active browser saves and
-local recovery sets sync automatically. **Download backup** and **Import saves**
+local recovery sets sync automatically. **Export saves** and **Import saves**
 are available under **Transfer saves** with or without Dropbox.
 A spinner appears while the Settings interface loads and during save transfers.
 Once the interface is visible, you can open either section while ScummWEB reads
@@ -132,9 +132,9 @@ and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
 when Dropbox requires sign-in again. For other save sync failures, Settings
 shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
 If Dropbox runs out of space, Settings explains that your saves are still on
-this device. Free up Dropbox storage to resume syncing. **Download backup** can
-make a local ZIP while uploads are paused. **Download Dropbox backup** can
-still export readable cloud saves.
+this device. Free up Dropbox storage to resume syncing. **Export saves** can
+make a local ZIP while uploads are paused. **This device + Dropbox** can still
+export readable cloud saves.
 Restores reuse unchanged save files. If one game's cloud copy exceeds the
 available browser space, its restore is deferred and other games can still sync.
 ScummWEB keeps downloads and working saves for the three most recently played
@@ -151,9 +151,10 @@ when it reopens. Clearing site data removes local progress, including unsynced
 saves. Deleting a Dropbox ZIP while its browser copy is still connected can
 cause the browser to upload that copy again.
 
-**Download backup** exports current saves on this device, including completed
-saves waiting to sync. **Download Dropbox backup** exports current saves across
-the connected Dropbox library as well. If the browser has newer unsynced data,
+**Export saves** defaults to **This device** and includes completed saves
+waiting to sync. When Dropbox export is available, choose **This device +
+Dropbox** to also include current saves across the connected Dropbox library.
+If the browser has newer unsynced data,
 that progress stays current and a different current Dropbox copy goes in a
 recovery folder. Older recoveries remain available under **Backed-up saves** in
 the game, and Dropbox keeps its own revision history.
@@ -192,7 +193,7 @@ review preserves newly completed compatible slots. A confirmed import supersedes
 earlier queued progress for that edition and keeps distinct earlier copies for
 recovery. Games absent from an exported collection remain unchanged.
 
-**Download backup** downloads a ZIP of ScummVM save files with original
+**Export saves** downloads a ZIP of ScummVM save files with original
 filenames and unchanged bytes. Each game edition has its own folder, with
 `current` and separate `recovery-…` copies so matching filenames never overwrite
 each other. Extract the chosen native save files and companions into desktop

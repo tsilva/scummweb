@@ -309,10 +309,11 @@ saves and preserved backups automatically after connection. Configure the public
 Dropbox app key and callback before enabling it. Game archive storage is unchanged.
 
 Close every game tab, then open **Settings → Saved games → Transfer saves**.
-Choose **Download backup** for current saves on this device. If the automatic
-download does not start, use **Download ZIP** below the transfer buttons.
-**Download Dropbox backup** streams a ZIP with current Dropbox saves and device
-progress. ScummWEB marks a device ZIP partial if a requested copy is unavailable.
+Choose **Export saves** for current saves on this device. When Dropbox export
+is available, **This device + Dropbox** streams a ZIP with current Dropbox
+saves and device progress. If a device download does not start, use
+**Download ZIP** below the transfer buttons. ScummWEB marks a device ZIP partial
+if a requested copy is unavailable.
 Clearing browser site data removes local saves. Import and export require Web
 Locks for site-wide coordination.
 

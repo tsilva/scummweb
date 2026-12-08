@@ -106,7 +106,7 @@ export default function DropboxRow() {
         </p>}
         {message && <p className="dropbox-notice">{message}</p>}
         {confirmDisconnect && <p className="dropbox-notice">
-          Some saves are only in Dropbox. To keep a separate copy, select Download Dropbox backup in Transfer saves before disconnecting.
+          Some saves are only in Dropbox. To keep a separate copy, choose This device + Dropbox under Export saves before disconnecting.
         </p>}
       </div>
       {transfer && <p className="dropbox-progress" role="status">
