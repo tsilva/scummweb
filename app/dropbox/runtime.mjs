@@ -102,6 +102,37 @@ export async function downloadDropboxBackup(destination, hash, signal) {
   return withBackupCollection(client => client.snapshot(profile, hash), { signal, profile });
 }
 
+export async function findDropboxImportMatches(rows) {
+  const profiles = new Map();
+  for (const row of rows) {
+    const profile = await saveProfileId({ destination: row.destination });
+    if (!profiles.has(profile)) profiles.set(profile, []);
+    profiles.get(profile).push(row);
+  }
+  return withBackupCollection(async (client, _account, check) => {
+    const matches = new Set();
+    let unavailable = false;
+    for (const [profile, candidates] of profiles) {
+      check();
+      await client.loadProfile(profile, {
+        includeRecovery: candidates.some(({ choice }) => choice === "stored"),
+        title: candidates[0].destination.title,
+      });
+      const head = client.head(profile);
+      const damaged = client.damagedArchives(profile);
+      for (const { sourceSet, choice } of candidates) {
+        // A recovery copy cannot stand in for the current save.
+        const stored = choice === "stored";
+        const present = stored ? head.snapshots.includes(sourceSet.hash) : head.active === sourceSet.hash;
+        if (present) matches.add(sourceSet);
+        else if (damaged.some(({ current }) => current || stored)) unavailable = true;
+      }
+      client.releaseProfile(profile);
+    }
+    return { matches, unavailable };
+  }, { deferArchives: true });
+}
+
 export function hasDropboxSaveConnection() {
   return Boolean(session());
 }

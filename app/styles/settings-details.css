@@ -29,7 +29,6 @@
 .settings-content .settings-reassurance { color: var(--ink); font-size: .85rem; font-weight: 600; }
 .settings-review-actions { display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; margin: 1.5rem 0 2rem; }
 .settings-review-actions button { min-height: 2.8rem; padding: .7rem 1rem; font: inherit; font-size: .88rem; cursor: pointer; }
-.settings-active { display: flex; align-items: center; gap: .4rem; color: var(--accent-strong) !important; font-size: .85rem; }
 #settings-about a { display: inline-block; margin-top: 1rem; color: var(--accent-strong); }
 
 .settings-save-choice { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; margin-top: .75rem; font-size: .875rem; }

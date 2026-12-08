@@ -186,11 +186,16 @@ choose the matching library game; the selected files remain available for that
 choice. Use compatible game editions and ScummVM versions. Filename recognition
 cannot guarantee that an engine can load a particular save format.
 
-Import shows overall progress while reading the chosen files, then opens the
-review. Confirmation saves the reviewed files separately from that read.
-Import checks the browser save tree before showing the confirmation. It checks
-again on confirmation because the active files may have changed. Compatible
-separate slots are combined, and incoming overlapping slots take precedence.
+Import shows overall progress while reading the chosen files. It compares save
+contents with the browser and, when connected, verified Dropbox copies for the
+same game edition. If every copy already matches, Settings shows **No changes**
+without writing any saves. Otherwise, the review shows the copies that would be
+imported or kept as backups. The review reports when Dropbox saves could not be
+fully checked. An older recovery copy chosen as current still goes through review.
+
+Confirmation checks the browser save tree again because active files may have
+changed. Compatible separate slots are combined, and incoming overlapping slots
+take precedence.
 A changed companion/index selects the complete incoming copy. Previous progress is available under
 **Load Game → Backed-up saves**. Additional copies for the same game are retained for
 recovery. Confirmation refreshes current saves under the exclusive save lock and

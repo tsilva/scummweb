@@ -7,6 +7,8 @@ import swc from "next/dist/build/swc/index.js";
 import { connectionKey } from "../app/dropbox/client.mjs";
 import * as transfers from "../app/cloud/transfer-progress.mjs";
 import * as overallTransfers from "../app/save-backups/operation-progress.mjs";
+import { getSaveDestinations, identifySet, matchDestination } from "../app/save-backups/backups.mjs";
+import { exportScummvmSaves, readSaveImport } from "../app/save-backups/scummvm-transfer.mjs";
 import { renderToStaticMarkup } from "react-dom/server";
 
 const nativeRequire = createRequire(import.meta.url);
@@ -222,10 +224,12 @@ test("syncing before the first named game has no placeholder row", async () => {
 
 async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false,
   priorConnection = false, online = true, phase = "connected", dropboxFull = false, exportFailure,
-  collectDropbox, createZip, streamZip, readImport, savePicker = async () => ({}) } = {}) {
+  collectDropbox, createZip, streamZip, readImport, findDropboxImportMatches, extraDestinations = [], stored = [],
+  savePicker = async () => ({}) } = {}) {
   const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
+  const destinations = [destination, ...extraDestinations];
   const active = { destination, hash: "current", files: [{}] };
-  const data = { sets: empty ? [] : [active], destinations: [destination], revision: "current-revision" };
+  const data = { sets: empty ? [] : [active], destinations, revision: "current-revision" };
   let connected = false;
   let cursor = 0, refCursor = 0, writes = 0;
   const refs = [];
@@ -233,13 +237,14 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
   const effects = [], downloadEffects = [];
   const imported = { destination, hash: "imported", files: [{ path: "custom.001" }] };
   const imports = [];
-  const calls = [], merges = [], exportScopes = [];
+  const calls = [], merges = [], exportScopes = [], validations = [];
   const browser = Object.assign(new EventTarget(), { localStorage: {}, showSaveFilePicker: savePicker });
   let currentActive = active, currentRevision = "fresh-revision";
-  const backups = { matchDestination: () => destination.key, getSaveDestinations: async () => [destination],
+  const backups = { matchDestination, getSaveDestinations: async () => destinations, readStoredSets: async () => stored,
     getActiveSaveSets: async () => ({ sets: empty ? [] : [currentActive], revision: currentRevision, hasRoot: true }),
     readSaveImportStamp: () => null, withSaveLock: run => run(), applyImport: async options => {
-      if (!options.validateOnly) { writes++; calls.push(options); }
+      if (options.validateOnly) validations.push(options);
+      else { writes++; calls.push(options); }
     } };
   const View = await component("../app/home-shell/settings-content.js", {
     "lucide-react": Object.fromEntries(["ArrowDownUp", "Check", "ChevronDown", "Download", "Info", "LoaderCircle", "Save", "Shield", "Upload"].map(name => [name, () => null])),
@@ -263,6 +268,7 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
       return { sets, issues: [] };
     },
       subscribeDropbox: () => {}, hasDropboxSaveConnection: () => connected,
+      findDropboxImportMatches,
       getDropboxState: () => ({ phase, dropboxFull }),
       dropboxSaveAccount: () => priorConnection ? "previously-linked-account" : null },
     "../save-backups/backups.mjs": backups, "../../web-shell/save-storage.mjs": { openSaveStorage: async () => ({}) },
@@ -272,9 +278,9 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
       streamScummvmSaves: streamZip || (async (_handle, collect) => collect(async () => true)),
       readSaveImport: async (files, destinations, game, { onOverallProgress }) => {
         imports.push({ files, destinations, game });
-        await readImport?.(onOverallProgress);
+        const sets = await readImport?.(onOverallProgress, files, destinations);
         if (needsGame && !game) throw Object.assign(new Error("Choose the matching game."), { kind: "choose-game" });
-        return [imported];
+        return sets ?? [imported];
       } },
     window: browser,
   }, { useEffect(effect, deps) {
@@ -287,7 +293,7 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
   } }, { AbortController, URL: { createObjectURL: () => "blob:export", revokeObjectURL() {} }, ...browserGlobals });
   const props = { catalog: [], officialUrl: "https://example.test", working: { current: false }, transfer: null,
     setTransfer(transfer) { props.transfer = transfer; } };
-  return { browser, calls, effects, downloadEffects, imports, merges, exportScopes, connectDropbox() { connected = true; },
+  return { browser, calls, effects, downloadEffects, imports, merges, exportScopes, validations, connectDropbox() { connected = true; },
     setOnline(value) { online = value; },
     setCurrent(set) { currentActive = set; currentRevision = "newer-revision"; }, writes: () => writes, render() { cursor = 0; refCursor = 0; return View(props); } };
 }
@@ -518,6 +524,100 @@ test("ordinary file selections reach import review without conflict choices and 
   await button(tree, "Import saves").props.onClick();
   assert.equal(fixture.writes(), 1);
   assert.equal(fixture.calls[0].rows[0].choice, "imported");
+});
+
+test("the same ZIP is a no-op across local and Dropbox saves, and a mixed ZIP imports only new progress", async () => {
+  const [sky, queen, lure] = await getSaveDestinations([
+    { target: "sky", displayTitle: "Beneath a Steel Sky" },
+    { target: "queen", displayTitle: "Flight of the Amazon Queen" },
+    { target: "lure", displayTitle: "Lure of the Temptress" },
+  ], []);
+  const now = Date.now();
+  const [local, cloud, added] = await Promise.all([sky, queen, lure].map(async destination => {
+    const set = { destination, files: [{ path: destination.family + ".001",
+      data: new TextEncoder().encode(destination.key), modifiedAt: now }] };
+    return { ...set, hash: await identifySet(set) };
+  }));
+  const started = Promise.withResolvers(), check = Promise.withResolvers();
+  const fixture = await settingsFixture({
+    extraDestinations: [queen, lure],
+    readImport: (onOverallProgress, files, destinations) => readSaveImport(files, destinations, "", { onOverallProgress }),
+    async findDropboxImportMatches(rows) {
+      assert.ok(rows.every(row => row.destinationKey !== sky.key));
+      started.resolve();
+      await check.promise;
+      return { matches: new Set(rows.filter(row => row.sourceSet.hash === cloud.hash).map(row => row.sourceSet)), unavailable: false };
+    },
+  });
+  fixture.setCurrent(local);
+  fixture.connectDropbox();
+  async function importSets(sets) {
+    const file = await exportScummvmSaves(sets, { includeDesktopCheckpoints: false });
+    const picker = nodes(fixture.render()).find(({ type }) => type === "input");
+    await picker.props.onChange({ target: { files: [file] } });
+  }
+  const roundTrip = importSets([local, cloud]);
+  await Promise.race([started.promise, roundTrip]);
+  assert.ok(button(fixture.render(), "Checking Dropbox…"));
+  check.resolve();
+  await roundTrip;
+  assert.match(text(fixture.render()), /No changes/);
+  assert.doesNotMatch(text(fixture.render()), /Review import/);
+  assert.equal(fixture.validations.length, 0);
+  assert.equal(fixture.writes(), 0);
+
+  await importSets([local, cloud, added]);
+  const review = fixture.render();
+  assert.match(text(review), /Review import.*Lure of the Temptress/);
+  assert.doesNotMatch(text(review), /Beneath a Steel Sky|Flight of the Amazon Queen/);
+  assert.deepEqual(Array.from(fixture.validations[0].rows, row => row.destinationKey), [lure.key]);
+  await button(review, "Import saves").props.onClick();
+  assert.deepEqual(Array.from(fixture.calls[0].rows, row => row.destinationKey), [lure.key]);
+});
+
+test("a local match needs no Dropbox request, and a failed Dropbox check still allows import", async () => {
+  let checks = 0;
+  const fixture = await settingsFixture({
+    async findDropboxImportMatches() { checks++; throw new Error("Offline"); },
+  });
+  fixture.connectDropbox();
+  fixture.setCurrent({ destination: { key: "catalog:sky" }, hash: "imported", files: [{}] });
+  const choose = () => nodes(fixture.render()).find(({ type }) => type === "input").props.onChange({
+    target: { files: [new File(["slot"], "SKY-VM.001")] },
+  });
+  await choose();
+  assert.match(text(fixture.render()), /No changes/);
+  assert.equal(checks, 0);
+  fixture.setCurrent({ destination: { key: "catalog:sky" }, hash: "other", files: [{}] });
+  await choose();
+  const review = fixture.render();
+  assert.match(text(review), /Dropbox saves could not be fully checked.*Ready to import/);
+  assert.equal(checks, 1);
+  await button(review, "Import saves").props.onClick();
+  assert.equal(fixture.writes(), 1);
+});
+
+test("an existing recovery is skipped and a new recovery stays a backup when the current save matches", async () => {
+  const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
+  const current = { destination, hash: "current", files: [{}] };
+  const recovery = { ...current, hash: "already-backed-up", recovery: true };
+  const newRecovery = { ...current, hash: "new-recovery", recovery: true };
+  let sets = [current, recovery];
+  const fixture = await settingsFixture({ readImport: async () => sets, stored: [recovery] });
+  const choose = () => nodes(fixture.render()).find(({ type }) => type === "input").props.onChange({
+    target: { files: [new File(["fixture"], "backup.zip")] },
+  });
+  await choose();
+  assert.match(text(fixture.render()), /No changes/);
+  assert.equal(fixture.validations.length, 0);
+
+  sets = [current, recovery, newRecovery];
+  await choose();
+  assert.match(text(fixture.render()), /Keep as a backup/);
+  await button(fixture.render(), "Import saves").props.onClick();
+  assert.equal(fixture.calls[0].rows.length, 1);
+  assert.equal(fixture.calls[0].rows[0].choice, "stored");
+  assert.equal(fixture.calls[0].rows[0].set.hash, newRecovery.hash);
 });
 
 test("import shows reading progress next to the picker and replaces it with review", async () => {

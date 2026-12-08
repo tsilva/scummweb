@@ -15,6 +15,7 @@ import { openSaveStorage } from "../web-shell/save-storage.mjs";
 import { editionKey, editionLockName, readSaveTree, saveLaunchBlocked, saveLockName } from "../web-shell/save-editions.mjs";
 import { syncStore } from "../app/dropbox/store.mjs";
 import { applyImport, exportBackup, getActiveSaveSets, getSaveDestinations, identifySet, preserveSets, readBackup, readStoredSets } from "../app/save-backups/backups.mjs";
+import { exportScummvmSaves, readSaveImport } from "../app/save-backups/scummvm-transfer.mjs";
 import { browserSaveStorage, fakeNativeStorage, nativeCloudBrowser, indexedDbFixture, memoryStorage } from "./helpers/dropbox-fixtures.mjs";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -1572,6 +1573,45 @@ test("Export all includes cloud-only editions and protects a completed unsynced 
   assert.deepEqual(exported.filter(set => !set.id).map(set => set.hash), [pending.hash, queen.hash]);
   assert.deepEqual(new Set(exported.filter(set => set.id).map(set => set.hash)), new Set([local.hash, remote.hash]));
   assert.deepEqual((await activeSets(destinations)).sets.map(set => set.hash), [local.hash]);
+});
+
+test("import comparison verifies cloud-only exports, distinguishes recoveries, and follows Dropbox revisions", async t => {
+  const { runtime, destinations, server } = await setup(t, null, [
+    { target: "queen", displayTitle: "Flight of the Amazon Queen" },
+    { target: "lure", displayTitle: "Lure of the Temptress" },
+  ]);
+  const [destination, unrelated] = destinations;
+  const current = { destination, files: [{ path: "queen.s01", data: bytes("cloud-only"), modifiedAt: 300 }] };
+  current.hash = await identifySet(current);
+  const archived = await changedSet(current, "older copy");
+  await writeSnapshot(server, await makeSnapshot(current));
+  await writeSnapshot(server, await makeSnapshot(archived, [], false));
+  const { sets, issues } = await runtime.collectSaveExport(async () => ({ ...await activeSets(destinations), destinations }));
+  assert.deepEqual(issues, []);
+  const parsed = await readSaveImport([await exportScummvmSaves(sets)], destinations);
+  const rows = parsed.map(sourceSet => ({ sourceSet, destination, choice: sourceSet.recovery ? "stored" : "imported" }));
+  assert.deepEqual(rows.map(row => row.sourceSet.hash), [current.hash, archived.hash]);
+
+  const unrelatedSet = { destination: unrelated, files: [{ path: "lure.001", data: bytes("unrelated"), modifiedAt: 300 }] };
+  unrelatedSet.hash = await identifySet(unrelatedSet);
+  const unrelatedSnapshot = await writeSnapshot(server, await makeSnapshot(unrelatedSet));
+  const requests = [];
+  server.onRequest = request => requests.push(request);
+  const uploads = server.uploads;
+  const before = (await activeSets(destinations)).revision;
+  const oldAsCurrent = { ...rows[1], sourceSet: { ...parsed[1], recovery: false }, choice: "imported" };
+  assert.deepEqual(await runtime.findDropboxImportMatches([...rows, oldAsCurrent]), {
+    matches: new Set(parsed), unavailable: false,
+  });
+  assert.ok(requests.every(({ name }) => name !== unrelatedSnapshot.id + ".zip"));
+  assert.equal(server.uploads, uploads);
+  assert.equal((await activeSets(destinations)).revision, before);
+
+  const newer = await changedSet(current, "new current version");
+  const updated = await writeSnapshot(server, await makeSnapshot(newer));
+  assert.deepEqual(await runtime.findDropboxImportMatches(rows), { matches: new Set([parsed[1]]), unavailable: false });
+  server.files.set(updated.id + ".zip", new Blob(["damaged cloud copy"]));
+  assert.deepEqual(await runtime.findDropboxImportMatches(rows), { matches: new Set([parsed[1]]), unavailable: true });
 });
 
 async function changedSet(set, contents) {

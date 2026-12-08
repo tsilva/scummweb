@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowDownUp, Check, ChevronDown, Download, Info, LoaderCircle, Save, Shield, Upload } from "lucide-react";
+import { ArrowDownUp, ChevronDown, Download, Info, LoaderCircle, Save, Shield, Upload } from "lucide-react";
 import { PrivacySettingsSwitches } from "../../lib/privacy-consent/controls";
 import { readGameSources } from "../game-sources.mjs";
 import "../styles/settings-details.css";
@@ -9,7 +9,7 @@ import DropboxRow, { useBrowserOnline } from "./dropbox-row";
 import SaveTransferProgress from "./save-transfer-progress";
 import SaveOperationProgress from "./save-operation-progress";
 import { estimatingSaveProgress, trackSaveOperation } from "../save-backups/operation-progress.mjs";
-import { collectSaveExport, dropboxSaveAccount, getDropboxState, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
+import { collectSaveExport, dropboxSaveAccount, findDropboxImportMatches, getDropboxState, hasDropboxSaveConnection, subscribeDropbox } from "../dropbox/runtime.mjs";
 import { openSaveStorage } from "../../web-shell/save-storage.mjs";
 
 const formatSaveCount = (count) => `${count} save ${count === 1 ? "file" : "files"}`;
@@ -56,11 +56,17 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     if (review) reviewHeading.current?.focus();
   }, [review]);
 
-  async function refresh(storage) {
-    const [{ getActiveSaveSets, getSaveDestinations }, sources] = await Promise.all([
+  async function readDestinations() {
+    const [{ getSaveDestinations }, sources] = await Promise.all([
       import("../save-backups/backups.mjs"), readGameSources(catalog, officialUrl),
     ]);
-    const destinations = await getSaveDestinations(catalog, sources);
+    return getSaveDestinations(catalog, sources);
+  }
+
+  async function refresh(storage) {
+    const [{ getActiveSaveSets }, destinations] = await Promise.all([
+      import("../save-backups/backups.mjs"), readDestinations(),
+    ]);
     const active = await getActiveSaveSets(storage ?? await openSaveStorage(), destinations, { includeDeleted: true });
     const result = { ...active, destinations };
     setData(result);
@@ -101,22 +107,37 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   }, []);
 
   async function prepareReview(sets, current, incomplete) {
-    const { matchDestination } = await import("../save-backups/backups.mjs");
+    const { matchDestination, readStoredSets } = await import("../save-backups/backups.mjs");
     const { preferredSaveMerge } = await import("../dropbox/save-merge.mjs");
-    const used = new Set();
-    const rows = await Promise.all(sets.map(async (set) => {
-      const sourceSet = set;
-      const destinationKey = matchDestination(set, current.destinations);
-      const choice = used.has(destinationKey) || set.recovery ? "stored" : "imported";
+    const used = new Set(), pending = new Set(incomplete.map(({ destinationKey }) => destinationKey));
+    const activeByDestination = new Map(), destinations = new Map(current.destinations.map(item => [item.key, item]));
+    for (const set of current.sets) {
+      const { key } = set.destination;
+      if (pending.has(key)) continue;
+      if (!activeByDestination.has(key)) activeByDestination.set(key, []);
+      activeByDestination.get(key).push(set);
+    }
+    const rows = sets.map(sourceSet => {
+      const destinationKey = matchDestination(sourceSet, current.destinations);
+      const destination = destinations.get(destinationKey) ?? sourceSet.destination;
+      const choice = !destinationKey || used.has(destinationKey) || sourceSet.recovery ? "stored" : "imported";
       used.add(destinationKey);
-      const active = current.sets.find((item) => item.destination.key === destinationKey);
-      if (choice === "imported" && active && active.hash !== set.hash
-          && !incomplete.some(entry => entry.destinationKey === destinationKey)) {
+      return { sourceSet, destination, destinationKey, choice };
+    });
+    const recoveryDestinations = new Map(rows.filter(({ choice }) => choice === "stored")
+      .map(({ destination }) => [destination.key, destination]));
+    const stored = recoveryDestinations.size ? await readStoredSets([...recoveryDestinations.values()]) : [];
+    return Promise.all(rows.map(async row => {
+      let set = row.sourceSet;
+      const activeSets = activeByDestination.get(row.destination.key) ?? [];
+      const active = activeSets[0];
+      if (row.choice === "imported" && active && active.hash !== set.hash) {
         set = (await preferredSaveMerge([set, active])).set;
       }
-      return { set, sourceSet, destinationKey, choice };
+      const unchanged = row.choice === "imported" ? active?.hash === set.hash
+        : [...activeSets, ...stored].some(copy => copy.hash === set.hash && matchDestination(copy, [row.destination]));
+      return { ...row, set, unchanged };
     }));
-    return rows;
   }
 
   function updateExportStage(stage) {
@@ -203,20 +224,52 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
         import("../save-backups/scummvm-transfer.mjs"), import("../save-backups/backups.mjs"),
         import("../save-backups/incomplete-writes.mjs"),
       ]);
-      const current = await withSaveLock(() => refresh());
+      const readState = async db => {
+        const storage = await openSaveStorage(db);
+        const current = await refresh(storage);
+        return { storage, current, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets) };
+      };
+      const validate = ({ storage, current }, rows) => {
+        if (rows.length) return applyImport({ storage, rows, destinations: current.destinations, revision: current.revision,
+          initialConfig: "[scummvm]\n", explicit: true, validateOnly: true });
+      };
       try {
-        const sets = await readSaveImport(files, current.destinations, game, { onOverallProgress: progress.update });
+        const sets = await readSaveImport(files, await readDestinations(), game, { onOverallProgress: progress.update });
         progress.finish();
-        const rows = await withSaveLock(async db => {
-          const storage = await openSaveStorage(db);
-          const fresh = await refresh(storage);
-          const incomplete = readIncompleteSaveWrites(storage, fresh.destinations, fresh.sets);
-          const planned = await prepareReview(sets, fresh, incomplete);
-          await applyImport({ storage, rows: planned, destinations: fresh.destinations, revision: fresh.revision,
-            initialConfig: "[scummvm]\n", explicit: true, validateOnly: true });
-          return planned;
+        const plan = await withSaveLock(async db => {
+          const state = await readState(db);
+          const rows = (await prepareReview(sets, state.current, state.incomplete)).filter(row => !row.unchanged);
+          const linked = rows.length > 0 && hasDropboxSaveConnection();
+          const checkDropbox = linked && online && getDropboxState().phase !== "reconnect";
+          if (!checkDropbox) await validate(state, rows);
+          return { rows, checkDropbox, dropboxUnavailable: linked && !checkDropbox };
         });
-        setReview({ rows });
+        let { rows, dropboxUnavailable } = plan;
+        if (plan.checkDropbox) {
+          setTransfer("import-dropbox");
+          const account = dropboxSaveAccount();
+          let matches = new Set();
+          dropboxUnavailable = true;
+          try {
+            const checked = await findDropboxImportMatches(rows);
+            if (account === dropboxSaveAccount()) {
+              matches = checked.matches;
+              dropboxUnavailable = checked.unavailable;
+            }
+          } catch {
+            // Local imports remain available if Dropbox cannot be checked.
+          }
+          const pending = new Set(rows.filter(row => !matches.has(row.sourceSet)).map(row => row.sourceSet));
+          rows = pending.size ? await withSaveLock(async db => {
+            const state = await readState(db);
+            const changes = (await prepareReview(sets, state.current, state.incomplete))
+              .filter(row => pending.has(row.sourceSet) && !row.unchanged);
+            await validate(state, changes);
+            return changes;
+          }) : [];
+        }
+        if (rows.length) setReview({ sets, rows, dropboxUnavailable });
+        else setNotice("No changes.");
         pendingImport.current = null;
         setNeedsImportGame(false);
         setImportGame("");
@@ -247,27 +300,29 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       const [{ applyImport, withSaveLock }, { readIncompleteSaveWrites }] = await Promise.all([
         import("../save-backups/backups.mjs"), import("../save-backups/incomplete-writes.mjs"),
       ]);
-      await withSaveLock(async (db) => {
+      const changed = await withSaveLock(async (db) => {
         const storage = await openSaveStorage(db);
         const current = await refresh(storage);
+        // Recompute the reviewed changes using the original sets, preserving
+        // their current/recovery roles when some rows already matched.
+        const reviewedSets = new Set(review.rows.map(row => row.sourceSet));
+        const incomplete = readIncompleteSaveWrites(storage, current.destinations, current.sets);
+        const rows = (await prepareReview(review.sets, current, incomplete))
+          .filter(row => reviewedSets.has(row.sourceSet) && !row.unchanged);
+        if (!rows.length) return false;
         let initialConfig;
         if (!current.hasRoot) {
           const response = await fetch("/scummvm.ini");
           if (!response.ok) throw new Error("Could not initialize save storage. Try again when online.");
           initialConfig = await response.text();
         }
-        // Sync and native metadata checks can change the tree while review is
-        // open. Recompute from the original incoming files under the lock, so
-        // newly saved compatible slots are retained and current progress is
-        // preserved before an intentional incoming overwrite.
-        const incomplete = readIncompleteSaveWrites(storage, current.destinations, current.sets);
-        const rows = await prepareReview(review.rows.map(row => row.sourceSet), current, incomplete);
         await applyImport({ storage, rows, revision: current.revision,
           destinations: current.destinations, initialConfig, explicit: true, importAccount: dropboxSaveAccount() });
         await refresh(storage);
+        return true;
       });
-      window.dispatchEvent(new Event("scummweb:saves-changed"));
-      setNotice("Saves imported.");
+      if (changed) window.dispatchEvent(new Event("scummweb:saves-changed"));
+      setNotice(changed ? "Saves imported." : "No changes.");
       setReview(null);
     });
   }
@@ -282,6 +337,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const exportDisabled = transferDisabled || !(canExportDevice || canIncludeDropbox);
   const exporting = transfer === "export" || transfer === "export-dropbox";
   const readingImport = transfer === "import" && !review;
+  const checkingDropbox = transfer === "import-dropbox";
   const finishedExport = overallProgress?.operation === "export" && overallProgress.progress.percentage === 100;
   const unmatchedCount = review?.rows.filter((row) => !row.destinationKey).length ?? 0;
   const replacingProgress = review?.rows.some((row) => row.choice === "imported" && data.sets.some((set) =>
@@ -298,7 +354,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       onClick={() => setSection(section === "saves" ? "" : "saves")}>
       <Save size={24} /><span>Saved games</span><ChevronDown size={20} />
     </button>
-    <section id="settings-saves" hidden={section !== "saves"} aria-busy={transfer === "import"}>
+    <section id="settings-saves" hidden={section !== "saves"} aria-busy={transfer === "import" || checkingDropbox}>
       {!review && <>
         <DropboxRow canExportDropbox={canIncludeDropbox} />
         <div className="settings-action-block"><ArrowDownUp size={25} aria-hidden="true" />
@@ -310,8 +366,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
               <span>{exporting ? "Exporting…" : "Export saves"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}>
-              {readingImport ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
-              {readingImport ? "Reading saves…" : "Import saves"}
+              {readingImport || checkingDropbox ? <LoaderCircle size={20} className="settings-export-spinner" aria-hidden="true" /> : <Upload size={20} aria-hidden="true" />}
+              {checkingDropbox ? "Checking Dropbox…" : readingImport ? "Reading saves…" : "Import saves"}
             </button>
             {(exporting || readingImport || finishedExport) &&
               <SaveOperationProgress label={readingImport ? "Import progress" : "Export progress"} progress={overallProgress?.progress} />}
@@ -334,13 +390,11 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
       </>}
       {review && <div className="settings-review"><h3 tabIndex={-1} ref={reviewHeading}>Review import</h3>
         <p>Saves are matched to their games automatically. Games missing from this backup stay unchanged.</p>
+        {review.dropboxUnavailable && <p>Dropbox saves could not be fully checked.</p>}
         {review.rows.map((row, index) => {
           if (!row.destinationKey) return null;
-          const active = data.sets.find((set) => set.destination.key === row.destinationKey);
-          const identical = active?.hash === row.set.hash;
           return <fieldset key={index} className="settings-review-game"><legend>{row.set.destination.title}</legend>
-            {identical ? <p className="settings-active"><Check size={17} />Identical saves — nothing to change.</p>
-              : <p>{formatSaveCount(row.set.files.length)} · {row.choice === "stored" ? "Keep as a backup" : "Ready to import"}</p>}
+            <p>{formatSaveCount(row.set.files.length)} · {row.choice === "stored" ? "Keep as a backup" : "Ready to import"}</p>
           </fieldset>;
         })}
         {unmatchedCount > 0 && <fieldset className="settings-review-game">
