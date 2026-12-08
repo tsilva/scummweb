@@ -347,11 +347,14 @@ folder names for reimport. Add the matching edition to use its backups in
 cannot match to an installed edition or list through its in-game menu.
 
 Dropbox keeps one current ZIP per edition in `saves-v2` and separate files for
-recovery copies. Each cloud edition ZIP can be at most 64 MiB. Manual transfers
-support libraries up to 512 MiB, with up to 32,768 files in an export. Existing
-browser saves and pending uploads carry forward. Old Dropbox archives can be
-imported for recovery. Restoring can temporarily need space for both save trees.
-Quota failure preserves the active tree.
+recovery copies. Each cloud edition ZIP can be at most 64 MiB. Device-only
+exports and ScummWEB imports support collections up to 512 MiB and 32,768 files.
+The Dropbox export verifies edition ZIPs in sequence and writes native files
+directly to the selected destination using the browser's save file picker. It
+can exceed the device export limit. Existing browser saves and pending uploads
+carry forward. Old Dropbox archives can be imported for recovery. Restoring can
+temporarily need space for both save trees. Quota failure preserves the active
+tree.
 
 ### Installing the web app
 

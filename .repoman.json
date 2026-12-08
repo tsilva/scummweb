@@ -9,6 +9,15 @@
   "websitePolicy": {
     "searchConsoleProperty": "sc-domain:tsilva.eu"
   },
+  "productionVariableExceptions": {
+    "prj_I5MH0YVxKnamBHxfmq46QAVANJkt": {
+      "NEXT_PUBLIC_DROPBOX_APP_KEY": {
+        "type": "config",
+        "source": "Dropbox App Folder OAuth client ID stored as Vercel project configuration for the prebuilt workflow",
+        "ownerApproval": "https://github.com/tsilva/scummweb/commit/7f7154d53b9617a965aa3aa70462d1de7e7daf9b"
+      }
+    }
+  },
   "websites": {
     "scummweb.tsilva.eu": {
       "url": "https://scummweb.tsilva.eu/",

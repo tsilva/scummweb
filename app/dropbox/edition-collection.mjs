@@ -40,9 +40,10 @@ export async function createEditionCollection(transport, cache, { profile: scope
     return { node, set };
   }
 
-  async function loadProfile(profile) {
+  async function loadProfile(profile, { includeRecovery = true } = {}) {
     const names = profile ? namesByProfile.get(profile) ?? [] : revisions.keys();
     for (const name of names) {
+      if (!includeRecovery && name !== currentName(profile)) continue;
       if (nodes.has(name) || damaged.has(name)) continue;
       const revision = revisions.get(name);
       try {
@@ -172,6 +173,13 @@ export async function createEditionCollection(transport, cache, { profile: scope
   }
   return {
     refresh, loadProfile, stage, reconcile, head,
+    releaseProfile(profile) {
+      if (latest?.node.profile === profile) latest = undefined;
+      for (const name of namesByProfile.get(profile) ?? []) {
+        nodes.delete(name);
+        damaged.delete(name);
+      }
+    },
     profiles: () => deferArchives ? [...namesByProfile.keys()] : [...new Set([...nodes.keys()].map(profileOf))],
     hasDamagedArchives: () => damaged.size > 0,
     damagedArchives: (profile) => [...damaged.keys()].filter(name => !profile || profileOf(name) === profile)

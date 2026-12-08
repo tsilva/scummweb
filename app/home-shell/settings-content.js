@@ -16,7 +16,7 @@ const exportStageLabels = {
   preparing: "Preparing export…",
   "check-dropbox": "Checking Dropbox for saves…",
   "read-device": "Reading saves on this device…",
-  "collect-dropbox": "Collecting saves from Dropbox…",
+  "collect-dropbox": "Downloading and verifying Dropbox saves…",
   zip: "Creating ZIP…",
 };
 
@@ -26,6 +26,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const pendingImport = useRef(null);
   const reviewHeading = useRef(null);
   const cleanupStatus = useRef(null);
+  const exportControl = useRef(null);
   const initialReadStarted = useRef(false);
   const [section, setSection] = useState("");
   const [notice, setNotice] = useState("");
@@ -34,6 +35,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const [review, setReview] = useState(null);
   const [archive, setArchive] = useState(null);
   const [exportStage, setExportStage] = useState(null);
+  const [writtenCopies, setWrittenCopies] = useState(0);
   const [importGame, setImportGame] = useState("");
   const [needsImportGame, setNeedsImportGame] = useState(false);
   const [exportGame, setExportGame] = useState("");
@@ -96,6 +98,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => () => exportControl.current?.abort(), []);
+
   async function prepareReview(sets, current, incomplete) {
     const { matchDestination } = await import("../save-backups/backups.mjs");
     const { preferredSaveMerge } = await import("../dropbox/save-merge.mjs");
@@ -119,26 +123,67 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
     await run("export", async () => {
       const localOnly = !cloudExport;
       setExportStage("preparing");
-      const [{ withSaveLock, readSaveImportStamp, readStoredSets }, { exportScummvmSaves }, { readIncompleteSaveWrites }] = await Promise.all([
-        import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
-        import("../save-backups/incomplete-writes.mjs"),
-      ]);
-      const { sets, issues } = await collectSaveExport(() => withSaveLock(async db => {
-        const storage = await openSaveStorage(db);
-        const current = await refresh(storage);
-        const stored = includeRecovery ? await readStoredSets(selectedGame ? [selectedGame] : undefined) : [];
-        return { ...current, stored, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets),
-          imports: new Map(current.sets.map(({ destination }) => [destination.key, readSaveImportStamp(storage, destination.key)])) };
-      }), { localOnly, includeRecovery, destination: selectedGame, requireDropbox: cloudExport, onStage: setExportStage }).catch((failure) => {
-        if (!localOnly) setIncludeDropbox(false);
+      setWrittenCopies(0);
+      const date = new Date().toISOString().slice(0, 10);
+      let file;
+      if (!localOnly) {
+        // The native picker needs the original click, before imports or network requests.
+        try {
+          file = await window.showSaveFilePicker({ suggestedName: `scummweb-saves-${date}.zip`,
+            types: [{ description: "ZIP archive", accept: { "application/zip": [".zip"] } }] });
+        } catch (failure) {
+          if (failure?.name === "AbortError") return;
+          throw failure;
+        }
+      }
+
+      const controller = new AbortController();
+      if (file) exportControl.current = controller;
+      try {
+        const [{ withSaveLock, readSaveImportStamp, readStoredSets }, transferZip, { readIncompleteSaveWrites }] = await Promise.all([
+          import("../save-backups/backups.mjs"), import("../save-backups/scummvm-transfer.mjs"),
+          import("../save-backups/incomplete-writes.mjs"),
+        ]);
+        const readBrowser = () => withSaveLock(async db => {
+          controller.signal.throwIfAborted();
+          const storage = await openSaveStorage(db);
+          const current = await refresh(storage);
+          const stored = includeRecovery ? await readStoredSets(selectedGame ? [selectedGame] : undefined) : [];
+          return { ...current, stored, incomplete: readIncompleteSaveWrites(storage, current.destinations, current.sets),
+            imports: new Map(current.sets.map(({ destination }) => [destination.key, readSaveImportStamp(storage, destination.key)])) };
+        });
+        const options = { localOnly, includeRecovery, destination: selectedGame, requireDropbox: cloudExport,
+          onStage: setExportStage, signal: controller.signal };
+        if (file) {
+          await transferZip.streamScummvmSaves(file, async add => {
+            const { issues } = await collectSaveExport(readBrowser, { ...options, async writeSet(set) {
+              if (await add(set)) setWrittenCopies(count => count + 1);
+            } });
+            if (issues.length) throw new Error(`The Dropbox backup could not be completed. ${issues.join(" ")}`);
+            setExportStage("zip");
+          }, { includeDesktopCheckpoints, signal: controller.signal });
+          setNotice("Backup ZIP saved.");
+        } else {
+          const { sets, issues } = await collectSaveExport(readBrowser, options);
+          if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));
+          setExportStage("zip");
+          const blob = await transferZip.exportScummvmSaves(sets, { includeDesktopCheckpoints });
+          const filename = `scummweb-saves-device${issues.length ? "-partial" : ""}-${date}.zip`;
+          setArchive({ href: URL.createObjectURL(blob), filename, issues });
+        }
+      } catch (failure) {
+        if (controller.signal.aborted) {
+          setNotice("Backup canceled.");
+          return;
+        }
+        if (file) setIncludeDropbox(false);
+        if (file && ["QuotaExceededError", "NotReadableError"].includes(failure?.name)) {
+          throw new Error("Could not save the ZIP. Check available space or choose another drive.");
+        }
         throw failure;
-      });
-      if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));
-      setExportStage("zip");
-      const blob = await exportScummvmSaves(sets, { includeDesktopCheckpoints });
-      const scope = localOnly ? "-device" : "";
-      const filename = `scummweb-saves${scope}${issues.length ? "-partial" : ""}-${new Date().toISOString().slice(0, 10)}.zip`;
-      setArchive({ href: URL.createObjectURL(blob), filename, issues });
+      } finally {
+        exportControl.current = null;
+      }
     });
   }
 
@@ -230,7 +275,9 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
   const loadingSaves = !data;
   const busy = Boolean(transfer);
   const transferDisabled = busy || loadingSaves;
-  const canIncludeDropbox = dropboxConnected && online && dropboxState.phase !== "reconnect";
+  const canStreamDropbox = typeof window !== "undefined" && typeof window.showSaveFilePicker === "function";
+  const dropboxAvailable = dropboxConnected && online && dropboxState.phase !== "reconnect";
+  const canIncludeDropbox = dropboxAvailable && canStreamDropbox;
   const cloudExport = canIncludeDropbox && includeDropbox;
   const activeGames = data?.sets.filter(({ files }) => files.length).map(({ destination }) => destination) ?? [];
   const exportGames = [...new Map([...((cloudExport || includeRecovery) ? (data?.destinations ?? []) : []), ...activeGames]
@@ -282,7 +329,11 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
               <span>{exporting ? "Exporting…" : "Download backup"}</span>
             </button>
             <button type="button" className="launch-button settings-wide" disabled={transferDisabled} onClick={() => picker.current.click()}><Upload size={20} aria-hidden="true" />Import saves</button>
-            <p className="settings-export-progress" role="status">{exporting && exportStageLabels[exportStage]}</p>
+            <p className="settings-export-progress" role="status">{exporting && exportStageLabels[exportStage]}
+              {exporting && cloudExport && writtenCopies > 0 && ` ${writtenCopies} ${writtenCopies === 1 ? "copy" : "copies"} added.`}
+            </p>
+            {exporting && cloudExport && <button type="button" className="secondary-button settings-wide"
+              onClick={() => exportControl.current?.abort()} disabled={!exportControl.current}>Cancel backup</button>}
             <details className="settings-export-options">
               <summary>Backup options</summary>
               <fieldset disabled={transferDisabled}>
@@ -296,7 +347,8 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
                   <input type="checkbox" checked={cloudExport} disabled={!canIncludeDropbox} onChange={(event) => setIncludeDropbox(event.target.checked)} />
                   Include Dropbox saves
                 </label>}
-                {dropboxConnected && !canIncludeDropbox && <p>Reconnect Dropbox or go online to include cloud saves.</p>}
+                {dropboxConnected && !dropboxAvailable && <p>Reconnect Dropbox or go online to include cloud saves.</p>}
+                {dropboxAvailable && !canStreamDropbox && <p>To download Dropbox saves directly to a ZIP, open ScummWEB in a browser with a save file picker, such as Brave or Chrome.</p>}
                 <label><input type="checkbox" checked={includeRecovery} onChange={(event) => setIncludeRecovery(event.target.checked)} />Include recovery copies</label>
                 <label><input type="checkbox" checked={includeDesktopCheckpoints} onChange={(event) => setIncludeDesktopCheckpoints(event.target.checked)} />Include autosaves for desktop ScummVM</label>
               </fieldset>

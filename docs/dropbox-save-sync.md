@@ -154,11 +154,20 @@ cause the browser to upload that copy again.
 **Download backup** defaults to current saves on this device, including
 completed saves waiting to sync. In **Backup options**, choose one game or all
 games and optionally include recovery copies. Select **Include Dropbox saves**
-while connected and online to include cloud progress. When the browser has
-newer unsynced data, that progress stays current and any different Dropbox copy
-can be included as recovery. ScummWEB labels the download `partial` if a copy
-in the requested export is missing or fails verification.
-Ordinary revision history for a current ZIP remains in Dropbox.
+while connected and online, then choose where to save the ZIP. Leave **All
+games** selected to export the current saves in your entire Dropbox library.
+When the browser has newer unsynced data, that progress stays current and a
+different current Dropbox copy goes in a recovery folder. Select **Include
+recovery copies** to also export saved recovery copies. Ordinary Dropbox
+revision history stays in Dropbox.
+
+The Dropbox export writes to the selected file as it verifies each game. It
+requires a browser with a save file picker, such as Brave or Chrome, and room
+on the destination drive. The ZIP is committed when the export finishes.
+Canceling or losing the connection before completion stops the export. If an
+archive fails verification, try a backup of an individual game, or download
+the current saves on this device. Device-only downloads are available without
+the file picker and carry a `partial` filename when a requested copy is missing.
 
 **Settings → Saved games → Browser storage → Free up space** clears cached
 game downloads after confirmation. Saves and imported game files stay on this
@@ -195,9 +204,11 @@ folder. To use rotating autosaves on desktop, select **Include autosaves for
 desktop ScummVM** in **Backup options**. Extract the native slot and its companions
 together from one subfolder under `Desktop ScummVM checkpoints`. Re-importing
 the ZIP into ScummWEB uses the original checkpoint in the edition folder.
-Edition identities in folder names preserve matching across browsers. Manual
-transfers support libraries up to 512 MiB, subject to browser storage and the
-number of files and folders being restored. Individual files are limited to 64 MiB.
+Edition identities in folder names preserve matching across browsers. Device-only
+exports and ScummWEB imports support up to 512 MiB per transfer. The streamed
+Dropbox export can exceed 512 MiB. Extract the games you need from larger ZIPs
+to transfer them back to ScummWEB in smaller batches. Individual files are
+limited to 64 MiB.
 
 ScummWEB manages **Apps → ScummWEB → saves-v2** for save syncing. Use **Import
 saves** to transfer desktop saves.

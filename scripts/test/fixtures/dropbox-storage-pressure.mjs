@@ -5,7 +5,7 @@ import { readSnapshot, saveProfileId } from "/app/dropbox/protocol.mjs";
 import { createEditionCollection } from "/app/dropbox/edition-collection.mjs";
 import { fakeNativeStorage } from "/fixture-provider.mjs";
 import { recordRecentGameStorage } from "/app/recent-game-storage.mjs";
-import { exportScummvmSaves, readSaveImport } from "/app/save-backups/scummvm-transfer.mjs";
+import { exportScummvmSaves, readSaveImport, streamScummvmSaves } from "/app/save-backups/scummvm-transfer.mjs";
 import { collectSaveExport, requiresDropboxRestore, syncDropbox } from "/app/dropbox/runtime.mjs";
 import { syncStore } from "/app/dropbox/store.mjs";
 import { applyImport, getActiveSaveSets, getSaveDestinations, identifySet } from "/app/save-backups/backups.mjs";
@@ -125,6 +125,38 @@ async function run() {
   expect(!portable.issues.length && portable.sets.some(set => set.hash === evict.hash && !set.id),
     "Export all missed the cloud-only edition.");
   checks.push("export includes the cloud-only edition");
+
+  const directory = await navigator.storage.getDirectory();
+  const filename = "streamed-saves.zip";
+  const file = await directory.getFileHandle(filename, { create: true });
+  const beforeExportWrites = cloud.uploads;
+  try {
+    await streamScummvmSaves(file, async writeSet => {
+      const { issues } = await collectSaveExport(async () => ({ sets: await active(), stored: [], destinations }),
+        { requireDropbox: true, writeSet });
+      expect(!issues.length, issues.join(" "));
+    });
+    const backup = await file.getFile();
+    const copies = await readSaveImport([backup], destinations);
+    expect(portable.sets.every(set => copies.some(copy => copy.hash === set.hash)), "The streamed ZIP lost save bytes.");
+    expect(copies.some(set => set.hash === evict.hash && !set.recovery)
+      && cloud.uploads === beforeExportWrites && !(await active()).some(set => set.hash === evict.hash),
+      "A streamed backup missed the cloud-only copy, restored it to the browser or wrote to Dropbox.");
+    const controller = new AbortController();
+    try {
+      await streamScummvmSaves(file, async writeSet => {
+        await writeSet(evict);
+        controller.abort();
+      }, { signal: controller.signal });
+      throw new Error("The canceled backup unexpectedly finished.");
+    } catch (error) {
+      expect(error.name === "AbortError", error.message);
+    }
+    const retained = await readSaveImport([await file.getFile()], destinations);
+    expect(retained.length === copies.length && copies.every(set => retained.some(copy => copy.hash === set.hash)),
+      "Canceling rewrote the existing destination ZIP.");
+  } finally { await directory.removeEntry(filename); }
+  checks.push("Dropbox export streamed native saves to a file and preserved it on cancel");
 
   const beforeLaunchWrites = cloud.uploads;
   await prepareDropboxLaunch(evict.destination.key, games.find(({ target }) => target === evict.destination.family));

@@ -197,7 +197,7 @@ test("syncing before the first named game has no placeholder row", async () => {
 
 async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false,
   priorConnection = false, online = true, phase = "connected", dropboxFull = false, exportFailure,
-  checkDropbox, collectDropbox, createZip, clearDownloads = async () => true } = {}) {
+  collectDropbox, createZip, streamZip, savePicker = async () => ({}), clearDownloads = async () => true } = {}) {
   const destination = { key: "catalog:sky", title: "Beneath a Steel Sky", family: "sky" };
   const active = { destination, hash: "current", files: [{}] };
   const copies = ["older", "oldest"].map((hash, index) => ({ destination, hash, files: [{}], id: hash, preservedAt: 1700000000000 - index * 1000 }));
@@ -224,19 +224,17 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     "../styles/settings-details.css": {}, "../game-sources.mjs": { readGameSources: readSources || (async () => []) },
     "./dropbox-row": { __esModule: true, default: "dropbox-row", useBrowserOnline: () => online },
     "../game-zip-cache.mjs": { clearCachedGameDownloads: clearDownloads },
-    "../dropbox/runtime.mjs": { collectSaveExport: async (readBrowser, { localOnly, includeRecovery, destination, onStage }) => {
+    "../dropbox/runtime.mjs": { collectSaveExport: async (readBrowser, { localOnly, includeRecovery, destination, onStage, writeSet, signal }) => {
       exportScopes.push({ localOnly, includeRecovery, key: destination?.key });
-      if (!localOnly && connected) {
-        onStage("check-dropbox");
-        await checkDropbox?.();
-      }
+      if (!localOnly && connected) onStage("check-dropbox");
       if (!localOnly && exportFailure) throw exportFailure;
       onStage("read-device");
       const { sets, stored } = await readBrowser();
       if (!localOnly && connected) {
         onStage("collect-dropbox");
-        await collectDropbox?.();
+        await collectDropbox?.(signal);
       }
+      if (writeSet) for (const set of [...sets, ...stored]) await writeSet(set);
       return { sets: [...sets, ...stored], issues: [] };
     },
       subscribeDropbox: () => {}, hasDropboxSaveConnection: () => connected,
@@ -245,12 +243,14 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     "../save-backups/backups.mjs": backups, "../../web-shell/save-storage.mjs": { openSaveStorage: async () => ({}) },
     "../save-backups/incomplete-writes.mjs": { readIncompleteSaveWrites: () => [] },
     "../dropbox/save-merge.mjs": { preferredSaveMerge: async (sets) => { merges.push(sets); return { set: markMerged ? { ...sets[0], hash: "merged-for-review" } : sets[0] }; } },
-    "../save-backups/scummvm-transfer.mjs": { exportScummvmSaves: createZip || (async () => new Blob(["export"])), readSaveImport: async (files, destinations, game) => {
-      imports.push({ files, destinations, game });
-      if (needsGame && !game) throw Object.assign(new Error("Choose the matching game."), { kind: "choose-game" });
-      return [imported];
-    } },
-    window: Object.assign(new EventTarget(), { localStorage: {} }),
+    "../save-backups/scummvm-transfer.mjs": { exportScummvmSaves: createZip || (async () => new Blob(["export"])),
+      streamScummvmSaves: streamZip || (async (_handle, collect) => collect(async () => true)),
+      readSaveImport: async (files, destinations, game) => {
+        imports.push({ files, destinations, game });
+        if (needsGame && !game) throw Object.assign(new Error("Choose the matching game."), { kind: "choose-game" });
+        return [imported];
+      } },
+    window: Object.assign(new EventTarget(), { localStorage: {}, showSaveFilePicker: savePicker }),
   }, { useEffect(effect, deps) {
     if (!deps.length) effects.push(effect);
     if (deps[0]?.href) downloadEffects.push(effect);
@@ -258,7 +258,7 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     useSyncExternalStore(_subscribe, read) { return read(); }, useState(initial) {
     const index = cursor++; if (!(index in state)) state[index] = initial;
     return [state[index], value => { state[index] = typeof value === "function" ? value(state[index]) : value; }];
-  } }, { URL: { createObjectURL: () => "blob:export", revokeObjectURL() {} }, ...browserGlobals });
+  } }, { AbortController, URL: { createObjectURL: () => "blob:export", revokeObjectURL() {} }, ...browserGlobals });
   const props = { catalog: [], officialUrl: "https://example.test", working: { current: false }, transfer: null,
     setTransfer(transfer) { props.transfer = transfer; } };
   return { calls, copies, effects, downloadEffects, imports, merges, exportScopes, recoveryReads: () => recoveryReads, connectDropbox() { connected = true; },
@@ -320,24 +320,20 @@ test("Settings sections are usable while save transfer actions wait for the init
 const downloadLink = tree => nodes(tree).find(({ type, props }) => type === "a" && props?.download);
 const exportProgress = tree => nodes(tree).filter(({ props }) => props?.className === "settings-export-progress").map(text);
 
-test("export shows each stage below the active button and keeps the automatic download link usable", async () => {
+test("the device export keeps the automatic download link usable", async () => {
   const revoked = [];
   let clicks = 0;
-  const checking = Promise.withResolvers();
   const reading = Promise.withResolvers();
-  const collecting = Promise.withResolvers();
   const creatingZip = Promise.withResolvers();
   let reads = 0;
   const fixture = await settingsFixture({
-    checkDropbox: () => checking.promise, readSources: () => ++reads === 1 ? Promise.resolve([]) : reading.promise,
-    collectDropbox: () => collecting.promise, createZip: () => creatingZip.promise,
+    readSources: () => ++reads === 1 ? Promise.resolve([]) : reading.promise, createZip: () => creatingZip.promise,
     browserGlobals: { URL: { createObjectURL: () => "blob:export", revokeObjectURL: (url) => revoked.push(url) } },
   });
   fixture.connectDropbox();
   fixture.render();
   fixture.effects[0]();
   await new Promise(setImmediate);
-  backupOption(fixture.render(), "Include Dropbox saves").props.onChange({ target: { checked: true } });
   const download = button(fixture.render(), "Download backup").props.onClick();
   const transferring = fixture.render();
   assert.equal(button(transferring, "Saved games").props.disabled, undefined);
@@ -349,32 +345,79 @@ test("export shows each stage below the active button and keeps the automatic do
   assert.equal(button(transferring, "Import saves").props.disabled, true);
   assert.equal(downloadLink(transferring), undefined);
   await new Promise(setImmediate);
-  assert.deepEqual(exportProgress(fixture.render()), ["Checking Dropbox for saves…"]);
-  checking.resolve();
-  await new Promise(setImmediate);
   assert.deepEqual(exportProgress(fixture.render()), ["Reading saves on this device…"]);
   reading.resolve([]);
-  await new Promise(setImmediate);
-  assert.deepEqual(exportProgress(fixture.render()), ["Collecting saves from Dropbox…"]);
-  collecting.resolve();
   await new Promise(setImmediate);
   assert.deepEqual(exportProgress(fixture.render()), ["Creating ZIP…"]);
   creatingZip.resolve(new Blob(["export"]));
   await download;
-  assert.deepEqual(fixture.exportScopes.map(scope => scope.localOnly), [false]);
+  assert.deepEqual(fixture.exportScopes.map(scope => scope.localOnly), [true]);
   const exported = fixture.render();
   assert.deepEqual(exportProgress(exported), [""]);
   const link = downloadLink(exported);
   assert.equal(button(exported, "Download backup").props.disabled, false);
   assert.equal(text(link), "Download ZIP");
   assert.equal(link.props.href, "blob:export");
-  assert.match(link.props.download, /^scummweb-saves-\d{4}-\d{2}-\d{2}\.zip$/);
+  assert.match(link.props.download, /^scummweb-saves-device-\d{4}-\d{2}-\d{2}\.zip$/);
   link.props.ref.current = { click: () => { clicks++; } };
   const cleanup = fixture.downloadEffects[0]();
   assert.equal(clicks, 1);
   assert.deepEqual(revoked, []);
   cleanup();
   assert.deepEqual(revoked, ["blob:export"]);
+});
+
+test("Dropbox export opens the save picker from the click and writes without a Blob download", async () => {
+  const file = {};
+  const selecting = Promise.withResolvers();
+  const writing = Promise.withResolvers();
+  const fixture = await settingsFixture({
+    savePicker(options) {
+      assert.match(options.suggestedName, /^scummweb-saves-\d{4}-\d{2}-\d{2}\.zip$/);
+      selecting.resolve();
+      return Promise.resolve(file);
+    },
+    async streamZip(handle, collect) {
+      assert.equal(handle, file);
+      await collect(async () => true);
+      await writing.promise;
+    },
+    browserGlobals: { URL: { createObjectURL: () => assert.fail("The cloud export must write directly to the file") } },
+  });
+  fixture.connectDropbox();
+  backupOption(fixture.render(), "Include Dropbox saves").props.onChange({ target: { checked: true } });
+  const download = button(fixture.render(), "Download backup").props.onClick();
+  await selecting.promise;
+  assert.deepEqual(fixture.exportScopes, []);
+  await new Promise(setImmediate);
+  assert.match(exportProgress(fixture.render())[0], /Creating ZIP… 1 copy added/);
+  writing.resolve();
+  await download;
+  assert.match(text(fixture.render()), /Backup ZIP saved/);
+  assert.equal(downloadLink(fixture.render()), undefined);
+});
+
+test("cancel stops a Dropbox export and a browser without a save picker can still export device saves", async () => {
+  const started = Promise.withResolvers();
+  const fixture = await settingsFixture({ collectDropbox: signal => {
+    started.resolve();
+    return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  } });
+  fixture.connectDropbox();
+  backupOption(fixture.render(), "Include Dropbox saves").props.onChange({ target: { checked: true } });
+  const download = button(fixture.render(), "Download backup").props.onClick();
+  await started.promise;
+  button(fixture.render(), "Cancel backup").props.onClick();
+  await download;
+  assert.match(text(fixture.render()), /Backup canceled/);
+  assert.equal(downloadLink(fixture.render()), undefined);
+
+  const unsupported = await settingsFixture({ savePicker: null });
+  unsupported.connectDropbox();
+  assert.equal(backupOption(unsupported.render(), "Include Dropbox saves").props.disabled, true);
+  assert.match(text(unsupported.render()), /browser with a save file picker/);
+  await button(unsupported.render(), "Download backup").props.onClick();
+  assert.match(downloadLink(unsupported.render()).props.download, /^scummweb-saves-device-/);
 });
 
 test("Settings offers transfers while saved backups are handled in Load Game", async () => {

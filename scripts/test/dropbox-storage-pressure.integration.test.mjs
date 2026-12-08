@@ -115,6 +115,7 @@ test("Brave protects pending saves and restores verified cold saves on demand", 
       "three recent working copies retained after verified eviction",
       "featuring an older edition left its saves in Dropbox",
       "export includes the cloud-only edition",
+      "Dropbox export streamed native saves to a file and preserved it on cancel",
       "launch restored the exact files without a cloud write",
       "66 MiB library round-tripped through IndexedDB",
     ]);

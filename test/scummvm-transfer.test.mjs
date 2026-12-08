@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { BlobReader, BlobWriter, TextReader, Uint8ArrayWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
-import { exportScummvmSaves, readSaveImport } from "../app/save-backups/scummvm-transfer.mjs";
+import { exportScummvmSaves, readSaveImport, streamScummvmSaves } from "../app/save-backups/scummvm-transfer.mjs";
 import { getSaveDestinations, identifySet, exportBackup } from "../app/save-backups/backups.mjs";
 
 const bytes = (text) => new TextEncoder().encode(text);
@@ -32,6 +32,67 @@ test("desktop exports contain native filenames and byte-exact files without a ma
     }
     assert.ok(entries.every(({ filename }) => !filename.includes("manifest.json")));
   } finally { await reader.close(); }
+});
+
+test("the streamed ZIP writes each copy before requesting the next and can be re-imported", async () => {
+  const active = await set(sky, { "SKY-VM.001": "native slot", "SKY-VM.SAV": "native descriptions" });
+  const older = await set(sky, { "SKY-VM.001": "earlier slot", "SKY-VM.SAV": "earlier descriptions" });
+  const output = [];
+  let closed = false;
+  await streamScummvmSaves({ createWritable: async () => ({
+    async write(chunk) { output.push(chunk.slice()); },
+    async close() { closed = true; },
+    async abort() { assert.fail("A valid ZIP should be committed"); },
+  }) }, async add => {
+    await add(active);
+    assert.ok(output.some(chunk => chunk.length > 0));
+    assert.equal(closed, false);
+    assert.equal(await add({ ...active, id: "duplicate" }), false);
+    await add({ ...older, id: older.hash });
+  });
+  assert.equal(closed, true);
+  const imported = await readSaveImport([new Blob(output)], destinations);
+  assert.deepEqual(imported.map(({ files, recovery }) => ({ files, recovery })), [
+    { files: active.files, recovery: undefined }, { files: older.files, recovery: true },
+  ]);
+});
+
+test("a streamed ZIP can exceed 512 MiB with a bounded writer and no library-sized Blob", async () => {
+  const payload = new Uint8Array(32 * 1024 * 1024);
+  let bytes = 0, largestWrite = 0;
+  await streamScummvmSaves({ createWritable: async () => ({
+    async write(chunk) { bytes += chunk.length; largestWrite = Math.max(largestWrite, chunk.length); },
+    async close() {},
+    async abort() { assert.fail("The streamed export must not have a 512 MiB limit"); },
+  }) }, async add => {
+    for (let index = 0; index < 17; index++) {
+      await add({ destination: queen, id: "recovery", hash: index.toString(16).padStart(64, "0"),
+        files: [{ path: "queen.s01", data: payload }] });
+      assert.ok(bytes >= (index + 1) * payload.length);
+    }
+  });
+  assert.ok(bytes > 512 * 1024 * 1024);
+  assert.ok(largestWrite <= payload.length);
+});
+
+test("cancellation, cloud failure, and a full destination abort the file without committing it", async () => {
+  const active = await set(queen, { "queen.s01": "native slot" });
+  for (const cause of ["cancel", "cloud", "disk"]) {
+    const controller = new AbortController();
+    const diskError = new DOMException("The selected drive is full", "QuotaExceededError");
+    let aborted = false;
+    await assert.rejects(streamScummvmSaves({ createWritable: async () => ({
+      async write() { if (cause === "disk") throw diskError; },
+      async close() { assert.fail("An incomplete export must never commit the file"); },
+      async abort() { aborted = true; },
+    }) }, async add => {
+      await add(active);
+      if (cause === "cloud") throw new Error("Cloud read failed");
+      if (cause === "cancel") controller.abort();
+    }, { signal: controller.signal }), cause === "cancel" ? { name: "AbortError" }
+      : cause === "disk" ? { name: "QuotaExceededError" } : /Cloud read failed/);
+    assert.equal(aborted, true);
+  }
 });
 
 test("ordinary raw saves and a standard desktop ZIP import with companions into isolated editions", async () => {

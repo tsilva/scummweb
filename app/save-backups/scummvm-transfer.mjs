@@ -11,56 +11,89 @@ const identity = (destination) => destination.fingerprint ? `edition-${destinati
 const exportCopy = /^(?:current|recovery-[a-f0-9]{64})$/;
 const desktopCheckpoints = "Desktop ScummVM checkpoints";
 
-// The ZIP is only a container. Every save keeps its native name and bytes;
-// separate game/copy folders prevent editions and recovery copies colliding.
-export async function exportScummvmSaves(sets, { includeDesktopCheckpoints = true } = {}) {
+// Every entry keeps its native name and bytes. Separate edition and copy
+// folders prevent saves and companion files from overwriting one another.
+function* exportFiles(set, folder, includeDesktopCheckpoints) {
+  for (const file of set.files) {
+    yield { ...file, path: `${folder}/${file.path}` };
+    if (!includeDesktopCheckpoints) continue;
+    const checkpoint = /^\.scummweb-autosave\.([0-2])$/.exec(file.path);
+    if (!checkpoint) continue;
+    const record = parseAutosave(new TextDecoder().decode(file.data));
+    if (!record) continue;
+    for (const { name, contents } of record.files) {
+      yield { path: `${desktopCheckpoints}/${folder}/autosave-${checkpoint[1]}/${name}`,
+        data: Uint8Array.from(atob(contents), char => char.charCodeAt(0)), modifiedAt: record.savedAt };
+    }
+  }
+}
+
+async function saveZip({ writable, includeDesktopCheckpoints = true, signal } = {}) {
+  const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
+  const zip = new ZipWriter(writable ?? new BlobWriter("application/zip"), { useWebWorkers: false, level: 0 });
+  const entries = new Set(), copies = new Set(), current = new Set();
+  let bytes = 0;
+  return {
+    async add(set) {
+      signal?.throwIfAborted();
+      const game = identity(set.destination);
+      const key = `${game}:${set.hash}`;
+      if (!set.files.length || copies.has(key)) return false;
+      copies.add(key);
+      const copy = set.id || current.has(game) ? `recovery-${set.hash}` : "current";
+      if (copy === "current") current.add(game);
+      const folder = `${slug(set.destination.title)}--${game}/${copy}`;
+      for (const { path, data, modifiedAt } of exportFiles(set, folder, includeDesktopCheckpoints)) {
+        if (!safePath(path) || entries.has(path.toLowerCase())) throw new Error("Save filenames overlap. Export each game separately.");
+        if (data.length > maxSaveZipBytes) throw new Error("An individual save file exceeds 64 MiB.");
+        entries.add(path.toLowerCase());
+        bytes += data.length;
+        if (!writable && (entries.size > maxLibraryFiles || bytes > maxLibraryZipBytes)) {
+          throw new Error("This collection exceeds the browser export limit of 512 MiB or 32,768 files.");
+        }
+        const date = new Date(modifiedAt);
+        await zip.add(path, new Uint8ArrayReader(data), {
+          signal,
+          ...(Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1980 && date.getUTCFullYear() <= 2107 && { lastModDate: date }),
+        });
+      }
+      return true;
+    },
+    async close() {
+      signal?.throwIfAborted();
+      if (!entries.size) throw new Error("There are no saved games to export yet.");
+      const output = await zip.close();
+      if (!writable && output.size > maxLibraryZipBytes) throw new Error("The finished ZIP exceeds the 512 MiB browser export limit.");
+      return output;
+    },
+  };
+}
+
+export async function exportScummvmSaves(sets, options) {
   const unique = new Map();
   for (const set of sets) {
     const key = `${identity(set.destination)}:${set.hash}`;
     if (set.files.length && (!unique.has(key) || !set.id)) unique.set(key, set);
   }
-  sets = [...unique.values()];
-  const files = [];
-  const current = new Set();
-  for (const set of sets) {
-    const game = identity(set.destination);
-    const copy = set.id || current.has(game) ? `recovery-${set.hash}` : "current";
-    if (copy === "current") current.add(game);
-    const folder = `${slug(set.destination.title)}--${game}/${copy}`;
-    for (const file of set.files) {
-      files.push({ ...file, path: `${folder}/${file.path}` });
-      if (!includeDesktopCheckpoints) continue;
-      const checkpoint = /^\.scummweb-autosave\.([0-2])$/.exec(file.path);
-      if (!checkpoint) continue;
-      const record = parseAutosave(new TextDecoder().decode(file.data));
-      if (!record) continue;
-      for (const { name, contents } of record.files) {
-        files.push({ path: `${desktopCheckpoints}/${folder}/autosave-${checkpoint[1]}/${name}`,
-          data: Uint8Array.from(atob(contents), char => char.charCodeAt(0)), modifiedAt: record.savedAt });
-      }
-    }
+  const zip = await saveZip(options);
+  for (const set of unique.values()) await zip.add(set);
+  return zip.close();
+}
+
+export async function streamScummvmSaves(file, collect, options = {}) {
+  const output = await file.createWritable();
+  try {
+    // Let ZIP finalization finish before committing the destination file.
+    const writable = new WritableStream({ write: chunk => output.write(chunk) });
+    const zip = await saveZip({ ...options, writable });
+    await collect(zip.add);
+    await zip.close();
+    options.signal?.throwIfAborted();
+    await output.close();
+  } catch (error) {
+    await output.abort().catch(() => {});
+    throw error;
   }
-  if (!files.length) throw new Error("There are no saved games to export yet.");
-  if (files.length > maxLibraryFiles || files.reduce((total, { data }) => total + data.length, 0) > maxLibraryZipBytes) {
-    throw new Error("This collection exceeds the browser export limit of 512 MiB or 32,768 files.");
-  }
-  if (files.some(({ data }) => data.length > maxSaveZipBytes)) {
-    throw new Error("An individual save file exceeds 64 MiB.");
-  }
-  const { ZipWriter, BlobWriter, Uint8ArrayReader } = await import("@zip.js/zip.js");
-  const writer = new ZipWriter(new BlobWriter("application/zip"), { useWebWorkers: false, level: 0 });
-  const entries = new Set();
-  for (const { path, data, modifiedAt } of files) {
-    if (!safePath(path) || entries.has(path.toLowerCase())) throw new Error("Save filenames overlap. Export each game separately.");
-    entries.add(path.toLowerCase());
-    const date = new Date(modifiedAt);
-    await writer.add(path, new Uint8ArrayReader(data), {
-      ...(Number.isFinite(date.getTime()) && date.getUTCFullYear() >= 1980 && date.getUTCFullYear() <= 2107 && { lastModDate: date }),
-    });
-  }
-  const blob = await writer.close();
-  if (blob.size > maxLibraryZipBytes) throw new Error("The finished ZIP exceeds the 512 MiB browser export limit.");
-  return blob;
 }
 
 function exportedDestination(folder, destinations) {

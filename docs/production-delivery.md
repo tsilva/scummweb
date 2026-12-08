@@ -71,6 +71,11 @@ runtime secrets at deployment. Keep **Require Separate Values** enabled and
 classify public settings in the pinned `configNames` list. Disable redundant
 native Infisical syncs once delivery has successfully replaced them.
 
+Configure the public Dropbox OAuth client ID as Vercel project Config for the
+prebuilt job. The workflow accepts the original plain binding during conversion.
+Preserve the client ID and its registered callback URLs. The build uses only
+the public client ID.
+
 The build reads the public browser DSN from Vercel and generates browser
 and server source maps with Debug IDs. A credential-free compile hook adds IDs
 to server entrypoints when the compiler omits them. The shared Sentry handoff seals the matching assets and removes the maps from the deployment
