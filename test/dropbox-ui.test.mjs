@@ -415,7 +415,7 @@ test("cancel stops a Dropbox export and a browser without a save picker can stil
   const unsupported = await settingsFixture({ savePicker: null });
   unsupported.connectDropbox();
   assert.equal(backupOption(unsupported.render(), "Include Dropbox saves").props.disabled, true);
-  assert.match(text(unsupported.render()), /browser with a save file picker/);
+  assert.match(text(unsupported.render()), /browser with a save file picker, such as Chrome/);
   await button(unsupported.render(), "Download backup").props.onClick();
   assert.match(downloadLink(unsupported.render()).props.download, /^scummweb-saves-device-/);
 });

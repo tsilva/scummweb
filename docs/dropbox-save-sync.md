@@ -162,8 +162,9 @@ recovery copies** to also export saved recovery copies. Ordinary Dropbox
 revision history stays in Dropbox.
 
 The Dropbox export writes to the selected file as it verifies each game. It
-requires a browser with a save file picker, such as Brave or Chrome, and room
-on the destination drive. The ZIP is committed when the export finishes.
+requires a browser with a save file picker, such as Chrome, and room on the
+destination drive. Brave disables the save file picker by default. The ZIP
+is committed when the export finishes.
 Canceling or losing the connection before completion stops the export. If an
 archive fails verification, try a backup of an individual game, or download
 the current saves on this device. Device-only downloads are available without

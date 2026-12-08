@@ -348,7 +348,7 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
                   Include Dropbox saves
                 </label>}
                 {dropboxConnected && !dropboxAvailable && <p>Reconnect Dropbox or go online to include cloud saves.</p>}
-                {dropboxAvailable && !canStreamDropbox && <p>To download Dropbox saves directly to a ZIP, open ScummWEB in a browser with a save file picker, such as Brave or Chrome.</p>}
+                {dropboxAvailable && !canStreamDropbox && <p>To download Dropbox saves directly to a ZIP, open ScummWEB in a browser with a save file picker, such as Chrome.</p>}
                 <label><input type="checkbox" checked={includeRecovery} onChange={(event) => setIncludeRecovery(event.target.checked)} />Include recovery copies</label>
                 <label><input type="checkbox" checked={includeDesktopCheckpoints} onChange={(event) => setIncludeDesktopCheckpoints(event.target.checked)} />Include autosaves for desktop ScummVM</label>
               </fieldset>
