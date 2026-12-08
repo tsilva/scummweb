@@ -5,6 +5,7 @@ import { getMetadataBase } from "./site-config";
 import DropboxSaveSync from "./dropbox-save-sync";
 import SiteConsent from "./privacy/site-consent";
 import { browserPlaybackScript } from "./game-player/browser-playback.mjs";
+import { CheckBrowserSaveStorage } from "./game-player/GameStorageGate";
 import { initialActionsScript } from "./home-shell/initial-actions.mjs";
 import "./globals.css";
 import "./styles/home-shell.css";
@@ -66,13 +67,14 @@ export const viewport = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" data-scroll-behavior="smooth" data-playback="unsupported" suppressHydrationWarning>
+    <html lang="en" data-scroll-behavior="smooth" data-playback="unsupported" data-save-storage="checking" suppressHydrationWarning>
       <head>
         <meta content={APP_THEME_COLOR} name="theme-color" />
         <script dangerouslySetInnerHTML={{ __html: browserPlaybackScript }} />
         <script dangerouslySetInnerHTML={{ __html: initialActionsScript }} />
       </head>
       <body className={`${inter.variable} ${spaceGrotesk.variable}`}>
+        <CheckBrowserSaveStorage />
         <SiteConsent>{children}</SiteConsent>
         <DropboxSaveSync />
       </body>

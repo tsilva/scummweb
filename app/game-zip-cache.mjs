@@ -1,7 +1,8 @@
+import { gameZipCacheName, preparedGameCacheName } from "../web-shell/game-download-storage.mjs";
+
 // Keep v1 entries as real ZIPs for older open tabs. New installations use a
 // single atomic record: a length-prefixed manifest followed by verified bytes.
-export const gameZipCacheName = "scummweb.game-zips.v1";
-export const preparedGameCacheName = "scummweb.game-files.v2";
+export { gameZipCacheName, preparedGameCacheName };
 export const maxCachedGameZips = 4;
 const preparedType = "application/x-scummweb-game-files";
 const maxManifestBytes = 32 * 1024 * 1024;

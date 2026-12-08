@@ -325,12 +325,15 @@ button.nav-icon-link {
 }
 
 html[data-playback="unsupported"] .playback-supported,
-html[data-playback="supported"] .playback-unsupported,
-html[data-playback="unsupported"] .game-hero-scene .hero-edition {
+html:not([data-save-storage="ready"]) .playback-supported,
+html[data-playback="supported"][data-save-storage="ready"] .playback-unsupported,
+html[data-playback="unsupported"] .game-hero-scene .hero-edition,
+html[data-playback="supported"] .playback-browser-warning,
+html[data-playback="unsupported"] .playback-storage-warning {
   display: none;
 }
 
-html[data-playback="unsupported"] .launch-button.launch-button-unsupported:disabled {
+.launch-button.launch-button-unsupported:disabled {
   background: #2b2b2b;
   border: 1px solid #696969;
   color: #b0b0b0;

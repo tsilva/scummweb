@@ -33,8 +33,10 @@ save_filesystem = (source.parent / "app/save-backups/filesystem.mjs").read_text(
 save_filesystem = "\n".join(line for line in save_filesystem.splitlines() if not line.startswith("import "))
 save_storage = "\n".join(line for line in (source / "save-storage.mjs").read_text().splitlines()
                          if not line.startswith("import "))
+download_storage = (source / "game-download-storage.mjs").read_text().replace("export ", "")
 html = html.replace("/*__SCUMMWEB_SAVE_EDITIONS__*/", "(function(){\n" + save_editions
                     + save_filesystem.replace("export ", "")
+                    + "\n" + download_storage
                     + "\nconst indexedSaveStorage = (() => {\n" + save_storage.replace("export ", "")
                     + "\nreturn { ensureSaveStorage, getSaveDatabaseOpenAttempts, openSaveStorage };\n})();"
                     + "\nglobalThis.__scummwebSaveEditions = { editionKey, acquireEditionSession, initializeSaveEdition, initializeSaveRoot, saveLockName, waitForSaveSession, ...indexedSaveStorage };\n})();")

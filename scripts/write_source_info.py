@@ -50,6 +50,7 @@ BUILD_FILES = (
     "web-shell/diagnostic-saves.mjs",
     "web-shell/first-frame.mjs",
     "web-shell/game-defaults.mjs",
+    "web-shell/game-download-storage.mjs",
     "web-shell/player-controls.mjs",
     "web-shell/rotating-autosaves.mjs",
     "web-shell/save-editions.mjs",

@@ -22,6 +22,13 @@ Browsers that lack the features needed to start the player show a disabled
 hidden, and the library remains browsable. Opening a game’s play URL directly
 shows the same message and a link back to the game page.
 
+Before a game downloads, ScummWEB also checks Web Locks and commits a small
+IndexedDB write. Play controls explain when the browser blocks storage or the
+device needs space. Use **Check again** after fixing the problem. When a save
+write runs out of space, ScummWEB clears cached game downloads as needed and
+retries the same write. It clears older cache entries first and stops when the
+write succeeds. Imported game files and saved progress stay on the device.
+
 Each Recently Played card shows the cover of the last played copy beside its
 stacked **Played** and **Last played** stats. The full-width button below shows
 **Continue** when a compatible save exists and **Play** otherwise. Imported

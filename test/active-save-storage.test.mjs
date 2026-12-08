@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { captureFilesystem, initializeSaveEdition, restoreSaveGroups } from "../app/save-backups/filesystem.mjs";
 import { readSaveTree } from "../web-shell/save-editions.mjs";
-import { getSaveDatabaseOpenAttempts, openLegacyRecoveryStorage, openSaveStorage } from "../web-shell/save-storage.mjs";
+import { getSaveDatabaseOpenAttempts, openLegacyRecoveryStorage, openSaveStorage, probeSaveStorage } from "../web-shell/save-storage.mjs";
 import { browserSaveStorage, indexedDbFixture } from "./helpers/dropbox-fixtures.mjs";
+import { installGameZipCache } from "./helpers/game-zip-cache.mjs";
 
 function setup(t, files) {
   const localStorage = browserSaveStorage(files);
@@ -33,6 +34,37 @@ function failDatabaseOpen(indexedDB, errors) {
   };
   return () => attempts;
 }
+
+test("the storage check acquires a lock and proves that a write can commit without migrating saves", async t => {
+  const { indexedDB, navigator, localStorage } = setup(t, { "SKY-VM.001": Uint8Array.of(1) });
+  const before = new Map(localStorage.values);
+  const lock = t.mock.method(navigator.locks, "request");
+  await probeSaveStorage();
+  assert.equal(lock.mock.callCount(), 1);
+  assert.equal(indexedDB.durability.at(-1).durability, "strict");
+  assert.deepEqual(localStorage.values, before);
+  const storage = await openSaveStorage();
+  assert.equal(storage.getItem("storage-probe"), null);
+});
+
+test("a save quota failure evicts cached downloads until the same transaction can commit", async t => {
+  const { indexedDB } = setup(t, { "SKY-VM.001": Uint8Array.of(1) });
+  const { cache, entries } = installGameZipCache(t);
+  const oldest = "https://example.test/old.zip";
+  const recent = "https://example.test/recent.zip";
+  await cache.put(oldest, new Response("Old game"));
+  await cache.put(recent, new Response("Recent game"));
+  const other = await caches.open("unrelated");
+  await other.put(oldest, new Response("Keep"));
+  const storage = await openSaveStorage();
+  storage.setValue("test-save", Uint8Array.of(2));
+  indexedDB.fail = ({ mode }) => mode === "readwrite" && entries.has(oldest)
+    ? new DOMException("full", "QuotaExceededError") : undefined;
+  await storage.commit();
+  assert.deepEqual([...entries.keys()], [recent]);
+  assert.equal(await (await other.match(oldest)).text(), "Keep");
+  assert.deepEqual((await openSaveStorage()).getBytes("test-save"), Uint8Array.of(2));
+});
 
 test("concurrent save storage callers share one retry after an IndexedDB disk-open error", async t => {
   const { indexedDB } = setup(t, { "SKY-VM.001": Uint8Array.of(1) });

@@ -1,4 +1,5 @@
 import { saveLockName } from "./save-editions.mjs";
+import { withGameDownloadRecovery } from "./game-download-storage.mjs";
 
 export const saveStorageEvent = "scummweb.save-storage.v1";
 export const saveStorageKey = "scummweb.save-storage.changed.v1";
@@ -57,11 +58,11 @@ function openDatabase() {
   if (!opening || factory !== databaseFactory) {
     factory = databaseFactory;
     databaseOpenAttempts = [];
-    opening = requestDatabaseOpen(databaseFactory).catch(async error => {
+    opening = withGameDownloadRecovery(() => requestDatabaseOpen(databaseFactory)).catch(async error => {
       if (error?.name !== "UnknownError") throw error;
       // A transient disk-open failure can clear before a fresh request.
       await new Promise(resolve => setTimeout(resolve, 100));
-      return requestDatabaseOpen(databaseFactory);
+      return withGameDownloadRecovery(() => requestDatabaseOpen(databaseFactory));
     }).catch(error => { opening = undefined; throw error; });
   }
   return opening;
@@ -75,6 +76,14 @@ function transaction(db, stores, mode, operation) {
     let result;
     try { result = operation(tx); }
     catch (error) { tx.abort(); reject(error); }
+  });
+}
+
+export async function probeSaveStorage() {
+  await navigator.locks.request(saveLockName + ":probe", async () => {
+    const db = await openDatabase();
+    await withGameDownloadRecovery(() => transaction(db, "entries", "readwrite", tx =>
+      tx.objectStore("entries").put({ key: "storage-probe", value: Date.now() })));
   });
 }
 
@@ -152,7 +161,7 @@ async function migrate(db) {
       const complete = await migrated();
       if (complete && localStorage.getItem("/") === null) return;
       const { original, entries } = legacySnapshot(localStorage);
-      await transaction(db, ["entries", "migration"], "readwrite", tx => {
+      await withGameDownloadRecovery(() => transaction(db, ["entries", "migration"], "readwrite", tx => {
         // Keep the source bytes independently of the active tree. A stale site
         // tab can still make a legacy write; retain its whole tree for recovery.
         if (original.size) tx.objectStore("migration").add({ original, recovery: complete ? entries : null });
@@ -160,7 +169,7 @@ async function migrate(db) {
         const store = tx.objectStore("entries");
         for (const [key, value] of entries) store.put({ key, value });
         store.put({ key: "migrated", value: true });
-      });
+      }));
       // Release space only after the copy commits. Remove the legacy root first,
       // so an interrupted cleanup cannot leave a reachable half-cleared tree.
       if (original.get("/") === localStorage.getItem("/")) localStorage.removeItem("/");
@@ -215,20 +224,23 @@ function storageView(entries, db, revision = "legacy") {
       for (const [key, value] of checkpoint.changes) changes.set(key, value);
     },
     isCommitted: () => !queued && !changes.size && !failed.size,
-    commit() {
+    commit(check = () => {}) {
       if (!changes.size && (!failed.size || queued)) return flight;
       const batch = new Map(changes);
       changes.clear();
       function write() {
         const updates = new Map([...failed, ...batch]);
         const nextRevision = [...updates.keys()].some(key => !key.startsWith(indexPrefix)) ? crypto.randomUUID() : revision;
-        return transaction(db, "entries", "readwrite", tx => {
-          const store = tx.objectStore("entries");
-          for (const [key, value] of updates) {
-            if (value === null) store.delete(key);
-            else store.put({ key, value });
-          }
-          if (nextRevision !== revision) store.put({ key: "revision", value: nextRevision });
+        return withGameDownloadRecovery(() => {
+          check();
+          return transaction(db, "entries", "readwrite", tx => {
+            const store = tx.objectStore("entries");
+            for (const [key, value] of updates) {
+              if (value === null) store.delete(key);
+              else store.put({ key, value });
+            }
+            if (nextRevision !== revision) store.put({ key: "revision", value: nextRevision });
+          });
         }).then(() => {
           failed.clear();
           revision = nextRevision;
@@ -256,6 +268,7 @@ export async function openSaveStorage(db) {
   const revision = entries.get("revision") || "initial";
   entries.delete("migrated");
   entries.delete("revision");
+  entries.delete("storage-probe");
   return storageView(entries, db, revision);
 }
 

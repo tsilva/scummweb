@@ -3,6 +3,7 @@ import { getVersionSaveNamespace } from "../game-versions.mjs";
 import { introCleanupPrefix, saveIndexPrefix } from "../../web-shell/continue-saves.mjs";
 import { editionKey, saveLockName } from "../../web-shell/save-editions.mjs";
 import { ensureSaveStorage, openLegacyRecoveryStorage } from "../../web-shell/save-storage.mjs";
+import { withGameDownloadRecovery } from "../../web-shell/game-download-storage.mjs";
 import { readIncompleteSaveWrites } from "./incomplete-writes.mjs";
 
 export { saveLockName };
@@ -274,9 +275,9 @@ export async function readStoredSets(destinations) {
   return [...unique.values()];
 }
 export async function preserveSets(sets) {
-  return withSetStore("readwrite", (store) => {
+  return withGameDownloadRecovery(() => withSetStore("readwrite", (store) => {
     for (const set of sets) store.put({ ...set, id: `${set.destination.key}:${set.hash}`, preservedAt: Date.now() });
-  });
+  }));
 }
 
 export function removePreservedSet(set) {
@@ -378,7 +379,7 @@ export async function applyImport({ storage, rows, destinations, revision, initi
       else storage.setItem(saveImportKey(key), record);
     }
     for (const key of confirmedCatalogSaves) storage.setItem(introCleanupPrefix + key, "1");
-    await storage.commit?.();
+    await storage.commit?.(check);
   } catch (error) {
     // A staged restore that never swapped the root left the old save index valid.
     if (checkpoint) storage.rollback(checkpoint);

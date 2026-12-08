@@ -78,8 +78,17 @@ const SharedHeroScene = await loadComponent("../app/game-player/GameHeroScene.js
   "../home-shell/shared": { getHeroImageStyle: () => undefined },
   "./launch-tags.mjs": { getBundledLaunchTags },
 });
-const UnsupportedPlayButton = await loadComponent("../app/game-player/UnsupportedPlayButton.js", {
+let storageCheckState = "unsupported";
+const storageGateImports = {
   "./browser-playback.mjs": browserPlayback,
+  "./browser-save-storage.mjs": {},
+};
+const storageGateHooks = { useSyncExternalStore: () => storageCheckState };
+const SaveStorageNotice = await loadComponent("../app/game-player/GameStorageGate.js",
+  storageGateImports, storageGateHooks, {}, "SaveStorageNotice");
+const GameStorageGate = await loadComponent("../app/game-player/GameStorageGate.js", storageGateImports, storageGateHooks);
+const UnsupportedPlayButton = await loadComponent("../app/game-player/UnsupportedPlayButton.js", {
+  "./GameStorageGate": { SaveStorageNotice },
 }, { useId });
 const HeroStage = await loadComponent("../app/home-shell/hero-stage.js", {
   "../../lib/privacy-consent/controls": { HeroPrivacyControls: () => null },
@@ -162,10 +171,28 @@ test("the unsupported hero offers only disabled Play, a status, browsing, and it
   assert.ok(actions);
   const button = actions.match(/<button[^>]*disabled="" aria-describedby="([^"]+)"[^>]*>Play<\/button>/);
   assert.ok(button);
-  assert.ok(actions.includes(`<p class="playback-warning" id="${button[1]}">Browser not supported.</p>`));
+  assert.ok(actions.includes(`<p class="playback-warning" id="${button[1]}" role="status">`));
+  assert.match(actions, /Browser not supported\./);
   assert.match(actions, /href="#library">Browse Games<\/a>/);
   assert.match(actions, /href="\/launcher\/notices\/sky.txt">Readme \/ License<\/a>/);
   assert.doesNotMatch(actions, /<select|Update your browser|\/play["?]/i);
+});
+
+test("direct play waits for verified write access and offers an actionable storage failure", () => {
+  try {
+    const render = () => renderToStaticMarkup(GameStorageGate({ children: "Player mounted", returnHref: "/sky" }));
+    storageCheckState = "checking";
+    assert.match(render(), /Checking save storage/);
+    assert.doesNotMatch(render(), /Player mounted/);
+    storageCheckState = "blocked";
+    assert.match(render(), /Allow site storage or use another browser/);
+    assert.match(render(), /Check again/);
+    assert.match(render(), /href="\/sky"/);
+    storageCheckState = "full";
+    assert.match(render(), /Free up space on your device/);
+    storageCheckState = "ready";
+    assert.equal(render(), "Player mounted");
+  } finally { storageCheckState = "unsupported"; }
 });
 
 test("game routes render the game's copy and start with rotation paused", () => {

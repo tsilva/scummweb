@@ -1,5 +1,5 @@
 {
-  "version": "sha-581edac4804c098b808587de",
+  "version": "sha-45dcb08ab5622700fe1d0a1a",
   "files": {
     "/scummvm.js": "sha-8b4766e8aca408bc32fa05bf",
     "/scummvm.wasm": "sha-d75a4381ecd7fb2e2764292d",
@@ -180,6 +180,6 @@
     "/launcher/skip-intro/soltys/soltys.001": "sha-a228224141169a9874a5f13a",
     "/launcher/skip-intro/sword2-demo/sword2-demo.090": "sha-78be5e51bbb930a02ffd917b",
     "/launcher/skip-intro/sword25/sword25.000": "sha-182cf3396ee26d6ea6d3d567",
-    "/scummvm.html": "sha-581edac4804c098b808587de"
+    "/scummvm.html": "sha-45dcb08ab5622700fe1d0a1a"
   }
 }

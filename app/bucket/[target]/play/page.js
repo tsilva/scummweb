@@ -3,6 +3,7 @@ import { getGamesOrigin } from "../../../../lib/site-config.mjs";
 import { getPresentedGameByTarget } from "../../../game-page-data";
 import { getSharedCatalogUrl } from "../../../shared-catalog-data";
 import BucketPlayFrame from "./bucket-play-frame";
+import GameStorageGate from "../../../game-player/GameStorageGate";
 
 export const dynamic = "force-static";
 export const metadata = {
@@ -21,7 +22,9 @@ export default async function BucketPlayPage({ params }) {
 
   return (
     <main className="game-route-page">
-      <BucketPlayFrame game={game} officialUrl={getGamesOrigin()} catalogUrl={getSharedCatalogUrl()} />
+      <GameStorageGate returnHref={game.href}>
+        <BucketPlayFrame game={game} officialUrl={getGamesOrigin()} catalogUrl={getSharedCatalogUrl()} />
+      </GameStorageGate>
     </main>
   );
 }
