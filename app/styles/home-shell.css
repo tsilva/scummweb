@@ -1579,7 +1579,9 @@ html[data-playback="supported"][data-save-storage="checking"] .playback-unsuppor
   padding: 0.5rem 0.75rem;
 }
 
-.hero-stage-library .hero-actions.playback-unsupported {
+/* The fallback block hides its warning while save storage is checked. Keep the
+   ready layout's rows then, so the license link does not shift when it swaps in. */
+html:not([data-playback="supported"][data-save-storage="checking"]) .hero-stage-library .hero-actions.playback-unsupported {
   grid-template-rows: var(--hero-action-height) auto;
 }
 
@@ -1589,7 +1591,7 @@ html[data-playback="supported"][data-save-storage="checking"] .playback-unsuppor
   margin: 0;
 }
 
-.hero-actions.playback-unsupported > .hero-license {
+html:not([data-playback="supported"][data-save-storage="checking"]) .hero-actions.playback-unsupported > .hero-license {
   grid-row: 3;
 }
 
