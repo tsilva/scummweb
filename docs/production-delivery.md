@@ -1,6 +1,6 @@
 # Production delivery
 
-Use the [build and release skill](../.codex/skills/scummweb_build-release/SKILL.md)
+Use the [build and release skill](../.agents/skills/scummweb_build-release/SKILL.md)
 for agent-operated builds, deployments and production verification.
 
 [CI](../.github/workflows/ci.yml) runs the application gates and Dependency

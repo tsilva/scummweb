@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import test from "node:test";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const scripts = ".codex/skills/scummweb_upgrade-scummvm/scripts/";
+const scripts = ".agents/skills/scummweb_upgrade-scummvm/scripts/";
 
 test("every ScummVM adaptation has current upgrade memory", () => {
   const result = JSON.parse(execFileSync("python3", [scripts + "upgrade_check.py", "--offline"], { cwd: root, encoding: "utf8", timeout: 10_000 }));

@@ -79,7 +79,7 @@ From the release candidate root, pass the affected logical poster paths from the
 game mappings, including reused artwork when a card changes to it.
 
 ```sh
-node .codex/skills/scummweb_game-assets/scripts/verify-cover-delivery.mjs \
+node .agents/skills/scummweb_game-assets/scripts/verify-cover-delivery.mjs \
   /launcher/example-cover.webp /launcher/another-cover.webp
 ```
 

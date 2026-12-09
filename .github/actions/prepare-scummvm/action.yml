@@ -11,8 +11,8 @@ runs:
         # Hash paths, modes and blob IDs from the checkout, before runtime outputs are generated.
         digest=$(git ls-files --stage -z -- \
           .github/actions/prepare-scummvm/action.yml \
-          .codex/skills/scummweb_upgrade-scummvm/references/patches.json \
-          .codex/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py \
+          .agents/skills/scummweb_upgrade-scummvm/references/patches.json \
+          .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py \
           LICENSE app/save-backups/filesystem.mjs branding/scummvm-logo-master.png \
           data/classic-freeware.json launcher-game-overrides.json lib/scummvm-shell-assets.js \
           patches/scummvm web-shell \

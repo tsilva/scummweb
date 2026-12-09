@@ -17,7 +17,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = "https://github.com/scummvm/scummvm"
-SKILL = ".codex/skills/scummweb_upgrade-scummvm"
+SKILL = ".agents/skills/scummweb_upgrade-scummvm"
 SOURCE_ARCHIVE = "scummvm-source.zip"
 SOURCE_PAGE = "scummvm-source.html"
 PORTS = {

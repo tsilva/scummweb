@@ -957,14 +957,14 @@ replace them with a static warning in the same reserved area. Check direct
 launches, selected imported editions, long titles and errors on narrow and short
 landscape viewports, including the route handoff and scrollbar spacing.
 
-Follow [the upgrade skill](../.codex/skills/scummweb_upgrade-scummvm/SKILL.md)
+Follow [the upgrade skill](../.agents/skills/scummweb_upgrade-scummvm/SKILL.md)
 to change the engine or SDK pin. It owns the ordered patch procedure,
-[patch ledger](../.codex/skills/scummweb_upgrade-scummvm/references/patches.json),
-and [upgrade memory](../.codex/skills/scummweb_upgrade-scummvm/references/upgrade-memory.md).
+[patch ledger](../.agents/skills/scummweb_upgrade-scummvm/references/patches.json),
+and [upgrade memory](../.agents/skills/scummweb_upgrade-scummvm/references/upgrade-memory.md).
 For a native rebuild with the existing catalog, run from the repository root.
 
 ```sh
-python3 .codex/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py --offline
+python3 .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py --offline
 SCUMMVM_REUSE_CATALOG=1 pnpm run build:scummvm
 pnpm test
 ```
@@ -982,7 +982,7 @@ add each frame's `performance.timeOrigin`.
 
 ### Classic freeware additions
 
-Follow the [add-game skill](../.codex/skills/scummweb_add-game/SKILL.md)
+Follow the [add-game skill](../.agents/skills/scummweb_add-game/SKILL.md)
 for complete metadata, tags, redistribution checks, engine registration,
 fingerprints, bucket delivery, hero and box art, gameplay and live verification. [`data/classic-freeware.json`](../data/classic-freeware.json)
 pins the approved packages, upstream URLs, and SHA-256 values. Put exact
@@ -1138,8 +1138,8 @@ pnpm test:artwork-relay
 
 ### Generated heroes and card box art
 
-Use the [game-assets skill](../.codex/skills/scummweb_game-assets/SKILL.md) and
-its [generation reference](../.codex/skills/scummweb_game-assets/references/generation.md).
+Use the [game-assets skill](../.agents/skills/scummweb_game-assets/SKILL.md) and
+its [generation reference](../.agents/skills/scummweb_game-assets/references/generation.md).
 [`data/generated-artwork.json`](../data/generated-artwork.json) records
 reference credits, dates, prompts, hashes, dimensions, and any approved
 illustrated compositions. The game mappings retain source credits and

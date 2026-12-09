@@ -18,7 +18,7 @@ Creating or editing this skill does not itself request an engine upgrade.
 2. Run the helper from the selected checkout:
 
    ```sh
-   python3 .codex/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py
+   python3 .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py
    ```
 
    It validates patch coverage/hashes, compares numeric stable versions, peels
@@ -39,7 +39,7 @@ Creating or editing this skill does not itself request an engine upgrade.
 Freeze the reviewed tag, commit and SDK, then update only the pin:
 
 ```sh
-python3 .codex/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py \
+python3 .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py \
   --apply --target-tag vVERSION --expected-commit FULL_SHA --sdk SDK_VERSION
 pnpm run build:scummvm --prepare-source
 ```

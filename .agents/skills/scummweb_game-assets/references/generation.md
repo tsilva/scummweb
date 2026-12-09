@@ -10,10 +10,10 @@ titles ending in `(Demo)`. Generate heroes or covers only as requested.
 Run the read-only inventory from the repository root:
 
 ```sh
-node .codex/skills/scummweb_game-assets/scripts/inventory-bundled.mjs
-node .codex/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --role hero --missing
-node .codex/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --role cover --missing
-node .codex/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --needs-apply
+node .agents/skills/scummweb_game-assets/scripts/inventory-bundled.mjs
+node .agents/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --role hero --missing
+node .agents/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --role cover --missing
+node .agents/skills/scummweb_game-assets/scripts/inventory-bundled.mjs --needs-apply
 ```
 
 The tracked `data/generated-artwork.json` registry is authoritative for whether

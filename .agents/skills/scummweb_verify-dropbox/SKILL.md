@@ -68,7 +68,7 @@ inputs before another mutation.
 From the repository root, using existing dependencies:
 
 ```sh
-node .codex/skills/scummweb_verify-dropbox/scripts/audit.mjs \
+node .agents/skills/scummweb_verify-dropbox/scripts/audit.mjs \
   --cloud .internal/evidence/TASK/cloud-after.zip \
   --browser .internal/evidence/TASK/native-after.zip \
   --baseline-cloud .internal/evidence/TASK/cloud-before.zip \
@@ -100,7 +100,7 @@ audit alone does not prove native loading, active-copy preference or live UI.
 Validate helper changes with:
 
 ```sh
-node --test .codex/skills/scummweb_verify-dropbox/scripts/audit.test.mjs
+node --test .agents/skills/scummweb_verify-dropbox/scripts/audit.test.mjs
 ```
 
 ## Finish

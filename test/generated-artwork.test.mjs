@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildInventory, validateRegistry } from "../.codex/skills/scummweb_game-assets/scripts/inventory-bundled.mjs";
+import { buildInventory, validateRegistry } from "../.agents/skills/scummweb_game-assets/scripts/inventory-bundled.mjs";
 
 const asset = "/launcher/example-scummweb-generated-2026-11-05-r1-hero.webp";
 const original = "/launcher/example-hero.webp";

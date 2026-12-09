@@ -6,7 +6,7 @@ description: Build, deploy or verify ScummWEB through its existing CI-gated Verc
 # scummweb: Build Release
 
 Use the current checkout and branch. Read the shared
-[$private-skills_release-workflow](/Users/tsilva/.codex/skills/private-skills/private-skills_release-workflow/SKILL.md)
+[$private-skills_release-workflow](/Users/tsilva/.agents/skills/private-skills_release-workflow/SKILL.md)
 and [production delivery guide](../../../docs/production-delivery.md).
 The checked-in workflows are authoritative for delivery gates and credentials.
 
@@ -78,7 +78,7 @@ task-owned snapshots through the normal artifact-cleanup policy.
 
 ## Publish and verify
 
-Use [$private-skills_push](/Users/tsilva/.codex/skills/private-skills/private-skills_push/SKILL.md)
+Use [$private-skills_push](/Users/tsilva/.agents/skills/private-skills_push/SKILL.md)
 to commit the approved candidate and push `HEAD:refs/heads/main` to its configured
 destination. Reconcile the published README description after the push.
 Ordinary website deployments have no version tag or GitHub Release and publish

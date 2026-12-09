@@ -15,7 +15,7 @@ import tempfile
 import urllib.error
 import urllib.request
 
-SKILL = Path(".codex/skills/scummweb_upgrade-scummvm")
+SKILL = Path(".agents/skills/scummweb_upgrade-scummvm")
 PIN = Path("scripts/scummvm-version.sh")
 API = "https://api.github.com/repos/scummvm/scummvm/"
 TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)\Z")
