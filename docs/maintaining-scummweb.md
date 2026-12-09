@@ -1032,8 +1032,9 @@ response includes the prompt decision and `countryKnown`, which indicates
 whether the header contained a usable country code. Enable IP Geolocation on the
 Cloudflare zone to supply that header. A missing header or failed lookup defaults
 to showing the prompt. Settings → Privacy and the privacy policy offer the
-controls worldwide. Analytics and browser diagnostics require opt-in
-everywhere.
+controls worldwide. Analytics and browser diagnostics require opt-in where the
+prompt is shown. Elsewhere, the first page load without a current choice stores
+both purposes as enabled, and visitors can turn them off in Settings → Privacy.
 
 On compact screens, the homepage footer reserves space for the privacy panel
 before the region lookup completes. On wider screens, the panel floats above

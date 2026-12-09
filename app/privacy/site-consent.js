@@ -9,7 +9,7 @@ export default function SiteConsent({ children }) {
   const record = useSyncExternalStore(consentStore.subscribe, consentStore.getSnapshot, consentStore.getServerSnapshot);
   const pathname = usePathname();
   const [showFirstVisitPrompt, setShowFirstVisitPrompt] = useState(null);
-  const needsRegionCheck = pathname === "/" && !record && showFirstVisitPrompt === null;
+  const needsRegionCheck = !record && showFirstVisitPrompt === null;
 
   useEffect(() => {
     if (!needsRegionCheck || consentStore.getSnapshot()) return;
@@ -22,7 +22,14 @@ export default function SiteConsent({ children }) {
       try {
         const response = await fetch("/api/privacy-prompt", { cache: "no-store", signal: controller.signal });
         const result = response.ok ? await response.json() : null;
-        if (active) setShowFirstVisitPrompt(result?.showPrompt !== false);
+        if (!active) return;
+        const showPrompt = result?.showPrompt !== false;
+        // Where no prompt is required, analytics and diagnostics start enabled.
+        // The stored choice keeps Settings and later visits consistent.
+        if (!showPrompt && !consentStore.getSnapshot()) {
+          consentStore.decide(Object.fromEntries(consentPurposes.map(({ id }) => [id, true])));
+        }
+        setShowFirstVisitPrompt(showPrompt);
       } catch {
         if (active) setShowFirstVisitPrompt(true);
       } finally {
@@ -41,7 +48,7 @@ export default function SiteConsent({ children }) {
   return <ConsentControls title="Help improve ScummWEB"
     message="We use analytics to see which games people play most. Error reports help us find and fix problems on the site and in games."
     policyHref="/privacy"
-    purposes={consentPurposes} store={consentStore} firstVisitPrompt={showFirstVisitPrompt === true}>
+    purposes={consentPurposes} store={consentStore} firstVisitPrompt={pathname === "/" && showFirstVisitPrompt === true}>
     {children}
   </ConsentControls>;
 }

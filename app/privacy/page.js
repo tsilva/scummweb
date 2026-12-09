@@ -52,6 +52,8 @@ export default async function PrivacyPage() {
         <p>
           Vercel and Cloudflare handle IP addresses, requested URLs, and browser details to deliver and secure
           ScummWEB. We use the country inferred from your IP address to decide whether to show the privacy prompt.
+          Outside the EEA and UK, analytics and error diagnostics are on by default. You can turn them off in
+          Settings → Privacy.
           Our legitimate interests are site operation and security. Request logs expire under provider settings.
           We keep investigation extracts through follow-up or longer if required by law.
         </p>
