@@ -737,6 +737,11 @@ export default function GameRouteFrame({
     }
 
     async function openGame() {
+      // Download the game while saves sync; ScummVM itself still waits for the saves.
+      const archiveReady = loadArchive
+        ? archiveStartup.prepare(loadArchive, controller.signal, setArchiveProgress)
+        : null;
+      archiveReady?.catch(() => {});
       try {
         let launchSrc = retrySrc;
         if (!launchSrc) {
@@ -756,8 +761,8 @@ export default function GameRouteFrame({
         // Start loading ScummVM while the archive downloads or opens.
         if (loadArchive) window.performance?.mark?.("scummweb:runtime-requested");
         setFrame({ src: launchSrc });
-        if (loadArchive) {
-          await archiveStartup.prepare(loadArchive, controller.signal, setArchiveProgress);
+        if (archiveReady) {
+          await archiveReady;
           if (controller.signal.aborted) return;
           setArchivePrepared(true);
         }

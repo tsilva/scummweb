@@ -1217,16 +1217,18 @@ test("a startup timeout keeps prepared files available for a late runtime receiv
   player.unmount();
 });
 
-test("direct Continue identifies the save check before starting the game download", async () => {
+test("direct Continue downloads the game while saves sync and starts ScummVM afterwards", async () => {
   const saves = Promise.withResolvers();
   const player = pendingArchivePlayer({ launchHash: "#continue", prepareDropboxLaunch: () => saves.promise });
   player.render();
   assert.equal(player.overlay.bootStatusText, "Syncing saves…");
-  assert.equal(player.children.some(({ type }) => type === "iframe"), false);
+  assert.equal(player.loadCount, 1, "the download starts during the save check");
+  assert.equal(player.children.some(({ type }) => type === "iframe"), false, "ScummVM waits for the saves");
   saves.resolve();
   await new Promise(setImmediate); player.render();
   assert.ok(player.children.some(({ type }) => type === "iframe"));
   assert.equal(player.overlay.bootStatusText, "Downloading game… 12.4 of 85.2 MB");
+  assert.equal(player.loadCount, 1);
   player.unmount();
 });
 
