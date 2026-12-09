@@ -185,7 +185,6 @@ export default function SettingsContent({ catalog, officialUrl, scummvmVersion, 
             updateExportStage("finish");
           }, zipOptions);
           progress.finish();
-          setNotice("Backup ZIP saved.");
         } else {
           const { sets, issues } = await collectSaveExport(readBrowser, options);
           if (issues.length && sets.every(set => !set.files.length)) throw new Error(issues.join(" "));

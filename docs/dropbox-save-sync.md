@@ -60,7 +60,7 @@ The label below **Exporting…** shows the current game and measured progress wh
 available. The overall bar counts processed editions for Dropbox exports and
 bytes written for device exports. It shows an approximate time remaining once
 enough work has completed. The device ZIP downloads automatically when ready.
-Use **Download ZIP** if the download does not start. Export messages appear below
+Use **Download ZIP** if the download does not start. Export errors appear below
 the transfer buttons.
 To play from a recovery copy, open the matching game edition and go to
 **Load Game → Backed-up saves**. For an older routine revision, use

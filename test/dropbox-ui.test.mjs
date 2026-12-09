@@ -438,7 +438,7 @@ test("Dropbox export opens the save picker from the click and writes without a B
   await download;
   const finished = fixture.render();
   const actions = nodes(finished).find(({ props }) => props?.className === "settings-transfer-actions");
-  assert.match(text(actions), /Backup ZIP saved/);
+  assert.doesNotMatch(text(finished), /Backup ZIP saved/);
   assert.equal(nodes(actions).find(({ type }) => type === "progress").props.value, 100);
   assert.equal(downloadLink(finished), undefined);
 });
@@ -490,8 +490,7 @@ test("one export click includes Dropbox when available and otherwise downloads d
     await submitExport(tree);
     assert.equal(exportScope(fixture.render()), undefined);
     assert.deepEqual(fixture.exportScopes, [{ localOnly: !cloud, includeRecovery: false, key: undefined }]);
-    if (cloud) assert.match(text(fixture.render()), /Backup ZIP saved/);
-    else assert.match(downloadLink(fixture.render()).props.download, /^scummweb-saves-device-/);
+    if (!cloud) assert.match(downloadLink(fixture.render()).props.download, /^scummweb-saves-device-/);
   }
 });
 
