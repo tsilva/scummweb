@@ -15,7 +15,7 @@ updates:
       - "*"
     multi-ecosystem-group: routine-maintenance
     cooldown:
-      default-days: 7
+      default-days: 1
     allow:
       - dependency-type: direct
         update-types:
@@ -28,7 +28,7 @@ updates:
       - "*"
     multi-ecosystem-group: routine-maintenance
     cooldown:
-      default-days: 7
+      default-days: 1
     allow:
       - dependency-type: direct
         update-types:

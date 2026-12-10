@@ -105,7 +105,7 @@ match the deployment to the build and upload steps in its staging job.
 
 [Dependabot](../.github/dependabot.yml) groups npm and GitHub Actions patch and
 minor version updates into one Monday pull request for manual review. Both
-ecosystems use a seven-day release cooldown. Open a separate pull request for
+ecosystems use a one-day release cooldown. Open a separate pull request for
 major upgrades. Dependabot security updates follow their own policy.
 
 After you merge a Dependabot pull request, the update follows the main-push CI

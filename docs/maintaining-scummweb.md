@@ -712,7 +712,7 @@ picomatch-specific glob form. `test/dependency-security.test.mjs` checks bounded
 ReDoS inputs, both entry points, CommonJS wrapping, source maps, dotfiles and
 ordered dynamic target exclusions. Remove the patches, extensions and removal
 overrides together once an audited upstream release replaces the affected
-dependency. Keep the full dependency audit and the 48-hour dependency release hold enabled.
+dependency. Keep the full dependency audit and the 24-hour dependency release hold enabled.
 
 | Command | Purpose |
 | --- | --- |
