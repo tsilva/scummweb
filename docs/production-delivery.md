@@ -153,16 +153,19 @@ and routing configuration before and after packaging. These logical byte
 counts exclude functions and provider-specific storage accounting.
 
 The [packaging step](../scripts/externalize-runtime.mjs) reads the verified
-`source-info.json` in the prebuilt output. It fetches each engine, the main
+`source-info.json` in the prebuilt output. It matches the ordered paths, object
+keys, SHA-256 checksums and sizes against the [public verification receipt](../data/runtime-storage.json).
+This avoids downloading the runtime on every deployment and keeps the CDN's
+bot protection enabled. The public check fetches the engines, the main
 WebAssembly module and the matching source ZIP from
 `https://games.scummweb.tsilva.eu/runtime/`. Each object name starts with its
 full SHA-256 followed by a hyphen and the filename. Store engine side modules
 with a `.wasm` extension so they have the WebAssembly media type.
 
-The job checks every public response's status, type, cross-origin access,
-immutable caching, length and SHA-256. It also checks a byte range on the
-largest engine. All checks must pass before it removes any files from Vercel's
-prebuilt output.
+The publication check verifies every public response's status, type,
+cross-origin access, immutable caching, length and SHA-256. It also checks a
+byte range on the largest engine. Only a matching receipt allows the job to
+remove files from Vercel's prebuilt output.
 Exact 307 redirects preserve the player, range requests and source-offer URLs.
 The JavaScript, plugin index, source page, checksums and license notices stay
 on the application origin. The delivery job needs no bucket credentials.
@@ -173,8 +176,12 @@ bundle before promotion. Preserve existing objects for older releases. Set
 and allow cross-origin GET and byte ranges from the production site.
 Cloudflare caches successful versioned Wasm and ZIP downloads under
 `/runtime/` for a year and sets immutable browser caching on those responses.
-A missing or invalid object stops staging before deployment. Resolve the
-object issue and rerun delivery for the same verified commit.
+
+Run `node scripts/externalize-runtime.mjs --verify-public BUNDLE` against the
+matching validated bundle and commit the updated receipt with the runtime.
+A missing or invalid object prevents receipt generation. An unpublished
+runtime stops staging before deployment. Recheck public availability after
+promotion, since the receipt records verification at publication time.
 
 ## Game-library publishing
 

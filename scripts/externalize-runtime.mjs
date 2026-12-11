@@ -50,12 +50,16 @@ async function verify(asset, request) {
   assert.equal(hash.digest("hex"), asset.sha, `Incorrect R2 bytes for ${asset.key}`);
 }
 
-export async function externalizeRuntime(output = ".vercel/output", request = fetch) {
-  const directory = join(output, "static");
-  const configPath = join(output, "config.json");
-  const config = await readJson(configPath);
-  assert.ok(config.version === 3 && config.routes?.some(({ handle }) => handle === "filesystem"),
-    "Expected Vercel Build Output v3 with filesystem routing");
+function receipt(assets) {
+  return {
+    origin, files: assets.length, bytes: assets.reduce((sum, asset) => sum + asset.size, 0),
+    manifestSha256: createHash("sha256").update(JSON.stringify(assets)).digest("hex"),
+  };
+}
+
+// Verify once per content-addressed runtime. Hosted runners can receive a
+// browser challenge from Cloudflare even when all objects are available.
+export async function verifyPublicRuntime(directory, request = fetch) {
   const assets = await runtimePlan(directory);
   // No changes until all public objects, including the matching source, pass.
   for (let i = 0; i < assets.length; i += 4) {
@@ -70,6 +74,19 @@ export async function externalizeRuntime(output = ".vercel/output", request = fe
     [site, "*"].includes(range.headers.get("access-control-allow-origin")) &&
     Buffer.from(await range.arrayBuffer()).equals(Buffer.from([0, 97, 115, 109])),
     "R2 must serve cross-origin WebAssembly byte ranges");
+  return receipt(assets);
+}
+
+export async function externalizeRuntime(output = ".vercel/output", published) {
+  const directory = join(output, "static");
+  const configPath = join(output, "config.json");
+  const config = await readJson(configPath);
+  assert.ok(config.version === 3 && config.routes?.some(({ handle }) => handle === "filesystem"),
+    "Expected Vercel Build Output v3 with filesystem routing");
+  const assets = await runtimePlan(directory);
+  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
+  assert.deepEqual(receipt(assets), verified,
+    "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
   config.routes.unshift(...assets.map(({ path, key }) => ({
     src: `^/${path.replaceAll(".", "\\.")}$`,
     status: 307,
@@ -84,10 +101,17 @@ export async function externalizeRuntime(output = ".vercel/output", request = fe
     await unlink(join(directory, path));
   }
   await writeFile(configPath, JSON.stringify(config) + "\n");
-  return { files: assets.length, bytes: assets.reduce((sum, asset) => sum + asset.size, 0) };
+  return { files: verified.files, bytes: verified.bytes };
 }
 
 if (import.meta.main) {
-  const { files, bytes } = await externalizeRuntime();
-  console.log(`Verified ${files} R2 objects. Removed ${bytes} bytes from the prebuilt deployment.`);
+  if (process.argv[2] === "--verify-public" && process.argv.length === 4) {
+    const verified = await verifyPublicRuntime(process.argv[3]);
+    await writeFile(new URL("../data/runtime-storage.json", import.meta.url), JSON.stringify(verified, null, 2) + "\n");
+    console.log(`Verified ${verified.files} public R2 objects and recorded their manifest digest.`);
+  } else {
+    assert.equal(process.argv.length, 2, "Usage: externalize-runtime.mjs [--verify-public BUNDLE]");
+    const { files, bytes } = await externalizeRuntime();
+    console.log(`Matched ${files} verified R2 objects. Removed ${bytes} bytes from the prebuilt deployment.`);
+  }
 }

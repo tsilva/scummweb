@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
-import { externalizeRuntime, runtimePlan } from "../scripts/externalize-runtime.mjs";
+import { externalizeRuntime, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const site = "https://scummweb.tsilva.eu";
@@ -53,7 +53,8 @@ test("only verified binaries and source leave the artifact, with exact public re
   const { output, config, file, request } = fixture(t);
   const plan = await runtimePlan(join(output, "static"));
   assert.equal(plan[1].key, `runtime/${sha(engine)}-libsky.wasm`);
-  assert.deepEqual(await externalizeRuntime(output, request), { files: 3, bytes: paths.join("").length });
+  const receipt = await verifyPublicRuntime(join(output, "static"), request);
+  assert.deepEqual(await externalizeRuntime(output, receipt), { files: 3, bytes: paths.join("").length });
   const result = JSON.parse(readFileSync(config));
   assert.deepEqual(result.overrides, { "other.html": { path: "other" } });
   assert.deepEqual(result.routes.at(-1), { handle: "filesystem" });
@@ -74,7 +75,7 @@ for (const error of ["missing", "corrupt", "CORS", "MIME", "uncacheable", "range
   test(`failed verification (${error}) leaves the whole prebuilt output intact`, async (t) => {
     const { output, config, file, request } = fixture(t);
     const original = readFileSync(config);
-    await assert.rejects(externalizeRuntime(output, (url, options) => {
+    await assert.rejects(verifyPublicRuntime(join(output, "static"), (url, options) => {
       const response = request(url, options);
       if (error === "range" && options.headers.Range) return new Response(null, { status: 416 });
       if (!url.endsWith(".zip") || error === "range") return response;
@@ -91,3 +92,17 @@ for (const error of ["missing", "corrupt", "CORS", "MIME", "uncacheable", "range
     for (const path of paths) assert.equal(readFileSync(file(path), "utf8"), path);
   });
 }
+
+test("an unverified replacement with the same byte count cannot change production routing", async (t) => {
+  const { output, config, file, request } = fixture(t);
+  const original = readFileSync(config);
+  const verified = await verifyPublicRuntime(join(output, "static"), request);
+  const info = JSON.parse(readFileSync(file("source-info.json")));
+  const replacement = "x".repeat(engine.length);
+  writeFileSync(file(engine), replacement);
+  info.corresponding_source.runtime_sha256[engine] = sha(replacement);
+  writeFileSync(file("source-info.json"), JSON.stringify(info));
+  await assert.rejects(externalizeRuntime(output, verified), /differs from the verified R2/);
+  assert.deepEqual(readFileSync(config), original);
+  for (const path of paths) assert.ok(existsSync(file(path)));
+});
