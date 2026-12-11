@@ -1,0 +1,30 @@
+{
+  "dpl_BuEetY5LYheNtw8R4gmuC9kRG9us": {
+    "sha": "c41aef659dd136314ba76ee6bf94aac91c8d6353",
+    "manifestSha256": "08eabe451ec4c81715e12a13e00ecae7b9cffeb068cca9511a99025574dcc822"
+  },
+  "dpl_8wy49JxJ5xZLiNDPf5TQD1Losgwa": {
+    "sha": "66cf7dbc8c3955a479a2902b8aa5589d16b35879",
+    "manifestSha256": "08eabe451ec4c81715e12a13e00ecae7b9cffeb068cca9511a99025574dcc822"
+  },
+  "dpl_4mnpqGFhqcQ1fxVBxK7jAWThbdUt": {
+    "sha": "82b03b3134f88d6b1f6b44ee365689813725b2e6",
+    "bundledRuntime": true
+  },
+  "dpl_73i11krQC7GGs77LgNLs9kgfkdTY": {
+    "sha": "96212ba6c507f84ac717544b727ae26d83ebae79",
+    "bundledRuntime": true
+  },
+  "dpl_2QwfnLrRuMCiSNzk5ZLDzkXJS81P": {
+    "sha": "274a8421e4422fbb7dac45345c29d7a9bb4fd21f",
+    "bundledRuntime": true
+  },
+  "dpl_EJ1H9ZuinsRBusxxSwvC4j1wR83i": {
+    "sha": "fc0da6119305d7d487c2e16d885c987c53417226",
+    "bundledRuntime": true
+  },
+  "dpl_GBh5mSUJQN1Vonr8Rq3v9rfK5cpw": {
+    "sha": "be716a5695cab48d0675fdcf047ed3c82c5c0047",
+    "bundledRuntime": true
+  }
+}

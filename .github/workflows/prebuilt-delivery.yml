@@ -3,6 +3,10 @@ name: Stage prebuilt deployment
 on:
   workflow_dispatch:
   workflow_call:
+    outputs:
+      deployment:
+        description: Immutable Vercel deployment ID
+        value: ${{ jobs.stage.outputs.deployment }}
     inputs:
       promote:
         description: Promote the verified deployment to the production domains
@@ -151,6 +155,8 @@ jobs:
           }
           before=$(static_bytes)
           node scripts/externalize-runtime.mjs
+          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
+          diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
           after=$(static_bytes)
           echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -181,7 +187,9 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set -euo pipefail
+          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           result=$(vercel deploy --prebuilt --prod --skip-domain --archive=tgz --yes --non-interactive \
+            --meta "scummwebRuntimeManifest=$runtime_manifest" \
             --meta "scummwebBuildCommit=$GITHUB_SHA" \
             --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
             --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
@@ -202,15 +210,17 @@ jobs:
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}
         run: |
           set -euo pipefail
+          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           vercel api "/v13/deployments/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" |
             jq -e --arg host "${DEPLOYMENT_URL#https://}" --arg project "$VERCEL_PROJECT_ID" \
+              --arg runtime_manifest "$runtime_manifest" \
               --arg id "$DEPLOYMENT_ID" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
               --arg attempt "$GITHUB_RUN_ATTEMPT" '
                 .id == $id and .url == $host and .projectId == $project and .target == "production"
                 and .readyState == "READY" and .alias == [] and .prebuilt == true
                 and .meta.scummwebBuildCommit == $commit and .meta.scummwebBuildRun == $run
                 and .meta.prebuiltCommit == $commit and .meta.prebuiltRun == $run
-                and .meta.prebuiltRunAttempt == $attempt
+                and .meta.prebuiltRunAttempt == $attempt and .meta.scummwebRuntimeManifest == $runtime_manifest
               '
           vercel api "/v6/deployments/$DEPLOYMENT_ID/files?teamId=$VERCEL_ORG_ID" |
             jq -e '

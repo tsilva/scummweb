@@ -69,6 +69,8 @@ test("only verified binaries and source leave the artifact, with exact public re
   assert.equal(plan[1].key, `runtime/${sha(engine)}-libsky.wasm`);
   const receipt = await verifyPublicRuntime(join(output, "static"), request);
   assert.deepEqual(await externalizeRuntime(output, receipt), { files: 3, bytes: paths.join("").length });
+  const deploymentManifest = JSON.parse(readFileSync(file("runtime-storage.json")));
+  assert.deepEqual(deploymentManifest, { version: 1, ...receipt, assets: plan });
   const result = JSON.parse(readFileSync(config));
   assert.deepEqual(result.overrides, { "other.html": { path: "other" } });
   assert.deepEqual(result.routes.at(-1), { handle: "filesystem" });

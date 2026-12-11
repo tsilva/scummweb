@@ -167,6 +167,9 @@ export async function externalizeRuntime(output = ".vercel/output", published) {
     if (config.overrides) delete config.overrides[path];
     await unlink(join(directory, path));
   }
+  await writeFile(join(directory, "runtime-storage.json"), JSON.stringify({
+    version: 1, ...verified, assets,
+  }) + "\n", { flag: "wx" });
   await writeFile(configPath, JSON.stringify(config) + "\n");
   return { files: verified.files, bytes: verified.bytes };
 }
@@ -174,6 +177,10 @@ export async function externalizeRuntime(output = ".vercel/output", published) {
 if (import.meta.main) {
   if (process.argv[2] === "--verify-public" && process.argv.length === 4) {
     const verified = await verifyPublicRuntime(process.argv[3]);
+    const assets = await runtimePlan(process.argv[3]);
+    assert.deepEqual(receipt(assets), verified, "Runtime changed during verification");
+    const publication = new URL(`../data/runtime-publications/${verified.manifestSha256}.json`, import.meta.url);
+    await writeFile(publication, JSON.stringify({ version: 1, ...verified, assets }, null, 2) + "\n");
     await writeFile(new URL("../data/runtime-storage.json", import.meta.url), JSON.stringify(verified, null, 2) + "\n");
     console.log(`Verified ${verified.files} public R2 objects and recorded their manifest digest.`);
   } else {

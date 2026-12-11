@@ -1,0 +1,86 @@
+name: Runtime retention scan
+
+on:
+  schedule:
+    - cron: '27 4 * * *'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      deployment:
+        description: Deployment ID that triggered this scan
+        type: string
+        required: true
+    secrets:
+      VERCEL_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: scummweb-runtime-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    if: github.repository == 'tsilva/scummweb' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    environment:
+      name: Production
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.3.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Restore the last report from a trusted main-branch scan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?name=scummweb-runtime-scan&per_page=100" \
+            --jq '.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")
+              | [.workflow_run.id,.workflow_run.head_sha] | @tsv' > "$RUNNER_TEMP/runtime-reports"
+          while IFS=$'\t' read -r run sha; do
+            [[ "$run" =~ ^[0-9]+$ && "$sha" =~ ^[a-f0-9]{40}$ ]]
+            [[ "$run" != "$GITHUB_RUN_ID" ]] || continue
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" |
+              jq -e --arg sha "$sha" --arg repo "$GITHUB_REPOSITORY" '
+                .head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo
+                and .repository.full_name == $repo and
+                ((.path == ".github/workflows/runtime-cleanup.yml" and (.event == "schedule" or .event == "workflow_dispatch")) or
+                 (.path == ".github/workflows/production-delivery.yml" and (.event == "workflow_run" or .event == "workflow_dispatch")))
+              ' >/dev/null; then
+              gh run download "$run" --repo "$GITHUB_REPOSITORY" --name scummweb-runtime-scan --dir "$RUNNER_TEMP/prior-runtime-scan"
+              test -f "$RUNNER_TEMP/prior-runtime-scan/runtime-report.json"
+              test ! -L "$RUNNER_TEMP/prior-runtime-scan/runtime-report.json"
+              break
+            fi
+          done < "$RUNNER_TEMP/runtime-reports"
+
+      - name: Scan retained deployments and apply the 30-day grace period
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          EXPECTED_DEPLOYMENT: ${{ inputs.deployment }}
+        run: |
+          set -euo pipefail
+          prior="$RUNNER_TEMP/prior-runtime-scan/runtime-report.json"
+          args=("$RUNNER_TEMP/runtime-report.json")
+          if [[ -f "$prior" ]]; then args+=("$prior"); fi
+          node scripts/scan-runtime-cleanup.mjs "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish read-only scan report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scummweb-runtime-scan
+          path: ${{ runner.temp }}/runtime-report.json
+          if-no-files-found: error
+          retention-days: 60
+          overwrite: true

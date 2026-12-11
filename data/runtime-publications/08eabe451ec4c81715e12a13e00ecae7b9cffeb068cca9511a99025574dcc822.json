@@ -1,0 +1,357 @@
+{
+  "version": 1,
+  "origin": "https://games.scummweb.tsilva.eu",
+  "files": 58,
+  "bytes": 231495005,
+  "manifestSha256": "08eabe451ec4c81715e12a13e00ecae7b9cffeb068cca9511a99025574dcc822",
+  "assets": [
+    {
+      "path": "scummvm.wasm",
+      "sha": "c11f3ffba3e1c5f354b0054ed33ba1c72206c22def58e01be13e79d705596fe6",
+      "key": "runtime/c11f3ffba3e1c5f354b0054ed33ba1c72206c22def58e01be13e79d705596fe6-scummvm.wasm",
+      "size": 32005398
+    },
+    {
+      "path": "data/plugins/libaccess.so",
+      "sha": "1f094a7e9d6b686c3dd58f900ab8b348b995c008a994c1d285952a7d7d49b182",
+      "key": "runtime/1f094a7e9d6b686c3dd58f900ab8b348b995c008a994c1d285952a7d7d49b182-libaccess.wasm",
+      "size": 2070023
+    },
+    {
+      "path": "data/plugins/libadl.so",
+      "sha": "82b18d9b3a8c589fbbd74a3a62ca31e34ff83142d5d6c79cb331ecdbe317c803",
+      "key": "runtime/82b18d9b3a8c589fbbd74a3a62ca31e34ff83142d5d6c79cb331ecdbe317c803-libadl.wasm",
+      "size": 1235987
+    },
+    {
+      "path": "data/plugins/libagi.so",
+      "sha": "d06d9611a5e3139241eed2f522be9cd2f8fa071f5f5cbba4edd7a58c65e90b34",
+      "key": "runtime/d06d9611a5e3139241eed2f522be9cd2f8fa071f5f5cbba4edd7a58c65e90b34-libagi.wasm",
+      "size": 1695449
+    },
+    {
+      "path": "data/plugins/libagos.so",
+      "sha": "5dd3a08869318d0cd7e1a54ccc8bae2bcc5e09e9eaaaa2ab78f932b87385e599",
+      "key": "runtime/5dd3a08869318d0cd7e1a54ccc8bae2bcc5e09e9eaaaa2ab78f932b87385e599-libagos.wasm",
+      "size": 2489220
+    },
+    {
+      "path": "data/plugins/libags.so",
+      "sha": "eb3da793512d079fc0630cc84f8ee0dac372916361b53ab246f3f31693dcc837",
+      "key": "runtime/eb3da793512d079fc0630cc84f8ee0dac372916361b53ab246f3f31693dcc837-libags.wasm",
+      "size": 12989606
+    },
+    {
+      "path": "data/plugins/libbbvs.so",
+      "sha": "212a0901f323bba0c3238631c4f0b920aa4f88721cb5874f7896ebb434988755",
+      "key": "runtime/212a0901f323bba0c3238631c4f0b920aa4f88721cb5874f7896ebb434988755-libbbvs.wasm",
+      "size": 656051
+    },
+    {
+      "path": "data/plugins/libcge.so",
+      "sha": "2f76084def75d59a4e5f351bf68082b11e6a5df56a65c389e98bbb1a0495c284",
+      "key": "runtime/2f76084def75d59a4e5f351bf68082b11e6a5df56a65c389e98bbb1a0495c284-libcge.wasm",
+      "size": 513455
+    },
+    {
+      "path": "data/plugins/libcge2.so",
+      "sha": "4902ffe381fce59aa112f255a007561cbd719b16adeb4617cf8fe4d7cfccc95d",
+      "key": "runtime/4902ffe381fce59aa112f255a007561cbd719b16adeb4617cf8fe4d7cfccc95d-libcge2.wasm",
+      "size": 516764
+    },
+    {
+      "path": "data/plugins/libcine.so",
+      "sha": "f0b1a51a590ed719ee522ae2f4392ef31f55b9fd7567eafe201b0d8d6be98e5d",
+      "key": "runtime/f0b1a51a590ed719ee522ae2f4392ef31f55b9fd7567eafe201b0d8d6be98e5d-libcine.wasm",
+      "size": 1318272
+    },
+    {
+      "path": "data/plugins/libcomposer.so",
+      "sha": "88622242a9f3bd7bd8c65184822487d3efa0fd4539ffa2bd0477d15d4072fd4d",
+      "key": "runtime/88622242a9f3bd7bd8c65184822487d3efa0fd4539ffa2bd0477d15d4072fd4d-libcomposer.wasm",
+      "size": 532503
+    },
+    {
+      "path": "data/plugins/libcruise.so",
+      "sha": "7ea09e9265cb31dcbb1268dddb4d8287d41542a8f594b9d928f9ac3993da74b2",
+      "key": "runtime/7ea09e9265cb31dcbb1268dddb4d8287d41542a8f594b9d928f9ac3993da74b2-libcruise.wasm",
+      "size": 798564
+    },
+    {
+      "path": "data/plugins/libdraci.so",
+      "sha": "6327d36827d7a30142c2f9a8947f5e7ccdea462eb36a2698d59c1df003120ce5",
+      "key": "runtime/6327d36827d7a30142c2f9a8947f5e7ccdea462eb36a2698d59c1df003120ce5-libdraci.wasm",
+      "size": 596389
+    },
+    {
+      "path": "data/plugins/libdrascula.so",
+      "sha": "eeb588f0c8d6c1e7330345e91793894646e6ebd1fc95f2d5970d600ac89c0921",
+      "key": "runtime/eeb588f0c8d6c1e7330345e91793894646e6ebd1fc95f2d5970d600ac89c0921-libdrascula.wasm",
+      "size": 839540
+    },
+    {
+      "path": "data/plugins/libdreamweb.so",
+      "sha": "a40025da95917cbbcfb34b9d6065524bb9362dcaa21032c8c404a8365e04221d",
+      "key": "runtime/a40025da95917cbbcfb34b9d6065524bb9362dcaa21032c8c404a8365e04221d-libdreamweb.wasm",
+      "size": 912370
+    },
+    {
+      "path": "data/plugins/libfreescape.so",
+      "sha": "a2077735ad3f21ae06e80ea19d8080204e685e33e2498099586295d0dff5d73e",
+      "key": "runtime/a2077735ad3f21ae06e80ea19d8080204e685e33e2498099586295d0dff5d73e-libfreescape.wasm",
+      "size": 5257986
+    },
+    {
+      "path": "data/plugins/libglk.so",
+      "sha": "43e5d20d41ec33618bfef5c51b8f4d64e259f3a8cc3dd5fd875b2e764c8d7c35",
+      "key": "runtime/43e5d20d41ec33618bfef5c51b8f4d64e259f3a8cc3dd5fd875b2e764c8d7c35-libglk.wasm",
+      "size": 13922121
+    },
+    {
+      "path": "data/plugins/libgnap.so",
+      "sha": "20ab39251131b98b0fc0a0e9e54c27a6c7302a734f523e3561a57bcf3b97be61",
+      "key": "runtime/20ab39251131b98b0fc0a0e9e54c27a6c7302a734f523e3561a57bcf3b97be61-libgnap.wasm",
+      "size": 1458172
+    },
+    {
+      "path": "data/plugins/libgob.so",
+      "sha": "debc7152b9d63d1df774af07b9e98422486542187a4ed41ef6ce2b4760b09ce5",
+      "key": "runtime/debc7152b9d63d1df774af07b9e98422486542187a4ed41ef6ce2b4760b09ce5-libgob.wasm",
+      "size": 4875683
+    },
+    {
+      "path": "data/plugins/libgot.so",
+      "sha": "2ccee756f5afe32a5bec0c4ce3ac010bc193bd54ee2582de3fdb305f22bd4243",
+      "key": "runtime/2ccee756f5afe32a5bec0c4ce3ac010bc193bd54ee2582de3fdb305f22bd4243-libgot.wasm",
+      "size": 933454
+    },
+    {
+      "path": "data/plugins/libgrim.so",
+      "sha": "f5d89e9ab355d289966cfedf4d3f18f960fbe71b1011db29367e0461bf043b62",
+      "key": "runtime/f5d89e9ab355d289966cfedf4d3f18f960fbe71b1011db29367e0461bf043b62-libgrim.wasm",
+      "size": 4504134
+    },
+    {
+      "path": "data/plugins/libgroovie.so",
+      "sha": "ea25d11de88140387c57d7c108bc38add8038e33b0145ac18c418106dea15c7b",
+      "key": "runtime/ea25d11de88140387c57d7c108bc38add8038e33b0145ac18c418106dea15c7b-libgroovie.wasm",
+      "size": 636040
+    },
+    {
+      "path": "data/plugins/libhopkins.so",
+      "sha": "34c289314f567e28779ea9653663c4463e03c2686036126cc3f138498c565032",
+      "key": "runtime/34c289314f567e28779ea9653663c4463e03c2686036126cc3f138498c565032-libhopkins.wasm",
+      "size": 1832995
+    },
+    {
+      "path": "data/plugins/libhugo.so",
+      "sha": "e58b07c133ab531b61551435c3908402e6100f18a867f5b52ec0925099a841b2",
+      "key": "runtime/e58b07c133ab531b61551435c3908402e6100f18a867f5b52ec0925099a841b2-libhugo.wasm",
+      "size": 967047
+    },
+    {
+      "path": "data/plugins/libkyra.so",
+      "sha": "0e56c7317cc9db9e627f0fbdc6d7f56716bd024a12dd273f1c81ee00f7516d61",
+      "key": "runtime/0e56c7317cc9db9e627f0fbdc6d7f56716bd024a12dd273f1c81ee00f7516d61-libkyra.wasm",
+      "size": 10722386
+    },
+    {
+      "path": "data/plugins/liblab.so",
+      "sha": "be377184fa89fcfa80ee89ff55e7f1064ab12543bb1a6dba2dcccc62747fd633",
+      "key": "runtime/be377184fa89fcfa80ee89ff55e7f1064ab12543bb1a6dba2dcccc62747fd633-liblab.wasm",
+      "size": 723173
+    },
+    {
+      "path": "data/plugins/liblure.so",
+      "sha": "10516197c562b169b93d66679a0d1fc3c60096eb0fd0efdc7ce697493a80f526",
+      "key": "runtime/10516197c562b169b93d66679a0d1fc3c60096eb0fd0efdc7ce697493a80f526-liblure.wasm",
+      "size": 1274386
+    },
+    {
+      "path": "data/plugins/libmade.so",
+      "sha": "6ab65c059da5f2f4116af2d67d7a26ba0be74ebf586d7bf93c1fc4209f73be58",
+      "key": "runtime/6ab65c059da5f2f4116af2d67d7a26ba0be74ebf586d7bf93c1fc4209f73be58-libmade.wasm",
+      "size": 697866
+    },
+    {
+      "path": "data/plugins/libmads.so",
+      "sha": "a1458cc1d9975d131cbc1990023f258053cf84ff1e38ce44a7bd3849a902fb3f",
+      "key": "runtime/a1458cc1d9975d131cbc1990023f258053cf84ff1e38ce44a7bd3849a902fb3f-libmads.wasm",
+      "size": 11340784
+    },
+    {
+      "path": "data/plugins/libmohawk.so",
+      "sha": "ee1da1dc53e988b876a5313fac4220feb0cd624e324b78c2ad37b38e4dc4efca",
+      "key": "runtime/ee1da1dc53e988b876a5313fac4220feb0cd624e324b78c2ad37b38e4dc4efca-libmohawk.wasm",
+      "size": 4101894
+    },
+    {
+      "path": "data/plugins/libmortevielle.so",
+      "sha": "0e5a6dafe236871db42707515d5c04f4e14b6c7529e2f7cfa7ce9c3dcb0d0c36",
+      "key": "runtime/0e5a6dafe236871db42707515d5c04f4e14b6c7529e2f7cfa7ce9c3dcb0d0c36-libmortevielle.wasm",
+      "size": 629798
+    },
+    {
+      "path": "data/plugins/libneverhood.so",
+      "sha": "030b9605865544366fa515c1ecdfd36c8ea653cf7a9a32f2df67175666d35aa3",
+      "key": "runtime/030b9605865544366fa515c1ecdfd36c8ea653cf7a9a32f2df67175666d35aa3-libneverhood.wasm",
+      "size": 3611140
+    },
+    {
+      "path": "data/plugins/libngi.so",
+      "sha": "86352b11cedc60670587f97188c92a667b0e7074734ad70845544b3f3cf82434",
+      "key": "runtime/86352b11cedc60670587f97188c92a667b0e7074734ad70845544b3f3cf82434-libngi.wasm",
+      "size": 2557375
+    },
+    {
+      "path": "data/plugins/libparallaction.so",
+      "sha": "b5699db0cc475f75c8ea1a4db3fe76fea28f9375ea96e70e6a50719f0ae88b7e",
+      "key": "runtime/b5699db0cc475f75c8ea1a4db3fe76fea28f9375ea96e70e6a50719f0ae88b7e-libparallaction.wasm",
+      "size": 1817556
+    },
+    {
+      "path": "data/plugins/libpegasus.so",
+      "sha": "f8763733a870b58a5bba1686be8c51335b564dba6a788890a338b538fd35338f",
+      "key": "runtime/f8763733a870b58a5bba1686be8c51335b564dba6a788890a338b538fd35338f-libpegasus.wasm",
+      "size": 3346259
+    },
+    {
+      "path": "data/plugins/libplumbers.so",
+      "sha": "65dfdf9df889c5df5022c17e53ffc3f2a896b00e72b568fcd5830147da95359f",
+      "key": "runtime/65dfdf9df889c5df5022c17e53ffc3f2a896b00e72b568fcd5830147da95359f-libplumbers.wasm",
+      "size": 158599
+    },
+    {
+      "path": "data/plugins/libqueen.so",
+      "sha": "cf3a0c680ac7dcce3c7bce03413a5f107af3e95b04e89641b8f4618bf156199f",
+      "key": "runtime/cf3a0c680ac7dcce3c7bce03413a5f107af3e95b04e89641b8f4618bf156199f-libqueen.wasm",
+      "size": 995063
+    },
+    {
+      "path": "data/plugins/libsaga.so",
+      "sha": "844bf9b20125d376fe944f74cd7db4ff305a56a98a4df0a0ce0ea6e90f065b7e",
+      "key": "runtime/844bf9b20125d376fe944f74cd7db4ff305a56a98a4df0a0ce0ea6e90f065b7e-libsaga.wasm",
+      "size": 1931837
+    },
+    {
+      "path": "data/plugins/libsci.so",
+      "sha": "96a9a2f9e4a996c55196a871683da4f63c13a22717b251185d52f9c74cc41f5c",
+      "key": "runtime/96a9a2f9e4a996c55196a871683da4f63c13a22717b251185d52f9c74cc41f5c-libsci.wasm",
+      "size": 8285161
+    },
+    {
+      "path": "data/plugins/libscumm.so",
+      "sha": "723df4d590f41dfcae1fe69911e89a5ea6da00e80f31763f7e7a3c2622dce5e8",
+      "key": "runtime/723df4d590f41dfcae1fe69911e89a5ea6da00e80f31763f7e7a3c2622dce5e8-libscumm.wasm",
+      "size": 14194208
+    },
+    {
+      "path": "data/plugins/libsherlock.so",
+      "sha": "5e50b4aa2f47fb33ae722344f6a86df0ba4ae4823b442a51b31edabd5b052327",
+      "key": "runtime/5e50b4aa2f47fb33ae722344f6a86df0ba4ae4823b442a51b31edabd5b052327-libsherlock.wasm",
+      "size": 3588009
+    },
+    {
+      "path": "data/plugins/libsky.so",
+      "sha": "f678a772f7cf2091f41d295779d21888ad1b8be5765c1bc8136f32b0663a30b4",
+      "key": "runtime/f678a772f7cf2091f41d295779d21888ad1b8be5765c1bc8136f32b0663a30b4-libsky.wasm",
+      "size": 924219
+    },
+    {
+      "path": "data/plugins/libsword1.so",
+      "sha": "0bfa1102bff23ba998fe0b34b27f1c096d70d70e0c921ad3adabb3f80f624b66",
+      "key": "runtime/0bfa1102bff23ba998fe0b34b27f1c096d70d70e0c921ad3adabb3f80f624b66-libsword1.wasm",
+      "size": 1024917
+    },
+    {
+      "path": "data/plugins/libsword2.so",
+      "sha": "92940ee7656beab81ec39c84deb6cdc6bcd661aa7014ccfd0278b875f80166bd",
+      "key": "runtime/92940ee7656beab81ec39c84deb6cdc6bcd661aa7014ccfd0278b875f80166bd-libsword2.wasm",
+      "size": 1097961
+    },
+    {
+      "path": "data/plugins/libsword25.so",
+      "sha": "174d47fbf94aa281a99edac30dd37d2aeacdae8abae99f7dba9ee42c5c651e8e",
+      "key": "runtime/174d47fbf94aa281a99edac30dd37d2aeacdae8abae99f7dba9ee42c5c651e8e-libsword25.wasm",
+      "size": 1379485
+    },
+    {
+      "path": "data/plugins/libteenagent.so",
+      "sha": "b0bbd71f825deee552386edce37a15c8f719715e07a18803d60bfd5f91ce308d",
+      "key": "runtime/b0bbd71f825deee552386edce37a15c8f719715e07a18803d60bfd5f91ce308d-libteenagent.wasm",
+      "size": 990002
+    },
+    {
+      "path": "data/plugins/libtinsel.so",
+      "sha": "b97b74858bb86a6dadc637c326ea9fec1d567bb275e1eb5cee5cd172240c2251",
+      "key": "runtime/b97b74858bb86a6dadc637c326ea9fec1d567bb275e1eb5cee5cd172240c2251-libtinsel.wasm",
+      "size": 2439570
+    },
+    {
+      "path": "data/plugins/libtitanic.so",
+      "sha": "1c64e170decae46286555ebb664ecdf98fad882ea06acc1734dd4a45015c5f40",
+      "key": "runtime/1c64e170decae46286555ebb664ecdf98fad882ea06acc1734dd4a45015c5f40-libtitanic.wasm",
+      "size": 8058400
+    },
+    {
+      "path": "data/plugins/libtoltecs.so",
+      "sha": "a94b515d30b9a0a796ee518a1220f3fd18112280de16502652291ef50cdb2974",
+      "key": "runtime/a94b515d30b9a0a796ee518a1220f3fd18112280de16502652291ef50cdb2974-libtoltecs.wasm",
+      "size": 581172
+    },
+    {
+      "path": "data/plugins/libtony.so",
+      "sha": "1c1a7109bcf58c1279e849d415a8ca91fb2afcbe7128ba69639b0785bb52b542",
+      "key": "runtime/1c1a7109bcf58c1279e849d415a8ca91fb2afcbe7128ba69639b0785bb52b542-libtony.wasm",
+      "size": 1649854
+    },
+    {
+      "path": "data/plugins/libtoon.so",
+      "sha": "0e6d1f0d1dd7bac21143571bdeddd4b8f5d8c83436c1d4284cf506ee6159749b",
+      "key": "runtime/0e6d1f0d1dd7bac21143571bdeddd4b8f5d8c83436c1d4284cf506ee6159749b-libtoon.wasm",
+      "size": 1008707
+    },
+    {
+      "path": "data/plugins/libtouche.so",
+      "sha": "c583186ab3ba83b9600a56941abcaecbc9deb002e440b9a1e27de2fff5557e6d",
+      "key": "runtime/c583186ab3ba83b9600a56941abcaecbc9deb002e440b9a1e27de2fff5557e6d-libtouche.wasm",
+      "size": 623421
+    },
+    {
+      "path": "data/plugins/libtsage.so",
+      "sha": "9ce15f821feb87cbbc5e77ab83820b9325d6c0f2aede7d4c26f247f74bc620c3",
+      "key": "runtime/9ce15f821feb87cbbc5e77ab83820b9325d6c0f2aede7d4c26f247f74bc620c3-libtsage.wasm",
+      "size": 11524102
+    },
+    {
+      "path": "data/plugins/libtucker.so",
+      "sha": "5951e5b7f8f151d0005ece576bbdcfd7655f259555af1c44ffe0cb7746d3d8c8",
+      "key": "runtime/5951e5b7f8f151d0005ece576bbdcfd7655f259555af1c44ffe0cb7746d3d8c8-libtucker.wasm",
+      "size": 615480
+    },
+    {
+      "path": "data/plugins/libvoyeur.so",
+      "sha": "7ef6597149f25d6e865c570a2d91198423bca1d194fc06ecff8a8da82a790f05",
+      "key": "runtime/7ef6597149f25d6e865c570a2d91198423bca1d194fc06ecff8a8da82a790f05-libvoyeur.wasm",
+      "size": 662756
+    },
+    {
+      "path": "data/plugins/libwintermute.so",
+      "sha": "5fced9f95a7149867fbf487cb36fc1ecbabf730e1d28a3f12407e36a4b6cf094",
+      "key": "runtime/5fced9f95a7149867fbf487cb36fc1ecbabf730e1d28a3f12407e36a4b6cf094-libwintermute.wasm",
+      "size": 4268947
+    },
+    {
+      "path": "data/plugins/libzvision.so",
+      "sha": "33c5f8066939d35965ea9bd48297ba00c49367d8805fe039de692924455af953",
+      "key": "runtime/33c5f8066939d35965ea9bd48297ba00c49367d8805fe039de692924455af953-libzvision.wasm",
+      "size": 1435868
+    },
+    {
+      "path": "doc/scummvm-source.zip",
+      "sha": "5b5d88936343155a06e65e1317e3ce6021afb8d977437082f03f9ada2814cece",
+      "key": "runtime/5b5d88936343155a06e65e1317e3ce6021afb8d977437082f03f9ada2814cece-scummvm-source.zip",
+      "size": 29677427
+    }
+  ]
+}

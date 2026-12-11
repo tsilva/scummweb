@@ -188,6 +188,49 @@ A missing or invalid object prevents receipt generation. An unpublished
 runtime stops staging before deployment. Recheck public availability after
 promotion, since the receipt records verification at publication time.
 
+### Runtime cleanup reports
+
+Each deployment records its exact object keys in `/runtime-storage.json`.
+The release job records the manifest digest in Vercel deployment metadata as
+`scummwebRuntimeManifest` and verifies it on the immutable deployment ID.
+The scan matches that digest to the corresponding immutable manifest in
+`data/runtime-publications/`. Keep previous manifest files when updating the
+current receipt. This lets scans verify retained deployments even if their
+URLs require Vercel Authentication. The initial deployments are recorded by
+verified deployment ID and commit in `legacy-deployments.json`.
+
+Use `node scripts/plan-runtime-cleanup.mjs INVENTORY [PREVIOUS_REPORT|-] [GRACE_DAYS]`
+to generate a read-only report. Its inputs are a verified inventory and the
+previous report. The inventory includes the project ID, an `observedAt` Unix
+timestamp in milliseconds, `complete: true`, all retained `deployments`, and
+any `pending` runtime publications. Each deployment entry includes its `id`,
+`manifestSha256` from Vercel metadata, and the parsed `manifest`. Pending
+entries carry the same digest and manifest. A deployment confirmed to have
+shipped the runtime on Vercel can use `bundledRuntime: true` in place of its
+manifest. For the first releases that used R2, verify and backfill the exact
+manifest for each deployment before setting `complete: true`.
+
+The report starts the grace period when a complete inventory first shows
+that an object referenced by an earlier release has no retained deployment
+or pending publication referencing it. It keeps staged releases, previews
+and rollback targets in the inventory. Any new reference resets the timer.
+An incomplete inventory or unknown deployment stops planning. The report's
+default grace period is 30 days.
+
+The read-only workflow runs after successful promotion and daily at 04:27 UTC.
+A manual dispatch runs the same scanner. Each successful scan saves a report
+artifact for up to 60 days. The scanner uses a prior report from a trusted
+main-branch workflow to carry forward the observed timestamps. If no report
+is available, a new observation starts the grace period.
+
+Before enabling deletion, connect an approved signer that can grant
+short-lived `DeleteObject` access to the exact eligible runtime keys. Serialize cleanup with publication and promotion,
+record in-flight references before staging, and recheck all references
+immediately before deletion. Use the same runtime receipt when checking
+whether an old commit can be redeployed. If a previously retired key is
+needed again, republish and verify it before staging. The grace period gives
+open tabs time to finish. Tabs can remain open beyond that period.
+
 ## Game-library publishing
 
 For agent-operated unchanged demo uploads and the reviewed Queen lossless recipe, use the separately provisioned and
