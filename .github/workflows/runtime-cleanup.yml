@@ -1,18 +1,6 @@
 name: Runtime retention scan
 
-on:
-  schedule:
-    - cron: '27 4 * * *'
-  workflow_dispatch:
-  workflow_call:
-    inputs:
-      deployment:
-        description: Deployment ID that triggered this scan
-        type: string
-        required: true
-    secrets:
-      VERCEL_TOKEN:
-        required: true
+on: workflow_dispatch
 
 permissions:
   contents: read
@@ -68,7 +56,6 @@ jobs:
       - name: Scan retained deployments and apply the 30-day grace period
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          EXPECTED_DEPLOYMENT: ${{ inputs.deployment }}
         run: |
           set -euo pipefail
           prior="$RUNNER_TEMP/prior-runtime-scan/runtime-report.json"

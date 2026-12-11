@@ -7,7 +7,7 @@ const team = "team_eE2Iv7IMqPOx8ZVN2xNfR2f0";
 const publications = new URL("../data/runtime-publications/", import.meta.url);
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 
-export async function collectRuntimeInventory({ token, request = fetch, expectedDeployment, observedAt }) {
+export async function collectRuntimeInventory({ token, request = fetch, observedAt }) {
   assert.ok(token, "Missing Vercel inventory access");
   const legacy = await readJson(new URL("legacy-deployments.json", publications));
   const deployments = [];
@@ -49,7 +49,6 @@ export async function collectRuntimeInventory({ token, request = fetch, expected
       "Vercel pagination did not advance");
     until = next;
   } while (until);
-  if (expectedDeployment) assert.ok(ids.has(expectedDeployment), "Newly promoted deployment missing from inventory");
   // This scan is read-only. Vercel's inventory includes staged deployments.
   // A deletion executor also needs a publication lease before Vercel staging.
   return { complete: true, project, observedAt: observedAt ?? Date.now(), deployments, pending: [] };
@@ -58,7 +57,7 @@ export async function collectRuntimeInventory({ token, request = fetch, expected
 if (import.meta.main) {
   const [reportPath, priorReport] = process.argv.slice(2);
   assert.ok(reportPath && process.argv.length <= 4, "Usage: scan-runtime-cleanup.mjs REPORT [PRIOR_REPORT]");
-  const inventory = await collectRuntimeInventory({ token: process.env.VERCEL_TOKEN, expectedDeployment: process.env.EXPECTED_DEPLOYMENT });
+  const inventory = await collectRuntimeInventory({ token: process.env.VERCEL_TOKEN });
   const previous = priorReport ? (await readJson(priorReport)).state : undefined;
   assert.ok(!priorReport || previous, "Missing previous scan state");
   const plan = planRuntimeCleanup(inventory, previous, 30);

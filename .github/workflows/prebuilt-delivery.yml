@@ -3,10 +3,6 @@ name: Stage prebuilt deployment
 on:
   workflow_dispatch:
   workflow_call:
-    outputs:
-      deployment:
-        description: Immutable Vercel deployment ID
-        value: ${{ jobs.stage.outputs.deployment }}
     inputs:
       promote:
         description: Promote the verified deployment to the production domains

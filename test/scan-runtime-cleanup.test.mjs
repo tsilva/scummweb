@@ -19,7 +19,7 @@ function response(deployments, next) {
   return Response.json({ deployments, pagination: { count: deployments.length, next } });
 }
 
-test("post-deploy and daily scans include all pages, preserving old rollbacks", async () => {
+test("manual scans include all pages and preserve old rollbacks", async () => {
   const request = async (url, options) => {
     assert.equal(url.origin, "https://api.vercel.com");
     assert.equal(url.searchParams.get("projectId"), "prj_I5MH0YVxKnamBHxfmq46QAVANJkt");
@@ -29,7 +29,7 @@ test("post-deploy and daily scans include all pages, preserving old rollbacks", 
     return url.searchParams.get("until") === "123" ?
       response([old, beforeR2]) : response([active], "123");
   };
-  const existing = await collectRuntimeInventory({ token: "fixture-token", request, expectedDeployment: active.uid, observedAt: 1000 });
+  const existing = await collectRuntimeInventory({ token: "fixture-token", request, observedAt: 1000 });
   const first = planRuntimeCleanup(existing);
   const daily = await collectRuntimeInventory({ token: "fixture-token", request, observedAt: 1001 });
   const followup = planRuntimeCleanup(daily, first.state);
@@ -40,9 +40,8 @@ test("post-deploy and daily scans include all pages, preserving old rollbacks", 
 });
 
 test("unknown deployments and repeated pagination fail the whole scan", async () => {
-  const scan = (request, more = {}) => collectRuntimeInventory({ token: "fixture-token", request, ...more });
+  const scan = (request) => collectRuntimeInventory({ token: "fixture-token", request });
   await assert.rejects(scan(() => response([{ uid: "dpl_unknown", name: "scummweb" }])), /Unknown manifest/);
   await assert.rejects(scan(() => response([active], 123)), /duplicate|advance/i);
-  await assert.rejects(scan(() => response([active]), { expectedDeployment: "dpl_missing" }), /Newly promoted/);
   await assert.rejects(scan(() => new Response(null, { status: 403 })), /inventory request failed/);
 });

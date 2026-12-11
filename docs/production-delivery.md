@@ -217,19 +217,15 @@ and rollback targets in the inventory. Any new reference resets the timer.
 An incomplete inventory or unknown deployment stops planning. The report's
 default grace period is 30 days.
 
-The read-only workflow runs after successful promotion and daily at 04:27 UTC.
-A manual dispatch runs the same scanner. Each successful scan saves a report
-artifact for up to 60 days. The scanner uses a prior report from a trusted
-main-branch workflow to carry forward the observed timestamps. If no report
-is available, a new observation starts the grace period.
+Run **Runtime retention scan** from GitHub Actions when reviewing the bucket.
+It is an on-demand, read-only workflow. Each successful scan saves a report
+artifact for up to 60 days and uses the prior report from a trusted main-branch
+workflow to carry forward the observed timestamps. If no report is available,
+a new observation starts the grace period.
 
-Before enabling deletion, connect an approved signer that can grant
-short-lived `DeleteObject` access to the exact eligible runtime keys. Serialize cleanup with publication and promotion,
-record in-flight references before staging, and recheck all references
-immediately before deletion. Use the same runtime receipt when checking
-whether an old commit can be redeployed. If a previously retired key is
-needed again, republish and verify it before staging. The grace period gives
-open tabs time to finish. Tabs can remain open beyond that period.
+Review candidates manually against a fresh deployment inventory and pending
+publications before removing eligible objects. The grace period gives open tabs
+time to finish. Tabs can remain open beyond that period.
 
 ## Game-library publishing
 

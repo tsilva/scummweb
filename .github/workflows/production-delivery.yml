@@ -131,15 +131,3 @@ jobs:
       promote: true
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-
-  runtime-scan:
-    needs: publish
-    if: needs.publish.result == 'success'
-    permissions:
-      contents: read
-      actions: read
-    uses: ./.github/workflows/runtime-cleanup.yml
-    with:
-      deployment: ${{ needs.publish.outputs.deployment }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
