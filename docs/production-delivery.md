@@ -76,6 +76,11 @@ prebuilt job. The workflow accepts the original plain binding during conversion.
 Preserve the client ID and its registered callback URLs. The build uses only
 the public client ID.
 
+After diagnostics consent, the browser sends events directly to Sentry.
+Keep `tunnelRoute` explicitly disabled. The prebuilt stage rejects a generated
+`/sentry-tunnel` function or rewrite. Browser privacy tools can block direct
+delivery, so check the browser transport separately from server reporting.
+
 The build reads the public browser DSN from Vercel and generates browser
 and server source maps with Debug IDs. A credential-free compile hook adds IDs
 to server entrypoints when the compiler omits them. The shared Sentry handoff seals the matching assets and removes the maps from the deployment

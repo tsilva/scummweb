@@ -167,14 +167,9 @@ module.exports = withSentryConfig(nextConfig, {
   // Only print logs for uploading source maps in CI
   silent: !process.env.CI,
 
-  // For all available options, see:
-  // https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/
-
-  // Route browser requests to Sentry through a Next.js rewrite to circumvent ad-blockers.
-  // This can increase your server load as well as your hosting bill.
-  // Note: Check that the configured route will not match with your Next.js middleware, otherwise reporting of client-
-  // side errors will fail.
-  tunnelRoute: "/monitoring",
+  // The installed SDK still generates a Vercel tunnel handler if this is omitted.
+  // Send consented browser events directly to the configured Sentry DSN.
+  tunnelRoute: false,
 
   webpack: {
     disableSentryConfig: !isHostedBuild,

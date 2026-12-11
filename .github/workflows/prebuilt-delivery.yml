@@ -131,6 +131,9 @@ jobs:
           vercel build --prod --non-interactive
           test -s .vercel/output/config.json
           jq -e --arg id "$SCUMMWEB_DEPLOYMENT_ID" '.deploymentId == $id' .vercel/output/config.json
+          # A managed telemetry proxy must never ship with the application.
+          test ! -e .vercel/output/functions/sentry-tunnel.func
+          jq -e 'all(.routes[]?; (.dest // "") | contains("/sentry-tunnel") | not)' .vercel/output/config.json
           test -s .vercel/output/static/scummvm.html
           test -s .vercel/output/static/scummvm.wasm
           node scripts/manage_scummvm_assets.mjs validate .vercel/output/static

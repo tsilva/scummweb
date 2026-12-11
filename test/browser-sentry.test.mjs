@@ -142,17 +142,23 @@ test("disabled monitoring never downloads; a failed download permits a later rep
 
 test("queued errors reach the real SDK transport with their original stack and unhandled mechanism", async (t) => {
   const envelopes = [];
+  let endpoint;
   t.after(() => Sentry.close());
   const client = createBrowserSentry({ enabled: true, load: async () => Sentry, options: {
     dsn: "http://public@127.0.0.1:1/1", defaultIntegrations: [], skipOpenTelemetrySetup: true,
-    sendClientReports: false, transport: () => ({
-      send(envelope) { envelopes.push(envelope); return Promise.resolve({ statusCode: 200 }); },
-      flush: async () => true,
-    }),
+    sendClientReports: false, transport: ({ url }) => {
+      endpoint = new URL(url);
+      return {
+        send(envelope) { envelopes.push(envelope); return Promise.resolve({ statusCode: 200 }); },
+        flush: async () => true,
+      };
+    },
   } });
   const original = new Error("early failure retained");
   await client.run((sdk) => sdk.captureException(original, { mechanism: { handled: false, type: "auto.browser.global_handlers.onerror" } }));
   await Sentry.flush(1000);
+  assert.equal(endpoint.origin, "http://127.0.0.1:1");
+  assert.equal(endpoint.pathname, "/api/1/envelope/");
   const event = envelopes.flatMap(([, items]) => items).find(([header]) => header.type === "event")[1];
   const exception = event.exception.values[0];
   assert.equal(exception.value, original.message);
