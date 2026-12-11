@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { randomUUID } from "node:crypto";
 import { runInNewContext } from "node:vm";
-import { analyticsStartupScript } from "../app/analytics-startup.mjs";
+import { analyticsStartupScript, setGoogleAnalyticsAllowed } from "../app/analytics-startup.mjs";
 import { createGameLaunchAnalytics } from "../app/game-player/game-launch-analytics.mjs";
 import { DEFAULT_SITE_URL, GOOGLE_ANALYTICS_ID } from "../lib/site-config.mjs";
 import { classifyAnalyticsTraffic } from "../lib/analytics-traffic.mjs";
@@ -190,4 +190,87 @@ test("short milestones fire at visible-time boundaries, pause on pagehide, and n
   stop();
   t.mock.timers.tick(300_000);
   assert.equal(events.length, 4);
+});
+
+test("only a single Google Ads click ID survives sanitization on public landings", () => {
+  const click = "Test_1-AbC89Xyz12345";
+  function config(path) {
+    const window = Object.assign(new EventTarget(), trafficWindow(DEFAULT_SITE_URL + path));
+    const document = { readyState: "loading", referrer: `https://example.com/ref?gclid=${click}#save` };
+    runInNewContext(analyticsStartupScript, { window, document, URL, URLSearchParams, Event });
+    return window.dataLayer.find(([command]) => command === "config")[2];
+  }
+  for (const path of ["/", "/beneath-a-steel-sky"]) {
+    const result = config(`${path}?zip=private&gclid=${click}&email=private#save`);
+    assert.equal(result.page_location, `${DEFAULT_SITE_URL}${path}?gclid=${click}`);
+    assert.equal(result.page_referrer, "https://example.com/ref");
+    assert.equal(result.allow_ad_personalization_signals, false);
+    assert.equal(result.allow_google_signals, false);
+  }
+  for (const query of ["gclid=", "gclid=invalid%26secret", "gclid=a%40example.com",
+    "gclid=" + "a".repeat(513), `gclid=${click}&gclid=other`, `analytics_traffic=internal&gclid=${click}`,
+    `analytics_traffic=automated&gclid=${click}`, `zip=${click}`, `#gclid=${click}`]) {
+    assert.equal(config("/?" + query).page_location, DEFAULT_SITE_URL + "/");
+  }
+  assert.equal(config(`/local/play?gclid=${click}`).page_location, DEFAULT_SITE_URL + "/local/play");
+});
+
+function startWithAnalyticsOff(t) {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"] });
+  globalThis.document = Object.assign(new EventTarget(), { visibilityState: "visible", readyState: "loading" });
+  globalThis.window = Object.assign(new EventTarget(), trafficWindow(DEFAULT_SITE_URL + "/beneath-a-steel-sky/play"), {
+    document, crypto: { randomUUID }, performance: { now: () => Date.now() }, setTimeout, clearTimeout,
+  });
+  t.after(() => {
+    setGoogleAnalyticsAllowed(false);
+    delete globalThis.window;
+    delete globalThis.document;
+  });
+  setGoogleAnalyticsAllowed(false);
+}
+
+test("a player already running when analytics starts counts only subsequent visible time", (t) => {
+  startWithAnalyticsOff(t);
+  const tracker = createGameLaunchAnalytics("beneath-a-steel-sky");
+  tracker.start();
+  tracker.confirm();
+  const stop = tracker.watchPlayTime();
+  t.mock.timers.tick(310_000);
+  assert.equal(window.dataLayer, undefined);
+  setGoogleAnalyticsAllowed(true);
+  const events = () => window.dataLayer.filter(([command]) => command === "event");
+  t.mock.timers.tick(299_999);
+  assert.deepEqual(events().map(e => e[1]), ["game_play_30s", "game_play_60s"]);
+  t.mock.timers.tick(1);
+  stop();
+  const hits = events().filter(e => e[1] === "game_play_milestone");
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0][2].play_time_seconds, 300);
+  assert.equal(hits[0][2].traffic_type, "external");
+  assert.equal(hits[0][2].send_to, GOOGLE_ANALYTICS_ID);
+  assert.equal(events().length, 3);
+});
+
+test("late analytics cannot revive a disposed watcher or a withdrawn launch", (t) => {
+  startWithAnalyticsOff(t);
+  const old = createGameLaunchAnalytics("old-game");
+  old.start();
+  old.confirm();
+  old.watchPlayTime()();
+  const local = createGameLaunchAnalytics(null);
+  local.start();
+  local.confirm();
+  assert.equal(local.watchPlayTime(), undefined);
+  const tracker = createGameLaunchAnalytics("beneath-a-steel-sky");
+  tracker.start();
+  setGoogleAnalyticsAllowed(true);
+  tracker.confirm();
+  const stop = tracker.watchPlayTime();
+  t.mock.timers.tick(30_000);
+  assert.deepEqual(window.dataLayer.filter(e => e[0] === "event").map(e => e[1]), ["game_play_30s"]);
+  setGoogleAnalyticsAllowed(false);
+  setGoogleAnalyticsAllowed(true);
+  t.mock.timers.tick(300_000);
+  stop();
+  assert.equal(window.dataLayer.filter(e => e[0] === "event").length, 0);
 });

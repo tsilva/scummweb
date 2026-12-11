@@ -9,12 +9,19 @@ function startAnalytics(id, productionOrigin, classifyTraffic, window = globalTh
   };
   // Set before config so automatic page views and enhanced-measurement events
   // receive the same classification as the catalog funnel.
-  window.gtag("set", classifyTraffic(window, productionOrigin));
+  const traffic = classifyTraffic(window, productionOrigin);
+  window.gtag("set", traffic);
   window.gtag("js", new Date());
   const { origin, pathname } = window.location;
+  // GA4 reads auto-tagging from page_location. Never forward the raw URL.
+  const clickIds = new URLSearchParams(window.location.search).getAll("gclid");
+  const landing = pathname === "/" || (/^\/[a-z0-9-]+$/.test(pathname) &&
+    !["/privacy", "/in-app-browser", "/compatibility", "/legacy-play"].includes(pathname));
+  const includeClick = origin === productionOrigin && landing && traffic.traffic_type === "external" &&
+    clickIds.length === 1 && /^[A-Za-z0-9_-]{1,512}$/.test(clickIds[0]);
   const referrer = URL.canParse(document.referrer) ? new URL(document.referrer) : null;
   window.gtag("config", id, {
-    page_location: origin + pathname,
+    page_location: origin + pathname + (includeClick ? `?gclid=${clickIds[0]}` : ""),
     page_referrer: referrer ? referrer.origin + referrer.pathname : "",
     cookie_domain: "none",
     cookie_expires: 180 * 24 * 60 * 60,
@@ -61,6 +68,7 @@ export function setGoogleAnalyticsAllowed(allowed, target = window) {
     if (!target.scummwebAnalyticsReady) {
       cancelPending = startAnalytics(GOOGLE_ANALYTICS_ID, DEFAULT_SITE_URL, classifyAnalyticsTraffic, target, target.document);
     }
+    target.dispatchEvent(new Event("scummweb:analytics-enabled"));
     return;
   }
   if (cancelPending && !target.scummwebAnalyticsReady) {

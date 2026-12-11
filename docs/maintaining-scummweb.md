@@ -1079,10 +1079,23 @@ while hidden or controls are unavailable, and fire once per threshold. They do
 not establish active input or puzzle progress. The existing five-minute event
 retains its meaning; shorter milestones have distinct names.
 
-The app strips query strings and fragments from page locations and referrers in
-the tag configuration. Keep Google Analytics enhanced-measurement settings from
-collecting query values or private links. Keep ZIP URLs, file names, saves, and
-input contents out of analytics fields.
+If analytics becomes available after a catalog launch, start the play clock
+when the player is visible, ready, and measurement is allowed. Do not replay
+earlier launch events or count earlier time. Withdrawal invalidates the current
+measurement even if the visitor enables analytics again during the same game.
+
+GA4 derives the `fan_play_5m` key event from `game_play_milestone` on the
+canonical site with `traffic_type=external` and `play_time_seconds=300`.
+Keep the derived event in GA4 only. Sending it from the player as well would
+risk double counting. Check the source event and derived event separately.
+Google Ads also requires an attributable ad interaction for conversion credit.
+
+For external visits with analytics enabled, the initial tag configuration
+preserves a single URL-safe Google Ads click ID (`gclid`) in `page_location`
+on the homepage and single-segment game landings. The app does not store it
+separately or append it to game links. Strip other query values, all fragments,
+and all referrer parameters. Keep enhanced measurement from collecting private
+links, ZIP URLs, file names, saves, or input contents.
 
 ### GA4 custom definitions
 

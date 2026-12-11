@@ -17,7 +17,7 @@ export default async function PrivacyPage() {
     <main className={styles.page}>
       <Link className={styles.back} href="/">Back to ScummWEB</Link>
       <h1>ScummWEB Privacy Policy</h1>
-      <p>Last reviewed <time dateTime="2026-12-06">6 December 2026</time></p>
+      <p>Last reviewed <time dateTime="2026-12-11">11 December 2026</time></p>
       <a className={styles.controllerLink} href="#privacy-correspondence">Controller and privacy requests</a>
 
       <section aria-labelledby="local-data">
@@ -63,7 +63,9 @@ export default async function PrivacyPage() {
         <h2 id="analytics">Analytics and cookies</h2>
         <p>
           With consent, Google Analytics measures site use and performance using pages visited, browser details,
-          catalog game launches, load times, and play milestones. User-level data is retained for 14 months,
+          catalog game launches, load times, and play milestones. When you arrive from a Google ad,
+          Analytics can use the Google click ID to measure whether that visit leads to five minutes of play.
+          We keep ad personalization off. User-level data is retained for 14 months,
           resetting with new activity, and other event data for two months.
         </p>
         <p>

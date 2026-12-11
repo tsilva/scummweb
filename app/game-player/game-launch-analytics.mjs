@@ -22,29 +22,34 @@ export function createGameLaunchAnalytics(gameSlug) {
     window.gtag("event", name, { ...attempt.fields, ...fields, send_to: GOOGLE_ANALYTICS_ID });
   }
 
+  function beginMeasurement() {
+    if (attempt || !gameSlug || window.location.origin !== DEFAULT_SITE_URL ||
+        typeof window.gtag !== "function" || window[`ga-disable-${GOOGLE_ANALYTICS_ID}`] === true) return false;
+
+    const entryPoint = new URLSearchParams(window.location.search).get("launch_from");
+    attempt = {
+      startedAt: window.performance.now(),
+      revision: window.scummwebAnalyticsRevision,
+      fields: {
+        launch_id: window.crypto.randomUUID(),
+        game_slug: gameSlug,
+        entry_point: ENTRY_POINTS.has(entryPoint) ? entryPoint : "direct",
+        launch_mode: window.location.hash === "#continue" ? "continue" : "fresh",
+        ...classifyAnalyticsTraffic(window, DEFAULT_SITE_URL),
+      },
+    };
+    return true;
+  }
+
   return {
     start() {
-      if (attempt || !gameSlug || window.location.origin !== DEFAULT_SITE_URL ||
-          typeof window.gtag !== "function" || window[`ga-disable-${GOOGLE_ANALYTICS_ID}`] === true) return;
-
-      const entryPoint = new URLSearchParams(window.location.search).get("launch_from");
-      attempt = {
-        startedAt: window.performance.now(),
-        revision: window.scummwebAnalyticsRevision,
-        fields: {
-          launch_id: window.crypto.randomUUID(),
-          game_slug: gameSlug,
-          entry_point: ENTRY_POINTS.has(entryPoint) ? entryPoint : "direct",
-          launch_mode: window.location.hash === "#continue" ? "continue" : "fresh",
-          ...classifyAnalyticsTraffic(window, DEFAULT_SITE_URL),
-        },
-      };
-      send("game_launch_attempt");
+      if (!launched && beginMeasurement()) send("game_launch_attempt");
     },
 
     confirm() {
-      if (!attempt || launched) return;
+      if (launched) return;
       launched = true;
+      if (!attempt) return;
       send("game_launch", { load_time_ms: Math.round(window.performance.now() - attempt.startedAt) });
     },
 
@@ -55,7 +60,7 @@ export function createGameLaunchAnalytics(gameSlug) {
     },
 
     watchPlayTime() {
-      if (!launched || nextMilestone === PLAY_MILESTONES.length) return;
+      if (!launched || !gameSlug || window.location.origin !== DEFAULT_SITE_URL || nextMilestone === PLAY_MILESTONES.length) return;
       // A duplicate watcher must not double-count the same foreground interval.
       stopWatching?.();
 
@@ -81,6 +86,9 @@ export function createGameLaunchAnalytics(gameSlug) {
           pause();
           return;
         }
+        // Permission can arrive after the player starts. Never backfill the
+        // launch or time spent playing before measurement was allowed.
+        if (!attempt && !beginMeasurement()) return;
         if (visibleSince !== null || nextMilestone === PLAY_MILESTONES.length) return;
         visibleSince = window.performance.now();
         timer = window.setTimeout(() => {
@@ -100,12 +108,14 @@ export function createGameLaunchAnalytics(gameSlug) {
       }
 
       document.addEventListener("visibilitychange", syncVisibility);
+      window.addEventListener("scummweb:analytics-enabled", syncVisibility);
       window.addEventListener("pagehide", hidePage);
       window.addEventListener("pageshow", showPage);
       syncVisibility();
       const stop = () => {
         pause();
         document.removeEventListener("visibilitychange", syncVisibility);
+        window.removeEventListener("scummweb:analytics-enabled", syncVisibility);
         window.removeEventListener("pagehide", hidePage);
         window.removeEventListener("pageshow", showPage);
         if (stopWatching === stop) stopWatching = null;
