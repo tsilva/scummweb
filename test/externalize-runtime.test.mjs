@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
+import vm from "node:vm";
 import { externalizeRuntime, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -23,6 +24,19 @@ function fixture(t) {
   writeFileSync(file("source-info.json"), JSON.stringify({ corresponding_source: {
     archive: "/" + archive, archive_sha256: sha(archive),
     runtime_sha256: { [engine]: sha(engine), "scummvm.wasm": sha("scummvm.wasm"), "scummvm.js": sha("scummvm.js") },
+  } }));
+  for (const [fileName, template] of [
+    ["scummvm.html", "web-shell/scummvm.html"],
+    ["scummvm_fs.js", "web-shell/scummvm_fs.js"],
+    ["cloud.html", "web-shell/cloud.html"],
+    ["cloud-service.mjs", "web-shell/cloud-service.mjs"],
+    ["doc/scummvm-source.html", "scummvm-shell/doc/scummvm-source.html"],
+  ]) {
+    writeFileSync(file(fileName), readFileSync(new URL("../" + template, import.meta.url)));
+  }
+  writeFileSync(file("runtime-assets.json"), JSON.stringify({ files: {
+    "/scummvm.js": `sha-${sha("scummvm.js").slice(0, 24)}`,
+    "/scummvm_fs.js": `sha-${sha("filesystem").slice(0, 24)}`,
   } }));
   const config = join(output, "config.json");
   writeFileSync(config, JSON.stringify({
@@ -69,6 +83,82 @@ test("only verified binaries and source leave the artifact, with exact public re
   for (const name of ["scummvm.js", "data/plugins/index.json", "doc/COPYING", "source-info.json"]) {
     assert.ok(existsSync(file(name)));
   }
+});
+
+const r2Url = (body, name) => `https://games.scummweb.tsilva.eu/runtime/${sha(body)}-${name}`;
+
+test("a loaded build keeps its original R2 paths after a new runtime is packaged", async (t) => {
+  const prior = fixture(t);
+  const updated = fixture(t);
+  const newCore = "new core";
+  const newEngine = "new engine";
+  const changes = [["scummvm.wasm", newCore], [engine, newEngine]];
+  const info = JSON.parse(readFileSync(updated.file("source-info.json")));
+  for (const [name, content] of changes) {
+    writeFileSync(updated.file(name), content);
+    info.corresponding_source.runtime_sha256[name] = sha(content);
+  }
+  writeFileSync(updated.file("source-info.json"), JSON.stringify(info));
+  const requests = (url, options) => {
+    const changed = changes.find(([, content]) => url.includes(sha(content)));
+    if (!changed) return prior.request(url, options);
+    const [, content] = changed;
+    if (options.headers.Range) return new Response(new Uint8Array([0, 97, 115, 109]), { status: 206, headers: {
+      "access-control-allow-origin": site, "content-range": `bytes 0-3/${content.length}`,
+    } });
+    return new Response(content, { headers: {
+      "cache-control": "public, max-age=31536000, immutable",
+      "access-control-allow-origin": site, "content-type": "application/wasm",
+    } });
+  };
+  await externalizeRuntime(prior.output, await verifyPublicRuntime(join(prior.output, "static"), prior.request));
+  const priorHtml = readFileSync(prior.file("scummvm.html"), "utf8");
+  function playerContext(html, filesystem) {
+    const location = new URL("/scummvm.html?v=build", site);
+    const context = vm.createContext({ URL, URLSearchParams, location, document: { baseURI: location.href }, scummwebLaunchUrl: location });
+    const map = html.match(/<script id=scummweb-runtime-assets>([^<]+)<\/script>/)[1];
+    const resolveForPlayer = html.match(/function buildVersionedAssetUrl\(assetPath\) \{[\s\S]+?\n\}/)[0];
+    const resolveForFs = filesystem.slice(filesystem.indexOf("function getScummvmAssetVersion"), filesystem.indexOf("function isLoopbackHost"));
+    vm.runInContext([map, resolveForPlayer, resolveForFs].join("\n"), context);
+    return context;
+  }
+  const olderTab = playerContext(priorHtml, readFileSync(prior.file("scummvm_fs.js"), "utf8"));
+  await externalizeRuntime(updated.output, await verifyPublicRuntime(join(updated.output, "static"), requests));
+  const newHtml = readFileSync(updated.file("scummvm.html"), "utf8");
+  const newTab = playerContext(newHtml, readFileSync(updated.file("scummvm_fs.js"), "utf8"));
+  for (const [tab, html, wasmBytes, pluginBytes] of [
+    [olderTab, priorHtml, "scummvm.wasm", engine],
+    [newTab, newHtml, newCore, newEngine],
+  ]) {
+    const wasm = r2Url(wasmBytes, "scummvm.wasm");
+    assert.ok(html.includes(`crossorigin=anonymous href="${wasm}">`));
+    assert.equal(tab.buildVersionedAssetUrl("scummvm.wasm"), wasm);
+    assert.equal(tab.buildRemoteUrl("/data", "/plugins/libsky.so"), r2Url(pluginBytes, "libsky.wasm"));
+    assert.equal(tab.buildRemoteUrl("/data", "/plugins/index.json"), `${site}/data/plugins/index.json?v=build`);
+    assert.equal(tab.buildRemoteUrl("https://other.example/data", "/plugins/libsky.so"), "https://other.example/data/plugins/libsky.so?v=build");
+  }
+  for (const [build, expected] of [[prior, "scummvm.wasm"], [updated, newCore]]) {
+    const cloud = readFileSync(build.file("cloud.html"), "utf8");
+    const js = readFileSync(build.file("cloud-service.mjs"), "utf8");
+    const location = new URL("/cloud.html", site);
+    const context = vm.createContext({ URL, location });
+    const data = cloud.match(/<script>([^<]+)<\/script>/)[1];
+    const resolver = js.match(/const versioned = .*?[\s\S]+?\n      \};/)[0];
+    const url = vm.runInContext(`${data}\nconst assets = SCUMMWEB_CLOUD_RUNTIME;\n${resolver}\nversioned("scummvm.wasm")`, context);
+    assert.equal(url, r2Url(expected, "scummvm.wasm"));
+    assert.match(cloud, /cloud-service\.mjs\?v=sha-[0-9a-f]{24}/);
+    assert.ok(readFileSync(build.file("doc/scummvm-source.html"), "utf8").includes(r2Url(archive, "scummvm-source.zip")));
+  }
+});
+
+test("a missing packaging hook fails before removing the runtime files", async (t) => {
+  const { output, config, file, request } = fixture(t);
+  const original = readFileSync(config);
+  const verified = await verifyPublicRuntime(join(output, "static"), request);
+  writeFileSync(file("cloud.html"), "<html></html>");
+  await assert.rejects(externalizeRuntime(output, verified), /runtime hook in cloud.html/);
+  assert.deepEqual(readFileSync(config), original);
+  for (const path of paths) assert.ok(existsSync(file(path)));
 });
 
 for (const error of ["missing", "corrupt", "CORS", "MIME", "uncacheable", "range"]) {

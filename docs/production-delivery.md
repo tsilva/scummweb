@@ -166,7 +166,12 @@ The publication check verifies every public response's status, type,
 cross-origin access, immutable caching, length and SHA-256. It also checks a
 byte range on the largest engine. Only a matching receipt allows the job to
 remove files from Vercel's prebuilt output.
-Exact 307 redirects preserve the player, range requests and source-offer URLs.
+The prebuilt job embeds the verified R2 URLs in the player and cloud
+save frames. The player preloads the pinned WebAssembly module and uses the
+same map for engine downloads, including range reads. Each open frame keeps
+its own URLs across deployments. The source offer links directly to the
+archive for that build. The original URLs still redirect for older clients
+and bookmarks.
 The JavaScript, plugin index, source page, checksums and license notices stay
 on the application origin. The delivery job needs no bucket credentials.
 

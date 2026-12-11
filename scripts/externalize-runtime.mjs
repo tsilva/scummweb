@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFile, readdir, stat, unlink, writeFile } from "node:fs/promises";
+import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 const site = "https://scummweb.tsilva.eu";
@@ -77,6 +77,72 @@ export async function verifyPublicRuntime(directory, request = fetch) {
   return receipt(assets);
 }
 
+// These are packaging hooks in the generated shell. A shell change must not
+// silently leave one of the production loaders pointing at mutable URLs.
+function replaceOnce(source, marker, replacement, file) {
+  const matches = [...source.matchAll(new RegExp(marker.source, "g"))];
+  assert.equal(matches.length, 1, `Missing or ambiguous runtime hook in ${file}`);
+  return source.replace(marker, () => replacement(matches[0][0]));
+}
+
+const versionOf = (content) => `sha-${createHash("sha256").update(content).digest("hex").slice(0, 24)}`;
+const inlineJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
+
+async function pinRuntimeUrls(directory, assets) {
+  const urls = Object.fromEntries(assets.map(({ path, key }) => [`/${path}`, `${origin}/${key}`]));
+  const wasm = urls["/scummvm.wasm"];
+  const names = ["scummvm.html", "scummvm_fs.js", "cloud.html", "cloud-service.mjs", "doc/scummvm-source.html"];
+  const [playerHtml, filesystem, cloudHtml, cloudModule, sourceHtml] = await Promise.all(
+    names.map((name) => readFile(join(directory, name), "utf8")),
+  );
+  const manifest = await readJson(join(directory, "runtime-assets.json"));
+  assert.match(manifest.files["/scummvm.js"], /^sha-[a-f0-9]{24}$/);
+  const wasmPreload = /<link id=scummweb-wasm-preload[^>]*>/;
+  const playerMap = /<script id=scummweb-runtime-assets>[\s\S]*?<\/script>/;
+  const assetUrl = /const resolvedUrl = new URL\(assetPath, scummwebLaunchUrl.href\);/;
+  const fsUrl = /const resolved = new URL\(url, document.baseURI\);/;
+  const cloudManifest = /const assetsResponse = await fetch\("runtime-assets.json", \{ cache: "no-cache" \}\);\s+if \(!assetsResponse.ok\) throw new Error\("Runtime unavailable"\);\s+const assets = await assetsResponse.json\(\);/;
+  const cloudUrl = /const url = new URL\(path, location.href\);/;
+
+  const pinnedFilesystem = replaceOnce(filesystem, fsUrl, (line) => `${line}
+    const pinned = resolved.origin === location.origin && globalThis.SCUMMWEB_R2_ASSETS?.[resolved.pathname];
+    if (pinned) return pinned;`, names[1]);
+  const fsVersion = versionOf(pinnedFilesystem);
+  const versions = { ...manifest.files, "/scummvm_fs.js": fsVersion };
+  let player = replaceOnce(playerHtml, playerMap, () =>
+    `<script id=scummweb-runtime-assets>globalThis.SCUMMWEB_RUNTIME_ASSETS=${inlineJson(versions)};globalThis.SCUMMWEB_R2_ASSETS=Object.freeze(${inlineJson(urls)});</script>`,
+    names[0]);
+  player = replaceOnce(player, wasmPreload, () =>
+    `<link id=scummweb-wasm-preload rel=preload as=fetch crossorigin=anonymous href="${wasm}">`, names[0]);
+  player = replaceOnce(player, assetUrl, (line) => `${line}
+  const pinned = resolvedUrl.origin === scummwebLaunchUrl.origin && globalThis.SCUMMWEB_R2_ASSETS[resolvedUrl.pathname];
+  if (pinned) return pinned;`, names[0]);
+
+  const cloud = replaceOnce(cloudModule, cloudManifest, (code) => {
+    const fallback = code.replace("const assets = await assetsResponse.json();", "assets = await assetsResponse.json();");
+    return `let assets = globalThis.SCUMMWEB_CLOUD_RUNTIME;
+      if (!assets) {
+        ${fallback.split("\n").map((line) => line.trimStart()).join("\n        ")}
+      }`;
+  }, names[3]);
+  const pinnedCloud = replaceOnce(cloud, cloudUrl, (line) => `${line}
+        if (url.origin === location.origin && url.pathname === "/scummvm.wasm" && assets.wasmUrl) return assets.wasmUrl;`, names[3]);
+  const cloudVersion = versionOf(pinnedCloud);
+  const cloudAssets = { files: { "/scummvm.js": manifest.files["/scummvm.js"] }, wasmUrl: wasm };
+  const cloudEntry = replaceOnce(cloudHtml, /<script type="module" src="cloud-service.mjs"><\/script>/, () =>
+    `<script>globalThis.SCUMMWEB_CLOUD_RUNTIME=Object.freeze(${inlineJson(cloudAssets)});</script><script type="module" src="cloud-service.mjs?v=${cloudVersion}"></script>`,
+    names[2]);
+  const source = replaceOnce(sourceHtml, /href="scummvm-source\.zip"/, () => `href="${urls[`/${archive}`]}"`, names[4]);
+
+  // Replace only the staged copies even if Vercel used symlinks to its inputs.
+  await Promise.all([player, pinnedFilesystem, cloudEntry, pinnedCloud, source].map(async (content, index) => {
+    const path = join(directory, names[index]);
+    const temporary = `${path}.r2-tmp`;
+    await writeFile(temporary, content, { flag: "wx" });
+    await rename(temporary, path);
+  }));
+}
+
 export async function externalizeRuntime(output = ".vercel/output", published) {
   const directory = join(output, "static");
   const configPath = join(output, "config.json");
@@ -87,6 +153,7 @@ export async function externalizeRuntime(output = ".vercel/output", published) {
   const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
   assert.deepEqual(receipt(assets), verified,
     "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
+  await pinRuntimeUrls(directory, assets);
   config.routes.unshift(...assets.map(({ path, key }) => ({
     src: `^/${path.replaceAll(".", "\\.")}$`,
     status: 307,
