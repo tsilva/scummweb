@@ -143,6 +143,17 @@ jobs:
       - name: Publish game landings as static files
         run: node scripts/materialize-static-landings.mjs
 
+      - name: Verify the R2 runtime and measure the deployment reduction
+        run: |
+          set -euo pipefail
+          static_bytes() {
+            find -L .vercel/output/static .vercel/output/config.json -type f -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}'
+          }
+          before=$(static_bytes)
+          node scripts/externalize-runtime.mjs
+          after=$(static_bytes)
+          echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Prepare compiled server assets for the handoff
         if: inputs.promote
         run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"

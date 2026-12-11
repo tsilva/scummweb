@@ -145,6 +145,37 @@ superseded deployments fail verification. Manual audits report the deployment
 actually measured. Run `node --test test/lighthouse-ci.test.mjs` for collector
 validation without launching a browser.
 
+## Runtime storage
+
+Keep the complete runtime in development and through GitHub Actions validation.
+After rendering static landings, the prebuilt job measures the static files
+and routing configuration before and after packaging. These logical byte
+counts exclude functions and provider-specific storage accounting.
+
+The [packaging step](../scripts/externalize-runtime.mjs) reads the verified
+`source-info.json` in the prebuilt output. It fetches each engine, the main
+WebAssembly module and the matching source ZIP from
+`https://games.scummweb.tsilva.eu/runtime/`. Each object name starts with its
+full SHA-256 followed by a hyphen and the filename. Store engine side modules
+with a `.wasm` extension so they have the WebAssembly media type.
+
+The job checks every public response's status, type, cross-origin access,
+immutable caching, length and SHA-256. It also checks a byte range on the
+largest engine. All checks must pass before it removes any files from Vercel's
+prebuilt output.
+Exact 307 redirects preserve the player, range requests and source-offer URLs.
+The JavaScript, plugin index, source page, checksums and license notices stay
+on the application origin. The delivery job needs no bucket credentials.
+
+For a new runtime, publish only missing keys from the matching GitHub Actions
+bundle before promotion. Preserve existing objects for older releases. Set
+`application/wasm` or `application/zip`, use long-lived immutable caching
+and allow cross-origin GET and byte ranges from the production site.
+Cloudflare caches successful versioned Wasm and ZIP downloads under
+`/runtime/` for a year and sets immutable browser caching on those responses.
+A missing or invalid object stops staging before deployment. Resolve the
+object issue and rerun delivery for the same verified commit.
+
 ## Game-library publishing
 
 For agent-operated unchanged demo uploads and the reviewed Queen lossless recipe, use the separately provisioned and
