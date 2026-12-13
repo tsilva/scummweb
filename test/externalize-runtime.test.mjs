@@ -118,7 +118,16 @@ test("the full rollout pins the player and cloud loaders to their published byte
   assert.equal(published.get("/cloud-service.mjs").body, readFileSync(file("cloud-service.mjs"), "utf8"));
   assert.equal(JSON.parse(published.get("/runtime-assets.json").body).urls["/scummvm.js"],
     published.get("/scummvm.js").url);
-  assert.ok(player.includes(`${r2Url("scummvm.wasm", "scummvm.wasm")}?v=${sha("scummvm.wasm")}`));
+  const wasm = `${r2Url("scummvm.wasm", "scummvm.wasm")}?v=${sha("scummvm.wasm")}`;
+  assert.ok(player.includes(wasm));
+  const location = new URL("/scummvm.html?v=build", site);
+  const context = vm.createContext({ URL, scummwebLaunchUrl: location });
+  const map = player.match(/<script id=scummweb-runtime-assets>([^<]+)<\/script>/)[1];
+  const resolver = player.match(/function buildVersionedAssetUrl\(assetPath\) \{[\s\S]+?\n\}/)[0];
+  vm.runInContext(`${map}\n${resolver}`, context);
+  assert.equal(context.buildVersionedAssetUrl(new URL("scummvm.wasm", published.get("/scummvm.js").url).href), wasm);
+  assert.equal(context.buildVersionedAssetUrl("https://other.example/scummvm.wasm"),
+    "https://other.example/scummvm.wasm?v=build");
   assert.ok(published.has("/launcher/notices/example.txt"));
 });
 

@@ -78,3 +78,22 @@ test("app deployments refresh artwork while retaining content-addressed runtime 
   }
   assert.notEqual(first.buildVersionedAssetPath("/launcher/cover.webp"), second.buildVersionedAssetPath("/launcher/cover.webp"));
 });
+
+test("the staged player shell follows the release while pinned runtime assets retain their versions", async (t) => {
+  const rollout = process.env.SCUMMWEB_IMMUTABLE_CATALOG;
+  const version = process.env.NEXT_PUBLIC_SCUMMVM_ASSET_VERSION;
+  t.after(() => {
+    if (rollout === undefined) delete process.env.SCUMMWEB_IMMUTABLE_CATALOG;
+    else process.env.SCUMMWEB_IMMUTABLE_CATALOG = rollout;
+    if (version === undefined) delete process.env.NEXT_PUBLIC_SCUMMVM_ASSET_VERSION;
+    else process.env.NEXT_PUBLIC_SCUMMVM_ASSET_VERSION = version;
+  });
+  process.env.SCUMMWEB_IMMUTABLE_CATALOG = "all";
+  process.env.NEXT_PUBLIC_SCUMMVM_ASSET_VERSION = "release-one";
+  const first = await import("../app/asset-paths.js?full=one");
+  process.env.NEXT_PUBLIC_SCUMMVM_ASSET_VERSION = "release-two";
+  const second = await import("../app/asset-paths.js?full=two");
+  assert.equal(first.buildVersionedAssetPath("/scummvm.html"), "/scummvm.html?v=release-one");
+  assert.equal(second.buildVersionedAssetPath("/scummvm.html"), "/scummvm.html?v=release-two");
+  assert.equal(first.buildVersionedAssetPath("/scummvm.js"), second.buildVersionedAssetPath("/scummvm.js"));
+});

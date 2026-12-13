@@ -25,6 +25,10 @@ export const scummvmAssetVersion = sanitizeAssetVersion(
 );
 
 export function getAssetVersion(assetPath) {
+  // The staged player document embeds this release's final public runtime URLs.
+  if (assetPath === "/scummvm.html" && process.env.SCUMMWEB_IMMUTABLE_CATALOG === "all") {
+    return scummvmAssetVersion;
+  }
   return iconVersions[assetPath] || runtimeAssets.files[assetPath] || scummvmAssetVersion;
 }
 

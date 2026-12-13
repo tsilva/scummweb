@@ -132,9 +132,18 @@ async function pinRuntimeUrls(directory, assets, addPublicFile) {
     names[0]);
   player = replaceOnce(player, wasmPreload, () =>
     `<link id=scummweb-wasm-preload rel=preload as=fetch crossorigin=anonymous href="${wasm}">`, names[0]);
+  // Emscripten supplies a script-relative prefix when requesting its binary.
+  const pinnedScriptLookup = addPublicFile ? `
+  const scriptDirectory = new URL(".", globalThis.SCUMMWEB_R2_ASSETS["/scummvm.js"]);
+  if (resolvedUrl.origin === scriptDirectory.origin && resolvedUrl.pathname.startsWith(scriptDirectory.pathname)) {
+    const logicalPath = resolvedUrl.pathname.slice(scriptDirectory.pathname.length - 1);
+    if (Object.hasOwn(globalThis.SCUMMWEB_R2_ASSETS, logicalPath)) {
+      return globalThis.SCUMMWEB_R2_ASSETS[logicalPath];
+    }
+  }` : "";
   player = replaceOnce(player, assetUrl, (line) => `${line}
   const pinned = resolvedUrl.origin === scummwebLaunchUrl.origin && globalThis.SCUMMWEB_R2_ASSETS[resolvedUrl.pathname];
-  if (pinned) return pinned;`, names[0]);
+  if (pinned) return pinned;${pinnedScriptLookup}`, names[0]);
 
   const cloud = replaceOnce(cloudModule, cloudManifest, (code) => {
     const fallback = code.replace("const assets = await assetsResponse.json();", "assets = await assetsResponse.json();");
