@@ -1,13 +1,17 @@
 import { createHash } from "node:crypto";
+import compatibility from "../data/game-compatibility.json" with { type: "json" };
 import { artworkDelivery } from "../lib/artwork-storage.mjs";
 import { publicReleaseAsset } from "../lib/public-release-assets.mjs";
-import { getGameLibrary } from "./game-library.js";
+import { buildCompatibilityPageEntries } from "../lib/game-compatibility.mjs";
+import { getGameLibrary, getRecognizedGameLibrary } from "./game-library.js";
 import { getPresentedCatalog } from "./game-page-data.js";
 
 let sharedCatalogPayload;
 let sharedCatalog;
 let catalogSnapshot;
 let galleryArtwork;
+let compatibilitySnapshot;
+let compatibilityEntries;
 
 const digest = (body) => createHash("sha256").update(body).digest("hex");
 const immutableCatalog = ["1", "all"].includes(process.env.SCUMMWEB_IMMUTABLE_CATALOG);
@@ -61,4 +65,20 @@ export function getSharedCatalogUrl() {
   return immutableCatalog
     ? getSharedCatalogSnapshot().url
     : `/catalog/${getSharedCatalogData().filename}`;
+}
+
+export function getImmutableSharedCatalogUrl() {
+  return immutableCatalog ? getSharedCatalogSnapshot().url : undefined;
+}
+
+export function getCompatibilityEntries() {
+  return compatibilityEntries ??= buildCompatibilityPageEntries(compatibility.entries, getRecognizedGameLibrary());
+}
+
+export function getCompatibilitySnapshot() {
+  return compatibilitySnapshot ??= snapshot("/compatibility.json", { entries: getCompatibilityEntries() });
+}
+
+export function getCompatibilitySnapshotUrl() {
+  return immutableCatalog ? getCompatibilitySnapshot().url : undefined;
 }

@@ -18,11 +18,11 @@ A separate job builds and stages the artifact on Vercel, checks the deployment
 and its function inventory, and rechecks the head of `main` before promotion.
 Vercel's automatic Git deployments are disabled.
 
-After `vercel build`, the staging job runs
-`node scripts/materialize-static-landings.mjs` to publish the game landing HTML
-and navigation payloads as static CDN files. The script checks the Next.js
-and Vercel outputs before replacing their per-game prerender artifacts.
-Player and legacy bucket play routes continue to use ISR.
+After `vercel build`, the staging job packages the homepage, compatibility
+page, game landings, and catalog game launch pages as static CDN files. It
+matches their HTML and navigation payloads against the Next.js build and
+preserves the separate Next.js navigation routes. The legacy bucket player
+continues to use ISR.
 
 The standalone [secret-scanning workflow](../.github/workflows/secret-scanning.yml)
 calls the shared scanner on `tsilva/.github` `main` for every branch push. It
@@ -145,6 +145,16 @@ continues to discover the current catalog. Cloudflare's terminal `v=` rule
 makes the versioned responses eligible and uses their origin cache lifetime.
 The physical object key contains the digest so an edge miss can still fetch
 the old bytes after a new Vercel release.
+
+The homepage renders its featured game and the first game cards in HTML, then
+loads the shared catalog after the hero renders. The compatibility page
+renders an initial list and full summary counts. Searching, filtering, or
+scrolling near the end of the list requests the versioned compatibility
+snapshot. Saved-game settings load the shared catalog when opened.
+With the full immutable rollout, the staged artifact replaces current
+social-card copies and legacy social-card aliases with redirects to verified
+R2 objects. Earlier versioned R2 URLs and existing deployments remain
+available for rollback.
 
 After each rollout, verify Cloudflare hits and browser cache headers for the
 new URLs, then load the prior catalog URL and a game. Purge any affected

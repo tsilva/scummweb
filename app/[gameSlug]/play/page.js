@@ -3,7 +3,7 @@ import { getGamesOrigin } from "../../../lib/site-config.mjs";
 import { artworkDelivery } from "../../../lib/artwork-storage.mjs";
 import { buildVersionedAssetPath } from "../../asset-paths";
 import { catalogZipUrl } from "../../game-bucket.mjs";
-import { getGameRouteMetadata, getPresentedGameBySlug } from "../../game-page-data";
+import { getGameRouteMetadata, getGameStaticParams, getPresentedGameBySlug } from "../../game-page-data";
 import GameRouteFrame from "../../game-route-frame";
 import GamePlayFrame from "../../game-play-frame";
 import GameStorageGate from "../../game-player/GameStorageGate";
@@ -12,9 +12,10 @@ import { buildGameExitHref } from "../../home-shell/hero-selection.mjs";
 import { getSharedCatalogUrl } from "../../shared-catalog-data";
 
 export const dynamic = "force-static";
+export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [];
+  return getGameStaticParams();
 }
 
 export async function generateMetadata({ params }) {

@@ -9,7 +9,7 @@ import swc from "next/dist/build/swc/index.js";
 import compatibility from "../data/game-compatibility.json" with { type: "json" };
 import library from "../scummvm-shell/games.json" with { type: "json" };
 import { getBundledGameLibrary } from "../lib/catalog.mjs";
-import { buildCompatibilityPageEntries } from "../lib/game-compatibility.mjs";
+import { buildCompatibilityPageEntries, filterCompatibilityEntries, getCompatibilitySummary } from "../lib/game-compatibility.mjs";
 import { getRecognizedGames } from "../app/recognized-games.mjs";
 
 const games = getRecognizedGames(getBundledGameLibrary(library).games);
@@ -60,7 +60,7 @@ runInNewContext(code, { module: compiled, exports: compiled.exports, require(nam
   return requireView(name);
 } });
 
-test("initial compatibility HTML contains every game link before any interaction", () => {
+test("legacy compatibility HTML contains every game link before any interaction", () => {
   const html = renderToStaticMarkup(createElement(compiled.exports.default, {
     entries, recordedOn: compatibility.recordedOn, upstreamReference: compatibility.upstreamReference, standalone: true,
   }));
@@ -70,7 +70,20 @@ test("initial compatibility HTML contains every game link before any interaction
   assert.match(html, /Not yet tested/);
 });
 
-test("compatibility page supplies the catalog needed by saved-game settings", async () => {
+test("immutable compatibility HTML keeps the first entries and the full summary", () => {
+  const initial = filterCompatibilityEntries(entries).slice(0, 24);
+  const html = renderToStaticMarkup(createElement(compiled.exports.default, {
+    entries: initial, entriesUrl: "/compatibility.json?v=sha", summary: getCompatibilitySummary(entries),
+    recordedOn: compatibility.recordedOn, upstreamReference: compatibility.upstreamReference,
+  }));
+  assert.match(html, /24 entries shown/);
+  assert.match(html, new RegExp(`All entries <span>${entries.length}</span>`));
+  assert.match(html, /Load all compatibility entries/);
+  const visible = new Set(initial.map(({ href }) => href));
+  assert.doesNotMatch(html, new RegExp(`href="${games.find(({ href }) => !visible.has(href)).href}"`));
+});
+
+test("compatibility settings use the pinned catalog when available", async () => {
   const pageUrl = new URL("../app/compatibility/page.js", import.meta.url);
   const { code } = await swc.transform(await readFile(pageUrl, "utf8"), {
     filename: pageUrl.pathname, swcrc: false, configFile: false,
@@ -79,13 +92,26 @@ test("compatibility page supplies the catalog needed by saved-game settings", as
   });
   const page = { exports: {} };
   const catalog = [{ target: "sky", displayTitle: "Beneath a Steel Sky" }];
+  const catalogUrl = "/catalog.json?v=sha";
+  const entriesUrl = "/compatibility.json?v=sha";
+  let immutable = false;
   const require = createRequire(pageUrl);
   runInNewContext(code, { module: page, exports: page.exports, require(name) {
     if (name.endsWith("/game-page-data")) return { getHomeShellData: () => ({ catalog }) };
-    if (name.endsWith("/game-library")) return { getRecognizedGameLibrary: () => games, getVersionedSiteAssetPath: (path) => path };
+    if (name.endsWith("/shared-catalog-data")) return {
+      getCompatibilityEntries: () => entries,
+      getCompatibilitySnapshotUrl: () => immutable ? entriesUrl : undefined,
+      getImmutableSharedCatalogUrl: () => immutable ? catalogUrl : undefined,
+    };
     if (name.endsWith("/home-shell")) return { default: function HomeShell() {} };
     if (name === "./compatibility-view") return {};
     return require(name);
   } });
   assert.equal(page.exports.default().props.catalog, catalog);
+  immutable = true;
+  const { props } = page.exports.default();
+  assert.equal(props.catalog, undefined);
+  assert.equal(props.catalogUrl, catalogUrl);
+  assert.equal(props.children.props.children.props.entriesUrl, entriesUrl);
+  assert.equal(props.children.props.children.props.entries.length, 24);
 });

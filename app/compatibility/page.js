@@ -1,9 +1,9 @@
 import compatibility from "../../data/game-compatibility.json";
-import { buildCompatibilityPageEntries } from "../../lib/game-compatibility.mjs";
+import { filterCompatibilityEntries, getCompatibilitySummary } from "../../lib/game-compatibility.mjs";
 import { buildAbsoluteUrl, buildHomeMetadata } from "../../lib/seo.mjs";
-import { getRecognizedGameLibrary } from "../game-library";
 import { getHomeShellData } from "../game-page-data";
 import HomeShell from "../home-shell";
+import { getCompatibilityEntries, getCompatibilitySnapshotUrl, getImmutableSharedCatalogUrl } from "../shared-catalog-data";
 import CompatibilityView from "./compatibility-view";
 
 export const dynamic = "force-static";
@@ -23,12 +23,16 @@ export const metadata = {
 };
 
 export default function CompatibilityPage() {
-  const entries = buildCompatibilityPageEntries(compatibility.entries, getRecognizedGameLibrary());
+  const entries = getCompatibilityEntries();
+  const entriesUrl = getCompatibilitySnapshotUrl();
+  const catalogUrl = getImmutableSharedCatalogUrl();
   const { catalog, scummvmVersion, sourceInfoDate } = getHomeShellData();
 
-  return <HomeShell catalog={catalog} pageMode="compatibility" scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate}>
+  return <HomeShell catalog={catalogUrl ? undefined : catalog} catalogUrl={catalogUrl}
+    pageMode="compatibility" scummvmVersion={scummvmVersion} sourceInfoDate={sourceInfoDate}>
     <section className="compatibility-page" aria-labelledby="compatibility-page-title">
-      <CompatibilityView entries={entries} recordedOn={compatibility.recordedOn}
+      <CompatibilityView entries={entriesUrl ? filterCompatibilityEntries(entries).slice(0, 24) : entries}
+        entriesUrl={entriesUrl} summary={getCompatibilitySummary(entries)} recordedOn={compatibility.recordedOn}
         upstreamReference={compatibility.upstreamReference} />
     </section>
   </HomeShell>;

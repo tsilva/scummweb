@@ -150,7 +150,7 @@ jobs:
           jq -e '.name == "ScummWEB"' .vercel/output/static/manifest.json
           test -n "$(find .vercel/output/static/social-cards -name 'beneath-a-steel-sky-*.jpg' -print -quit)"
 
-      - name: Publish game landings as static files
+      - name: Package public pages and navigation payloads as static files
         run: node scripts/materialize-static-landings.mjs
 
       - name: Verify the R2 runtime and measure the deployment reduction
@@ -256,9 +256,10 @@ jobs:
                   else (.children[]? | function_paths($path))
                   end;
               [.[] | select(.name == "out") | function_paths([])] as $functions
-              | (["out/index", "out/[gameSlug]/play", "out/bucket/[target]/play", "out/api/sentry-smoke"]
+              | (["out/bucket/[target]/play", "out/api/sentry-smoke", "out/api/privacy-prompt"]
                  | all(. as $name | $functions | index($name) != null))
-                and ($functions | index("out/beneath-a-steel-sky") == null)'
+                and ($functions | all(test("^out/(index|compatibility|beneath-a-steel-sky)([./]|$)") | not))
+                and ($functions | index("out/[gameSlug]/play") == null)'
 
   upload:
     needs: stage

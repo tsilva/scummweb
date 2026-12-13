@@ -14,7 +14,7 @@ import { removableLibraryVersions } from "./library-removal.mjs";
 const browsing = { open: false, query: defaultLibraryQuery };
 
 export default function LibraryView({ items, heading, notice, onAddGame, importDisabled, selectedKey,
-  onRemove, onUndo, removal }) {
+  onRemove, onUndo, removal, children }) {
   const [open, setOpen] = useState(() => browsing.open);
   const [query, setQuery] = useState(() => browsing.query);
   const toggle = useRef(null);
@@ -162,6 +162,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
           );
         })}
       </div>
+      {children}
       {removing && <LibraryVersionRemoval item={removing} disabled={importDisabled} notice={notice}
         onRemove={onRemove} onClose={() => {
           setRemoving(null);

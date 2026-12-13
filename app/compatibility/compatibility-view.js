@@ -1,16 +1,23 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
 import { compatibilityStatusLabels, filterCompatibilityEntries, getCompatibilitySummary } from "../../lib/game-compatibility.mjs";
+import { loadSharedCatalog } from "../home-shell/shared-catalog.mjs";
 import "../styles/compatibility.css";
 
-export default function CompatibilityView({ entries: allEntries, recordedOn, upstreamReference }) {
+export default function CompatibilityView({ entries: initialEntries, entriesUrl, summary = getCompatibilitySummary(initialEntries),
+  recordedOn, upstreamReference }) {
   const results = useRef(null);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const entries = filterCompatibilityEntries(allEntries, { query, status });
-  const summary = getCompatibilitySummary(allEntries);
+  const [attempt, setAttempt] = useState(0);
+  const [download, setDownload] = useState(null);
+  const allEntries = download?.url === entriesUrl ? download?.entries : null;
+  const preview = Boolean(entriesUrl && !allEntries);
+  const failed = preview && download?.url === entriesUrl && download.failed;
+  const loading = preview && attempt > 0 && !failed;
+  const entries = filterCompatibilityEntries(allEntries ?? initialEntries, { query, status });
   const filters = [
     ["all", "All entries", summary.total],
     ["startup-verified", "Startup verified", summary.verified],
@@ -19,6 +26,22 @@ export default function CompatibilityView({ entries: allEntries, recordedOn, ups
     ["not-tested", "Not yet tested", summary.untested],
   ];
   const recordedDate = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(recordedOn));
+
+  useEffect(() => {
+    if (!entriesUrl || !attempt) return;
+    let active = true;
+    void loadSharedCatalog(entriesUrl).then(
+      ({ entries }) => { if (active) setDownload({ url: entriesUrl, entries }); },
+      () => { if (active) setDownload({ url: entriesUrl, failed: true }); },
+    );
+    return () => { active = false; };
+  }, [entriesUrl, attempt]);
+
+  function loadEntries() {
+    if (!preview || loading) return;
+    setDownload(null);
+    setAttempt((previous) => previous + 1);
+  }
 
   function resetScroll() {
     if (results.current) results.current.scrollTop = 0;
@@ -44,18 +67,23 @@ export default function CompatibilityView({ entries: allEntries, recordedOn, ups
         <Search className="icon" aria-hidden="true" />
         <span className="compatibility-search-label">Search game compatibility</span>
         <input type="search" value={query} placeholder="Search games, engines, or editions…"
-          onChange={(event) => { setQuery(event.target.value); resetScroll(); }} />
+          onFocus={loadEntries} onChange={(event) => { setQuery(event.target.value); resetScroll(); loadEntries(); }} />
       </label>
       <div className="compatibility-filters" role="group" aria-label="Compatibility status">
         {filters.map(([value, label, count]) => (
           <button key={value} type="button" aria-pressed={status === value}
-            onClick={() => { setStatus(value); resetScroll(); }}>
+            onClick={() => { setStatus(value); resetScroll(); loadEntries(); }}>
             {label} <span>{count}</span>
           </button>
         ))}
       </div>
-      <p className="compatibility-count" role="status">{entries.length} {entries.length === 1 ? "entry" : "entries"} shown</p>
-      <div className="compatibility-results" ref={results}>
+      <p className="compatibility-count" role="status">{loading ? "Loading all entries…" : failed
+        ? "Could not load all entries." : `${entries.length} ${entries.length === 1 ? "entry" : "entries"} shown`}</p>
+      <div className="compatibility-results" ref={results} aria-busy={loading}
+        onScroll={(event) => {
+          const { scrollHeight, scrollTop, clientHeight } = event.currentTarget;
+          if (!failed && scrollHeight - scrollTop - clientHeight < 360) loadEntries();
+        }}>
         {entries.length ? (
           <ul aria-label="Game compatibility results">
             {entries.map((entry) => (
@@ -86,7 +114,11 @@ export default function CompatibilityView({ entries: allEntries, recordedOn, ups
               </li>
             ))}
           </ul>
-        ) : <p className="compatibility-empty">No games match. Try another search or status.</p>}
+        ) : !preview && <p className="compatibility-empty">No games match. Try another search or status.</p>}
+        {preview && <button type="button" className="secondary-button" disabled={loading} onClick={loadEntries}>
+          {failed ? "Try again" : "Load all compatibility entries"}
+        </button>}
+        {preview && <noscript><a href="/sitemap.xml">See all game pages</a></noscript>}
       </div>
       <p className="compatibility-reference">
         Where available, untested games show ratings from the <a href={upstreamReference.url} target="_blank" rel="noreferrer">ScummVM {upstreamReference.version} chart</a>.
