@@ -35,4 +35,6 @@ jobs:
           path: ${{ runner.temp }}/scummweb-release-assets
           merge-multiple: true
       - name: Publish and verify the exact build's public assets
+        env:
+          SCUMMWEB_PUBLIC_VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
         run: node scripts/publish-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets"

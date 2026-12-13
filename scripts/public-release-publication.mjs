@@ -15,6 +15,14 @@ const types = {
 
 export const sha256Of = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+export class PublicAssetChallenge extends Error {}
+
+function assertUnchallenged(response, url) {
+  if (response.status === 403 && response.headers.get("cf-mitigated") === "challenge") {
+    throw new PublicAssetChallenge(`Cloudflare challenged verification for ${url}`);
+  }
+}
+
 export function describePublicReleaseFile(path, bytes, type) {
   const sha256 = sha256Of(bytes);
   return {
@@ -48,7 +56,8 @@ export async function verifyPublicReleaseAsset(asset, request = fetch, { range =
     assert.ok(cors === DEFAULT_SITE_URL || cors === "*", `Missing ScummWEB CORS access for ${url}`);
   };
   try {
-    assert.equal(response.status, 200, `Expected 200 for ${url}`);
+    assertUnchallenged(response, url);
+    assert.equal(response.status, 200, `Expected 200, received ${response.status} for ${url}`);
     verifyCors(response);
     assert.equal(response.headers.get("content-type")?.split(";")[0], contentType.split(";")[0], url);
     const cache = response.headers.get("cache-control")?.toLowerCase().split(",").map((part) => part.trim()) ?? [];
@@ -73,6 +82,7 @@ export async function verifyPublicReleaseAsset(asset, request = fetch, { range =
       redirect: "error", headers: { ...headers, Range: "bytes=0-0" }, signal: AbortSignal.timeout(15_000),
     });
     try {
+      assertUnchallenged(reply, url);
       verifyCors(reply);
       assert.equal(reply.status, 206, `Expected byte ranges for ${url}`);
       assert.equal(reply.headers.get("content-range"), `bytes 0-0/${size}`, url);

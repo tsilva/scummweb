@@ -130,6 +130,16 @@ The publishing job verifies the objects on the public R2 hostname before
 promotion. It checks status, size, SHA-256, content type, caching, CORS, and
 byte ranges for player data. Standalone prebuilt staging verifies existing
 objects and does not request the publisher identity.
+
+If Cloudflare challenges the hosted public verifier, download the exact
+`scummweb-public-assets` artifact and run
+`node scripts/verify-public-release-assets.mjs --verify-public DIRECTORY`
+from an approved network that can read the public CDN. After all checks pass,
+set the repository's `SCUMMWEB_PUBLIC_VERIFIED_MANIFEST` Actions variable to the
+printed manifest digest and run Production delivery for the current
+CI-verified commit. Promotion accepts this receipt only for the identical
+manifest and only for requests Cloudflare identifies as challenges. Storage
+readback and other delivery failures still block promotion.
 The catalog points to the exact gallery version. HTML on canonical site URLs
 continues to discover the current catalog. Cloudflare's terminal `v=` rule
 makes the versioned responses eligible and uses their origin cache lifetime.

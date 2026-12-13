@@ -4,40 +4,61 @@ const immutable = "public, max-age=31536000, immutable";
 const limit = 16 * 1024 * 1024;
 const pathPattern = /^\/site-assets\/([a-f0-9]{64})\/([A-Za-z0-9._/-]+)$/;
 
-const decode = (value) => Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")), (c) => c.charCodeAt(0));
+function decode(value) {
+  const standard = value.replaceAll("-", "+").replaceAll("_", "/");
+  return Uint8Array.from(atob(standard.padEnd(Math.ceil(standard.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+}
 const parse = (value) => JSON.parse(new TextDecoder().decode(decode(value)));
 
-export async function authorized(token, request = fetch, now = Math.floor(Date.now() / 1000)) {
+export async function authorized(token, request = (url, options) => globalThis.fetch(url, options),
+  now = Math.floor(Date.now() / 1000),
+  report = (checks) => console.warn("scummweb-oidc-check", checks)) {
+  const deny = (checks) => {
+    report(checks);
+    return false;
+  };
+  let step = "read token";
   try {
     if (token.length > 12000 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return false;
     const [header, payload, signature] = token.split(".");
     const { alg, kid } = parse(header);
     const claims = parse(payload);
-    if (alg !== "RS256" || typeof kid !== "string" ||
-        claims.iss !== issuer || claims.aud !== audience ||
-        claims.repository_id !== "1194484994" || claims.repository_owner_id !== "26742" ||
-        claims.repository !== "tsilva/scummweb" || claims.ref !== "refs/heads/main" ||
-        claims.environment !== "Production" || claims.runner_environment !== "github-hosted" ||
-        !["workflow_run", "workflow_dispatch"].includes(claims.event_name) ||
-        claims.workflow_ref !== "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main" ||
-        !/^[a-f0-9]{40}$/.test(claims.sha) || claims.job_workflow_sha !== claims.sha ||
-        claims.job_workflow_ref !== `tsilva/scummweb/.github/workflows/public-asset-publish.yml@${claims.sha}` ||
-        !Number.isInteger(claims.exp) || !Number.isInteger(claims.iat) ||
-        !Number.isInteger(claims.nbf) || claims.exp <= now || claims.iat > now + 30 ||
-        claims.nbf > now + 30 || claims.exp - claims.iat > 900) return false;
-
+    if (alg !== "RS256" || typeof kid !== "string" || claims.iss !== issuer ||
+        claims.repository_id !== "1194484994" || claims.repository_owner_id !== "26742") return false;
+    const checks = {
+      audience: claims.aud === audience,
+      repository: claims.repository === "tsilva/scummweb",
+      branch: claims.ref === "refs/heads/main",
+      environment: claims.environment === "Production",
+      runner: claims.runner_environment === "github-hosted",
+      event: ["workflow_run", "workflow_dispatch"].includes(claims.event_name),
+      caller: claims.workflow_ref === "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main",
+      sha: /^[a-f0-9]{40}$/.test(claims.sha) && claims.job_workflow_sha === claims.sha,
+      workflow: claims.job_workflow_ref === "tsilva/scummweb/.github/workflows/public-asset-publish.yml@refs/heads/main",
+      lifetime: Number.isInteger(claims.exp) && Number.isInteger(claims.iat) && Number.isInteger(claims.nbf) &&
+        claims.exp > now && claims.iat <= now + 30 && claims.nbf <= now + 30 && claims.exp - claims.iat <= 900,
+    };
+    const failed = Object.keys(checks).filter((check) => !checks[check]);
+    if (failed.length) return deny(failed.join(","));
+    step = "fetch issuer keys";
     const response = await request(`${issuer}/.well-known/jwks`, {
-      redirect: "error", cf: { cacheTtl: 60 },
+      redirect: "manual", signal: AbortSignal.timeout(10000),
     });
-    if (!response.ok) return false;
+    if (!response.ok) return deny("JWKS unavailable");
+    step = "read issuer keys";
     const { keys } = await response.json();
     const jwk = keys.find((key) => key.kid === kid && key.kty === "RSA" && key.alg === "RS256");
-    if (!jwk) return false;
-    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
-    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, decode(signature),
+    if (!jwk) return deny("issuer key unavailable");
+    step = "import signing key";
+    const key = await crypto.subtle.importKey("jwk", {
+      kty: jwk.kty, alg: jwk.alg, n: jwk.n, e: jwk.e,
+    }, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    step = "verify signature";
+    const verified = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, decode(signature),
       new TextEncoder().encode(`${header}.${payload}`));
+    return verified || deny("signature");
   } catch {
-    return false;
+    return deny(step);
   }
 }
 

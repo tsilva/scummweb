@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
-import { sha256Of, verifyPublicReleaseAsset } from "./public-release-publication.mjs";
+import { PublicAssetChallenge, sha256Of, verifyPublicReleaseAsset } from "./public-release-publication.mjs";
 
 const publisher = "https://scummweb-site-asset-publisher.eng-tiago-silva.workers.dev";
 const tokenAudience = publisher;
@@ -23,8 +23,11 @@ async function getIdentity(request = fetch, env = process.env) {
   return value;
 }
 
-export async function publishSiteAssets(directory, request = fetch, identity = getIdentity) {
-  const { objects } = JSON.parse(await readFile(join(directory, "publication.json"), "utf8"));
+export async function publishSiteAssets(directory, request = fetch, identity = getIdentity,
+  verifiedManifest = process.env.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST) {
+  const manifest = await readFile(join(directory, "publication.json"));
+  const manifestSha256 = sha256Of(manifest);
+  const { objects } = JSON.parse(manifest);
   assert.ok(Array.isArray(objects) && objects.length >= 2 && objects.length <= 1024, "Invalid release asset count");
   const seen = new Set();
   for (const asset of objects) {
@@ -58,10 +61,22 @@ export async function publishSiteAssets(directory, request = fetch, identity = g
         signal: AbortSignal.timeout(60_000),
       });
       assert.ok([201, 204].includes(response.status), `Publisher returned ${response.status} for ${asset.key}`);
-      await verifyPublicReleaseAsset(asset, request, { range: asset.key.includes("/data/") });
     }));
   }
-  console.log(`Published and verified ${objects.length} immutable ScummWEB assets.`);
+  console.log(`Published and checked R2 metadata for ${objects.length} assets in manifest ${manifestSha256}.`);
+  let challenged = 0;
+  for (let i = 0; i < objects.length; i += 4) {
+    await Promise.all(objects.slice(i, i + 4).map(async (asset) => {
+      try {
+        await verifyPublicReleaseAsset(asset, request, { range: asset.key.includes("/data/") });
+      } catch (error) {
+        if (!(error instanceof PublicAssetChallenge) || verifiedManifest !== manifestSha256) throw error;
+        challenged += 1;
+      }
+    }));
+  }
+  if (challenged) console.log(`Used the matching public verification receipt for ${challenged} challenged checks.`);
+  console.log(`Public verification passed for all ${objects.length} assets.`);
 }
 
 if (import.meta.main) {

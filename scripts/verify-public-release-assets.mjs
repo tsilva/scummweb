@@ -55,13 +55,15 @@ if (import.meta.main) {
   } else if (command === "--stage" && directory && stagedOutput) {
     await stageRelease(stagedOutput, directory);
   } else if (command === "--verify-public" && directory) {
-    const { objects } = JSON.parse(await readFile(join(directory, "publication.json"), "utf8"));
+    const manifest = await readFile(join(directory, "publication.json"));
+    const { objects } = JSON.parse(manifest);
     assert.ok(objects.length >= 2, "Missing public release assets");
     for (let i = 0; i < objects.length; i += 4) {
       await Promise.all(objects.slice(i, i + 4).map((asset) =>
         verifyPublicReleaseAsset(asset, fetch, { range: asset.key.includes("/data/") })));
     }
     console.log(`Verified ${objects.length} objects on the public R2 hostname.`);
+    console.log(`SCUMMWEB_PUBLIC_VERIFIED_MANIFEST=${sha256Of(manifest)}`);
   } else {
     throw new Error("Usage: verify-public-release-assets.mjs --export NEW_DIRECTORY | --stage DIRECTORY STAGED_OUTPUT | --verify-public DIRECTORY");
   }

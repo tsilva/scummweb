@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { authorized, serve } from "../cloudflare/site-asset-publisher.mjs";
 import { publishSiteAssets } from "../scripts/publish-site-assets.mjs";
-import { describePublicReleaseFile, writeReleaseObject } from "../scripts/public-release-publication.mjs";
+import { describePublicReleaseFile, sha256Of, writeReleaseObject } from "../scripts/public-release-publication.mjs";
 
 const origin = "https://scummweb-site-asset-publisher.eng-tiago-silva.workers.dev";
 const oidc = "https://token.actions.githubusercontent.com";
@@ -21,7 +21,7 @@ test("the publisher accepts only signed GitHub Production jobs from the selected
     repository: "tsilva/scummweb", ref: "refs/heads/main", environment: "Production",
     runner_environment: "github-hosted", event_name: "workflow_run",
     workflow_ref: "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main",
-    job_workflow_ref: `tsilva/scummweb/.github/workflows/public-asset-publish.yml@${"a".repeat(40)}`,
+    job_workflow_ref: "tsilva/scummweb/.github/workflows/public-asset-publish.yml@refs/heads/main",
     job_workflow_sha: "a".repeat(40),
     sha: "a".repeat(40), iat: now - 20, nbf: now - 20, exp: now + 280,
   };
@@ -29,18 +29,22 @@ test("the publisher accepts only signed GitHub Production jobs from the selected
     const body = `${data({ alg: "RS256", kid: "example" })}.${data({ ...claims, ...updates })}`;
     return `${body}.${sign("sha256", Buffer.from(body), privateKey).toString("base64url")}`;
   };
-  const keys = async (url) => {
+  const keys = async (url, options) => {
     assert.equal(url, `${oidc}/.well-known/jwks`);
+    assert.equal(options.redirect, "manual");
     return Response.json({ keys: [jwk] });
   };
-  assert.ok(await authorized(token(), keys, now));
-  assert.equal(await authorized(token({ ref: "refs/heads/another" }), keys, now), false);
-  assert.equal(await authorized(token({ aud: "other" }), keys, now), false);
-  assert.equal(await authorized(token({ repository_id: "12" }), keys, now), false);
-  assert.equal(await authorized(token({ job_workflow_ref: claims.workflow_ref }), keys, now), false);
-  assert.equal(await authorized(token({ job_workflow_sha: "b".repeat(40) }), keys, now), false);
-  assert.equal(await authorized(token({ exp: now }), keys, now), false);
-  assert.equal(await authorized(token().replace(/\.[^.]+$/, ".invalid"), keys, now), false);
+  const check = (jwt) => authorized(jwt, keys, now, () => {});
+  assert.ok(await check(token()));
+  assert.equal(await check(token({ ref: "refs/heads/another" })), false);
+  assert.equal(await check(token({ aud: "other" })), false);
+  assert.equal(await check(token({ repository_id: "12" })), false);
+  assert.equal(await check(token({ job_workflow_ref: claims.workflow_ref })), false);
+  assert.equal(await check(token({ job_workflow_sha: "b".repeat(40) })), false);
+  assert.equal(await check(token({ exp: now })), false);
+  assert.equal(await check(token().replace(/\.[^.]+$/, ".invalid")), false);
+  assert.equal(await authorized(token(), async () =>
+    new Response(null, { status: 302, headers: { Location: "https://example.test/keys" } }), now, () => {}), false);
 });
 
 test("the Actions client only creates verified objects, and retries preserve existing bytes", async (t) => {
@@ -53,7 +57,8 @@ test("the Actions client only creates verified objects, and retries preserve exi
     await writeReleaseObject(directory, file, body);
     files.push(file);
   }
-  await writeFile(join(directory, "publication.json"), JSON.stringify({ objects: files }));
+  const manifest = JSON.stringify({ objects: files });
+  await writeFile(join(directory, "publication.json"), manifest);
   const stored = new Map();
   let created = 0;
   const bucket = {
@@ -86,6 +91,18 @@ test("the Actions client only creates verified objects, and retries preserve exi
     } });
   };
   for (let i = 0; i < 2; i++) await publishSiteAssets(directory, fakeFetch, async () => "trusted");
+  assert.equal(created, 2);
+  const challenged = (input, options) => new URL(input).origin === origin
+    ? fakeFetch(input, options)
+    : new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
+  await assert.rejects(publishSiteAssets(directory, challenged, async () => "trusted", "a".repeat(64)),
+    /Cloudflare challenged verification/);
+  await publishSiteAssets(directory, challenged, async () => "trusted", sha256Of(manifest));
+  const missing = (input, options) => new URL(input).origin === origin
+    ? fakeFetch(input, options)
+    : new Response(null, { status: 404 });
+  await assert.rejects(publishSiteAssets(directory, missing, async () => "trusted", sha256Of(manifest)),
+    /Expected 200, received 404/);
   assert.equal(created, 2);
   const valid = `${origin}/${files[0].key}`;
   assert.equal((await serve(new Request(valid, { method: "DELETE" }), bucket)).status, 405);
