@@ -20,8 +20,9 @@ export async function authorized(token, request = fetch, now = Math.floor(Date.n
         claims.environment !== "Production" || claims.runner_environment !== "github-hosted" ||
         !["workflow_run", "workflow_dispatch"].includes(claims.event_name) ||
         claims.workflow_ref !== "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main" ||
-        claims.job_workflow_ref !== "tsilva/scummweb/.github/workflows/public-asset-publish.yml@refs/heads/main" ||
-        !/^[a-f0-9]{40}$/.test(claims.sha) || !Number.isInteger(claims.exp) || !Number.isInteger(claims.iat) ||
+        !/^[a-f0-9]{40}$/.test(claims.sha) || claims.job_workflow_sha !== claims.sha ||
+        claims.job_workflow_ref !== `tsilva/scummweb/.github/workflows/public-asset-publish.yml@${claims.sha}` ||
+        !Number.isInteger(claims.exp) || !Number.isInteger(claims.iat) ||
         !Number.isInteger(claims.nbf) || claims.exp <= now || claims.iat > now + 30 ||
         claims.nbf > now + 30 || claims.exp - claims.iat > 900) return false;
 

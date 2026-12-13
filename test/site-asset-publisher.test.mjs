@@ -21,7 +21,8 @@ test("the publisher accepts only signed GitHub Production jobs from the selected
     repository: "tsilva/scummweb", ref: "refs/heads/main", environment: "Production",
     runner_environment: "github-hosted", event_name: "workflow_run",
     workflow_ref: "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main",
-    job_workflow_ref: "tsilva/scummweb/.github/workflows/public-asset-publish.yml@refs/heads/main",
+    job_workflow_ref: `tsilva/scummweb/.github/workflows/public-asset-publish.yml@${"a".repeat(40)}`,
+    job_workflow_sha: "a".repeat(40),
     sha: "a".repeat(40), iat: now - 20, nbf: now - 20, exp: now + 280,
   };
   const token = (updates = {}) => {
@@ -37,6 +38,7 @@ test("the publisher accepts only signed GitHub Production jobs from the selected
   assert.equal(await authorized(token({ aud: "other" }), keys, now), false);
   assert.equal(await authorized(token({ repository_id: "12" }), keys, now), false);
   assert.equal(await authorized(token({ job_workflow_ref: claims.workflow_ref }), keys, now), false);
+  assert.equal(await authorized(token({ job_workflow_sha: "b".repeat(40) }), keys, now), false);
   assert.equal(await authorized(token({ exp: now }), keys, now), false);
   assert.equal(await authorized(token().replace(/\.[^.]+$/, ".invalid"), keys, now), false);
 });
