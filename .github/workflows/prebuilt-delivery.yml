@@ -22,6 +22,7 @@ concurrency:
 env:
   VERCEL_ORG_ID: team_eE2Iv7IMqPOx8ZVN2xNfR2f0
   VERCEL_PROJECT_ID: prj_I5MH0YVxKnamBHxfmq46QAVANJkt
+  SCUMMWEB_IMMUTABLE_CATALOG: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG }}
 
 jobs:
   stage:
@@ -34,6 +35,7 @@ jobs:
     outputs:
       deployment: ${{ steps.deploy.outputs.id }}
       sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
+      public-assets: ${{ steps.public-assets.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,6 +118,12 @@ jobs:
         if: inputs.promote
         run: bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh
 
+      - name: Prepare immutable site images and install assets
+        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
+        run: |
+          pnpm run prepare
+          node scripts/prepare-public-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets" .vercel/public-file-hashes.json
+
       - name: Build the Vercel artifact
         env:
           VERCEL_ENV: production
@@ -144,17 +152,37 @@ jobs:
         run: node scripts/materialize-static-landings.mjs
 
       - name: Verify the R2 runtime and measure the deployment reduction
+        env:
+          SCUMMVM_ASSET_VERSION: ${{ github.sha }}
         run: |
           set -euo pipefail
           static_bytes() {
             find -L .vercel/output/static .vercel/output/config.json -type f -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}'
           }
           before=$(static_bytes)
-          node scripts/externalize-runtime.mjs
+          case "$SCUMMWEB_IMMUTABLE_CATALOG" in
+            1|all) node scripts/verify-public-release-assets.mjs --stage "$RUNNER_TEMP/scummweb-release-assets" .vercel/output ;;
+            '') node scripts/externalize-runtime.mjs ;;
+            *) echo "Invalid SCUMMWEB_IMMUTABLE_CATALOG rollout setting" >&2; exit 1 ;;
+          esac
           runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
           after=$(static_bytes)
           echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Hand off the immutable public assets for publication
+        id: public-assets
+        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scummweb-public-assets-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scummweb-release-assets
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Verify immutable release assets on Cloudflare
+        if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
+        run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
 
       - name: Prepare compiled server assets for the handoff
         if: inputs.promote
@@ -241,9 +269,24 @@ jobs:
     with:
       artifact_id: ${{ needs.stage.outputs.sentry-artifact }}
 
+  publish-assets:
+    needs: stage
+    if: inputs.promote && needs.stage.outputs.public-assets != ''
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/public-asset-publish.yml
+    with:
+      artifact-id: ${{ needs.stage.outputs.public-assets }}
+
   promote:
-    needs: [stage, upload]
-    if: inputs.promote && needs.upload.result == 'success' && needs.stage.outputs.sentry-artifact != ''
+    needs: [stage, upload, publish-assets]
+    if: >-
+      !cancelled() && inputs.promote && needs.stage.result == 'success' &&
+      needs.upload.result == 'success' && needs.stage.outputs.sentry-artifact != '' &&
+      ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
+       (needs.stage.outputs.public-assets != '' && needs.publish-assets.result == 'success'))
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     environment:

@@ -3,7 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import { externalBrowserHref } from "./in-app-browser.mjs";
+import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
 import "./styles/in-app-browser.css";
+
+const doorwayImage = "/brand/in-app-browser-doorway.webp";
 
 export default function InAppBrowserScreen() {
   const [href, setHref] = useState("");
@@ -64,7 +67,7 @@ export default function InAppBrowserScreen() {
         <img alt="ScummWEB" className="browser-handoff-logo" height="32" src="/logo-nav.png" width="146" />
       </header>
       <main className="browser-handoff-main">
-        <img alt="" className="browser-handoff-art" height="190" src="/brand/in-app-browser-doorway.webp" width="342" />
+        <img alt="" className="browser-handoff-art" height="190" src={getPublicReleaseUrl(doorwayImage) ?? doorwayImage} width="342" />
         <h1>Your adventure awaits.</h1>
         <p className="browser-handoff-description">Open ScummWEB in your browser to start playing. Games may not work inside Facebook or other apps.</p>
         <a aria-describedby="browser-handoff-help" className="browser-handoff-open" href={browserHref || "#browser-handoff-instructions"} onClick={openBrowser}>

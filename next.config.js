@@ -147,6 +147,9 @@ const nextConfig = {
     ];
   },
   env: {
+    SCUMMWEB_IMMUTABLE_CATALOG: process.env.SCUMMWEB_IMMUTABLE_CATALOG || "",
+    SCUMMWEB_PUBLIC_FILE_HASHES: process.env.SCUMMWEB_IMMUTABLE_CATALOG === "all"
+      ? require("node:fs").readFileSync(".vercel/public-file-hashes.json", "utf8") : "",
     NEXT_PUBLIC_SENTRY_ENABLED_DEFAULT: getSentryEnabledDefault(),
     NEXT_PUBLIC_SENTRY_ENVIRONMENT: getSentryEnvironment(),
     NEXT_PUBLIC_SCUMMVM_ASSET_VERSION: getScummvmAssetVersion(),

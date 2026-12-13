@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Fragment } from "react";
 import { getVersionedSiteAssetPath } from "./asset-paths";
+import { getGalleryArtworkUrl } from "./shared-catalog-data";
 import Icon from "./home-shell/shell-icon";
 import SourceLibrary from "./home-shell/deferred-source-library";
 import SettingsPanel from "./home-shell/settings-panel";
@@ -30,7 +31,7 @@ export default function HomeShell({
   const libraryHeading = "Game Library";
   const Shell = pageMode === "compatibility" ? Fragment : GalleryOrientation;
   const galleryUrl = isHomePage && artworkStorage.published
-    ? getVersionedSiteAssetPath("/gallery-artwork.json") : null;
+    ? getGalleryArtworkUrl() ?? getVersionedSiteAssetPath("/gallery-artwork.json") : null;
   const artworkGames = featuredGame ? [...catalog, featuredGame] : catalog;
   const artwork = children == null ? galleryUrl
     ? homeArtworkDelivery(artworkGames, featuredGame)

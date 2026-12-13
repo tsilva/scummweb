@@ -106,6 +106,41 @@ The reusable delivery workflow records `prebuiltCommit`, `prebuiltRun`, and
 promotion. RepoMan uses those fields to find the GitHub Actions attempt and
 match the deployment to the build and upload steps in its staging job.
 
+## Immutable public assets
+
+The GitHub Actions repository variable `SCUMMWEB_IMMUTABLE_CATALOG` controls the
+rollout. Use `1` for the shared catalog and gallery snapshots. After verifying
+that rollout, use `all` to include site images, install assets, social cards,
+and player code and data. An unset or empty variable uses the legacy URLs.
+
+The prebuilt job generates the bytes and SHA-256 manifest in the
+`scummweb-public-assets-<commit>-<attempt>` Actions artifact. The dedicated
+`public-asset-publish.yml` job receives that exact artifact, checks the local
+bytes, and calls the `scummweb-site-asset-publisher` Cloudflare Worker.
+The Worker source is in `cloudflare/site-asset-publisher.mjs`. Its
+`SITE_ASSETS` binding targets the `scummvm-games` bucket. GitHub Actions grants
+the job a short-lived OIDC identity for this Worker. The Worker verifies the
+signature, audience, repository, branch, environment, and both workflow
+identities. It only accepts conditional creates under `site-assets/` and
+verifies existing objects before accepting retries. Keep these objects
+available for old pages and rollback targets. Artwork and game publishers
+retain their separate scopes.
+
+The publishing job verifies the objects on the public R2 hostname before
+promotion. It checks status, size, SHA-256, content type, caching, CORS, and
+byte ranges for player data. Standalone prebuilt staging verifies existing
+objects and does not request the publisher identity.
+The catalog points to the exact gallery version. HTML on canonical site URLs
+continues to discover the current catalog. Cloudflare's terminal `v=` rule
+makes the versioned responses eligible and uses their origin cache lifetime.
+The physical object key contains the digest so an edge miss can still fetch
+the old bytes after a new Vercel release.
+
+After each rollout, verify Cloudflare hits and browser cache headers for the
+new URLs, then load the prior catalog URL and a game. Purge any affected
+canonical discovery URL after a rollback. Use a new object and token to
+correct immutable bytes already published to browsers.
+
 ## Dependency updates
 
 [Dependabot](../.github/dependabot.yml) groups npm and GitHub Actions patch and

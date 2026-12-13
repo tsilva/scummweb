@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 import { externalizeRuntime, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
+import { describePublicReleaseFile } from "../scripts/public-release-publication.mjs";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
 const site = "https://scummweb.tsilva.eu";
@@ -88,6 +89,38 @@ test("only verified binaries and source leave the artifact, with exact public re
 });
 
 const r2Url = (body, name) => `https://games.scummweb.tsilva.eu/runtime/${sha(body)}-${name}`;
+
+test("the full rollout pins the player and cloud loaders to their published bytes", async (t) => {
+  const { output, file, request } = fixture(t);
+  mkdirSync(file("launcher/notices"), { recursive: true });
+  writeFileSync(file("launcher/notices/example.txt"), "Notice");
+  writeFileSync(file("runtime-version.json"), "{}");
+  writeFileSync(file("cloud-transfer-fetch.mjs"), "export const createCloudTransferFetch = () => fetch;");
+  const versionPath = file("runtime-assets.json");
+  const versions = JSON.parse(readFileSync(versionPath));
+  versions.files["/cloud-transfer-fetch.mjs"] = "sha-transfer";
+  versions.files["/data/plugins/index.json"] = "sha-index";
+  writeFileSync(versionPath, JSON.stringify(versions));
+  const published = new Map();
+  const receipt = await verifyPublicRuntime(join(output, "static"), request);
+  await externalizeRuntime(output, receipt, async (path, body) => {
+    const asset = describePublicReleaseFile(path, body);
+    published.set(path, { ...asset, body: body.toString() });
+    return asset.url;
+  });
+  const player = readFileSync(file("scummvm.html"), "utf8");
+  const cloud = readFileSync(file("cloud.html"), "utf8");
+  assert.ok(player.includes(published.get("/scummvm.js").url));
+  assert.ok(player.includes(published.get("/scummvm_fs.js").url));
+  assert.ok(player.includes(published.get("/data/plugins/index.json").url));
+  assert.ok(cloud.includes(published.get("/cloud-service.mjs").url));
+  assert.ok(published.get("/cloud-service.mjs").body.includes(published.get("/cloud-transfer-fetch.mjs").url));
+  assert.equal(published.get("/cloud-service.mjs").body, readFileSync(file("cloud-service.mjs"), "utf8"));
+  assert.equal(JSON.parse(published.get("/runtime-assets.json").body).urls["/scummvm.js"],
+    published.get("/scummvm.js").url);
+  assert.ok(player.includes(`${r2Url("scummvm.wasm", "scummvm.wasm")}?v=${sha("scummvm.wasm")}`));
+  assert.ok(published.has("/launcher/notices/example.txt"));
+});
 
 test("a loaded build keeps its original R2 paths after a new runtime is packaged", async (t) => {
   const prior = fixture(t);

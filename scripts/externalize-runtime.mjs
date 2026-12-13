@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
+import { walkPublicFiles } from "./prepare-public-site-assets.mjs";
 
 const site = "https://scummweb.tsilva.eu";
 const origin = "https://games.scummweb.tsilva.eu";
@@ -88,8 +90,10 @@ function replaceOnce(source, marker, replacement, file) {
 const versionOf = (content) => `sha-${createHash("sha256").update(content).digest("hex").slice(0, 24)}`;
 const inlineJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
-async function pinRuntimeUrls(directory, assets) {
-  const urls = Object.fromEntries(assets.map(({ path, key }) => [`/${path}`, `${origin}/${key}`]));
+async function pinRuntimeUrls(directory, assets, addPublicFile) {
+  const urls = Object.fromEntries(assets.map(({ path, key, sha }) => [
+    `/${path}`, `${origin}/${key}${addPublicFile ? `?v=${sha}` : ""}`,
+  ]));
   const wasm = urls["/scummvm.wasm"];
   const names = ["scummvm.html", "scummvm_fs.js", "cloud.html", "cloud-service.mjs", "doc/scummvm-source.html"];
   const [playerHtml, filesystem, cloudHtml, cloudModule, sourceHtml] = await Promise.all(
@@ -109,6 +113,20 @@ async function pinRuntimeUrls(directory, assets) {
     if (pinned) return pinned;`, names[1]);
   const fsVersion = versionOf(pinnedFilesystem);
   const versions = { ...manifest.files, "/scummvm_fs.js": fsVersion };
+  if (addPublicFile) {
+    for (const path of Object.keys(versions)) {
+      if (urls[path] || ["/scummvm.html", "/cloud-service.mjs", "/scummvm_fs.js"].includes(path)) continue;
+      urls[path] = await addPublicFile(path, await readFile(join(directory, path)));
+    }
+    for (const subtree of ["doc", "launcher/notices"]) {
+      for await (const name of walkPublicFiles(directory, subtree)) {
+        const path = `/${name}`;
+        if (urls[path] || name.endsWith(".html")) continue;
+        urls[path] = await addPublicFile(path, await readFile(join(directory, name)));
+      }
+    }
+    urls["/scummvm_fs.js"] = await addPublicFile("/scummvm_fs.js", pinnedFilesystem);
+  }
   let player = replaceOnce(playerHtml, playerMap, () =>
     `<script id=scummweb-runtime-assets>globalThis.SCUMMWEB_RUNTIME_ASSETS=${inlineJson(versions)};globalThis.SCUMMWEB_R2_ASSETS=Object.freeze(${inlineJson(urls)});</script>`,
     names[0]);
@@ -125,12 +143,36 @@ async function pinRuntimeUrls(directory, assets) {
         ${fallback.split("\n").map((line) => line.trimStart()).join("\n        ")}
       }`;
   }, names[3]);
-  const pinnedCloud = replaceOnce(cloud, cloudUrl, (line) => `${line}
+  const cloudScriptLookup = addPublicFile
+    ? "\n        if (url.origin === location.origin && assets.urls?.[url.pathname]) return assets.urls[url.pathname];"
+    : "";
+  let pinnedCloud = replaceOnce(cloud, cloudUrl, (line) => `${line}${cloudScriptLookup}
         if (url.origin === location.origin && url.pathname === "/scummvm.wasm" && assets.wasmUrl) return assets.wasmUrl;`, names[3]);
+  if (addPublicFile) {
+    assert.ok(urls["/cloud-transfer-fetch.mjs"], "Missing the cloud transfer module in the runtime assets");
+    pinnedCloud = replaceOnce(pinnedCloud, /"\.\/cloud-transfer-fetch\.mjs"/,
+      () => JSON.stringify(urls["/cloud-transfer-fetch.mjs"]), names[3]);
+    urls["/cloud-service.mjs"] = await addPublicFile("/cloud-service.mjs", pinnedCloud);
+    player = replaceOnce(player, /<link id=scummweb-js-preload[^>]*>/,
+      () => `<link id=scummweb-js-preload rel=preload as=script href="${urls["/scummvm.js"]}">`, names[0]);
+    const manifestUrl = getPublicReleaseUrl("/manifest.json");
+    const iconUrl = getPublicReleaseUrl("/scummvm-192.png");
+    if (manifestUrl && iconUrl) {
+      player = replaceOnce(player, /href="?manifest\.json\?v=[^" >]+"?/,
+        () => `href="${manifestUrl}"`, names[0]);
+      player = replaceOnce(player, /href="?scummvm-192\.png\?v=[^" >]+"?/,
+        () => `href="${iconUrl}"`, names[0]);
+    }
+  }
   const cloudVersion = versionOf(pinnedCloud);
-  const cloudAssets = { files: { "/scummvm.js": manifest.files["/scummvm.js"] }, wasmUrl: wasm };
+  const cloudAssets = {
+    files: { "/scummvm.js": manifest.files["/scummvm.js"] },
+    wasmUrl: wasm,
+    ...(addPublicFile && { urls: { "/scummvm.js": urls["/scummvm.js"] } }),
+  };
+  const cloudModuleUrl = urls["/cloud-service.mjs"] ?? `cloud-service.mjs?v=${cloudVersion}`;
   const cloudEntry = replaceOnce(cloudHtml, /<script type="module" src="cloud-service.mjs"><\/script>/, () =>
-    `<script>globalThis.SCUMMWEB_CLOUD_RUNTIME=Object.freeze(${inlineJson(cloudAssets)});</script><script type="module" src="cloud-service.mjs?v=${cloudVersion}"></script>`,
+    `<script>globalThis.SCUMMWEB_CLOUD_RUNTIME=Object.freeze(${inlineJson(cloudAssets)});</script><script type="module" src="${cloudModuleUrl}"></script>`,
     names[2]);
   const source = replaceOnce(sourceHtml, /href="scummvm-source\.zip"/, () => `href="${urls[`/${archive}`]}"`, names[4]);
 
@@ -141,9 +183,18 @@ async function pinRuntimeUrls(directory, assets) {
     await writeFile(temporary, content, { flag: "wx" });
     await rename(temporary, path);
   }));
+  if (addPublicFile) {
+    for (const name of ["source-info.json", "runtime-version.json", "runtime-assets.json"]) {
+      const bytes = await readFile(join(directory, name));
+      const body = name === "runtime-assets.json"
+        ? JSON.stringify({ ...JSON.parse(bytes), urls })
+        : bytes;
+      await addPublicFile(`/${name}`, body);
+    }
+  }
 }
 
-export async function externalizeRuntime(output = ".vercel/output", published) {
+export async function externalizeRuntime(output = ".vercel/output", published, addPublicFile) {
   const directory = join(output, "static");
   const configPath = join(output, "config.json");
   const config = await readJson(configPath);
@@ -153,7 +204,7 @@ export async function externalizeRuntime(output = ".vercel/output", published) {
   const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
   assert.deepEqual(receipt(assets), verified,
     "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
-  await pinRuntimeUrls(directory, assets);
+  await pinRuntimeUrls(directory, assets, addPublicFile);
   config.routes.unshift(...assets.map(({ path, key }) => ({
     src: `^/${path.replaceAll(".", "\\.")}$`,
     status: 307,

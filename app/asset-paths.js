@@ -2,6 +2,7 @@ import sourceInfo from "../scummvm-shell/source-info.json" with { type: "json" }
 import runtimeAssets from "../scummvm-shell/runtime-version.json" with { type: "json" };
 import iconVersions from "../image-assets/icon-versions.json" with { type: "json" };
 import { artworkUrl } from "../lib/artwork-storage.mjs";
+import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
 
 function sanitizeAssetVersion(rawVersion) {
   return rawVersion.replace(/[^a-zA-Z0-9._-]+/g, "-");
@@ -41,6 +42,10 @@ export function buildVersionedAssetPath(assetPath, options = {}) {
   }
 
   const resolved = new URL(assetPath, "https://scummweb.local");
+  if (!resolved.search && !resolved.hash && !options.searchParams && !options.hash) {
+    const pinned = getPublicReleaseUrl(resolved.pathname);
+    if (pinned) return pinned;
+  }
   const searchParams = options.searchParams || {};
 
   for (const [key, value] of Object.entries(searchParams)) {

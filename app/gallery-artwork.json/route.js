@@ -1,9 +1,9 @@
-import { artworkDelivery } from "../../lib/artwork-storage.mjs";
-import { getHomeShellData } from "../game-page-data";
+import { getGalleryArtworkSnapshot } from "../shared-catalog-data";
 
 export const dynamic = "force-static";
 
 export function GET() {
-  const { catalog } = getHomeShellData();
-  return Response.json(artworkDelivery(catalog.map(({ screenshots }) => ({ screenshots }))));
+  return new Response(getGalleryArtworkSnapshot().body, {
+    headers: { "Content-Type": "application/json; charset=utf-8" },
+  });
 }

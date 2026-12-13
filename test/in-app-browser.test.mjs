@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import swc from "next/dist/build/swc/index.js";
 import { isInAppBrowser, externalBrowserHref } from "../app/in-app-browser.mjs";
+import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
 
 const require = createRequire(import.meta.url);
 const { NextRequest } = require("next/server");
@@ -96,7 +97,17 @@ function screen({ ua = "iPhone", clipboardFails = false, href = "https://scummwe
     useEffect(run, deps) { const i = cursor++; const previous = effects.get(i); if (!previous || deps.some((v, n) => v !== previous.deps[n])) pending.push(() => { previous?.cleanup?.(); effects.set(i, { deps, cleanup: run() }); }); },
   };
   const window = { location: { href }, addEventListener: (name, fn) => listeners.set(name, fn), removeEventListener: name => listeners.delete(name) };
-  const module = screenFactory({ window, navigator: { userAgent: ua, clipboard: { writeText: async value => { if (clipboardFails) throw Error("denied"); copies.push(value); } } }, require: name => name === "react" ? hooks : name === "react/jsx-runtime" ? require(name) : name === "./in-app-browser.mjs" ? { externalBrowserHref } : name === "lucide-react" ? { Check: "check", Copy: "copy", ExternalLink: "external-link" } : {} });
+  const module = screenFactory({
+    window,
+    navigator: { userAgent: ua, clipboard: { writeText: async value => { if (clipboardFails) throw Error("denied"); copies.push(value); } } },
+    require: name => ({
+      react: hooks,
+      "./in-app-browser.mjs": { externalBrowserHref },
+      "../lib/public-release-assets.mjs": { getPublicReleaseUrl },
+      "lucide-react": { Check: "check", Copy: "copy", ExternalLink: "external-link" },
+      "./styles/in-app-browser.css": {},
+    })[name] ?? require(name),
+  });
   function render() { cursor = 0; pending = []; const tree = module.default(); for (const effect of pending) effect(); return tree; }
   render();
   return { render, copies, window, listeners, unmount() { for (const effect of effects.values()) effect.cleanup?.(); } };

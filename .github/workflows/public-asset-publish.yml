@@ -1,0 +1,38 @@
+name: Publish immutable ScummWEB assets
+
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment:
+      name: Production
+      deployment: false
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          path: ${{ runner.temp }}/scummweb-release-assets
+          merge-multiple: true
+      - name: Publish and verify the exact build's public assets
+        run: node scripts/publish-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets"
