@@ -120,6 +120,8 @@ jobs:
 
       - name: Prepare immutable site images and install assets
         if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
+        env:
+          SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
         run: |
           pnpm run prepare
           node scripts/prepare-public-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets" .vercel/public-file-hashes.json
