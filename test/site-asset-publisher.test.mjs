@@ -85,21 +85,38 @@ test("the Worker creates content-addressed objects once and rejects changed byte
   assert.equal((await upload()).status, 409);
 });
 
+function checkBatch(entries, allow = true, bucket = {}) {
+  const body = JSON.stringify(entries);
+  return serve(new Request(origin + "/verify", {
+    method: "POST", body,
+    headers: { Authorization: "Bearer trusted", "Content-Length": String(Buffer.byteLength(body)) },
+  }), bucket, async () => allow);
+}
+
 test("batch checks authenticate and reject wrong scope, oversized requests and metadata drift", async () => {
   const item = describePublicReleaseFile("/sample.json", "{}");
-  const check = (entries, allow = true, bucket = {}) => {
-    const body = JSON.stringify(entries);
-    return serve(new Request(origin + "/verify", {
-      method: "POST", body,
-      headers: { Authorization: "Bearer trusted", "Content-Length": String(Buffer.byteLength(body)) },
-    }), bucket, async () => allow);
-  };
-  assert.equal((await check([item], false)).status, 401);
-  assert.equal((await check([{ ...item, key: "runtime/x" }])).status, 400);
-  assert.equal((await check([{ ...item, key: item.key + "/../escape" }])).status, 400);
-  assert.equal((await check(Array(33).fill(item))).status, 400);
-  assert.equal((await check([item], true, { head: () => ({ size: 2 }) })).status, 409);
-  assert.deepEqual(await (await check([item], true, { head: () => null })).json(), { checked: 1, missing: [0] });
+  assert.equal((await checkBatch([item], false)).status, 401);
+  assert.equal((await checkBatch([{ ...item, key: "runtime/x" }])).status, 400);
+  assert.equal((await checkBatch([{ ...item, key: item.key + "/../escape" }])).status, 400);
+  assert.equal((await checkBatch(Array(33).fill(item))).status, 400);
+  assert.equal((await checkBatch([item], true, { head: () => ({ size: 2 }) })).status, 409);
+  assert.deepEqual(await (await checkBatch([item], true, { head: () => null })).json(), { checked: 1, missing: [0] });
+});
+
+test("a full batch reports missing assets by their original positions across lookup groups", async () => {
+  const entries = Array.from({ length: 32 }, (_, i) => describePublicReleaseFile(`/item-${i}.json`, String(i)));
+  const missing = [0, 4, 5, 17, 31];
+  const stored = new Map();
+  for (const [i, { key, size, contentType, cacheControl, sha256 }] of entries.entries()) {
+    if (missing.includes(i)) continue;
+    stored.set(key, {
+      size, httpMetadata: { contentType, cacheControl },
+      checksums: { sha256: Uint8Array.from(Buffer.from(sha256, "hex")).buffer },
+    });
+  }
+  const response = await checkBatch(entries, true, { head: (key) => stored.get(key) ?? null });
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { checked: entries.length, missing });
 });
 
 test("native Next keys require matching MIME and checksum and cannot be overwritten", async () => {
