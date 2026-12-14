@@ -176,8 +176,12 @@ public checks without a publisher identity.
 
 After promotion a lightweight check fetches the public homepage, verifies
 the deployment ID and checks script and stylesheet URLs for that release.
-It does not download the assets. The separate Lighthouse workflow exercises
-the live page in a browser. A smoke-test failure happens after traffic moves.
+It does not download the assets. An initial HTTP 403 with Cloudflare's
+explicit challenge header leaves this check inconclusive and emits a warning.
+The promotion step already verified the Vercel alias. Lighthouse CI exercises
+the live page in a browser and checks versioned scripts and stylesheets from
+the site or its R2 hostname. Ordinary 403s and persistent stale pages fail the
+smoke test. A smoke-test failure happens after traffic moves.
 Check the live hostname and deployment ID, then restore the previous known
 good deployment in Vercel if the site is broken. Retain its immutable assets.
 
@@ -253,7 +257,8 @@ The run summary lists every score and identifies Lighthouse's representative run
 using its median FCP/TTI selection. The `lighthouse` artifact retains every HTML
 and JSON report plus traces and network logs for seven days. Cookie and authorization
 values are removed in memory before artifacts are written. Automatic audits
-require all samples to match the triggering Production deployment; mixed or
+preserve and retry one stale opening navigation before scoring. All three
+scored samples must match the triggering Production deployment. Mixed or
 superseded deployments fail verification. Manual audits report the deployment
 actually measured. Run `node --test test/lighthouse-ci.test.mjs` for collector
 validation without launching a browser.

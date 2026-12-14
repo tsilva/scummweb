@@ -355,7 +355,14 @@ jobs:
           fi
           page="$RUNNER_TEMP/live-home.html"
           for attempt in 1 2 3 4; do
-            if curl -fsS --max-time 10 "https://scummweb.tsilva.eu/?release-check=$id-$attempt" -o "$page" &&
+            response=$(curl -sS --max-time 10 -o "$page" -w '%{http_code}:%header{cf-mitigated}' \
+              "https://scummweb.tsilva.eu/?release-check=$id-$attempt") || response=network-error
+            if [[ "$response" == 403:challenge && "$attempt" == 1 ]]; then
+              echo "::warning::Cloudflare challenged the homepage probe. Alias verified. Live browser verification pending in Lighthouse CI."
+              echo "Homepage probe inconclusive due to a Cloudflare challenge. Check Lighthouse CI for this deployment." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            if [[ "$response" == 200: ]] &&
                grep -Fq "data-dpl-id=\"$id\"" "$page" &&
                grep -Eq "src=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]js[?]dpl=$id\"" "$page" &&
                grep -Eq "href=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]css[?]dpl=$id\"" "$page"; then

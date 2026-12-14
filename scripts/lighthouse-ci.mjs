@@ -22,19 +22,37 @@ export function auditUrl(value) {
   return url.href;
 }
 
+function measuredDeployment(report) {
+  if (report.runtimeError || report.configSettings.formFactor !== "desktop" ||
+      !Number.isFinite(report.categories.performance.score)) throw new Error("Invalid desktop audit.");
+  const ids = new Set(report.audits["network-requests"].details.items.flatMap(request => {
+    const url = new URL(request.url);
+    const local = url.origin === new URL(report.requestedUrl).origin && url.pathname.startsWith("/_next/static/");
+    const cdn = url.origin === "https://games.scummweb.tsilva.eu" &&
+      url.pathname.startsWith("/site-assets/next/_next/static/");
+    if (!(local || cdn) || !/\.(js|css)$/.test(url.pathname)) return [];
+    if (request.statusCode !== 200 || !url.searchParams.get("dpl")) {
+      throw new Error("Missing or unavailable versioned app asset.");
+    }
+    return [url.searchParams.get("dpl")];
+  }));
+  if (ids.size !== 1) throw new Error("Missing or mixed app deployment identifiers.");
+  return [...ids][0];
+}
+
+export function retryOpening(report, expected, run, retried) {
+  if (!expected || run !== 1 || retried) return false;
+  try {
+    return measuredDeployment(report) !== expected;
+  } catch {
+    // Invalid reports must be preserved and fail the normal validation.
+    return false;
+  }
+}
+
 export function summarize(reports, expectedDeployment = "") {
   if (reports.length !== 3) throw new Error("Exactly three Lighthouse runs are required.");
-  const deployments = reports.map(report => {
-    if (report.runtimeError || report.configSettings.formFactor !== "desktop" ||
-        !Number.isFinite(report.categories.performance.score)) throw new Error("Invalid desktop audit.");
-    const ids = new Set(report.audits["network-requests"].details.items.flatMap(request => {
-      const url = new URL(request.url);
-      return url.origin === new URL(report.requestedUrl).origin && url.pathname.startsWith("/_next/static/") && url.searchParams.has("dpl")
-        ? [url.searchParams.get("dpl")] : [];
-    }));
-    if (ids.size !== 1) throw new Error("Missing or mixed app deployment identifiers.");
-    return [...ids][0];
-  });
+  const deployments = reports.map(measuredDeployment);
   if (new Set(deployments).size !== 1 || expectedDeployment && deployments[0] !== expectedDeployment) {
     throw new Error("Production changed or does not match the completed deployment.");
   }
@@ -101,8 +119,10 @@ export async function runAudit() {
   const { saveAssets } = await import("lighthouse/core/lib/asset-saver.js");
   const { ReportGenerator } = await import("lighthouse/report/generator/report-generator.js");
   const reports = [];
-  for (let run = 1; run <= 3; run++) {
-    const prefix = path.join(directory, `sample-${run}`);
+  const expected = process.env.LIGHTHOUSE_EXPECTED_DEPLOYMENT || "";
+  let retried = false;
+  while (reports.length < 3) {
+    const run = reports.length + 1;
     const chrome = await launch({ chromeFlags: ["--headless", "--no-sandbox", "--disable-dev-shm-usage"] });
     try {
       const result = await lighthouse(url, { port: chrome.port, logLevel: "error", channel: "cli" }, config);
@@ -111,15 +131,24 @@ export async function runAudit() {
         Trace: result.artifacts.Trace, DevtoolsLog: result.artifacts.DevtoolsLog,
         TraceError: result.artifacts.TraceError, DevtoolsLogError: result.artifacts.DevtoolsLogError,
       } });
+      // A stale opening navigation can trigger edge revalidation. Preserve
+      // that report and retry once before collecting the three scored runs.
+      const stale = retryOpening(safe.lhr, expected, run, retried);
+      const prefix = path.join(directory, stale ? "stale-opening" : "sample-" + run);
       await fs.writeFile(`${prefix}.report.json`, JSON.stringify(safe.lhr, null, 2) + "\n");
       await fs.writeFile(`${prefix}.report.html`, ReportGenerator.generateReportHtml(safe.lhr));
       await saveAssets(safe.artifacts, safe.lhr.audits, prefix);
+      if (stale) {
+        retried = true;
+        console.warn("::warning::First navigation served a previous deployment. Retrying once.");
+        continue;
+      }
       reports.push(safe.lhr);
     } finally {
       await chrome.kill();
     }
   }
-  const result = summarize(reports, process.env.LIGHTHOUSE_EXPECTED_DEPLOYMENT || "");
+  const result = summarize(reports, expected);
   await fs.writeFile(path.join(directory, "summary.json"), JSON.stringify(result, null, 2) + "\n");
   const lines = [`Lighthouse ${result.lighthouseVersion}; deployment ${result.deployment}.`, "",
     "| Run | Performance | Accessibility | Best practices | SEO | Representative |",

@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditUrl, config, summarize, redactAuditData } from "../scripts/lighthouse-ci.mjs";
+import { auditUrl, config, retryOpening, summarize, redactAuditData } from "../scripts/lighthouse-ci.mjs";
 
 function report(fcp, interactive, score, deployment = "gha-123-1") {
   return { requestedUrl: "https://scummweb.tsilva.eu/", lighthouseVersion: "13.6.0", configSettings: { formFactor: "desktop" },
     categories: { performance: { score } }, audits: {
       "first-contentful-paint": { numericValue: fcp }, interactive: { numericValue: interactive },
-      "network-requests": { details: { items: [{ url: `https://scummweb.tsilva.eu/_next/static/chunks/app.js?dpl=${deployment}` }] } },
+      "network-requests": { details: { items: [{ statusCode: 200, url: `https://scummweb.tsilva.eu/_next/static/chunks/app.js?dpl=${deployment}` }] } },
     } };
 }
 test("representative run uses Lighthouse's median timing rule, not the highest score", () => {
@@ -22,6 +22,34 @@ test("all samples must measure one expected Production deployment", () => {
   assert.throws(() => summarize(rows.slice(0, 2)), /three/);
   const missing = structuredClone(rows); missing[0].audits["network-requests"].details.items = [];
   assert.throws(() => summarize(missing), /Missing/);
+});
+test("only one stale opening may be retried before measuring a production deployment", () => {
+  const prior = report(100, 200, 1, "gha-120-1");
+  assert.equal(retryOpening(prior, "gha-123-1", 1, false), true);
+  assert.equal(retryOpening(prior, "gha-123-1", 1, true), false);
+  assert.equal(retryOpening(prior, "gha-123-1", 2, false), false);
+  assert.equal(retryOpening(prior, "gha-120-1", 1, false), false);
+  prior.runtimeError = { code: "FAILED_DOCUMENT_REQUEST" };
+  assert.equal(retryOpening(prior, "gha-123-1", 1, false), false);
+});
+test("live audits recognize the R2 deployment and reject failed, foreign or mixed assets", () => {
+  const rows = [report(100, 200, 1), report(200, 300, 1), report(300, 400, 1)];
+  const cdn = "https://games.scummweb.tsilva.eu/site-assets/next/_next/static/";
+  for (const row of rows) {
+    row.audits["network-requests"].details.items = [
+      { statusCode: 200, url: cdn + "chunks/app.js?dpl=gha-123-1" },
+      { statusCode: 200, url: cdn + "chunks/base.css?dpl=gha-123-1" },
+      { statusCode: 200, url: cdn + "media/font.woff2?v=hash" },
+    ];
+  }
+  assert.equal(summarize(rows, "gha-123-1").deployment, "gha-123-1");
+  const items = rows[0].audits["network-requests"].details.items;
+  items[0].statusCode = 403;
+  assert.throws(() => summarize(rows), /unavailable/);
+  items[0] = { statusCode: 200, url: "https://scummweb.tsilva.eu/_next/static/old.js?dpl=gha-121-1" };
+  assert.throws(() => summarize(rows), /mixed/);
+  items.splice(0, 2, { statusCode: 200, url: "https://example.org/_next/static/app.js?dpl=gha-123-1" });
+  assert.throws(() => summarize(rows), /Missing/);
 });
 test("desktop settings and existing analytics exclusions keep bot scripts measurable", () => {
   assert.equal(config.settings.formFactor, "desktop");
