@@ -33,6 +33,7 @@ jobs:
       contents: read
     outputs:
       docs_only: ${{ steps.diff.outputs.docs_only }}
+      storage_only: ${{ steps.diff.outputs.storage_only }}
     steps:
       - name: Compare with the last successful automatic delivery
         id: diff
@@ -48,17 +49,30 @@ jobs:
               jq -r --argjson run "$GITHUB_RUN_NUMBER" --arg head "$GITHUB_SHA" '
                 first(.workflow_runs[] | select(.run_number < $run and .head_sha != $head) | .head_sha) // empty') &&
              [[ "$base" =~ ^[0-9a-f]{40}$ ]] &&
-             gh api "$repo/compare/$base...$GITHUB_SHA" |
-              jq -e --arg base "$base" '
+             gh api "$repo/compare/$base...$GITHUB_SHA" > "$RUNNER_TEMP/changes.json" &&
+             jq -e --arg base "$base" '
+               .status == "ahead" and .merge_base_commit.sha == $base and
+               (.files | type == "array" and length > 0 and length < 300)' "$RUNNER_TEMP/changes.json" >/dev/null
+          then
+            if jq -e '
                 def doc:
                   test("^docs/.+[.]md\\z") or
                   test("^(README|CONTRIBUTING|CHANGELOG|CODE_OF_CONDUCT|SECURITY|AGENTS|CLAUDE|SPECS|RELEASE_CHECKLIST|DESIGN_SYSTEM|CONTEXT|PLAN)[.]md\\z");
-                .status == "ahead" and .merge_base_commit.sha == $base and
-                (.files | type == "array" and length > 0 and length < 300 and
-                  all(.[]; (.filename | doc) and ((.previous_filename // .filename) | doc)))' >/dev/null
-          then
-            echo "docs_only=true" >> "$GITHUB_OUTPUT"
-            echo "Only documentation changed. Skipping automatic delivery." >> "$GITHUB_STEP_SUMMARY"
+                all(.files[]; (.filename | doc) and ((.previous_filename // .filename) | doc))' "$RUNNER_TEMP/changes.json" >/dev/null
+            then
+              echo "docs_only=true" >> "$GITHUB_OUTPUT"
+              echo "Only documentation changed. Skipping automatic delivery." >> "$GITHUB_STEP_SUMMARY"
+            elif jq -e '
+              # Check both sides of renames. Changes to asset generation, serving
+              # or storage require a fresh verification through the public CDN.
+              def delivery:
+                test("^(cloudflare/|[.]github/actions/prepare-scummvm/|web-shell/|data/runtime-|next[.]config[.]|vercel[.]json|pnpm-lock[.]yaml|package[.]json)") or
+                test("^scripts/(externalize-|prepare-public-|verify-public-|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
+                test("^(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.]");
+              all(.files[]; (.filename | delivery | not) and ((.previous_filename // .filename) | delivery | not))' "$RUNNER_TEMP/changes.json" >/dev/null
+            then
+              echo "storage_only=true" >> "$GITHUB_OUTPUT"
+            fi
           fi
 
   checks:
@@ -122,7 +136,7 @@ jobs:
         github.event.workflow_run.path == '.github/workflows/ci.yml' &&
         github.event.workflow_run.repository.id == github.repository_id &&
         github.event.workflow_run.head_repository.id == github.repository_id))
-    needs: sync
+    needs: [sync, changes]
     permissions:
       contents: read
       actions: read
@@ -130,5 +144,6 @@ jobs:
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
       promote: true
+      storage-only: ${{ needs.changes.outputs.storage_only == 'true' && vars.SCUMMWEB_FULL_CDN_CHECK != '1' }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

@@ -94,24 +94,34 @@ test("the Actions client only creates verified objects, and retries preserve exi
   assert.equal(first.uploaded, 2);
   assert.equal(first.publicChecks, 2);
   assert.equal(stored.get(`site-assets/${sha256Of(manifest)}/publication.json`).body.toString(), manifest);
-  const repeat = await publishSiteAssets(directory, fakeFetch, async () => "trusted", undefined, files);
+  const storage = { mode: "storage", confirmChallenges: () => assert.fail("unexpected manual receipt") };
+  const onlyPublisher = (input, options) => {
+    assert.equal(new URL(input).origin, origin, "routine releases must not request the CDN");
+    return fakeFetch(input, options);
+  };
+  await assert.rejects(publishSiteAssets(directory, fakeFetch, async () => "trusted", { mode: "skip" }),
+    /Unknown asset verification mode/);
+  const repeat = await publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage);
+  assert.equal(repeat.publicChecks, 0);
+  assert.equal(repeat.challenged, 0);
   assert.equal(repeat.uploaded, 0);
   assert.equal(repeat.reused, 2);
   assert.equal(created, 3);
   const challenged = (input, options) => new URL(input).origin === origin
     ? fakeFetch(input, options)
     : new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
-  await assert.rejects(publishSiteAssets(directory, challenged, async () => "trusted", "a".repeat(64)),
+  await assert.rejects(publishSiteAssets(directory, challenged, async () => "trusted", { verifiedManifest: "a".repeat(64) }),
     /Cloudflare challenged verification/);
-  await publishSiteAssets(directory, challenged, async () => "trusted", sha256Of(manifest));
+  await publishSiteAssets(directory, challenged, async () => "trusted", { verifiedManifest: sha256Of(manifest) });
   const missing = (input, options) => new URL(input).origin === origin
     ? fakeFetch(input, options)
     : new Response(null, { status: 404 });
-  await assert.rejects(publishSiteAssets(directory, missing, async () => "trusted", sha256Of(manifest)),
+  await assert.rejects(publishSiteAssets(directory, missing, async () => "trusted", { verifiedManifest: sha256Of(manifest) }),
     /Expected 200, received 404/);
   assert.equal(created, 3);
   stored.delete(files[1].key);
-  const repair = await publishSiteAssets(directory, fakeFetch, async () => "trusted", undefined, files);
+  const repair = await publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage);
+  assert.equal(repair.publicChecks, 0);
   assert.equal(repair.uploaded, 1);
   assert.equal(repair.reused, 1);
   const valid = `${origin}/${files[0].key}`;
@@ -124,6 +134,11 @@ test("the Actions client only creates verified objects, and retries preserve exi
   }), bucket, async () => true);
   assert.equal(changed.status, 422);
   assert.equal(created, 4);
+  stored.get(files[1].key).httpMetadata.contentType = "text/plain";
+  await assert.rejects(publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage), /409/);
+  await writeFile(join(directory, files[0].key), "corrupted");
+  await assert.rejects(publishSiteAssets(directory, () => assert.fail("unexpected request"),
+    async () => "trusted", storage), /site-assets/);
 });
 
 test("batch checks authenticate and reject wrong scope, oversized requests and metadata drift", async () => {

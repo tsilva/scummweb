@@ -157,15 +157,29 @@ The digest identifies the public dependency list at
 delivery success. Protect staged deployments and unfinished publications
 during any independent cleanup. No deployment job prunes objects.
 
-The public CDN check covers new, repaired and changed assets, critical
-catalog and runtime files, and a sample by response type including ranged
-data. It checks status, size, SHA-256, content type, caching, CORS, and byte
-ranges for player data. Sampling requires a matching manual verification
-receipt or a verified prior manifest from successful main-branch Production
-delivery. The prior manifest artifact expires after 30 days. Without either
-receipt the publisher checks every public URL. Increment the receipt name
-version when the delivery contract changes and retire stale manual receipts.
-Standalone staging checks all public objects without a publisher identity.
+Routine automatic releases use storage verification. Every release checks
+local bytes and the R2 checksum, size, MIME type and cache metadata for each
+key, including readback on creation. A storage error blocks promotion. The
+publisher skips public downloads in this mode and records zero public checks.
+
+The Production workflow compares both sides of renames against the last
+successful automatic run. It requires a full public CDN check for changes to
+the Worker, URL generation, asset packaging, runtime inputs, Next or Vercel
+configuration, or dependencies listed in its delivery filter. An incomplete
+comparison or manual Production dispatch also selects full verification.
+Set the repository variable `SCUMMWEB_FULL_CDN_CHECK=1` before releasing
+external DNS, CORS or caching changes, or delivery changes outside that filter.
+Keep the filter current when moving generation or serving code. Full mode
+checks every manifest URL for status, size, SHA-256, MIME type, cache policy
+and CORS, plus byte ranges for player data. Standalone staging keeps its
+public checks without a publisher identity.
+
+After promotion a lightweight check fetches the public homepage, verifies
+the deployment ID and checks script and stylesheet URLs for that release.
+It does not download the assets. The separate Lighthouse workflow exercises
+the live page in a browser. A smoke-test failure happens after traffic moves.
+Check the live hostname and deployment ID, then restore the previous known
+good deployment in Vercel if the site is broken. Retain its immutable assets.
 
 The production job summary records the deployment ID, commit, static output
 size and publication metrics. Uploaded counts and bytes exclude the manifest

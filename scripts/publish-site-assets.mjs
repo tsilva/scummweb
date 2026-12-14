@@ -5,7 +5,7 @@ import { readFile, appendFile } from "node:fs/promises";
 import { join } from "node:path";
 import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
 import { describePublicReleaseFile, nextAddress, sha256Of } from "./public-release-publication.mjs";
-import { findMissing, pool, publicChecks, retryRequest, verifyDelivery } from "./site-asset-delivery.mjs";
+import { findMissing, pool, retryRequest, verifyDelivery } from "./site-asset-delivery.mjs";
 
 const publisher = "https://scummweb-site-asset-publisher.eng-tiago-silva.workers.dev";
 const tokenAudience = publisher;
@@ -26,7 +26,8 @@ async function getIdentity(request = fetch, env = process.env) {
 }
 
 export async function publishSiteAssets(directory, request = fetch, identity = getIdentity,
-  verifiedManifest = process.env.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST, previous = [], confirmChallenges) {
+  { mode = "full", verifiedManifest, confirmChallenges } = {}) {
+  assert.ok(mode === "full" || mode === "storage", "Unknown asset verification mode");
   const started = Date.now();
   const manifest = await readFile(join(directory, "publication.json"));
   const manifestSha256 = sha256Of(manifest);
@@ -84,13 +85,13 @@ export async function publishSiteAssets(directory, request = fetch, identity = g
     await send(asset.key, "PUT", asset.contentType, body);
   });
   const exact = verifiedManifest === manifestSha256;
-  const checks = publicChecks(objects, missing, exact ? objects : previous);
+  const checks = mode === "full" ? objects : [];
   const challenged = await verifyDelivery(checks, fetchWithRetry, exact || Boolean(confirmChallenges));
   if (challenged && !exact) await confirmChallenges(manifestSha256);
   return {
     manifestSha256, assets: objects.length, reused: objects.length - uploads.length,
     uploaded: uploads.length, uploadedBytes: uploads.reduce((n, file) => n + file.size, 0),
-    publicChecks: checks.length, challenged, elapsedMs: Date.now() - started,
+    mode, publicChecks: checks.length, challenged, elapsedMs: Date.now() - started,
   };
 }
 
@@ -121,18 +122,16 @@ export async function waitForReceipt(digest, env = process.env, request = fetch,
 }
 
 if (import.meta.main) {
-  const [directory, previousFile] = process.argv.slice(2);
-  assert.ok(directory, "Usage: publish-site-assets.mjs RELEASE_ASSET_DIRECTORY [VERIFIED_MANIFEST]");
+  const [directory, ...extra] = process.argv.slice(2);
+  assert.ok(directory && !extra.length, "Usage: publish-site-assets.mjs RELEASE_ASSET_DIRECTORY");
   try {
-    let previous = [];
-    if (previousFile) {
-      const prior = JSON.parse(await readFile(previousFile, "utf8"));
-      assert.ok(Array.isArray(prior.objects), "Invalid prior publication receipt");
-      previous = prior.objects;
-    }
     const confirm = process.env.GITHUB_ACTIONS === "true" && process.env.GH_TOKEN
       ? (digest) => waitForReceipt(digest) : undefined;
-    const receipt = await publishSiteAssets(directory, fetch, getIdentity, undefined, previous, confirm);
+    const receipt = await publishSiteAssets(directory, fetch, getIdentity, {
+      mode: process.env.SCUMMWEB_ASSET_VERIFICATION,
+      verifiedManifest: process.env.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST,
+      confirmChallenges: confirm,
+    });
     console.log(JSON.stringify(receipt));
     if (process.env.GITHUB_OUTPUT) {
       await appendFile(process.env.GITHUB_OUTPUT, `receipt=${JSON.stringify(receipt)}\n`);

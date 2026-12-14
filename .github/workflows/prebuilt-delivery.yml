@@ -4,6 +4,9 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      storage-only:
+        type: boolean
+        default: false
       promote:
         description: Promote the verified deployment to the production domains
         type: boolean
@@ -306,6 +309,7 @@ jobs:
     with:
       artifact-id: ${{ needs.stage.outputs.public-assets }}
       manifest: ${{ needs.stage.outputs.manifest }}
+      storage-only: ${{ inputs.storage-only }}
 
   promote:
     needs: [stage, upload, publish-assets]
@@ -340,3 +344,25 @@ jobs:
             --argjson bytes "$STATIC_BYTES" --argjson assets "${R2:-null}" \
             '{commit: $commit, deployment: $deployment, staticBytes: $bytes, assets: $assets}' |
             tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the live homepage and its script and stylesheet URLs
+        run: |
+          set -euo pipefail
+          id="gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          prefix=""
+          if [[ "$SCUMMWEB_R2_NEXT" == 1 ]]; then
+            prefix="https://games[.]scummweb[.]tsilva[.]eu/site-assets/next"
+          fi
+          page="$RUNNER_TEMP/live-home.html"
+          for attempt in 1 2 3 4; do
+            if curl -fsS --max-time 10 "https://scummweb.tsilva.eu/?release-check=$id-$attempt" -o "$page" &&
+               grep -Fq "data-dpl-id=\"$id\"" "$page" &&
+               grep -Eq "src=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]js[?]dpl=$id\"" "$page" &&
+               grep -Eq "href=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]css[?]dpl=$id\"" "$page"; then
+              echo "Verified live homepage and asset prefix for $id"
+              exit 0
+            fi
+            sleep "$attempt"
+          done
+          echo "::error::Already promoted. Check live homepage for $id and roll back if broken."
+          exit 1

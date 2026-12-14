@@ -36,20 +36,6 @@ export async function findMissing(objects, check) {
   return missing;
 }
 
-export function publicChecks(objects, missing, previous) {
-  const prior = new Map(previous.map((asset) => [asset.key, asset]));
-  const types = new Set();
-  return objects.filter((asset) => {
-    const old = prior.get(asset.key);
-    const group = asset.key.includes("/data/") ? "range" : asset.contentType;
-    const sample = !types.has(group);
-    types.add(group);
-    return missing.has(asset.key) || !old || old.sha256 !== asset.sha256 || old.url !== asset.url || old.size !== asset.size ||
-      old.contentType !== asset.contentType || old.cacheControl !== asset.cacheControl || sample ||
-      /\/(catalog\.json|gallery-artwork\.json|compatibility\.json|scummvm\.js|scummvm_fs\.js|manifest\.json)$/.test(asset.key);
-  });
-}
-
 export async function verifyDelivery(checks, request, exactReceipt) {
   let challenged = 0;
   await pool(checks, async (asset) => {

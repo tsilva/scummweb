@@ -6,6 +6,9 @@ on:
       manifest:
         type: string
         required: true
+      storage-only:
+        type: boolean
+        default: false
       artifact-id:
         type: string
         required: true
@@ -40,7 +43,6 @@ jobs:
             /scripts/publish-site-assets.mjs
             /scripts/site-asset-delivery.mjs
             /scripts/public-release-publication.mjs
-            /scripts/restore-publication.sh
             /lib/public-release-assets.mjs
             /lib/site-config.mjs
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -52,35 +54,18 @@ jobs:
           artifact-ids: ${{ inputs.artifact-id }}
           path: ${{ runner.temp }}/scummweb-release-assets
           merge-multiple: true
-      - name: Check manifest and look up a verified previous publication
-        id: previous
+      - name: Check the staged manifest
         env:
-          GH_TOKEN: ${{ github.token }}
           EXPECTED: ${{ inputs.manifest }}
-          VERIFIED: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
         run: |
           set -euo pipefail
           [[ "$EXPECTED" =~ ^[0-9a-f]{64}$ ]]
           echo "$EXPECTED  $RUNNER_TEMP/scummweb-release-assets/publication.json" | sha256sum --check --status
-          if [[ "$EXPECTED" != "$VERIFIED" ]] && timeout 15s bash scripts/restore-publication.sh; then
-            echo "reuse=true" >> "$GITHUB_OUTPUT"
-          fi
       - name: Publish and verify the exact build's public assets
         id: publish
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ !inputs.storage-only && github.token || '' }}
           SCUMMWEB_DEPLOYMENT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
           SCUMMWEB_PUBLIC_VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
-          REUSE: ${{ steps.previous.outputs.reuse }}
-        run: |
-          args=("$RUNNER_TEMP/scummweb-release-assets")
-          if [[ "$REUSE" == true ]]; then args+=("$RUNNER_TEMP/previous-publication/publication.json"); fi
-          node scripts/publish-site-assets.mjs "${args[@]}"
-      - name: Save verified public dependencies for the next release
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: verified-publication-v1-${{ inputs.manifest }}
-          path: ${{ runner.temp }}/scummweb-release-assets/publication.json
-          retention-days: 30
-          if-no-files-found: error
-          overwrite: true
+          SCUMMWEB_ASSET_VERIFICATION: ${{ inputs.storage-only && 'storage' || 'full' }}
+        run: node scripts/publish-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets"
