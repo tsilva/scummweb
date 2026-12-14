@@ -36,6 +36,8 @@ jobs:
       deployment: ${{ steps.deploy.outputs.id }}
       sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
       public-assets: ${{ steps.public-assets.outputs.artifact-id }}
+      manifest: ${{ steps.package.outputs.manifest }}
+      bytes: ${{ steps.package.outputs.bytes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -46,9 +48,15 @@ jobs:
           node-version: 24
           package-manager-cache: false
 
+      - name: Cache npm downloads for the pinned CLI
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/vercel-npm/_cacache
+          key: scummweb-vercel-cli-linux-24-65.4.0-v1
+
       - name: Install the pinned Vercel CLI
         run: |
-          npm install --prefix "$RUNNER_TEMP/vercel-cli" --no-save --ignore-scripts --min-release-age=1 vercel@65.4.0
+          npm install --cache "$RUNNER_TEMP/vercel-npm" --prefer-offline --no-fund --prefix "$RUNNER_TEMP/vercel-cli" --no-save --ignore-scripts --min-release-age=1 vercel@65.4.0
           echo "$RUNNER_TEMP/vercel-cli/node_modules/.bin" >> "$GITHUB_PATH"
           corepack enable
           corepack prepare pnpm@10.27.0 --activate
@@ -68,7 +76,9 @@ jobs:
                  settings: {framework, nodeVersion, buildCommand, installCommand, outputDirectory,
                             rootDirectory, directoryListing, analyticsId}}
             ' > .vercel/project.json
-          dsn_id=$(vercel api "/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" |
+          bindings=$(vercel api "/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" |
+            jq -ce '{envs: [.envs[] | {id,key,type,target,gitBranch,visibility}]}')
+          dsn_id=$(echo "$bindings" |
             jq -er '[.envs[] | select(.key == "NEXT_PUBLIC_SENTRY_DSN" and .type == "encrypted"
               and .target == ["production"] and .gitBranch == null)] | select(length == 1)
               | .[0].id | select(test("^[a-zA-Z0-9_-]+$"))')
@@ -76,7 +86,7 @@ jobs:
             jq -er 'select(.key == "NEXT_PUBLIC_SENTRY_DSN") | .value
               | select(test("^https://[a-f0-9]+@[^/[:space:]]+\\.sentry\\.io/[0-9]+$"))
               | "NEXT_PUBLIC_SENTRY_DSN=" + .' >> "$GITHUB_ENV"
-          dropbox_binding=$(vercel api "/v10/projects/$VERCEL_PROJECT_ID/env?teamId=$VERCEL_ORG_ID" |
+          dropbox_binding=$(echo "$bindings" |
             jq -er '[.envs[] | select(.key == "NEXT_PUBLIC_DROPBOX_APP_KEY"
               and (.target | index("production")) != null and .gitBranch == null)] | select(length == 1)
               | .[0] | select(.id | test("^[a-zA-Z0-9_-]+$"))
@@ -154,6 +164,7 @@ jobs:
         run: node scripts/materialize-static-landings.mjs
 
       - name: Verify the R2 runtime and measure the deployment reduction
+        id: package
         env:
           SCUMMVM_ASSET_VERSION: ${{ github.sha }}
         run: |
@@ -170,6 +181,11 @@ jobs:
           runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
           after=$(static_bytes)
+          echo "bytes=$after" >> "$GITHUB_OUTPUT"
+          if [[ -n "$SCUMMWEB_IMMUTABLE_CATALOG" ]]; then
+            digest=$(sha256sum "$RUNNER_TEMP/scummweb-release-assets/publication.json" | cut -d' ' -f1)
+            echo "manifest=$digest" >> "$GITHUB_OUTPUT"
+          fi
           echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Hand off the immutable public assets for publication
@@ -181,6 +197,7 @@ jobs:
           path: ${{ runner.temp }}/scummweb-release-assets
           if-no-files-found: error
           retention-days: 7
+          compression-level: 1
 
       - name: Verify immutable release assets on Cloudflare
         if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
@@ -210,12 +227,15 @@ jobs:
       - name: Stage the artifact without assigning production domains
         id: deploy
         env:
+          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
           set -euo pipefail
           runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
+          extra=()
+          if [[ -n "$PUBLIC_MANIFEST" ]]; then extra+=(--meta "scummwebPublicManifest=$PUBLIC_MANIFEST"); fi
           result=$(vercel deploy --prebuilt --prod --skip-domain --archive=tgz --yes --non-interactive \
-            --meta "scummwebRuntimeManifest=$runtime_manifest" \
+            "${extra[@]}" --meta "scummwebRuntimeManifest=$runtime_manifest" \
             --meta "scummwebBuildCommit=$GITHUB_SHA" \
             --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
             --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
@@ -232,6 +252,7 @@ jobs:
       - name: Verify the staged deployment
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
           DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}
         run: |
@@ -239,11 +260,12 @@ jobs:
           runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           vercel api "/v13/deployments/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" |
             jq -e --arg host "${DEPLOYMENT_URL#https://}" --arg project "$VERCEL_PROJECT_ID" \
-              --arg runtime_manifest "$runtime_manifest" \
+              --arg public_manifest "$PUBLIC_MANIFEST" --arg runtime_manifest "$runtime_manifest" \
               --arg id "$DEPLOYMENT_ID" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
               --arg attempt "$GITHUB_RUN_ATTEMPT" '
                 .id == $id and .url == $host and .projectId == $project and .target == "production"
                 and .readyState == "READY" and .alias == [] and .prebuilt == true
+                and (.meta.scummwebPublicManifest // "") == $public_manifest
                 and .meta.scummwebBuildCommit == $commit and .meta.scummwebBuildRun == $run
                 and .meta.prebuiltCommit == $commit and .meta.prebuiltRun == $run
                 and .meta.prebuiltRunAttempt == $attempt and .meta.scummwebRuntimeManifest == $runtime_manifest
@@ -282,6 +304,7 @@ jobs:
     uses: ./.github/workflows/public-asset-publish.yml
     with:
       artifact-id: ${{ needs.stage.outputs.public-assets }}
+      manifest: ${{ needs.stage.outputs.manifest }}
 
   promote:
     needs: [stage, upload, publish-assets]
@@ -305,3 +328,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           SENTRY_STAGED_DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
+
+      - name: Record production delivery
+        env:
+          DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
+          STATIC_BYTES: ${{ needs.stage.outputs.bytes }}
+          R2: ${{ needs.publish-assets.outputs.receipt }}
+        run: |
+          jq -cn --arg commit "$GITHUB_SHA" --arg deployment "$DEPLOYMENT" \
+            --argjson bytes "$STATIC_BYTES" --argjson assets "${R2:-null}" \
+            '{commit: $commit, deployment: $deployment, staticBytes: $bytes, assets: $assets}' |
+            tee -a "$GITHUB_STEP_SUMMARY"

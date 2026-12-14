@@ -65,15 +65,49 @@ export async function authorized(token, request = (url, options) => globalThis.f
 const respond = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
+function validPath(path) {
+  const match = pathPattern.exec(path);
+  return match && !match[2].split("/").some((part) => !part || part === "." || part === "..") ? match : null;
+}
+
+function matches(stored, sha256, size, contentType) {
+  return stored?.size === size && stored.httpMetadata?.contentType === contentType &&
+    stored.httpMetadata?.cacheControl === immutable && stored.checksums?.sha256 &&
+    hex(stored.checksums.sha256) === sha256;
+}
+
+// No listing or object reads. Report only missing positions in a bounded,
+// authenticated batch. Any existing object with conflicting metadata is fatal.
+async function checkBatch(request, bucket) {
+  const length = Number(request.headers.get("Content-Length"));
+  if (!Number.isSafeInteger(length) || length < 1 || length > 32768) return respond(413);
+  const items = await request.json().catch(() => null);
+  if (!Array.isArray(items) || !items.length || items.length > 32 ||
+      items.some((item) => typeof item?.key !== "string" || !validPath("/" + item.key) ||
+        typeof item.contentType !== "string" || !Number.isSafeInteger(item.size) ||
+        item.size < 0 || item.size > limit)) return respond(400);
+  const missing = [];
+  for (let i = 0; i < items.length; i += 5) {
+    const group = items.slice(i, i + 5);
+    const heads = await Promise.all(group.map(({ key }) => bucket.head(key)));
+    for (const [j, stored] of heads.entries()) {
+      const { key, size, contentType } = group[j];
+      if (!stored) missing.push(i + j);
+      else if (!matches(stored, key.split("/")[1], size, contentType)) return respond(409);
+    }
+  }
+  return Response.json({ checked: items.length, missing }, { headers: { "Cache-Control": "no-store" } });
+}
+
 export async function serve(request, bucket, authorize = authorized) {
   const url = new URL(request.url);
-  const path = pathPattern.exec(url.pathname);
-  if (!path || url.search || path[2].split("/").some((part) => !part || part === "." || part === "..")) {
-    return respond(404);
-  }
-  if (request.method !== "PUT") return respond(405);
+  const path = validPath(url.pathname);
+  const check = url.pathname === "/verify";
+  if ((!check && !path) || url.search) return respond(404);
+  if (request.method !== (check ? "POST" : "PUT")) return respond(405);
   const bearer = request.headers.get("Authorization");
   if (!bearer?.startsWith("Bearer ") || !await authorize(bearer.slice(7))) return respond(401);
+  if (check) return checkBatch(request, bucket);
   const contentType = request.headers.get("Content-Type");
   if (!/^(?:text\/(?:plain|css|javascript)|application\/(?:json|manifest\+json|octet-stream|zip|wasm)|image\/(?:png|webp|avif|gif|jpeg|svg\+xml|x-icon)|font\/(?:woff2?|ttf))(?:; charset=utf-8)?$/.test(contentType ?? "")) {
     return respond(415);
@@ -92,9 +126,7 @@ export async function serve(request, bucket, authorize = authorized) {
     httpMetadata: { contentType, cacheControl: immutable },
   });
   const stored = await bucket.head(key);
-  if (!stored || stored.size !== size || stored.httpMetadata?.contentType !== contentType ||
-      stored.httpMetadata?.cacheControl !== immutable || !stored.checksums?.sha256 ||
-      hex(stored.checksums.sha256) !== sha256) return respond(409);
+  if (!matches(stored, sha256, size, contentType)) return respond(409);
   return respond(object ? 201 : 204);
 }
 

@@ -11,9 +11,10 @@ CI reports the results under the required `Dependency security and application
 gates` and `Dependency review` checks.
 Both checks must pass on the current `main` push before
 [Production delivery](../.github/workflows/production-delivery.yml) can proceed.
-Delivery scans for committed secrets, then calls a pinned shared workflow that
+Delivery checks the exact CI run and scans for committed secrets in parallel.
+Both gates must pass before the shared workflow that
 rechecks completed CI on that exact commit and syncs the Production allowlist
-from Infisical.
+from Infisical can run.
 A separate job builds and stages the artifact on Vercel, checks the deployment
 and its function inventory, and rechecks the head of `main` before promotion.
 Vercel's automatic Git deployments are disabled.
@@ -121,15 +122,37 @@ The Worker source is in `cloudflare/site-asset-publisher.mjs`. Its
 `SITE_ASSETS` binding targets the `scummvm-games` bucket. GitHub Actions grants
 the job a short-lived OIDC identity for this Worker. The Worker verifies the
 signature, audience, repository, branch, environment, and both workflow
-identities. It only accepts conditional creates under `site-assets/` and
-verifies existing objects before accepting retries. Keep these objects
-available for old pages and rollback targets. Artwork and game publishers
-retain their separate scopes.
+identities. Authenticated POST requests to `/verify` check up to 32 exact
+`site-assets/` keys per batch. Only missing positions are returned. The
+Worker rejects conflicting size, SHA-256, MIME type or immutable cache
+metadata. It permits conditional creates under that same prefix and checks
+the stored metadata after writing. Deploy this compatible Worker before
+enabling the batch client. Keep these objects available for old pages and
+rollback targets. Artwork and game publishers retain their separate scopes.
 
-The publishing job verifies the objects on the public R2 hostname before
-promotion. It checks status, size, SHA-256, content type, caching, CORS, and
-byte ranges for player data. Standalone prebuilt staging verifies existing
-objects and does not request the publisher identity.
+The publisher checks all local bytes, checks all storage metadata, and sends
+only missing objects. Temporary network failures, rate limits and selected
+server failures get at most two retries. A rerun reuses completed uploads.
+The prebuilt job sets and verifies `scummwebPublicManifest` in Vercel metadata.
+The digest identifies the public dependency list at
+`site-assets/<digest>/publication.json`. Its presence alone does not establish
+delivery success. Protect staged deployments and unfinished publications
+during any independent cleanup. No deployment job prunes objects.
+
+The public CDN check covers new, repaired and changed assets, critical
+catalog and runtime files, and a sample by response type including ranged
+data. It checks status, size, SHA-256, content type, caching, CORS, and byte
+ranges for player data. Sampling requires a matching manual verification
+receipt or a verified prior manifest from successful main-branch Production
+delivery. The prior manifest artifact expires after 30 days. Without either
+receipt the publisher checks every public URL. Increment the receipt name
+version when the delivery contract changes and retire stale manual receipts.
+Standalone staging checks all public objects without a publisher identity.
+
+The production job summary records the deployment ID, commit, static output
+size and publication metrics. Uploaded counts and bytes exclude the manifest
+itself. Compare successful Production delivery runs from workflow start to
+completion separately from CI and the publisher step.
 
 If Cloudflare challenges the hosted public verifier, download the exact
 `scummweb-public-assets` artifact and run

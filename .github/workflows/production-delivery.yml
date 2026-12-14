@@ -84,12 +84,13 @@ jobs:
       verify-caller-boundaries: false
 
   secrets:
-    needs: checks
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
     name: Check committed secrets before production delivery
     uses: ./.github/workflows/secret-scanning.yml
 
   sync:
-    needs: secrets
+    needs: [checks, secrets]
     if: >-
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||

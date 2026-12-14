@@ -79,7 +79,7 @@ test("the Actions client only creates verified objects, and retries preserve exi
     const url = new URL(input);
     if (url.origin === origin) {
       return serve(new Request(url, { ...options, headers: {
-        ...options.headers, "Content-Length": String(options.body.length),
+        ...options.headers, "Content-Length": String(Buffer.byteLength(options.body)),
       } }), bucket, async (token) => token === "trusted");
     }
     assert.equal(url.origin, "https://games.scummweb.tsilva.eu");
@@ -90,8 +90,14 @@ test("the Actions client only creates verified objects, and retries preserve exi
       "Cache-Control": obj.httpMetadata.cacheControl,
     } });
   };
-  for (let i = 0; i < 2; i++) await publishSiteAssets(directory, fakeFetch, async () => "trusted");
-  assert.equal(created, 2);
+  const first = await publishSiteAssets(directory, fakeFetch, async () => "trusted");
+  assert.equal(first.uploaded, 2);
+  assert.equal(first.publicChecks, 2);
+  assert.equal(stored.get(`site-assets/${sha256Of(manifest)}/publication.json`).body.toString(), manifest);
+  const repeat = await publishSiteAssets(directory, fakeFetch, async () => "trusted", undefined, files);
+  assert.equal(repeat.uploaded, 0);
+  assert.equal(repeat.reused, 2);
+  assert.equal(created, 3);
   const challenged = (input, options) => new URL(input).origin === origin
     ? fakeFetch(input, options)
     : new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
@@ -103,7 +109,11 @@ test("the Actions client only creates verified objects, and retries preserve exi
     : new Response(null, { status: 404 });
   await assert.rejects(publishSiteAssets(directory, missing, async () => "trusted", sha256Of(manifest)),
     /Expected 200, received 404/);
-  assert.equal(created, 2);
+  assert.equal(created, 3);
+  stored.delete(files[1].key);
+  const repair = await publishSiteAssets(directory, fakeFetch, async () => "trusted", undefined, files);
+  assert.equal(repair.uploaded, 1);
+  assert.equal(repair.reused, 1);
   const valid = `${origin}/${files[0].key}`;
   assert.equal((await serve(new Request(valid, { method: "DELETE" }), bucket)).status, 405);
   assert.equal((await serve(new Request(valid, { method: "PUT" }), bucket)).status, 401);
@@ -113,5 +123,22 @@ test("the Actions client only creates verified objects, and retries preserve exi
     headers: { Authorization: "Bearer trusted", "Content-Type": "application/json", "Content-Length": "3" },
   }), bucket, async () => true);
   assert.equal(changed.status, 422);
-  assert.equal(created, 2);
+  assert.equal(created, 4);
+});
+
+test("batch checks authenticate and reject wrong scope, oversized requests and metadata drift", async () => {
+  const item = describePublicReleaseFile("/sample.json", "{}");
+  const check = (entries, allow = true, bucket = {}) => {
+    const body = JSON.stringify(entries);
+    return serve(new Request(origin + "/verify", {
+      method: "POST", body,
+      headers: { Authorization: "Bearer trusted", "Content-Length": String(Buffer.byteLength(body)) },
+    }), bucket, async () => allow);
+  };
+  assert.equal((await check([item], false)).status, 401);
+  assert.equal((await check([{ ...item, key: "runtime/x" }])).status, 400);
+  assert.equal((await check([{ ...item, key: item.key + "/../escape" }])).status, 400);
+  assert.equal((await check(Array(33).fill(item))).status, 400);
+  assert.equal((await check([item], true, { head: () => ({ size: 2 }) })).status, 409);
+  assert.deepEqual(await (await check([item], true, { head: () => null })).json(), { checked: 1, missing: [0] });
 });
