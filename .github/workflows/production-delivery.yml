@@ -68,6 +68,7 @@ jobs:
               # or storage require a fresh verification through the public CDN.
               def delivery:
                 test("^(cloudflare/|[.]github/actions/prepare-scummvm/|web-shell/|data/runtime-|next[.]config[.]|vercel[.]json|pnpm-lock[.]yaml|package[.]json)") or
+                test("^[.]github/workflows/(public-asset-(publish|receipt)|prebuilt-delivery)[.]yml$") or
                 test("^scripts/(externalize-|prepare-public-|verify-public-|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
                 test("^(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.]");
               all(.files[]; (.filename | delivery | not) and ((.previous_filename // .filename) | delivery | not))' "$RUNNER_TEMP/changes.json" >/dev/null

@@ -1,12 +1,8 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
 import { authorized, serve } from "../cloudflare/site-asset-publisher.mjs";
-import { publishSiteAssets, waitForReceipt } from "../scripts/publish-site-assets.mjs";
-import { describePublicReleaseFile, sha256Of, writeReleaseObject } from "../scripts/public-release-publication.mjs";
+import { describePublicReleaseFile, sha256Of } from "../scripts/public-release-publication.mjs";
 
 const origin = "https://scummweb-site-asset-publisher.eng-tiago-silva.workers.dev";
 const oidc = "https://token.actions.githubusercontent.com";
@@ -47,18 +43,9 @@ test("the publisher accepts only signed GitHub Production jobs from the selected
     new Response(null, { status: 302, headers: { Location: "https://example.test/keys" } }), now, () => {}), false);
 });
 
-test("the Actions client only creates verified objects, and retries preserve existing bytes", async (t) => {
-  const directory = await mkdtemp(join(tmpdir(), "scummweb-assets-"));
-  t.after(() => rm(directory, { recursive: true, force: true }));
-  const files = [];
-  for (const name of ["catalog.json", "gallery-artwork.json"]) {
-    const body = Buffer.from(JSON.stringify({ name }));
-    const file = describePublicReleaseFile(`/${name}`, body);
-    await writeReleaseObject(directory, file, body);
-    files.push(file);
-  }
-  const manifest = JSON.stringify({ objects: files });
-  await writeFile(join(directory, "publication.json"), manifest);
+test("the Worker creates content-addressed objects once and rejects changed bytes or metadata", async () => {
+  const body = JSON.stringify({ catalog: true });
+  const file = describePublicReleaseFile("/catalog.json", body);
   const stored = new Map();
   let created = 0;
   const bucket = {
@@ -75,56 +62,16 @@ test("the Actions client only creates verified objects, and retries preserve exi
     },
     head: (key) => stored.get(key),
   };
-  const fakeFetch = async (input, options) => {
-    const url = new URL(input);
-    if (url.origin === origin) {
-      return serve(new Request(url, { ...options, headers: {
-        ...options.headers, "Content-Length": String(Buffer.byteLength(options.body)),
-      } }), bucket, async (token) => token === "trusted");
-    }
-    assert.equal(url.origin, "https://games.scummweb.tsilva.eu");
-    const obj = stored.get(url.pathname.slice(1));
-    return new Response(obj.body, { headers: {
-      "Access-Control-Allow-Origin": "https://scummweb.tsilva.eu",
-      "Content-Type": obj.httpMetadata.contentType,
-      "Cache-Control": obj.httpMetadata.cacheControl,
-    } });
-  };
-  const first = await publishSiteAssets(directory, fakeFetch, async () => "trusted");
-  assert.equal(first.uploaded, 2);
-  assert.equal(first.publicChecks, 2);
-  assert.equal(stored.get(`site-assets/${sha256Of(manifest)}/publication.json`).body.toString(), manifest);
-  const storage = { mode: "storage", confirmChallenges: () => assert.fail("unexpected manual receipt") };
-  const onlyPublisher = (input, options) => {
-    assert.equal(new URL(input).origin, origin, "routine releases must not request the CDN");
-    return fakeFetch(input, options);
-  };
-  await assert.rejects(publishSiteAssets(directory, fakeFetch, async () => "trusted", { mode: "skip" }),
-    /Unknown asset verification mode/);
-  const repeat = await publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage);
-  assert.equal(repeat.publicChecks, 0);
-  assert.equal(repeat.challenged, 0);
-  assert.equal(repeat.uploaded, 0);
-  assert.equal(repeat.reused, 2);
-  assert.equal(created, 3);
-  const challenged = (input, options) => new URL(input).origin === origin
-    ? fakeFetch(input, options)
-    : new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
-  await assert.rejects(publishSiteAssets(directory, challenged, async () => "trusted", { verifiedManifest: "a".repeat(64) }),
-    /Cloudflare challenged verification/);
-  await publishSiteAssets(directory, challenged, async () => "trusted", { verifiedManifest: sha256Of(manifest) });
-  const missing = (input, options) => new URL(input).origin === origin
-    ? fakeFetch(input, options)
-    : new Response(null, { status: 404 });
-  await assert.rejects(publishSiteAssets(directory, missing, async () => "trusted", { verifiedManifest: sha256Of(manifest) }),
-    /Expected 200, received 404/);
-  assert.equal(created, 3);
-  stored.delete(files[1].key);
-  const repair = await publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage);
-  assert.equal(repair.publicChecks, 0);
-  assert.equal(repair.uploaded, 1);
-  assert.equal(repair.reused, 1);
-  const valid = `${origin}/${files[0].key}`;
+  const valid = origin + "/" + file.key;
+  const upload = () => serve(new Request(valid, {
+    method: "PUT", body, headers: { Authorization: "Bearer trusted", "Content-Type": file.contentType,
+      "Content-Length": String(Buffer.byteLength(body)), "X-Asset-SHA256": file.sha256 },
+  }), bucket, async (token) => token === "trusted");
+  assert.equal((await upload()).status, 201);
+  assert.equal((await upload()).status, 204);
+  assert.equal(created, 1);
+  assert.equal(stored.get(file.key).body.toString(), body);
+  assert.equal(stored.get(file.key).httpMetadata.cacheControl, file.cacheControl);
   assert.equal((await serve(new Request(valid, { method: "DELETE" }), bucket)).status, 405);
   assert.equal((await serve(new Request(valid, { method: "PUT" }), bucket)).status, 401);
   assert.equal((await serve(new Request(`${origin}/artwork/other`, { method: "PUT" }), bucket)).status, 404);
@@ -133,12 +80,9 @@ test("the Actions client only creates verified objects, and retries preserve exi
     headers: { Authorization: "Bearer trusted", "Content-Type": "application/json", "Content-Length": "3" },
   }), bucket, async () => true);
   assert.equal(changed.status, 422);
-  assert.equal(created, 4);
-  stored.get(files[1].key).httpMetadata.contentType = "text/plain";
-  await assert.rejects(publishSiteAssets(directory, onlyPublisher, async () => "trusted", storage), /409/);
-  await writeFile(join(directory, files[0].key), "corrupted");
-  await assert.rejects(publishSiteAssets(directory, () => assert.fail("unexpected request"),
-    async () => "trusted", storage), /site-assets/);
+  assert.equal(created, 1);
+  stored.get(file.key).httpMetadata.contentType = "text/plain";
+  assert.equal((await upload()).status, 409);
 });
 
 test("batch checks authenticate and reject wrong scope, oversized requests and metadata drift", async () => {
@@ -183,19 +127,4 @@ test("native Next keys require matching MIME and checksum and cannot be overwrit
   assert.equal(await upload("one"), 201);
   assert.equal(await upload("one"), 204);
   assert.equal(await upload("two"), 409);
-});
-
-test("a challenged job only accepts an independent receipt for its own commit, run and digest", async () => {
-  const env = { GITHUB_RUN_ID: "23", GITHUB_SHA: "a".repeat(40), GH_TOKEN: "test" };
-  const digest = sha256Of("expected");
-  const repository = { full_name: "tsilva/scummweb" };
-  const valid = { head_repository: repository, repository, head_sha: env.GITHUB_SHA, head_branch: "main",
-    event: "workflow_dispatch", conclusion: "success", path: ".github/workflows/public-asset-receipt.yml",
-    display_title: "R2 23 " + digest };
-  let polls = 0;
-  await waitForReceipt(digest, env, async () => Response.json({ workflow_runs: ++polls === 2 ? [valid] :
-    [{ ...valid, head_sha: "other" }, { ...valid, conclusion: "failure" }, { ...valid, path: "other" },
-      { ...valid, display_title: "R2 23 other" }, { ...valid, display_title: "R2 24 " + digest }] }),
-  async () => assert.equal(polls, 1));
-  assert.equal(polls, 2);
 });

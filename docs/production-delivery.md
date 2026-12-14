@@ -213,6 +213,17 @@ smoke test. A smoke-test failure happens after traffic moves.
 Check the live hostname and deployment ID, then restore the previous known
 good deployment in Vercel if the site is broken. Retain its immutable assets.
 
+The [publication job](../.github/workflows/public-asset-publish.yml) pins
+the [shared R2 action](https://github.com/tsilva/.github/tree/51af548f10acc0d6bdeb0941dd931c351116a992/.github/actions/publish-r2-assets)
+to a reviewed commit. ScummWEB still prepares the public files, selects the
+verification mode and runs the independent CDN verifier. The shared action
+downloads the same run's artifact directly, validates it and publishes it
+without a checkout. Keep this job in the local reusable workflow so the Worker
+can verify its existing GitHub OIDC identity. The deployment verification,
+asset publication and Sentry upload run in parallel. All must pass before
+promotion. Changes to the action pin or publication workflow trigger a full
+CDN check. Restore the prior reviewed pin to revert a publisher change.
+
 The production job summary records the deployment ID, commit, static output
 size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
