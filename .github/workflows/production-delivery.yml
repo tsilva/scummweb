@@ -34,6 +34,7 @@ jobs:
     outputs:
       docs_only: ${{ steps.diff.outputs.docs_only }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
+      snapshot_verified: ${{ steps.snapshot.outputs.verified }}
     steps:
       - name: Compare with the last successful automatic delivery
         id: diff
@@ -75,11 +76,31 @@ jobs:
             fi
           fi
 
+      - name: Confirm the snapshot scan from this CI attempt
+        id: snapshot
+        if: github.event_name == 'workflow_run' && steps.diff.outputs.docs_only != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        shell: bash
+        run: |
+          # Missing evidence (including partial reruns) requires a fresh scan.
+          if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN/attempts/$CI_ATTEMPT/jobs?per_page=100" |
+            jq -e --arg sha "$GITHUB_SHA" --argjson run "$CI_RUN" --argjson attempt "$CI_ATTEMPT" '
+              any(.jobs[];
+                .name == "Production snapshot / Scan committed secrets" and
+                .run_id == $run and .run_attempt == $attempt and .head_sha == $sha and
+                .status == "completed" and .conclusion == "success")' >/dev/null
+          then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No matching snapshot scan. Running the delivery scan." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   checks:
-    needs: changes
     name: Verify the exact Production CI run
     if: >-
-      needs.changes.outputs.docs_only != 'true' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
@@ -99,13 +120,17 @@ jobs:
 
   secrets:
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
+    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.snapshot_verified != 'true'
     name: Check committed secrets before production delivery
     uses: ./.github/workflows/secret-scanning.yml
 
   sync:
-    needs: [checks, secrets]
+    needs: [changes, checks, secrets]
     if: >-
+      !cancelled() && needs.changes.result == 'success' &&
+      needs.changes.outputs.docs_only != 'true' && needs.checks.result == 'success' &&
+      (needs.secrets.result == 'success' ||
+       (needs.secrets.result == 'skipped' && needs.changes.outputs.snapshot_verified == 'true')) &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
@@ -126,6 +151,7 @@ jobs:
 
   publish:
     if: >-
+      !cancelled() && needs.sync.result == 'success' && needs.changes.result == 'success' &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&

@@ -38,6 +38,8 @@ jobs:
     timeout-minutes: 90
     outputs:
       deployment: ${{ steps.deploy.outputs.id }}
+      deployment-url: ${{ steps.deploy.outputs.url }}
+      runtime-manifest: ${{ steps.deploy.outputs.runtime }}
       sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
       public-assets: ${{ steps.public-assets.outputs.artifact-id }}
       manifest: ${{ steps.package.outputs.manifest }}
@@ -58,12 +60,23 @@ jobs:
           path: ${{ runner.temp }}/vercel-npm/_cacache
           key: scummweb-vercel-cli-linux-24-65.4.0-v1
 
-      - name: Install the pinned Vercel CLI
+      - name: Install the pinned Vercel CLI and application dependencies in parallel
+        shell: bash
         run: |
-          npm install --cache "$RUNNER_TEMP/vercel-npm" --prefer-offline --no-fund --prefix "$RUNNER_TEMP/vercel-cli" --no-save --ignore-scripts --min-release-age=1 vercel@65.4.0
+          set -euo pipefail
+          npm install --cache "$RUNNER_TEMP/vercel-npm" --prefer-offline --no-fund --prefix "$RUNNER_TEMP/vercel-cli" --no-save --ignore-scripts --min-release-age=1 vercel@65.4.0 &
+          cli=$!
+          (
+            corepack enable
+            corepack prepare pnpm@10.27.0 --activate
+            pnpm install --frozen-lockfile --ignore-scripts
+          ) &
+          app=$!
+          failed=0
+          wait "$cli" || failed=1
+          wait "$app" || failed=1
+          if (( failed )); then exit 1; fi
           echo "$RUNNER_TEMP/vercel-cli/node_modules/.bin" >> "$GITHUB_PATH"
-          corepack enable
-          corepack prepare pnpm@10.27.0 --activate
 
       - name: Read project settings and public build configuration
         env:
@@ -110,9 +123,6 @@ jobs:
           path: .next/cache/scummweb-social-cards
           key: scummweb-social-cards-linux-v1-${{ github.sha }}
           restore-keys: scummweb-social-cards-linux-v1-
-
-      - name: Install application dependencies from the lockfile
-        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Prepare the ScummVM runtime
         uses: ./.github/actions/prepare-scummvm
@@ -228,7 +238,7 @@ jobs:
         if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
         run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
 
-      - name: Stage the artifact without assigning production domains
+      - name: Submit the prebuilt deployment without assigning production domains
         id: deploy
         env:
           PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
@@ -238,7 +248,7 @@ jobs:
           runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
           extra=()
           if [[ -n "$PUBLIC_MANIFEST" ]]; then extra+=(--meta "scummwebPublicManifest=$PUBLIC_MANIFEST"); fi
-          result=$(vercel deploy --prebuilt --prod --skip-domain --archive=tgz --yes --non-interactive \
+          result=$(vercel deploy --prebuilt --prod --skip-domain --no-wait --archive=tgz --yes --non-interactive \
             "${extra[@]}" --meta "scummwebRuntimeManifest=$runtime_manifest" \
             --meta "scummwebBuildCommit=$GITHUB_SHA" \
             --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
@@ -249,32 +259,67 @@ jobs:
           deployment_id=$(jq -er 'select(.status == "ok") | .deployment.id' <<< "$result")
           [[ "$deployment_url" =~ ^https://scummweb-[a-z0-9-]+-tsilvas-projects\.vercel\.app$ ]]
           [[ "$deployment_id" =~ ^dpl_[A-Za-z0-9]+$ ]]
-          printf 'url=%s\n' "$deployment_url" >> "$GITHUB_OUTPUT"
-          printf 'id=%s\n' "$deployment_id" >> "$GITHUB_OUTPUT"
-          printf '%s\n\n%s\n' "Staged prebuilt deployment for $GITHUB_SHA" "$deployment_url" >> "$GITHUB_STEP_SUMMARY"
+          printf 'url=%s\nid=%s\nruntime=%s\n' "$deployment_url" "$deployment_id" "$runtime_manifest" >> "$GITHUB_OUTPUT"
+          printf '%s\n\n%s\n' "Submitted prebuilt deployment for $GITHUB_SHA" "$deployment_url" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Verify the staged deployment
+  # Only the deployment identity crosses runners. Readiness, R2 and Sentry
+  # are independent after submission and all must pass before promotion.
+  verify:
+    needs: stage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    permissions: {}
+    environment:
+      name: Production
+      deployment: false
+    steps:
+      - name: Wait for Vercel and verify the exact staged deployment
+        shell: bash
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
-          DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
-          DEPLOYMENT_ID: ${{ steps.deploy.outputs.id }}
+          PUBLIC_MANIFEST: ${{ needs.stage.outputs.manifest }}
+          RUNTIME_MANIFEST: ${{ needs.stage.outputs.runtime-manifest }}
+          DEPLOYMENT_URL: ${{ needs.stage.outputs.deployment-url }}
+          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
         run: |
           set -euo pipefail
-          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
-          vercel api "/v13/deployments/$DEPLOYMENT_ID?teamId=$VERCEL_ORG_ID" |
+          test -n "$VERCEL_TOKEN"
+          [[ "$DEPLOYMENT_ID" =~ ^dpl_[A-Za-z0-9]+$ ]]
+          [[ "$RUNTIME_MANIFEST" =~ ^[a-f0-9]{64}$ ]]
+          vercel_get() {
+            printf 'Authorization: Bearer %s\n' "$VERCEL_TOKEN" |
+              curl --silent --show-error --fail --max-time 20 --retry 2 --header @- \
+                "https://api.vercel.com$1?teamId=$VERCEL_ORG_ID"
+          }
+          deadline=$((SECONDS + 360))
+          while true; do
+            deployment=$(vercel_get "/v13/deployments/$DEPLOYMENT_ID")
+            state=$(jq -er '.readyState' <<< "$deployment")
+            case "$state" in
+              READY) break ;;
+              QUEUED|INITIALIZING|BUILDING|PENDING) ;;
+              *) echo "Unexpected Vercel deployment state: $state" >&2; exit 1 ;;
+            esac
+            if (( SECONDS >= deadline )); then
+              echo "Timed out waiting for $DEPLOYMENT_ID" >&2
+              exit 1
+            fi
+            sleep 5
+          done
+          printf '%s\n' "$deployment" |
             jq -e --arg host "${DEPLOYMENT_URL#https://}" --arg project "$VERCEL_PROJECT_ID" \
-              --arg public_manifest "$PUBLIC_MANIFEST" --arg runtime_manifest "$runtime_manifest" \
+              --arg public_manifest "$PUBLIC_MANIFEST" --arg runtime_manifest "$RUNTIME_MANIFEST" \
               --arg id "$DEPLOYMENT_ID" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
               --arg attempt "$GITHUB_RUN_ATTEMPT" '
                 .id == $id and .url == $host and .projectId == $project and .target == "production"
                 and .readyState == "READY" and .alias == [] and .prebuilt == true
+                and .checksConclusion != "failed" and .checks["deployment-alias"].state != "failed"
                 and (.meta.scummwebPublicManifest // "") == $public_manifest
                 and .meta.scummwebBuildCommit == $commit and .meta.scummwebBuildRun == $run
                 and .meta.prebuiltCommit == $commit and .meta.prebuiltRun == $run
                 and .meta.prebuiltRunAttempt == $attempt and .meta.scummwebRuntimeManifest == $runtime_manifest
               '
-          vercel api "/v6/deployments/$DEPLOYMENT_ID/files?teamId=$VERCEL_ORG_ID" |
+          vercel_get "/v6/deployments/$DEPLOYMENT_ID/files" |
             jq -e '
               def function_paths($parent):
                 ($parent + [.name]) as $path
@@ -312,10 +357,11 @@ jobs:
       storage-only: ${{ inputs.storage-only }}
 
   promote:
-    needs: [stage, upload, publish-assets]
+    needs: [stage, verify, upload, publish-assets]
     if: >-
       !cancelled() && inputs.promote && needs.stage.result == 'success' &&
-      needs.upload.result == 'success' && needs.stage.outputs.sentry-artifact != '' &&
+      needs.verify.result == 'success' && needs.upload.result == 'success' &&
+      needs.stage.outputs.sentry-artifact != '' &&
       ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
        (needs.stage.outputs.public-assets != '' && needs.publish-assets.result == 'success'))
     runs-on: ubuntu-24.04

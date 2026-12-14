@@ -29,9 +29,16 @@ jobs:
         scummweb-browser-tools
       timeout-minutes: 90
 
+  production-scan:
+    name: Production snapshot
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@4be5202c421b9b398c3e7a97670213abf63963ef
+    with:
+      current_files: true
+
   application-check:
     name: Dependency security and application gates
-    needs: application
+    needs: [application, production-scan]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     permissions: {}
@@ -39,7 +46,12 @@ jobs:
       - name: Require successful application checks
         env:
           APPLICATION_RESULT: ${{ needs.application.result }}
-        run: test "$APPLICATION_RESULT" = success
+          SCAN_RESULT: ${{ needs.production-scan.result }}
+        run: |
+          test "$APPLICATION_RESULT" = success
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            test "$SCAN_RESULT" = success
+          fi
 
   review-dependencies:
     uses: tsilva/.github/.github/workflows/dependency-review.yml@main

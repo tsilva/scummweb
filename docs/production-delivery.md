@@ -11,12 +11,28 @@ CI reports the results under the required `Dependency security and application
 gates` and `Dependency review` checks.
 Both checks must pass on the current `main` push before
 [Production delivery](../.github/workflows/production-delivery.yml) can proceed.
-Delivery checks the exact CI run and scans for committed secrets in parallel.
-Both gates must pass before the shared workflow that
-rechecks completed CI on that exact commit and syncs the Production allowlist
-from Infisical can run.
-A separate job builds and stages the artifact on Vercel, checks the deployment
-and its function inventory, and rechecks the head of `main` before promotion.
+On main pushes, CI also scans the complete checkout for secrets alongside
+application checks. The application gate requires that scan to pass.
+Delivery verifies the exact CI run in parallel with change classification.
+It reuses the successful snapshot scan only when the job name, commit, run
+and attempt match. Manual delivery and missing evidence trigger a fresh
+scan before any Production sync. Documentation-only pushes skip sync and
+publication. The shared sync workflow rechecks completed CI for the exact
+commit before syncing the Production allowlist from Infisical.
+The staging job installs the pinned Vercel CLI in its own directory while
+pnpm installs application dependencies from the lockfile. Both must succeed
+before reading Vercel configuration. Delivery builds in GitHub Actions
+and submits the prebuilt output from the same runner with `--skip-domain`
+and `--no-wait`. Submission leaves the live domains unchanged.
+
+After submission, three jobs can run in parallel. One waits for the exact
+Vercel deployment to reach `READY` and verifies the commit, run, attempt,
+manifests, empty alias list and function inventory. The other two publish
+the immutable R2 assets and upload the encrypted source maps to Sentry.
+Promotion requires all applicable jobs to succeed and rechecks the head
+of `main`. A failed run can leave unaliased deployments or unused immutable
+objects for later reconciliation. Staging without promotion still requires
+Vercel verification and skips both upload jobs.
 Vercel's automatic Git deployments are disabled.
 
 After `vercel build`, the staging job packages the homepage, compatibility
@@ -29,8 +45,8 @@ The standalone [secret-scanning workflow](../.github/workflows/secret-scanning.y
 calls the shared scanner on `tsilva/.github` `main` for every branch push. It
 scans commits reachable from the pushed tip and absent from the previous tip.
 If a history rewrite leaves the previous tip unavailable at checkout, it scans
-all history reachable from the new tip. Production delivery scans the checked-out
-files by default.
+all history reachable from the new tip. This change-range scan runs independently of the
+full checkout scan required for Production.
 
 CI and the separate Vercel staging job prepare a complete ScummVM bundle before
 testing or building the app. Both jobs use a shared cache key derived from the
@@ -151,7 +167,8 @@ rollback targets. Artwork and game publishers retain their separate scopes.
 The publisher checks all local bytes, checks all storage metadata, and sends
 only missing objects. Temporary network failures, rate limits and selected
 server failures get at most two retries. A rerun reuses completed uploads.
-The prebuilt job sets and verifies `scummwebPublicManifest` in Vercel metadata.
+The staging job sets `scummwebPublicManifest` in Vercel metadata and the
+verification job checks it before promotion.
 The digest identifies the public dependency list at
 `site-assets/<digest>/publication.json`. Its presence alone does not establish
 delivery success. Protect staged deployments and unfinished publications
