@@ -70,6 +70,12 @@ async function stageRelease(output, directory) {
     };
     await externalizeRuntime(output, undefined, full ? addRuntimeFile : undefined);
     if (full) {
+      if (process.env.SCUMMWEB_R2_NEXT === "1") {
+        const { externalizeNext } = await import("./externalize-next.mjs");
+        const next = await externalizeNext(output, directory);
+        objects.push(...next);
+        console.log("Published Next asset plan", next.length, "files", next.reduce((n, file) => n + file.size, 0), "bytes");
+      }
       const { files, bytes } = await externalizeSocialCards(output, siteFiles);
       console.log(`Matched ${files} staged social cards. Removed ${bytes} duplicate bytes behind legacy redirects.`);
     }

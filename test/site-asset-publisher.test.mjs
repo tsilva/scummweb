@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { authorized, serve } from "../cloudflare/site-asset-publisher.mjs";
-import { publishSiteAssets } from "../scripts/publish-site-assets.mjs";
+import { publishSiteAssets, waitForReceipt } from "../scripts/publish-site-assets.mjs";
 import { describePublicReleaseFile, sha256Of, writeReleaseObject } from "../scripts/public-release-publication.mjs";
 
 const origin = "https://scummweb-site-asset-publisher.eng-tiago-silva.workers.dev";
@@ -141,4 +141,46 @@ test("batch checks authenticate and reject wrong scope, oversized requests and m
   assert.equal((await check(Array(33).fill(item))).status, 400);
   assert.equal((await check([item], true, { head: () => ({ size: 2 }) })).status, 409);
   assert.deepEqual(await (await check([item], true, { head: () => null })).json(), { checked: 1, missing: [0] });
+});
+
+test("native Next keys require matching MIME and checksum and cannot be overwritten", async () => {
+  const key = "site-assets/next/_next/static/chunks/1234abcd.js";
+  let stored;
+  const bucket = {
+    put(_, bytes, { httpMetadata, onlyIf }) {
+      assert.equal(onlyIf.get("if-none-match"), "*");
+      if (stored) return null;
+      stored = { size: bytes.byteLength, httpMetadata,
+        checksums: { sha256: Uint8Array.from(Buffer.from(sha256Of(Buffer.from(bytes)), "hex")).buffer } };
+      return stored;
+    },
+    head: () => stored,
+  };
+  const upload = async (body, sha = sha256Of(body), type = "text/javascript", suffix = "") =>
+    (await serve(new Request(origin + "/" + key + suffix, {
+      method: "PUT", body, headers: { Authorization: "Bearer trusted", "Content-Type": type,
+        "Content-Length": String(body.length), "X-Asset-SHA256": sha },
+    }), bucket, async () => true)).status;
+  assert.equal(await upload("one", ""), 400);
+  assert.equal(await upload("one", sha256Of("one"), "text/css"), 400);
+  assert.equal(await upload("one", undefined, undefined, ".map"), 404);
+  assert.equal(await upload("one", sha256Of("two")), 422);
+  assert.equal(await upload("one"), 201);
+  assert.equal(await upload("one"), 204);
+  assert.equal(await upload("two"), 409);
+});
+
+test("a challenged job only accepts an independent receipt for its own commit, run and digest", async () => {
+  const env = { GITHUB_RUN_ID: "23", GITHUB_SHA: "a".repeat(40), GH_TOKEN: "test" };
+  const digest = sha256Of("expected");
+  const repository = { full_name: "tsilva/scummweb" };
+  const valid = { head_repository: repository, repository, head_sha: env.GITHUB_SHA, head_branch: "main",
+    event: "workflow_dispatch", conclusion: "success", path: ".github/workflows/public-asset-receipt.yml",
+    display_title: "R2 23 " + digest };
+  let polls = 0;
+  await waitForReceipt(digest, env, async () => Response.json({ workflow_runs: ++polls === 2 ? [valid] :
+    [{ ...valid, head_sha: "other" }, { ...valid, conclusion: "failure" }, { ...valid, path: "other" },
+      { ...valid, display_title: "R2 23 other" }, { ...valid, display_title: "R2 24 " + digest }] }),
+  async () => assert.equal(polls, 1));
+  assert.equal(polls, 2);
 });

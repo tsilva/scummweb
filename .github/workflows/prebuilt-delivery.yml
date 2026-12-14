@@ -22,6 +22,7 @@ concurrency:
 env:
   VERCEL_ORG_ID: team_eE2Iv7IMqPOx8ZVN2xNfR2f0
   VERCEL_PROJECT_ID: prj_I5MH0YVxKnamBHxfmq46QAVANJkt
+  SCUMMWEB_R2_NEXT: ${{ inputs.promote && vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' && vars.SCUMMWEB_DISABLE_R2_NEXT != '1' && '1' || '0' }}
   SCUMMWEB_IMMUTABLE_CATALOG: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG }}
 
 jobs:
@@ -163,6 +164,27 @@ jobs:
       - name: Package public pages and navigation payloads as static files
         run: node scripts/materialize-static-landings.mjs
 
+      - name: Prepare compiled server assets for the handoff
+        if: inputs.promote
+        run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"
+
+      - name: Seal browser and server source maps
+        if: inputs.promote
+        uses: tsilva/.github/.github/actions/production-delivery@06fa755dada20369912fb9d391a4d3055f4d1ac2
+        with:
+          output-directory: ${{ github.workspace }}/.vercel/output
+          next-server-source: ${{ runner.temp }}/sentry-next-server
+
+      - name: Publish only the encrypted source-map file
+        if: inputs.promote
+        id: sentry-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Verify the R2 runtime and measure the deployment reduction
         id: package
         env:
@@ -184,7 +206,7 @@ jobs:
           echo "bytes=$after" >> "$GITHUB_OUTPUT"
           if [[ -n "$SCUMMWEB_IMMUTABLE_CATALOG" ]]; then
             digest=$(sha256sum "$RUNNER_TEMP/scummweb-release-assets/publication.json" | cut -d' ' -f1)
-            echo "manifest=$digest" >> "$GITHUB_OUTPUT"
+            echo "manifest=$digest" | tee -a "$GITHUB_OUTPUT"
           fi
           echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -202,27 +224,6 @@ jobs:
       - name: Verify immutable release assets on Cloudflare
         if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
         run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
-
-      - name: Prepare compiled server assets for the handoff
-        if: inputs.promote
-        run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"
-
-      - name: Seal browser and server source maps
-        if: inputs.promote
-        uses: tsilva/.github/.github/actions/production-delivery@06fa755dada20369912fb9d391a4d3055f4d1ac2
-        with:
-          output-directory: ${{ github.workspace }}/.vercel/output
-          next-server-source: ${{ runner.temp }}/sentry-next-server
-
-      - name: Publish only the encrypted source-map file
-        if: inputs.promote
-        id: sentry-artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
-          archive: false
-          if-no-files-found: error
-          retention-days: 1
 
       - name: Stage the artifact without assigning production domains
         id: deploy

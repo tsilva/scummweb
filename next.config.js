@@ -47,6 +47,11 @@ function getSentryEnvironment() {
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   ...(prebuiltDeploymentId ? { deploymentId: prebuiltDeploymentId } : {}),
+  ...(prebuiltDeploymentId && process.env.SCUMMWEB_R2_NEXT === "1" &&
+    process.env.SCUMMWEB_IMMUTABLE_CATALOG === "all" ? {
+    assetPrefix: "https://games.scummweb.tsilva.eu/site-assets/next",
+    crossOrigin: "anonymous",
+  } : {}),
   distDir: getDistDir(),
   ...(handoffSourceMaps ? {
     productionBrowserSourceMaps: true,

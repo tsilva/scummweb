@@ -36,6 +36,7 @@ jobs:
           ref: ${{ github.sha }}
           sparse-checkout-cone-mode: false
           sparse-checkout: |
+            /cloudflare/site-asset-publisher.mjs
             /scripts/publish-site-assets.mjs
             /scripts/site-asset-delivery.mjs
             /scripts/public-release-publication.mjs
@@ -67,6 +68,8 @@ jobs:
       - name: Publish and verify the exact build's public assets
         id: publish
         env:
+          GH_TOKEN: ${{ github.token }}
+          SCUMMWEB_DEPLOYMENT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
           SCUMMWEB_PUBLIC_VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
           REUSE: ${{ steps.previous.outputs.reuse }}
         run: |

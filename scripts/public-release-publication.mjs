@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, extname, join } from "node:path";
 import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
-import { DEFAULT_SITE_URL } from "../lib/site-config.mjs";
+import { nextType } from "../cloudflare/site-asset-publisher.mjs";
+import { DEFAULT_GAMES_ORIGIN, DEFAULT_SITE_URL } from "../lib/site-config.mjs";
 
 const types = {
   ".avif": "image/avif", ".css": "text/css", ".gif": "image/gif", ".ico": "image/x-icon",
@@ -14,6 +15,14 @@ const types = {
 };
 
 export const sha256Of = (bytes) => createHash("sha256").update(bytes).digest("hex");
+
+export function nextAddress(key, sha256, deploymentId) {
+  const contentType = nextType(key);
+  assert.ok(contentType && /^[a-f0-9]{64}$/.test(sha256), "Invalid Next asset");
+  assert.match(deploymentId, /^gha-\d+-\d+$/);
+  const query = contentType === "font/woff2" ? "v=" + sha256 : "dpl=" + deploymentId;
+  return { key, url: DEFAULT_GAMES_ORIGIN + "/" + key + "?" + query, contentType };
+}
 
 export class PublicAssetChallenge extends Error {}
 

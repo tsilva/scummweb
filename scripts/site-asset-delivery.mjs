@@ -28,7 +28,7 @@ export async function findMissing(objects, check) {
   for (let i = 0; i < objects.length; i += 32) batches.push(objects.slice(i, i + 32));
   const missing = new Set();
   await pool(batches, async (batch) => {
-    const { checked, missing: indices } = await check(batch.map(({ key, contentType, size }) => ({ key, contentType, size })));
+    const { checked, missing: indices } = await check(batch.map(({ key, contentType, size, sha256 }) => ({ key, contentType, size, sha256 })));
     assert.ok(checked === batch.length && Array.isArray(indices) && new Set(indices).size === indices.length &&
       indices.every((i) => Number.isInteger(i) && i >= 0 && i < checked), "Invalid R2 verification response");
     for (const index of indices) missing.add(batch[index].key);
@@ -44,7 +44,7 @@ export function publicChecks(objects, missing, previous) {
     const group = asset.key.includes("/data/") ? "range" : asset.contentType;
     const sample = !types.has(group);
     types.add(group);
-    return missing.has(asset.key) || !old || old.url !== asset.url || old.size !== asset.size ||
+    return missing.has(asset.key) || !old || old.sha256 !== asset.sha256 || old.url !== asset.url || old.size !== asset.size ||
       old.contentType !== asset.contentType || old.cacheControl !== asset.cacheControl || sample ||
       /\/(catalog\.json|gallery-artwork\.json|compatibility\.json|scummvm\.js|scummvm_fs\.js|manifest\.json)$/.test(asset.key);
   });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
-import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
+import { getPublicReleaseUrl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
 import { walkPublicFiles } from "./prepare-public-site-assets.mjs";
 
 const site = "https://scummweb.tsilva.eu";
@@ -201,6 +201,7 @@ async function pinRuntimeUrls(directory, assets, addPublicFile) {
       await addPublicFile(`/${name}`, body);
     }
   }
+  return urls;
 }
 
 export async function externalizeRuntime(output = ".vercel/output", published, addPublicFile) {
@@ -213,17 +214,27 @@ export async function externalizeRuntime(output = ".vercel/output", published, a
   const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
   assert.deepEqual(receipt(assets), verified,
     "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
-  await pinRuntimeUrls(directory, assets, addPublicFile);
-  config.routes.unshift(...assets.map(({ path, key }) => ({
+  const urls = await pinRuntimeUrls(directory, assets, addPublicFile);
+  const redirects = assets.map(({ path, key }) => ({ path, url: origin + "/" + key }));
+  if (addPublicFile) {
+    for (const [name, url] of Object.entries(urls)) {
+      if (name !== "/scummvm.js" && !/^\/data\/(?!plugins\/)[\w./-]+$/.test(name)) continue;
+      const body = await readFile(join(directory, name));
+      const digest = createHash("sha256").update(body).digest("hex");
+      assert.equal(url, publicReleaseAsset(name, digest).url, "Unexpected runtime redirect");
+      redirects.push({ path: name.slice(1), url });
+    }
+  }
+  config.routes.unshift(...redirects.map(({ path, url }) => ({
     src: `^/${path.replaceAll(".", "\\.")}$`,
     status: 307,
     headers: {
-      Location: `${origin}/${key}`,
+      Location: url,
       "Cache-Control": "no-cache",
       Link: '</doc/scummvm-source.html>; rel="describedby", </doc/COPYING>; rel="license"',
     },
   })));
-  for (const { path } of assets) {
+  for (const { path } of redirects) {
     if (config.overrides) delete config.overrides[path];
     await unlink(join(directory, path));
   }

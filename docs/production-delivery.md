@@ -112,7 +112,25 @@ match the deployment to the build and upload steps in its staging job.
 The GitHub Actions repository variable `SCUMMWEB_IMMUTABLE_CATALOG` controls the
 rollout. Use `1` for the shared catalog and gallery snapshots. After verifying
 that rollout, use `all` to include site images, install assets, social cards,
-and player code and data. An unset or empty variable uses the legacy URLs.
+player code and data, and Production Next.js scripts, stylesheets and WOFF2
+fonts. An unset or empty variable uses the legacy URLs.
+
+Production sets Next's asset prefix to
+`https://games.scummweb.tsilva.eu/site-assets/next`. After sealing source
+maps, packaging accepts only generated chunks, build manifests and font
+files. It checks homepage references and removes staged copies. Scripts
+and stylesheets keep the native filenames and deployment query for lazy
+imports and version skew protection. CSS uses each font's SHA-256 as its
+`v` token across releases. Native paths require a separate SHA-256 check.
+Any existing key with different bytes stops the release. Preserve every
+key referenced by a retained manifest, including shared Next paths. The
+publisher is never on the visitor request path.
+
+Legacy player script and data URLs redirect without caching to their
+verified immutable objects. Standalone staging keeps Next assets local.
+Set `SCUMMWEB_DISABLE_R2_NEXT=1` before a new Production build to use
+Vercel for Next files again. Roll back to a known deployment for immediate
+recovery and retain both sets of assets.
 
 The prebuilt job generates the bytes and SHA-256 manifest in the
 `scummweb-public-assets-<commit>-<attempt>` Actions artifact. The dedicated
@@ -159,15 +177,18 @@ If Cloudflare challenges the hosted public verifier, download the exact
 `node scripts/verify-public-release-assets.mjs --verify-public DIRECTORY`
 from an approved network that can read the public CDN. After all checks pass,
 set the repository's `SCUMMWEB_PUBLIC_VERIFIED_MANIFEST` Actions variable to the
-printed manifest digest and run Production delivery for the current
-CI-verified commit. Promotion accepts this receipt only for the identical
-manifest and only for requests Cloudflare identifies as challenges. Storage
+printed manifest digest. Within the eight-minute wait, dispatch
+`gh workflow run public-asset-receipt.yml --ref main -f run_id=RUN_ID -f manifest=DIGEST`
+using the waiting Production run ID. The job checks the independent receipt
+against that variable. Only a successful receipt on the same main commit
+for the exact run and digest can resolve a Cloudflare challenge. Rebuilding
+generates a different deployment ID and requires fresh verification. Storage
 readback and other delivery failures still block promotion.
 The catalog points to the exact gallery version. HTML on canonical site URLs
 continues to discover the current catalog. Cloudflare's terminal `v=` rule
 makes the versioned responses eligible and uses their origin cache lifetime.
-The physical object key contains the digest so an edge miss can still fetch
-the old bytes after a new Vercel release.
+Ordinary object keys contain the digest. Next keys use the immutable
+framework path. An edge miss can still fetch the old bytes after a release.
 
 The homepage renders its featured game and the first game cards in HTML, then
 loads the shared catalog after the hero renders. The compatibility page

@@ -1,0 +1,29 @@
+name: Confirm independent public asset verification
+run-name: R2 ${{ inputs.run_id }} ${{ inputs.manifest }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        required: true
+        type: string
+      manifest:
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  attest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require an exact operator-verified manifest for this release
+        env:
+          RELEASE: ${{ inputs.run_id }}
+          DIGEST: ${{ inputs.manifest }}
+          VERIFIED: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF" == refs/heads/main && "$RELEASE" =~ ^[0-9]+$ ]]
+          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ && "$DIGEST" == "$VERIFIED" ]]

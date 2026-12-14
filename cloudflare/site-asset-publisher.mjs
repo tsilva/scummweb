@@ -65,6 +65,19 @@ export async function authorized(token, request = (url, options) => globalThis.f
 const respond = (status) => new Response(null, { status, headers: { "Cache-Control": "no-store" } });
 const hex = (bytes) => Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
+// Native Next paths are immutable by conditional creation, with a separate
+// SHA-256 assertion for both upload and reuse. Never accept arbitrary filenames.
+export function nextType(key) {
+  if (!/^site-assets\/next\/_next\/static\/(?:chunks\/[\w-]{8,100}\.(?:js|css)|media\/[a-f0-9]{16}-s\.[\w-]{8,60}\.woff2|[\w-]{8,80}\/_(?:buildManifest|clientMiddlewareManifest|ssgManifest)\.js)$/.test(key)) return null;
+  return key.endsWith(".woff2") ? "font/woff2" : key.endsWith(".css") ? "text/css" : "text/javascript";
+}
+
+function expectedHash(key, contentType, sha256) {
+  const type = nextType(key);
+  if (type) return contentType === type && typeof sha256 === "string" && /^[a-f0-9]{64}$/.test(sha256) ? sha256 : null;
+  return validPath("/" + key)?.[1];
+}
+
 function validPath(path) {
   const match = pathPattern.exec(path);
   return match && !match[2].split("/").some((part) => !part || part === "." || part === "..") ? match : null;
@@ -83,7 +96,7 @@ async function checkBatch(request, bucket) {
   if (!Number.isSafeInteger(length) || length < 1 || length > 32768) return respond(413);
   const items = await request.json().catch(() => null);
   if (!Array.isArray(items) || !items.length || items.length > 32 ||
-      items.some((item) => typeof item?.key !== "string" || !validPath("/" + item.key) ||
+      items.some((item) => typeof item?.key !== "string" || !expectedHash(item.key, item.contentType, item.sha256) ||
         typeof item.contentType !== "string" || !Number.isSafeInteger(item.size) ||
         item.size < 0 || item.size > limit)) return respond(400);
   const missing = [];
@@ -93,7 +106,7 @@ async function checkBatch(request, bucket) {
     for (const [j, stored] of heads.entries()) {
       const { key, size, contentType } = group[j];
       if (!stored) missing.push(i + j);
-      else if (!matches(stored, key.split("/")[1], size, contentType)) return respond(409);
+      else if (!matches(stored, expectedHash(key, contentType, group[j].sha256), size, contentType)) return respond(409);
     }
   }
   return Response.json({ checked: items.length, missing }, { headers: { "Cache-Control": "no-store" } });
@@ -101,7 +114,8 @@ async function checkBatch(request, bucket) {
 
 export async function serve(request, bucket, authorize = authorized) {
   const url = new URL(request.url);
-  const path = validPath(url.pathname);
+  const key = url.pathname.slice(1);
+  const path = validPath(url.pathname) || nextType(key);
   const check = url.pathname === "/verify";
   if ((!check && !path) || url.search) return respond(404);
   if (request.method !== (check ? "POST" : "PUT")) return respond(405);
@@ -115,11 +129,11 @@ export async function serve(request, bucket, authorize = authorized) {
   const rawLength = request.headers.get("Content-Length");
   const size = Number(rawLength);
   if (!/^\d+$/.test(rawLength ?? "") || !Number.isSafeInteger(size) || size > limit) return respond(413);
+  const sha256 = expectedHash(key, contentType, request.headers.get("X-Asset-SHA256"));
+  if (!sha256) return respond(400);
   const bytes = await request.arrayBuffer();
-  const sha256 = path[1];
   if (bytes.byteLength !== size || hex(await crypto.subtle.digest("SHA-256", bytes)) !== sha256) return respond(422);
 
-  const key = url.pathname.slice(1);
   const object = await bucket.put(key, bytes, {
     onlyIf: new Headers({ "If-None-Match": "*" }),
     sha256,

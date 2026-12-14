@@ -100,6 +100,8 @@ test("the full rollout pins the player and cloud loaders to their published byte
   const versions = JSON.parse(readFileSync(versionPath));
   versions.files["/cloud-transfer-fetch.mjs"] = "sha-transfer";
   versions.files["/data/plugins/index.json"] = "sha-index";
+  writeFileSync(file("data/fonts.dat"), "font");
+  versions.files["/data/fonts.dat"] = "sha-font";
   writeFileSync(versionPath, JSON.stringify(versions));
   const published = new Map();
   const receipt = await verifyPublicRuntime(join(output, "static"), request);
@@ -110,6 +112,14 @@ test("the full rollout pins the player and cloud loaders to their published byte
   });
   const player = readFileSync(file("scummvm.html"), "utf8");
   const cloud = readFileSync(file("cloud.html"), "utf8");
+  const { routes } = JSON.parse(readFileSync(join(output, "config.json")));
+  for (const path of ["/scummvm.js", "/data/fonts.dat"]) {
+    assert.equal(existsSync(file(path.slice(1))), false);
+    const redirect = routes.find(({ src }) => new RegExp(src).test(path));
+    assert.equal(redirect.status, 307);
+    assert.equal(redirect.headers.Location, published.get(path).url);
+    assert.equal(redirect.headers["Cache-Control"], "no-cache");
+  }
   assert.ok(player.includes(published.get("/scummvm.js").url));
   assert.ok(player.includes(published.get("/scummvm_fs.js").url));
   assert.ok(player.includes(published.get("/data/plugins/index.json").url));
