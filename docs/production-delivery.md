@@ -3,10 +3,20 @@
 Use the [build and release skill](../.agents/skills/scummweb_build-release/SKILL.md)
 for agent-operated builds, deployments and production verification.
 
-[CI](../.github/workflows/ci.yml) runs the application gates and Dependency
-Review in parallel. CI calls `tsilva/.github` on `main` for Dependency Review
-and the Node and pnpm setup. The shared setup installs from ScummWEB's lockfile
-and runs the [local application checks](../.github/actions/node-pnpm-checks/action.yml).
+[CI](../.github/workflows/ci.yml) runs Dependency Review and two application
+jobs in parallel on separate GitHub runners. The shared Node and pnpm workflow
+installs the locked workspace dependencies and runs the
+[local source checks](../.github/actions/node-pnpm-checks/action.yml), including
+the dependency audit, lint, source tests and tool suites. The build job uses the
+shared setup action, prepares ScummVM, runs `pnpm build` and tests the resulting
+runtime and social cards.
+
+[The CI test script](../scripts/ci-tests.sh) partitions the same files as
+`pnpm test`. New files default to the source job. Assign tests that depend on
+generated files to the built group. To reproduce the two groups locally,
+run `bash scripts/ci-tests.sh source`, then `pnpm build` and
+`bash scripts/ci-tests.sh built` in sequence. Both jobs must pass.
+
 CI reports the results under the required `Dependency security and application
 gates` and `Dependency review` checks.
 Both checks must pass on the current `main` push before
@@ -48,8 +58,8 @@ If a history rewrite leaves the previous tip unavailable at checkout, it scans
 all history reachable from the new tip. This change-range scan runs independently of the
 full checkout scan required for Production.
 
-CI and the separate Vercel staging job prepare a complete ScummVM bundle before
-testing or building the app. Both jobs use a shared cache key derived from the
+The CI build and the separate Vercel staging job each prepare a complete
+ScummVM bundle. Both jobs use a shared cache key derived from the
 runner platform and tracked runtime build inputs. Browser-tool installs and
 test-only edits leave that key unchanged.
 
@@ -67,11 +77,12 @@ verify its checksum and the runtime checksums. Vercel staging checks them again
 in the finished deployment artifact. CI logs show the Make cache decision,
 which targets compiled or linked, and the compiler cache statistics.
 
-CI restores rendered social cards before tests and the application build.
-It can seed its cache from the Production build cache. The generator checks
-the current input hash and the JPEG checksum before reuse and rerenders
-missing, changed, or damaged cards. Successful pushes to main save rendered
-cards under a dedicated CI cache key.
+The CI build restores rendered social cards from the CI cache, falling back
+to the Production cache. The build's preparation step verifies input and JPEG
+hashes and regenerates missing, changed or damaged cards. The integration test
+checks the files produced by this build against the manifest and rewrites
+without regenerating them. Standalone tests still generate their own cards.
+Only successful build jobs on main pushes save a new CI card cache.
 
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI

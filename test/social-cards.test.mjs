@@ -176,7 +176,8 @@ test("the real renderer produces a complete JPEG offline from local WebP artwork
 });
 
 test("every recognized game advertises a static asset, with static rewrites for both legacy URLs", async () => {
-  await generateSocialCards();
+  // CI tests the exact cards emitted by the build. Standalone tests prepare their own.
+  if (process.env.SCUMMWEB_TEST_PREPARED_CARDS !== "1") await generateSocialCards();
   // Generation can replace the manifest and prune the old filenames.
   const { getGameSocialCardPath } = await import("../lib/social-card-paths.mjs");
   const games = getRecognizedGames(getBundledGameLibrary(library).games);
@@ -188,8 +189,9 @@ test("every recognized game advertises a static asset, with static rewrites for 
   for (const game of games) {
     const imagePath = getGameSocialCardPath(game);
     assert.match(imagePath, /^\/social-cards\/[a-z0-9-]+-[a-f0-9]{64}\.jpg$/);
-    const { size } = await fs.stat(new URL(`../public${imagePath}`, import.meta.url));
-    assert.ok(size < 600_000, imagePath);
+    const bytes = await fs.readFile(new URL(`../public${imagePath}`, import.meta.url));
+    assert.ok(bytes.length < 600_000, imagePath);
+    assert.equal(createHash("sha256").update(bytes).digest("hex"), manifest.cards[game.slug].imageHash, imagePath);
     for (const suffix of ["social-card.png", "opengraph-image"]) {
       assert.equal(rewrites.find((rewrite) => rewrite.source === `/${game.slug}/${suffix}`)?.destination, imagePath);
     }

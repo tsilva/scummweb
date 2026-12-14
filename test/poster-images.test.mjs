@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
+import manifest from "../data/artwork-storage.json" with { type: "json" };
 import renditions from "../data/artwork-renditions.json" with { type: "json" };
 import { getPosterImageProps } from "../app/home-shell/poster-images.mjs";
 import { readArtworkFile } from "../scripts/artwork-files.mjs";
@@ -35,12 +36,14 @@ test("illustrated posters size responsive candidates for the selected card crop"
 });
 
 test("every generated poster is smaller than its original, with truthful width descriptors", async () => {
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  const read = (name) => readArtworkFile(root, name, undefined, { manifest });
   for (const [src, image] of Object.entries(renditions)) {
-    const source = await readArtworkFile(fileURLToPath(new URL("../", import.meta.url)), src);
+    const source = await read(src);
     const name = src.split("/").at(-1).slice(0, -5);
     for (const width of image.widths) {
       const filename = new URL(`../scummvm-shell/launcher/responsive/${name}-${width}.webp`, import.meta.url);
-      const buffer = await readArtworkFile(fileURLToPath(new URL("../", import.meta.url)), `/launcher/responsive/${name}-${width}.webp`);
+      const buffer = await read(`/launcher/responsive/${name}-${width}.webp`);
       const metadata = await sharp(buffer).metadata();
       assert.equal(metadata.width, width, filename.pathname);
       assert.ok(width < image.width, "never upscale artwork");

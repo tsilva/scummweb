@@ -1,5 +1,5 @@
 name: ScummWEB application checks
-description: Audit dependencies, prepare ScummVM and artwork, and test and build ScummWEB.
+description: Audit dependencies, lint and run tests that need only source files and verified artwork.
 
 runs:
   using: composite
@@ -12,9 +12,6 @@ runs:
       shell: bash
       run: pnpm lint
 
-    - name: Prepare the ScummVM runtime
-      uses: ./.github/actions/prepare-scummvm
-
     - name: Restore verified artwork
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -22,36 +19,9 @@ runs:
         key: artwork-${{ runner.os }}-v1-${{ hashFiles('data/artwork-storage.json') }}
         restore-keys: artwork-${{ runner.os }}-v1-
 
-    - name: Restore rendered social cards
-      id: social-cards
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .next/cache/scummweb-social-cards
-        key: scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('data/social-cards.json', 'pnpm-lock.yaml') }}
-        restore-keys: |
-          scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-
-          scummweb-social-cards-linux-v1-
-
-    - name: Prepare verified social cards
-      shell: bash
-      env:
-        SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
-      run: pnpm run generate:social-cards
-
-    - name: Test
+    - name: Test application source and tools
       shell: bash
       run: |
-        pnpm test
+        bash scripts/ci-tests.sh source
         pnpm test:backbone
         pnpm test:browser-tools
-
-    - name: Build production application
-      shell: bash
-      run: pnpm build
-
-    - name: Save rendered social cards from main
-      if: steps.social-cards.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: .next/cache/scummweb-social-cards
-        key: ${{ steps.social-cards.outputs.cache-primary-key }}
