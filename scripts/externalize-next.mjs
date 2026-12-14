@@ -17,7 +17,9 @@ export async function externalizeNext(output, directory) {
   assert.equal(await realpath(base), base);
   const names = [];
   for (const dir of await readdir(base, { withFileTypes: true })) {
-    assert.ok(dir.isDirectory(), "Unexpected Next asset directory entry");
+    // Vercel rewrites missing static requests to this generated 404 body.
+    if (dir.name === "not-found.txt" && dir.isFile()) continue;
+    assert.ok(dir.isDirectory(), "Unexpected Next asset directory entry: " + dir.name);
     for (const entry of await readdir(join(base, dir.name), { withFileTypes: true })) {
       const name = dir.name + "/" + entry.name;
       assert.ok(entry.isFile() && nextType(prefix + name), "Unexpected Next asset: " + name);

@@ -26,7 +26,10 @@ async function fixture(t) {
 
 test("Next packaging retains exact scripts and addresses fonts by content", async (t) => {
   const { root, base } = await fixture(t);
+  await writeFile(join(base, "not-found.txt"), "Not Found");
   const files = await externalizeNext(root, root);
+  assert.equal(files.length, 3);
+  assert.equal(await readFile(join(base, "not-found.txt"), "utf8"), "Not Found");
   const byType = (type) => files.find((f) => f.contentType === type);
   const url = origin + font + "?v=" + sha256Of("font");
   assert.equal(byType("font/woff2").url, url);
