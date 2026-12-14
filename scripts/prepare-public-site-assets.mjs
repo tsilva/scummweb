@@ -36,6 +36,7 @@ export async function preparePublicSiteAssets(directory, output, socialCards) {
   }
 
   for (const name of rootFiles) await add(name);
+  await add("game-progress/v1.mjs");
   for await (const name of walkPublicFiles(directory, "brand")) {
     if (staticTypes.test(name)) await add(name);
   }

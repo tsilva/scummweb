@@ -15,9 +15,19 @@ async function fixture(t) {
   const base = join(root, "static/_next/static");
   for (const dir of ["chunks", "media"]) await mkdir(join(base, dir), { recursive: true });
   const html = join(root, "static/scummweb-index.html");
-  await writeFile(join(root, "config.json"), JSON.stringify({ deploymentId: "gha-42-1" }));
-  await writeFile(html, '<script src="' + origin + 'chunks/12341234.js?dpl=gha-42-1"></script>' +
+  await writeFile(join(root, "config.json"), JSON.stringify({
+    deploymentId: "gha-42-1",
+    overrides: {
+      "scummweb-index.html": { path: "index" },
+      "compatibility.html": { path: "compatibility" },
+      "game/play.html": { path: "game/play" },
+    },
+  }));
+  await writeFile(html, '<html data-dpl-id="gha-42-1"><script src="' + origin + 'chunks/12341234.js?dpl=gha-42-1"></script>' +
     '<link href="' + origin + 'chunks/abcdefgh.css?dpl=gha-42-1">');
+  await mkdir(join(root, "static/game"));
+  await writeFile(join(root, "static/compatibility.html"), await readFile(html));
+  await writeFile(join(root, "static/game/play.html"), await readFile(html));
   await writeFile(join(base, "chunks/12341234.js"), "example()");
   await writeFile(join(base, "chunks/abcdefgh.css"), "url(../" + font + "?dpl=gha-42-1)");
   await writeFile(join(base, font), "font");
@@ -45,8 +55,23 @@ test("unknown files, missing fonts or local URLs stop packaging before removal",
     const { root, base, html } = await fixture(t);
     if (failure === "map") await writeFile(join(base, "chunks/12341234.js.map"), "private");
     if (failure === "missing") await rm(join(base, font));
-    if (failure === "local") await writeFile(html, '<script src="/_next/static/chunks/12341234.js">');
+    if (failure === "local") await writeFile(html, '<html data-dpl-id="gha-42-1"><script src="/_next/static/chunks/12341234.js">');
     await assert.rejects(externalizeNext(root, root), /Unexpected|Unpublished/);
+    assert.equal(await readFile(join(base, "chunks/12341234.js"), "utf8"), "example()");
+  }
+});
+
+test("an old document, mixed chunks or missing CSS on a secondary page blocks publication", async (t) => {
+  for (const [file, current, bad] of [
+    ["compatibility.html", 'data-dpl-id="gha-42-1"', 'data-dpl-id="gha-41-1"'],
+    ["game/play.html", "12341234.js?dpl=gha-42-1", "12341234.js?dpl=gha-41-1"],
+    ["game/play.html", "abcdefgh.css?dpl=gha-42-1", "abcdefgh.css"],
+    ["compatibility.html", "abcdefgh.css", "missing1.css"],
+    ["game/play.html", "href=", "title="],
+  ]) {
+    const { root, html, base } = await fixture(t);
+    await writeFile(join(root, "static", file), (await readFile(html, "utf8")).replace(current, bad));
+    await assert.rejects(externalizeNext(root, root), /Wrong deployment|Unpublished|Expected R2/);
     assert.equal(await readFile(join(base, "chunks/12341234.js"), "utf8"), "example()");
   }
 });

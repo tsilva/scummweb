@@ -1,9 +1,10 @@
+import { getPublicReleaseUrl } from "../../lib/public-release-assets.mjs";
 import { updateStoryMilestone } from "./activity-storage.mjs";
 
 const sampleIntervalMs = 250;
 
 export async function createStoryTracker(slug, revision) {
-  const url = `/game-progress/v1.mjs?v=${revision}`;
+  const url = getPublicReleaseUrl("/game-progress/v1.mjs") ?? `/game-progress/v1.mjs?v=${revision}`;
   const { createTracker } = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ url);
   return createTracker(slug, revision);
 }

@@ -145,7 +145,10 @@ fonts. An unset or empty variable uses the legacy URLs.
 Production sets Next's asset prefix to
 `https://games.scummweb.tsilva.eu/site-assets/next`. After sealing source
 maps, packaging accepts only generated chunks, build manifests and font
-files. It checks homepage references and removes staged copies. Scripts
+files. It checks the deployment ID and every direct Next script and
+stylesheet URL against the staged objects on the homepage, compatibility
+page and every game landing and play page before removing local copies.
+The story progress module also uses a content-addressed R2 path. Scripts
 and stylesheets keep the native filenames and deployment query for lazy
 imports and version skew protection. CSS uses each font's SHA-256 as its
 `v` token across releases. Native paths require a separate SHA-256 check.
@@ -202,16 +205,34 @@ checks every manifest URL for status, size, SHA-256, MIME type, cache policy
 and CORS, plus byte ranges for player data. Standalone staging keeps its
 public checks without a publisher identity.
 
-After promotion a lightweight check fetches the public homepage, verifies
-the deployment ID and checks script and stylesheet URLs for that release.
-It does not download the assets. An initial HTTP 403 with Cloudflare's
-explicit challenge header leaves this check inconclusive and emits a warning.
-The promotion step already verified the Vercel alias. Lighthouse CI exercises
-the live page in a browser and checks versioned scripts and stylesheets from
-the site or its R2 hostname. Ordinary 403s and persistent stale pages fail the
-smoke test. A smoke-test failure happens after traffic moves.
-Check the live hostname and deployment ID, then restore the previous known
-good deployment in Vercel if the site is broken. Retain its immutable assets.
+After verifying promotion, the pinned [page refresh workflow](../.github/workflows/refresh-pages.yml)
+purges only `/` and `/compatibility` on `https://scummweb.tsilva.eu`.
+These are the two Cloudflare HTML cache entries for anonymous requests
+without query strings. The edge lifetime is ten minutes. Keep this list
+and the live checks in sync with changes to the HTML cache rule.
+
+The trusted job has no checkout or caller inputs. GitHub OIDC grants the
+existing Production build reader access to the isolated
+`scummweb-cache-production` project. Keep only the shared
+`CLOUDFLARE_CACHE_PURGE_TOKEN` at `/` in Production. Cloudflare grants
+Cache Purge on the entire `tsilva.eu` zone. The workflow sends a fixed
+list of two URLs and never passes the token to the build or Vercel.
+Review and authorize the replacement workflow commit in Infisical before
+updating the caller's full SHA pin. Retire superseded pins after migration.
+
+A separate job fetches both canonical URLs without a cache-busting query,
+checks the staged deployment ID and looks for matching script and stylesheet
+URLs. A Cloudflare challenge on the first attempt emits a warning and
+requires a browser check of the affected page. Other persistent errors or
+stale pages fail verification. Lighthouse CI also exercises the homepage.
+Purge and probe failures happen after traffic moves. Check both URLs,
+repeat the targeted purge if needed and roll back if the site is broken.
+After a manual rollback, purge both URLs and verify the restored version.
+
+An old document can keep loading its immutable files while its manifest
+and objects are retained. A fresh navigation, a same-origin player document
+or a request to an unversioned API can reach the current release. Keep
+these interfaces compatible across the rollback window.
 
 The production job summary records the deployment ID, commit, static output
 size and publication metrics. Uploaded counts and bytes exclude the manifest

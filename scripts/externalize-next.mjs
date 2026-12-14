@@ -58,14 +58,28 @@ export async function externalizeNext(output, directory) {
     await stage(name, bytes);
   }
   assert.equal(fonts.size, 0, "Unreferenced fonts");
-  const html = await readFile(join(root, "scummweb-index.html"), "utf8");
+  // The static page packager records every HTML route as a Vercel override.
+  // Validate all of them against this build before removing local chunk copies.
   const urls = new Set(Array.from(files.values(), (asset) => asset.url));
-  const types = new Set();
-  for (const [, url, type] of html.matchAll(/(?:href|src)="([^"]*\/_next\/static\/[^"]+\.(js|css)[^"]*)"/g)) {
-    assert.ok(urls.has(url), "Unpublished Next dependency: " + url);
-    types.add(type);
+  const pages = Object.entries(config.overrides ?? {})
+    .filter(([name, entry]) => name === "scummweb-index.html" ||
+      (name.endsWith(".html") && entry.path === name.slice(0, -5)))
+    .map(([name]) => name);
+  assert.ok(pages.includes("scummweb-index.html") && pages.includes("compatibility.html"),
+    "Missing public HTML for Next asset verification");
+  for (const name of pages) {
+    assert.ok(!name.includes("..") && !name.startsWith("/"), "Invalid static page name");
+    const html = await readFile(join(root, name), "utf8");
+    assert.equal(html.match(/<html\b[^>]*\bdata-dpl-id="([^"]+)"/)?.[1], config.deploymentId,
+      "Wrong deployment in " + name);
+    const types = new Set();
+    for (const [, url, type] of html.matchAll(/(?:href|src)="([^"]*\/_next\/static\/[^"]+?\.(js|css)(?:[?#][^"]*)?)"/g)) {
+      assert.ok(urls.has(url), "Unpublished Next dependency in " + name + ": " + url);
+      types.add(type);
+    }
+    assert.equal(types.size, 2, "Expected R2 scripts and stylesheets in " + name);
   }
-  assert.equal(types.size, 2, "Expected R2 scripts and stylesheets");
+  console.log("Verified Next assets for", pages.length, "static documents in", config.deploymentId);
   for (const name of names) {
     if (config.overrides) delete config.overrides["_next/static/" + name];
     await unlink(join(base, name));

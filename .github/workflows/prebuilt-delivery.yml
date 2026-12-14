@@ -38,6 +38,7 @@ jobs:
     timeout-minutes: 90
     outputs:
       deployment: ${{ steps.deploy.outputs.id }}
+      page-version: ${{ steps.deploy.outputs.version }}
       deployment-url: ${{ steps.deploy.outputs.url }}
       runtime-manifest: ${{ steps.deploy.outputs.runtime }}
       sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
@@ -255,6 +256,7 @@ jobs:
             --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
             --meta "prebuiltRunAttempt=$GITHUB_RUN_ATTEMPT" \
             --meta "prebuiltAttempt=$GITHUB_RUN_ATTEMPT")
+          printf 'version=%s\n' "$(jq -er .deploymentId .vercel/output/config.json)" >> "$GITHUB_OUTPUT"
           deployment_url=$(jq -er 'select(.status == "ok") | .deployment.url' <<< "$result")
           deployment_id=$(jq -er 'select(.status == "ok") | .deployment.id' <<< "$result")
           [[ "$deployment_url" =~ ^https://scummweb-[a-z0-9-]+-tsilvas-projects\.vercel\.app$ ]]
@@ -391,31 +393,58 @@ jobs:
             '{commit: $commit, deployment: $deployment, staticBytes: $bytes, assets: $assets}' |
             tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Check the live homepage and its script and stylesheet URLs
+  refresh-pages:
+    needs: promote
+    if: "!cancelled() && needs.promote.result == 'success'"
+    permissions:
+      id-token: write
+    uses: tsilva/scummweb/.github/workflows/refresh-pages.yml@6591838baa50923b1142d13740e2623d8372c998
+
+  verify-pages:
+    needs: [stage, refresh-pages]
+    if: "!cancelled() && needs.refresh-pages.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 3
+    steps:
+      - name: Check both canonical cache entries and their Next assets
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.stage.outputs.page-version }}
         run: |
           set -euo pipefail
-          id="gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          id="$EXPECTED_VERSION"
+          [[ "$id" =~ ^gha-[0-9]+-[0-9]+$ ]]
           prefix=""
           if [[ "$SCUMMWEB_R2_NEXT" == 1 ]]; then
             prefix="https://games[.]scummweb[.]tsilva[.]eu/site-assets/next"
           fi
-          page="$RUNNER_TEMP/live-home.html"
-          for attempt in 1 2 3 4; do
-            response=$(curl -sS --max-time 10 -o "$page" -w '%{http_code}:%header{cf-mitigated}' \
-              "https://scummweb.tsilva.eu/?release-check=$id-$attempt") || response=network-error
-            if [[ "$response" == 403:challenge && "$attempt" == 1 ]]; then
-              echo "::warning::Cloudflare challenged the homepage probe. Alias verified. Live browser verification pending in Lighthouse CI."
-              echo "Homepage probe inconclusive due to a Cloudflare challenge. Check Lighthouse CI for this deployment." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            if [[ "$response" == 200: ]] &&
-               grep -Fq "data-dpl-id=\"$id\"" "$page" &&
-               grep -Eq "src=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]js[?]dpl=$id\"" "$page" &&
-               grep -Eq "href=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]css[?]dpl=$id\"" "$page"; then
-              echo "Verified live homepage and asset prefix for $id"
-              exit 0
-            fi
-            sleep "$attempt"
-          done
-          echo "::error::Already promoted. Check live homepage for $id and roll back if broken."
-          exit 1
+          check_page() {
+            local path=$1 page="$RUNNER_TEMP/live.html" response attempt
+            for attempt in 1 2 3 4; do
+              # No query string. A cache busting parameter would bypass the HTML rule.
+              response=$(curl -sS --max-time 10 -H "Accept: text/html" -o "$page" -w '%{http_code}:%header{cf-mitigated}' \
+                "https://scummweb.tsilva.eu$path") || response=network-error
+              if [[ "$response" == 403:challenge && "$attempt" == 1 ]]; then
+                echo "::warning::Cloudflare challenged $path. Verify this page in a browser."
+                echo "Cloudflare challenged $path. The browser check is still required." >> "$GITHUB_STEP_SUMMARY"
+                return 0
+              fi
+              if [[ "$response" == 200: ]] &&
+                 grep -Fq "data-dpl-id=\"$id\"" "$page" &&
+                 grep -Eo '(src|href)="[^"]*/_next/static/[^"]+[.](css|js)([?#][^"]*)?"' "$page" |
+                   awk -v expected="^(src|href)=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.](js|css)[?]dpl=$id\"$" '
+                     $0 !~ expected { bad=1 }
+                     /^src=.*[.]js[?]/ { script=1 }
+                     /^href=.*[.]css[?]/ { style=1 }
+                     END { exit (!script || !style || bad) }'; then
+                echo "Verified $path and asset prefix for $id"
+                return 0
+              fi
+              sleep "$attempt"
+            done
+            echo "::error::Already promoted. Check $path for $id and roll back if broken."
+            return 1
+          }
+          check_page /
+          check_page /compatibility
