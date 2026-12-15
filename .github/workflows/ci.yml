@@ -107,7 +107,12 @@ jobs:
   application-check:
     name: Dependency security and application gates
     needs: [application, build, production-scan]
-    if: ${{ always() }}
+    # Keep the named review check. A successful main push needs no extra
+    # runner, but unexpected skips and cancellations must still fail closed.
+    if: >-
+      always() && (github.event_name != 'push' || github.ref != 'refs/heads/main' ||
+      needs.application.result != 'success' || needs.build.result != 'success' ||
+      needs.production-scan.result != 'success')
     runs-on: ubuntu-latest
     permissions: {}
     steps:

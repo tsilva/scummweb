@@ -25,12 +25,13 @@ exit status must pass. On main pushes seven longer source suites run in
 the generated-assets job to balance the two runners. To reproduce that split set `GITHUB_EVENT_NAME=push`
 and `GITHUB_REF=refs/heads/main` for both test commands.
 
-CI reports the results under the required `Dependency security and application
-gates` and `Dependency review` checks.
-Both checks must pass on the current `main` push before
-[Production delivery](../.github/workflows/production-delivery.yml) can proceed.
-On main pushes, CI also scans the complete checkout for secrets alongside
-application checks. The application gate requires that scan to pass.
+Pull requests and merge groups run both named checks, `Dependency security
+and application gates` and `Dependency review`. On a main push, the application
+gate skips its own runner only when the source checks, generated assets and
+full snapshot secret scan all succeeded. Any failure, cancellation or
+unexpected skip still triggers the gate to reject the run. Dependency review
+remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
+requires successful CI for the exact main commit.
 Delivery verifies the exact CI run in parallel with change classification.
 It reuses the successful snapshot scan only when the job name, commit, run
 and attempt match. Manual delivery and missing evidence trigger a fresh
