@@ -116,3 +116,12 @@ test("parallel snapshot evidence must match the CI run, attempt and exact SHA", 
     assert.equal(compare([suite], event).verified, undefined);
   }
 });
+
+test("early publication without promotion cannot trigger a live audit or supply a release base", t => {
+  const { classify, compare, json } = fixture(t);
+  const jobs = ["publish / handoff", "publish / upload / upload", "publish / publish-assets / publish"]
+    .map(name => ({ name, conclusion: "success", run_id: 2, run_attempt: 1, head_sha: skipped }));
+  json("skip", { total_count: jobs.length, jobs });
+  assert.throws(() => classify("2", "1", skipped));
+  assert.deepEqual(compare([suite]), {});
+});

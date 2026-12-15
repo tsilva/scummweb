@@ -30,6 +30,8 @@ jobs:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
           SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
+          # Early Sentry and R2 uploads can finish before staging. Only the
+          # verified promotion job proves this attempt reached the live site.
           state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" |
             jq -er --arg sha "$SHA" --argjson run "$RUN" --argjson attempt "$ATTEMPT" '
               select(.total_count == (.jobs | length)) |
