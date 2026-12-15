@@ -56,3 +56,18 @@ test("only a successful promotion can purge the two canonical URLs before browse
   assert.equal(probe.with.deployment, undefined);
   assert.match(probe.with["asset-prefix"], /SCUMMWEB_R2_NEXT/);
 });
+
+test("the release status reader can identify promotion and purge without privileged access", () => {
+  const { promote, "refresh-pages": refresh, "verify-pages": verifier } = workflow("prebuilt-delivery");
+  const { purge } = workflow("refresh-pages");
+  // The pinned verifier matches these exact GitHub job names within the run.
+  const parent = publish.name ?? "publish";
+  assert.equal([parent, promote.name ?? "promote"].join(" / "), "publish / promote");
+  assert.equal([parent, refresh.name ?? "refresh-pages", purge.name ?? "purge"].join(" / "),
+    "publish / refresh-pages / purge");
+  assert.equal(publish.permissions.actions, "read");
+  assert.equal(verifier.environment, undefined);
+  assert.equal(verifier.permissions["id-token"], undefined);
+  assert.doesNotMatch(JSON.stringify(verifier), /secrets\.|secrets\[/i);
+  assert.ok(verifier["timeout-minutes"] >= 16);
+});

@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Scheduled scoring is independent of the two post-purge release checks.
   audit:
     uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@3ad64c26ae182a67a12b624df8630c3e16901961
     with:
