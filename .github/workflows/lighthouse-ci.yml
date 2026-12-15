@@ -14,6 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The shared browser uses its own locked dependencies for the audit.
   # Scheduled scoring is independent of the two post-purge release checks.
   audit:
     uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@cb1b216d765089b4c65db9c3527a645c9fb65ead

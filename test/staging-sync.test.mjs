@@ -75,3 +75,16 @@ test("only main pushes defer Next.js compilation to production staging", () => {
     assert.equal(command.trim(), expected);
   }
 });
+
+test("the read-only observer and publisher follow the staging revision", () => {
+  const jobs = name => parse(readFileSync(".github/workflows/" + name + ".yml", "utf8")).jobs;
+  const { stage, handoff } = jobs("prebuilt-delivery");
+  const pin = stage.uses.split("@")[1];
+  assert.deepEqual(handoff.permissions, { contents: "read", actions: "read" });
+  assert.equal(handoff.steps.length, 1);
+  assert.equal(handoff.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/observe@" + pin);
+  assert.equal(handoff.steps[0].with.assets, stage.with.assets);
+  assert.equal(jobs("public-asset-publish").publish.steps[0].uses,
+    "tsilva/.github/.github/actions/publish-r2-assets@" + pin);
+  assert.equal(jobs("lighthouse-ci").audit.with["shared-browser"], true);
+});
