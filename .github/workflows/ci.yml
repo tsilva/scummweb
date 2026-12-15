@@ -54,6 +54,7 @@ jobs:
           key: scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('data/social-cards.json', 'pnpm-lock.yaml') }}
           restore-keys: |
             scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-
+            scummweb-social-cards-linux-v2-
             scummweb-social-cards-linux-v1-
 
       - name: Restore artwork for a cold social card cache

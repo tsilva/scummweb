@@ -29,9 +29,28 @@ and attempt match. Manual delivery and missing evidence trigger a fresh
 scan before any Production sync. Documentation-only pushes skip sync and
 publication. The shared sync workflow rechecks completed CI for the exact
 commit before syncing the Production allowlist from Infisical.
-The staging job installs the pinned Vercel CLI in its own directory while
-pnpm installs application dependencies from the lockfile. Both must succeed
-before reading Vercel configuration. Delivery builds in GitHub Actions
+
+Staging verifies the [installed Vercel CLI](../.github/staging/install-cli.sh)
+while pnpm installs application dependencies from the lockfile. The CLI cache
+key covers the OS, architecture, Node major, installer and digest algorithm.
+Before adding the CLI to the path, the job compares every restored file,
+executable bit and symbolic link against the reviewed Linux x64 tree digest.
+A miss or mismatch uses a separate fresh installation with lifecycle scripts
+disabled and a one-day release cooldown. Only matching trees can seed the
+cache. For a CLI update, review the dependency changes, install the exact
+version twice in empty Linux x64 prefixes using the installer flags, remove
+the generated hidden npm lockfile and compare the results of
+`node .github/staging/cli-tree.mjs PREFIX/node_modules` before updating the pin.
+
+Both installs must succeed before staging reads the project and binding
+metadata in parallel. After validating both responses it fetches only the
+public Sentry DSN and Dropbox app key together. No values are exported until
+both pass validation. For the full immutable catalog, staging prepares assets
+once and writes their manifest before setting the default build command to
+`next build` in the runner's local project snapshot. Other rollout modes and
+local builds keep their normal preparation step.
+
+Delivery builds in GitHub Actions
 and submits the prebuilt output from the same runner with `--skip-domain`
 and `--no-wait`. Submission leaves the live domains unchanged.
 
@@ -83,6 +102,9 @@ hashes and regenerates missing, changed or damaged cards. The integration test
 checks the files produced by this build against the manifest and rewrites
 without regenerating them. Standalone tests still generate their own cards.
 Only successful build jobs on main pushes save a new CI card cache.
+Production caches cards by the card and artwork manifests, rendering scripts
+and dependency lockfile. An unchanged cache key avoids saving another copy on
+each commit. Restored files still pass the same input and image hash checks.
 
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI
