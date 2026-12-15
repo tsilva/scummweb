@@ -8,6 +8,9 @@ case "${1:-}" in
   *) echo "Usage: bash scripts/ci-tests.sh source|built" >&2; exit 2 ;;
 esac
 
+if [[ "${GITHUB_REF:-}" == refs/heads/codex/scummweb-ci-bench-20261215 ]]; then
+  echo "CI variant $CI_VARIANT, suite $1, available CPUs $(nproc)"
+fi
 files=()
 for file in test/*.test.mjs; do
   case "${file##*/}" in
@@ -19,8 +22,12 @@ for file in test/*.test.mjs; do
     castle-master-character.*|dropbox-sync.*|full-throttle-speech.*|game-publishing.*|\
     local-game-archive.*|recursive-game-detection.*|scummvm-transfer.*)
       group=source
-      if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main ]]; then
+      if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main ]] ||
+         [[ "${GITHUB_REF:-}" == refs/heads/codex/scummweb-ci-bench-20261215 ]]; then
         group=built
+        if [[ "${CI_VARIANT:-}" == move && "$file" == test/game-publishing.test.mjs ]]; then
+          group=source
+        fi
       fi ;;
     *) group=source ;;
   esac
@@ -29,4 +36,7 @@ done
 
 # An empty array would cause Node to discover unrelated tests.
 (( ${#files[@]} > 0 )) || exit 1
+if [[ "${CI_VARIANT:-}" == limit && "$1" == source ]]; then
+  exec node --test --test-concurrency=2 "${files[@]}"
+fi
 exec node --test "${files[@]}"

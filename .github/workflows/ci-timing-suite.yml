@@ -1,0 +1,132 @@
+name: Compare CI variants
+on:
+  workflow_call:
+    inputs:
+      variant:
+        required: true
+        type: string
+permissions:
+  contents: read
+
+# Match the pinned Node workflow's three steps, passing only the test variant.
+jobs:
+  application:
+    name: Node and pnpm checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      CI_VARIANT: ${{ inputs.variant }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
+
+      - name: Set up Node and pnpm
+        uses: tsilva/.github/.github/actions/setup-node-pnpm@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
+        with:
+          node-version: "22"
+          reuse-hosted-node: "true"
+          workspace-filters: |
+            scummweb
+            scummweb-agent-backbone
+            scummweb-browser-tools
+
+      - name: Run repository checks
+        uses: ./.github/actions/node-pnpm-checks
+
+  build:
+    env:
+      CI_VARIANT: ${{ inputs.variant }}
+    name: Build and test generated assets
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
+
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
+        with:
+          node-version: "22"
+          reuse-hosted-node: "true"
+          workspace-filters: scummweb
+
+      - name: Prepare the ScummVM runtime
+        uses: ./.github/actions/prepare-scummvm
+
+      - name: Restore rendered social cards
+        id: social-cards
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .next/cache/scummweb-social-cards
+          key: scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('data/social-cards.json', 'pnpm-lock.yaml') }}
+          restore-keys: |
+            scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-
+            scummweb-social-cards-linux-v2-
+            scummweb-social-cards-linux-v1-
+
+      - name: Restore artwork for a cold social card cache
+        if: steps.social-cards.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .cache/artwork
+          key: artwork-${{ runner.os }}-v1-${{ hashFiles('data/artwork-storage.json') }}
+          restore-keys: artwork-${{ runner.os }}-v1-
+
+      - name: Prepare assets as on main
+        env:
+          SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
+        run: pnpm run prepare
+
+      - name: Test the prepared runtime and generated assets
+        run: bash scripts/ci-tests.sh built
+
+  production-scan:
+    name: Production snapshot
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@4be5202c421b9b398c3e7a97670213abf63963ef
+    with:
+      current_files: true
+
+  application-check:
+    name: Dependency security and application gates
+    needs: [application, build, production-scan]
+    if: >-
+      always() && (inputs.variant != 'gate' || needs.application.result != 'success' ||
+      needs.build.result != 'success' || needs.production-scan.result != 'success')
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require successful application checks
+        env:
+          APPLICATION_RESULT: ${{ needs.application.result }}
+          BUILD_RESULT: ${{ needs.build.result }}
+          SCAN_RESULT: ${{ needs.production-scan.result }}
+        run: |
+          test "$APPLICATION_RESULT" = success
+          test "$BUILD_RESULT" = success
+          test "$SCAN_RESULT" = success
+
+  review-dependencies:
+    uses: tsilva/.github/.github/workflows/dependency-review.yml@main
+
+  dependency-review:
+    name: Dependency review
+    needs: review-dependencies
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful dependency review
+        env:
+          REVIEW_RESULT: ${{ needs.review-dependencies.result }}
+        run: test "$REVIEW_RESULT" = success

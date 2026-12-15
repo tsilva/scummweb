@@ -1,0 +1,11 @@
+name: CI timing c
+on:
+  push:
+    branches: [codex/scummweb-ci-bench-20261215]
+permissions:
+  contents: read
+jobs:
+  measure:
+    uses: ./.github/workflows/ci-timing-suite.yml
+    with:
+      variant: ${{ fromJSON('{"1":"gate","2":"base","3":"move","4":"limit","5":"overlap"}')[github.run_attempt] || 'base' }}

@@ -4,11 +4,27 @@ description: Audit dependencies, lint and run tests that need only source files 
 runs:
   using: composite
   steps:
+    - name: Start audit and lint while restoring artwork
+      if: env.CI_VARIANT == 'overlap'
+      shell: bash
+      run: |
+        set -euo pipefail
+        state=$(mktemp -d "$RUNNER_TEMP/scummweb-checks.XXXXXXXX")
+        echo "CHECK_STATE=$state" >> "$GITHUB_ENV"
+        (
+          result=0
+          timeout -k 10 300 bash -euo pipefail -c 'pnpm audit --audit-level=low && pnpm lint' || result=$?
+          echo "$result" > "$state/pending"
+          mv "$state/pending" "$state/status"
+        ) </dev/null >"$state/output" 2>&1 &
+
     - name: Audit dependency graph
+      if: env.CI_VARIANT != 'overlap'
       shell: bash
       run: pnpm audit --audit-level=low
 
     - name: Check JavaScript syntax
+      if: env.CI_VARIANT != 'overlap'
       shell: bash
       run: pnpm lint
 
@@ -19,6 +35,20 @@ runs:
         key: artwork-${{ runner.os }}-v1-${{ hashFiles('data/artwork-storage.json') }}
         restore-keys: artwork-${{ runner.os }}-v1-
 
+    - name: Require audit and lint before tests
+      if: env.CI_VARIANT == 'overlap'
+      shell: bash
+      run: |
+        set -euo pipefail
+        [[ "$CHECK_STATE" == "$RUNNER_TEMP"/scummweb-checks.???????? && -d "$CHECK_STATE" && ! -L "$CHECK_STATE" ]]
+        until [[ -f "$CHECK_STATE/status" ]]; do
+          if (( SECONDS >= 320 )); then echo "::error::Checks timed out"; exit 1; fi
+          sleep 0.1
+        done
+        cat "$CHECK_STATE/output"
+        read -r status < "$CHECK_STATE/status"
+        test "$status" = 0
+
     - name: Test application source and tools
       shell: bash
       run: |
@@ -26,9 +56,17 @@ runs:
         set -euo pipefail
         logs=$(mktemp -d "$RUNNER_TEMP/scummweb-tests.XXXXXXXX")
         trap 'rm -rf "$logs"' EXIT
-        pnpm test:backbone >"$logs/backbone" 2>&1 &
+        tool_suite() {
+          if [[ "${CI_VARIANT:-}" == limit ]]; then
+            shift
+            pnpm exec node --test --test-concurrency=1 "$@"
+          else
+            pnpm "$1"
+          fi
+        }
+        tool_suite test:backbone agent-backbone/test/*.test.js >"$logs/backbone" 2>&1 &
         backbone=$!
-        pnpm test:browser-tools >"$logs/browser" 2>&1 &
+        tool_suite test:browser-tools scripts/test/*.test.mjs >"$logs/browser" 2>&1 &
         browser=$!
         failed=0
         bash scripts/ci-tests.sh source || failed=1
