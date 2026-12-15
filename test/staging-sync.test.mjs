@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { parse } from "yaml";
@@ -50,4 +51,20 @@ test("only runner setup overlaps sync and promotion still requires every depende
   assert.equal(stage.steps.slice(0, gate).some(step => step.env?.VERCEL_TOKEN), false);
   assert.deepEqual(promote.needs, ["sync", "stage", "verify", "upload", "publish-assets"]);
   assert.match(promote.if, /needs\.sync\.result == 'success'/);
+});
+
+test("only main pushes defer Next.js compilation to production staging", () => {
+  const { build } = parse(readFileSync(".github/workflows/ci.yml", "utf8")).jobs;
+  const step = build.steps.find(item => item.env?.SCUMMWEB_CACHE_SOCIAL_CARDS === "1");
+  for (const [event, ref, expected] of [
+    ["push", "refs/heads/main", "run prepare"],
+    ["push", "refs/heads/other", "build"],
+    ["pull_request", "refs/pull/42/merge", "build"],
+    ["merge_group", "refs/heads/gh-readonly-queue/main/example", "build"],
+  ]) {
+    const command = execFileSync("bash", ["-eu", "-c", 'pnpm() { echo "$*"; }\n' + step.run], {
+      env: { GITHUB_EVENT_NAME: event, GITHUB_REF: ref }, encoding: "utf8",
+    });
+    assert.equal(command.trim(), expected);
+  }
 });
