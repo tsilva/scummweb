@@ -44,11 +44,18 @@ test("only runner setup overlaps sync and promotion still requires every depende
   assert.match(trusted.uses, /production-runtime-sync\.yml@[a-f0-9]{40}$/);
   assert.match(trusted.if, /inputs\.promote/);
   assert.equal(stage.permissions["id-token"], undefined);
-  const gate = stage.steps.findIndex(step => step.run?.includes("require-sync.mjs"));
-  assert.ok(gate > stage.steps.findIndex(step => step.id === "install"));
-  assert.equal(stage.steps[gate].if, "inputs.promote");
-  assert.equal(stage.steps[gate + 1].run, "node .github/staging/public-config.mjs");
-  assert.equal(stage.steps.slice(0, gate).some(step => step.env?.VERCEL_TOKEN), false);
+  assert.match(stage.uses, /workflows\/r2-prebuilt\.yml@[a-f0-9]{40}$/);
+  const pin = stage.uses.split("@")[1];
+  const { verify } = workflow("prebuilt-delivery");
+  assert.equal(verify.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/verify@" + pin);
+  assert.equal(workflow("production-delivery").changes.steps[0].uses,
+    "tsilva/.github/.github/actions/r2-prebuilt/changes@" + pin);
+  assert.deepEqual(Object.keys(stage.secrets), ["VERCEL_TOKEN"]);
+  for (const name of ["prepare-prebuilt", "build-prebuilt"]) {
+    const action = readFileSync(".github/actions/" + name + "/action.yml", "utf8");
+    assert.doesNotMatch(action, /VERCEL_TOKEN|GH_TOKEN|id-token:/);
+    for (const step of parse(action).runs.steps) if (step.run) assert.equal(step.shell, "bash");
+  }
   assert.deepEqual(promote.needs, ["sync", "stage", "handoff", "verify", "upload", "publish-assets"]);
   assert.match(promote.if, /needs\.sync\.result == 'success'/);
 });

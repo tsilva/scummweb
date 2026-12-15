@@ -35,7 +35,7 @@ test("discovery tolerates publication races but stops on failed staging or denie
   const sequence = [null, { jobs: [] }, list(maps), list(maps, assets)];
   const read = async () => sequence[0] ? Response.json(sequence.shift()) : new Response(sequence.shift(), { status: 503 });
   assert.deepEqual(await awaitHandoff(env, read, pause), expected);
-  const failure = { jobs: [{ name: "publish / stage", status: "completed", conclusion: "failure" }] };
+  const failure = { jobs: [{ name: "publish / stage / build", status: "completed", conclusion: "failure" }] };
   await assert.rejects(awaitHandoff(env, async url => Response.json(url.includes("/jobs") ? failure : list()), pause),
     /Staging failed/);
   await assert.rejects(awaitHandoff(env, async () => new Response(null, { status: 403 }), pause), /Cannot read/);

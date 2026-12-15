@@ -56,7 +56,7 @@ export async function awaitHandoff(env, request = fetch, pause = sleep) {
     if (completed && batch && ++completed > 6) throw new Error("Missing required release artifacts");
     if (poll % 6 === 0 || poll >= 20) {
       const status = await get(`attempts/${attempt}/jobs`);
-      const stage = status?.jobs.find(job => job.name === "publish / stage");
+      const stage = status?.jobs.find(job => job.name === "publish / stage / build");
       if (stage?.status === "completed") {
         if (stage.conclusion !== "success") throw new Error("Staging failed");
         completed ||= 1;

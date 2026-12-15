@@ -1,0 +1,93 @@
+name: Build and package ScummWEB
+description: Application steps for the shared prebuilt workflow.
+inputs:
+  promote:
+    description: Selected release setting for promote
+    required: true
+  next:
+    description: Selected release setting for next
+    required: true
+  asset-mode:
+    description: Selected release setting for asset-mode
+    required: true
+  assets:
+    description: Selected release setting for assets
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Prepare immutable site images and install assets
+      if: inputs.asset-mode == 'all'
+      env:
+        SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
+      shell: bash
+      run: |
+        pnpm run generate:social-cards
+        node scripts/prepare-public-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets" .vercel/public-file-hashes.json
+        # The manifest above binds the prepared files to this run. Only
+        # replace the default build command in this local project snapshot.
+        test -s .vercel/public-file-hashes.json
+        test -s "$RUNNER_TEMP/scummweb-release-assets/site-files.json"
+        jq -e 'if (.settings.buildCommand == null or .settings.buildCommand == "pnpm run build")
+          then .settings.buildCommand = "next build" else . end' .vercel/project.json > .vercel/prepared.json
+        mv .vercel/prepared.json .vercel/project.json
+
+    - name: Build the Vercel artifact
+      env:
+        VERCEL_ENV: production
+        VERCEL_TARGET_ENV: production
+        SCUMMVM_ASSET_VERSION: ${{ github.sha }}
+        SCUMMWEB_DEPLOYMENT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
+        SENTRY_MAP_HANDOFF: ${{ inputs.promote }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [[ "$SENTRY_MAP_HANDOFF" == true ]]; then
+          export SENTRY_HANDOFF_CLI="$RUNNER_TEMP/trusted-sentry-cli"
+        fi
+        vercel build --prod --non-interactive
+        test -s .vercel/output/config.json
+        jq -e --arg id "$SCUMMWEB_DEPLOYMENT_ID" '.deploymentId == $id' .vercel/output/config.json
+        # A managed telemetry proxy must never ship with the application.
+        test ! -e .vercel/output/functions/sentry-tunnel.func
+        jq -e 'all(.routes[]?; (.dest // "") | contains("/sentry-tunnel") | not)' .vercel/output/config.json
+        test -s .vercel/output/static/scummvm.html
+        test -s .vercel/output/static/scummvm.wasm
+        node scripts/manage_scummvm_assets.mjs validate .vercel/output/static
+        jq -e '.name == "ScummWEB"' .vercel/output/static/manifest.json
+        test -n "$(find .vercel/output/static/social-cards -name 'beneath-a-steel-sky-*.jpg' -print -quit)"
+
+    - name: Package public pages and navigation payloads as static files
+      shell: bash
+      run: node scripts/materialize-static-landings.mjs
+
+    - name: Prepare compiled server assets for the handoff
+      if: inputs.promote == 'true'
+      shell: bash
+      run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"
+
+    - name: Seal browser and server source maps
+      if: inputs.promote == 'true'
+      uses: tsilva/.github/.github/actions/production-delivery@06fa755dada20369912fb9d391a4d3055f4d1ac2
+      with:
+        output-directory: ${{ github.workspace }}/.vercel/output
+        next-server-source: ${{ runner.temp }}/sentry-next-server
+
+    - name: Stage application assets and check the runtime manifest
+      env:
+        SCUMMVM_ASSET_VERSION: ${{ github.sha }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        case "$SCUMMWEB_IMMUTABLE_CATALOG" in
+          1|all) node scripts/verify-public-release-assets.mjs --stage "$RUNNER_TEMP/scummweb-release-assets" .vercel/output ;;
+          '') node scripts/externalize-runtime.mjs ;;
+          *) echo "Invalid SCUMMWEB_IMMUTABLE_CATALOG rollout setting" >&2; exit 1 ;;
+        esac
+        runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
+        diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
+
+    - name: Verify immutable release assets on Cloudflare
+      if: inputs.promote != 'true' && inputs.assets == 'true'
+      shell: bash
+      run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"

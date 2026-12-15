@@ -32,6 +32,18 @@ full snapshot secret scan all succeeded. Any failure, cancellation or
 unexpected skip still triggers the gate to reject the run. Dependency review
 remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
 requires successful CI for the exact main commit.
+The [shared workflow](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/workflows/r2-prebuilt.yml)
+owns checkout, the previous index, the sync barrier, public build configuration
+step, Next extraction, submission and artifact transfers. Pin the workflow,
+change classifier and Vercel verifier together. The
+[preparation hook](../.github/actions/prepare-prebuilt/action.yml) owns
+ScummVM, tool installation and caches. The
+[build hook](../.github/actions/build-prebuilt/action.yml) owns application
+checks, static pages, source map sealing and the base asset plan. The
+shared extractor appends Next files to that plan before hashing it. Keep
+the early observer's job name in sync with `publish / stage / build`.
+The local publication wrapper preserves the Worker's OIDC identity.
+
 Delivery verifies the exact CI run in parallel with change classification
 and the snapshot lookup. The comparison for each candidate starts alongside
 its job lookup. Only a confirmed promotion can supply the comparison result.
@@ -61,8 +73,8 @@ and restores and validates the runtime while pnpm is installing. This path
 uses Node built-ins and reuses the tracked catalog even on a cache miss.
 The install must succeed before application scripts prepare public assets. With the full immutable
 catalog, staging runs `pnpm run prepare:base` to prepare runtime files,
-artwork and game progress while restoring the social cards and previous
-manifest. Staging requires preparation to finish before reading Production
+artwork and game progress while restoring the social cards. The shared
+workflow then restores the previous manifest. Staging requires preparation to finish before reading Production
 settings and generating cards. Local `pnpm run prepare` runs both phases
 in sequence. Only background task exit statuses cross steps. A missing result blocks the build.
 Staging also saves the public manifest in a commit-specific cache for later
@@ -95,7 +107,7 @@ once and writes their manifest before setting the default build command to
 local builds keep their normal preparation step.
 
 Delivery builds in GitHub Actions. After packaging and manifest checks,
-[the submission script](../.github/staging/submit-prebuilt.sh) starts one
+[the submission script](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/actions/r2-prebuilt/submit-prebuilt.sh) starts one
 prebuilt Vercel deployment on the same runner with `--skip-domain` and
 `--no-wait`. While it runs, the pinned GitHub upload steps transfer the
 encrypted source maps and the public asset bundle. Only the submission step
@@ -263,7 +275,7 @@ the stored metadata after writing. Deploy this compatible Worker before
 enabling the batch client. Keep these objects available for old pages and
 rollback targets. Artwork and game publishers retain their separate scopes.
 
-[Staging](../.github/staging/asset-handoff.mjs) checks the bytes of every
+[Staging](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/actions/r2-prebuilt/asset-handoff.mjs) checks the bytes of every
 file before the handoff. On the first attempt of an automatic release it
 can restore the cached manifest from the previous successful main delivery.
 It sends the complete new manifest plus files with a new key, digest, length,
@@ -290,7 +302,7 @@ key, including readback on creation. A storage error blocks promotion. The
 publisher skips public downloads in this mode and records zero public checks.
 
 The Production workflow compares both sides of renames against the last
-successful automatic run. It requires a full public CDN check for changes to
+confirmed promotion. It requires a full public CDN check for changes to
 the Worker, URL generation, asset packaging, runtime inputs, Next or Vercel
 configuration, or dependencies listed in its delivery filter. An incomplete
 comparison or manual Production dispatch also selects full verification.
@@ -578,7 +590,7 @@ for images.
 ## Documentation-only changes
 
 CI still runs on `main`. Before automatic delivery, GitHub compares the candidate
-with the previous successful automatic run. Changes confined to Markdown under
+with the last confirmed promotion. Changes confined to Markdown under
 `docs/` and the root documentation files listed in the workflow skip deployment.
 The check considers both names of a renamed file. Mixed changes, missing history,
 divergent commits and comparisons of 300 or more files follow normal delivery.

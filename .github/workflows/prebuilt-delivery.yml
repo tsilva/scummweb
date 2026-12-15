@@ -27,8 +27,6 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  VERCEL_ORG_ID: team_eE2Iv7IMqPOx8ZVN2xNfR2f0
-  VERCEL_PROJECT_ID: prj_I5MH0YVxKnamBHxfmq46QAVANJkt
   SCUMMWEB_R2_NEXT: ${{ inputs.promote && vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' && vars.SCUMMWEB_DISABLE_R2_NEXT != '1' && '1' || '0' }}
   SCUMMWEB_IMMUTABLE_CATALOG: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG }}
 
@@ -52,276 +50,19 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    runs-on: ubuntu-24.04
-    environment: Production
-    timeout-minutes: 90
-    outputs:
-      deployment: ${{ steps.deploy.outputs.id }}
-      deployment-url: ${{ steps.deploy.outputs.url }}
-      runtime-manifest: ${{ steps.deploy.outputs.runtime }}
-      sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
-      public-assets: ${{ steps.public-assets.outputs.artifact-id }}
-      manifest: ${{ steps.package.outputs.manifest }}
-      incremental: ${{ steps.handoff.outputs.incremental }}
-      bytes: ${{ steps.package.outputs.bytes }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/scummvm-shell/data/
-            !/scummvm-shell/scummvm.js
-
-      - uses: tsilva/.github/.github/actions/hosted-node@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
-        with:
-          node-version: 24
-
-      - name: Start installing locked application dependencies
-        id: dependencies
-        run: bash .github/staging/dependencies.sh start
-
-      - name: Restore the pinned Vercel CLI
-        id: cli-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/verified-vercel-cli/node_modules
-          key: scummweb-vercel-cli-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('.github/staging/install-cli.sh', '.github/staging/cli-tree.mjs') }}
-
-      - name: Check out the pinned Sentry CLI verifier
-        if: inputs.promote
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: tsilva/.github
-          ref: 06fa755dada20369912fb9d391a4d3055f4d1ac2
-          path: .sentry-handoff-tools
-          sparse-checkout: .github/actions/production-delivery/sentry_cli.sh
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Verify the Vercel and Sentry tools in parallel
-        id: install
-        shell: bash
-        env:
-          PROMOTE: ${{ inputs.promote }}
-        run: |
-          set -euo pipefail
-          bash .github/staging/install-cli.sh &
-          cli=$!
-          failed=0
-          if [[ "$PROMOTE" == true ]]; then
-            bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh || failed=1
-          fi
-          wait "$cli" || failed=1
-          exit "$failed"
-
-      - name: Save only the verified CLI installation
-        if: steps.install.outputs.save == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/verified-vercel-cli/node_modules
-          key: ${{ steps.cli-cache.outputs.cache-primary-key }}
-
-      # The runtime uses Node built-ins and the tracked catalog, even on a
-      # cache miss. Wait for pnpm before running any application scripts.
-      - name: Prepare the ScummVM runtime
-        uses: ./.github/actions/prepare-scummvm
-
-      - name: Require the application dependencies before asset generation
-        timeout-minutes: 6
-        env:
-          DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
-        run: bash .github/staging/dependencies.sh collect
-
-      - name: Start preparing public runtime files and artwork
-        id: base
-        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
-        run: bash .github/staging/dependencies.sh start-base
-
-      - name: Restore social cards
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .next/cache/scummweb-social-cards
-          key: scummweb-social-cards-linux-v2-${{ hashFiles('data/social-cards.json', 'data/artwork-storage.json', 'pnpm-lock.yaml', 'scripts/generate-social-cards.mjs', 'lib/social-card-data.mjs') }}
-          restore-keys: |
-            scummweb-social-cards-linux-v2-
-            scummweb-social-cards-linux-v1-
-
-      - name: Restore only the last successful release's public manifest
-        id: previous
-        if: inputs.promote && inputs.previous-release != '' && github.event_name == 'workflow_run' && github.run_attempt == 1
-        continue-on-error: true
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/scummweb-release-assets/publication.json
-          key: scummweb-public-index-v1-${{ inputs.previous-release }}
-
-      - name: Keep the previous index separate from this build
-        if: steps.previous.outcome != 'skipped'
-        run: |
-          if [[ -d "$RUNNER_TEMP/scummweb-release-assets" ]]; then
-            mv -T "$RUNNER_TEMP/scummweb-release-assets" "$RUNNER_TEMP/scummweb-previous"
-          fi
-
-      - name: Require prepared assets before generating cards or reading Production
-        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
-        timeout-minutes: 6
-        env:
-          DEPENDENCY_DIR: ${{ steps.base.outputs.directory }}
-        run: bash .github/staging/dependencies.sh collect-base
-
-      - name: Require this attempt's trusted runtime sync before reading Production
-        if: inputs.promote
-        timeout-minutes: 5
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .github/staging/require-sync.mjs
-
-      - name: Read project settings and public build configuration
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: node .github/staging/public-config.mjs
-
-      - name: Prepare immutable site images and install assets
-        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
-        env:
-          SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
-        run: |
-          pnpm run generate:social-cards
-          node scripts/prepare-public-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets" .vercel/public-file-hashes.json
-          # The manifest above binds the prepared files to this run. Only
-          # replace the default build command in this local project snapshot.
-          test -s .vercel/public-file-hashes.json
-          test -s "$RUNNER_TEMP/scummweb-release-assets/site-files.json"
-          jq -e 'if (.settings.buildCommand == null or .settings.buildCommand == "pnpm run build")
-            then .settings.buildCommand = "next build" else . end' .vercel/project.json > .vercel/prepared.json
-          mv .vercel/prepared.json .vercel/project.json
-
-      - name: Build the Vercel artifact
-        env:
-          VERCEL_ENV: production
-          VERCEL_TARGET_ENV: production
-          SCUMMVM_ASSET_VERSION: ${{ github.sha }}
-          SCUMMWEB_DEPLOYMENT_ID: gha-${{ github.run_id }}-${{ github.run_attempt }}
-          SENTRY_MAP_HANDOFF: ${{ inputs.promote || false }}
-        run: |
-          set -euo pipefail
-          if [[ "$SENTRY_MAP_HANDOFF" == true ]]; then
-            export SENTRY_HANDOFF_CLI="$RUNNER_TEMP/trusted-sentry-cli"
-          fi
-          vercel build --prod --non-interactive
-          test -s .vercel/output/config.json
-          jq -e --arg id "$SCUMMWEB_DEPLOYMENT_ID" '.deploymentId == $id' .vercel/output/config.json
-          # A managed telemetry proxy must never ship with the application.
-          test ! -e .vercel/output/functions/sentry-tunnel.func
-          jq -e 'all(.routes[]?; (.dest // "") | contains("/sentry-tunnel") | not)' .vercel/output/config.json
-          test -s .vercel/output/static/scummvm.html
-          test -s .vercel/output/static/scummvm.wasm
-          node scripts/manage_scummvm_assets.mjs validate .vercel/output/static
-          jq -e '.name == "ScummWEB"' .vercel/output/static/manifest.json
-          test -n "$(find .vercel/output/static/social-cards -name 'beneath-a-steel-sky-*.jpg' -print -quit)"
-
-      - name: Package public pages and navigation payloads as static files
-        run: node scripts/materialize-static-landings.mjs
-
-      - name: Prepare compiled server assets for the handoff
-        if: inputs.promote
-        run: python3 scripts/prepare-sentry-server-maps.py .next/server "$RUNNER_TEMP/sentry-next-server"
-
-      - name: Seal browser and server source maps
-        if: inputs.promote
-        uses: tsilva/.github/.github/actions/production-delivery@06fa755dada20369912fb9d391a4d3055f4d1ac2
-        with:
-          output-directory: ${{ github.workspace }}/.vercel/output
-          next-server-source: ${{ runner.temp }}/sentry-next-server
-
-      - name: Verify the R2 runtime and measure the deployment reduction
-        id: package
-        env:
-          SCUMMVM_ASSET_VERSION: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          static_bytes() {
-            find -L .vercel/output/static .vercel/output/config.json -type f -printf '%s\n' | awk '{sum += $1} END {printf "%.0f", sum}'
-          }
-          before=$(static_bytes)
-          case "$SCUMMWEB_IMMUTABLE_CATALOG" in
-            1|all) node scripts/verify-public-release-assets.mjs --stage "$RUNNER_TEMP/scummweb-release-assets" .vercel/output ;;
-            '') node scripts/externalize-runtime.mjs ;;
-            *) echo "Invalid SCUMMWEB_IMMUTABLE_CATALOG rollout setting" >&2; exit 1 ;;
-          esac
-          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
-          diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
-          after=$(static_bytes)
-          echo "bytes=$after" >> "$GITHUB_OUTPUT"
-          if [[ -n "$SCUMMWEB_IMMUTABLE_CATALOG" ]]; then
-            digest=$(sha256sum "$RUNNER_TEMP/scummweb-release-assets/publication.json" | cut -d' ' -f1)
-            echo "manifest=$digest" | tee -a "$GITHUB_OUTPUT"
-          fi
-          echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      - name: Verify immutable release assets on Cloudflare
-        if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
-        run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
-
-      - name: Start the unaliased prebuilt submission
-        id: submit
-        env:
-          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: bash .github/staging/submit-prebuilt.sh start
-
-      - name: Publish only the encrypted source-map file
-        if: inputs.promote
-        id: sentry-artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
-          archive: false
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Validate the complete plan and select changed files
-        if: steps.package.outputs.manifest != ''
-        id: handoff
-        env:
-          INCREMENTAL: ${{ inputs.promote && steps.previous.outputs.cache-hit == 'true' && github.event_name == 'workflow_run' && github.run_attempt == 1 }}
-        run: |
-          node .github/staging/asset-handoff.mjs "$RUNNER_TEMP/scummweb-release-assets" \
-            "$RUNNER_TEMP/scummweb-handoff" "$RUNNER_TEMP/scummweb-previous/publication.json"
-          echo "incremental=$INCREMENTAL" >> "$GITHUB_OUTPUT"
-
-      - name: Hand off the immutable public assets for publication
-        id: public-assets
-        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: scummweb-public-assets-${{ github.sha }}-${{ github.run_attempt }}-${{ steps.package.outputs.manifest }}-${{ steps.handoff.outputs.incremental }}
-          path: ${{ runner.temp }}/scummweb-handoff
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 1
-
-      - name: Save the public manifest for later handoffs
-        if: inputs.promote && steps.package.outputs.manifest != ''
-        continue-on-error: true
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
-        with:
-          path: ${{ runner.temp }}/scummweb-release-assets/publication.json
-          key: scummweb-public-index-v1-${{ github.sha }}
-
-      - name: Join Vercel submission and GitHub artifact uploads
-        id: deploy
-        if: ${{ !cancelled() && steps.submit.outcome == 'success' }}
-        timeout-minutes: 5
-        env:
-          SUBMISSION_DIR: ${{ steps.submit.outputs.directory }}
-          PROMOTE: ${{ inputs.promote }}
-          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
-          SENTRY_ARTIFACT: ${{ steps.sentry-artifact.outputs.artifact-id }}
-          PUBLIC_ARTIFACT: ${{ steps.public-assets.outputs.artifact-id }}
-        run: bash .github/staging/submit-prebuilt.sh collect
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@54efc9950a313fdf35ac53e4d140cd5850f8aeda
+    with:
+      promote: ${{ inputs.promote || false }}
+      previous-release: ${{ inputs.previous-release || '' }}
+      assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
+      asset-mode: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG || '' }}
+      next: ${{ inputs.promote && vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' && vars.SCUMMWEB_DISABLE_R2_NEXT != '1' || false }}
+      sparse-checkout: |
+        /*
+        !/scummvm-shell/data/
+        !/scummvm-shell/scummvm.js
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
   # Read metadata only. Neither the builder nor the observer can mint
   # an OIDC token. Promotion compares these values to the final job outputs.
@@ -363,64 +104,15 @@ jobs:
       name: Production
       deployment: false
     steps:
-      - name: Wait for Vercel and verify the exact staged deployment
-        shell: bash
+      - name: Verify the registered deployment and function layout
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@54efc9950a313fdf35ac53e4d140cd5850f8aeda
         env:
+          PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           PUBLIC_MANIFEST: ${{ needs.stage.outputs.manifest }}
           RUNTIME_MANIFEST: ${{ needs.stage.outputs.runtime-manifest }}
           DEPLOYMENT_URL: ${{ needs.stage.outputs.deployment-url }}
           DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
-        run: |
-          set -euo pipefail
-          test -n "$VERCEL_TOKEN"
-          [[ "$DEPLOYMENT_ID" =~ ^dpl_[A-Za-z0-9]+$ ]]
-          [[ "$RUNTIME_MANIFEST" =~ ^[a-f0-9]{64}$ ]]
-          vercel_get() {
-            printf 'Authorization: Bearer %s\n' "$VERCEL_TOKEN" |
-              curl --silent --show-error --fail --max-time 20 --retry 2 --header @- \
-                "https://api.vercel.com$1?teamId=$VERCEL_ORG_ID"
-          }
-          deadline=$((SECONDS + 360))
-          while true; do
-            deployment=$(vercel_get "/v13/deployments/$DEPLOYMENT_ID")
-            state=$(jq -er '.readyState' <<< "$deployment")
-            case "$state" in
-              READY) break ;;
-              QUEUED|INITIALIZING|BUILDING|PENDING) ;;
-              *) echo "Unexpected Vercel deployment state: $state" >&2; exit 1 ;;
-            esac
-            if (( SECONDS >= deadline )); then
-              echo "Timed out waiting for $DEPLOYMENT_ID" >&2
-              exit 1
-            fi
-            sleep 5
-          done
-          printf '%s\n' "$deployment" |
-            jq -e --arg host "${DEPLOYMENT_URL#https://}" --arg project "$VERCEL_PROJECT_ID" \
-              --arg public_manifest "$PUBLIC_MANIFEST" --arg runtime_manifest "$RUNTIME_MANIFEST" \
-              --arg id "$DEPLOYMENT_ID" --arg commit "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" \
-              --arg attempt "$GITHUB_RUN_ATTEMPT" '
-                .id == $id and .url == $host and .projectId == $project and .target == "production"
-                and .readyState == "READY" and .alias == [] and .prebuilt == true
-                and .checksConclusion != "failed" and .checks["deployment-alias"].state != "failed"
-                and (.meta.scummwebPublicManifest // "") == $public_manifest
-                and .meta.scummwebBuildCommit == $commit and .meta.scummwebBuildRun == $run
-                and .meta.prebuiltCommit == $commit and .meta.prebuiltRun == $run
-                and .meta.prebuiltRunAttempt == $attempt and .meta.scummwebRuntimeManifest == $runtime_manifest
-              '
-          vercel_get "/v6/deployments/$DEPLOYMENT_ID/files" |
-            jq -e '
-              def function_paths($parent):
-                ($parent + [.name]) as $path
-                | if .type == "lambda" then ($path | join("/"))
-                  else (.children[]? | function_paths($path))
-                  end;
-              [.[] | select(.name == "out") | function_paths([])] as $functions
-              | (["out/bucket/[target]/play", "out/api/sentry-smoke", "out/api/privacy-prompt"]
-                 | all(. as $name | $functions | index($name) != null))
-                and ($functions | all(test("^out/(index|compatibility|beneath-a-steel-sky)([./]|$)") | not))
-                and ($functions | index("out/[gameSlug]/play") == null)'
 
   upload:
     needs: handoff

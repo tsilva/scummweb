@@ -7,13 +7,14 @@ import test from "node:test";
 import { parse } from "yaml";
 
 const workflow = file => parse(readFileSync(".github/workflows/" + file + ".yml", "utf8")).jobs;
-const { stage } = workflow("prebuilt-delivery");
+const { stage: caller } = workflow("prebuilt-delivery");
+const stage = parse(readFileSync(".github/actions/prepare-prebuilt/action.yml", "utf8")).runs;
 const { build } = workflow("ci");
 
 test("sparse build checkouts keep runtime inputs and run the verified restore before preparing assets", () => {
   for (const job of [stage, build]) {
-    const checkout = job.steps[0].with;
-    assert.equal(checkout["sparse-checkout-cone-mode"], false);
+    const checkout = job === stage ? caller.with : job.steps[0].with;
+    if (job === build) assert.equal(checkout["sparse-checkout-cone-mode"], false);
     assert.deepEqual(checkout["sparse-checkout"].trim().split("\n"),
       ["/*", "!/scummvm-shell/data/", "!/scummvm-shell/scummvm.js"]);
     const restore = job.steps.findIndex(s => s.uses === "./.github/actions/prepare-scummvm");
