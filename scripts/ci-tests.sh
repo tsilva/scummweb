@@ -14,6 +14,13 @@ for file in test/*.test.mjs; do
     # Tests that read the managed runtime, generated metadata or public cards.
     continue-saves.*|game-exit.*|keyboard-runtime.*|runtime-*|scummvm-filesystem.*|\
     scummvm-shell-*|seo.*|skip-intro-config.*|social-cards.*) group=built ;;
+    # Balance the longer source tests across both runners on main. Review
+    # builds still compile here, so leave those tests on their source runner.
+    castle-master-character.*|dropbox-sync.*|local-game-archive.*|recursive-game-detection.*)
+      group=source
+      if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main ]]; then
+        group=built
+      fi ;;
     *) group=source ;;
   esac
   if [[ "$group" == "$1" ]]; then files+=("$file"); fi

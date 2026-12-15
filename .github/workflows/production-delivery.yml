@@ -68,7 +68,7 @@ jobs:
               # or storage require a fresh verification through the public CDN.
               def delivery:
                 test("^(cloudflare/|[.]github/staging/|[.]github/actions/prepare-scummvm/|web-shell/|data/runtime-|next[.]config[.]|vercel[.]json|pnpm-lock[.]yaml|package[.]json)") or
-                test("^[.]github/workflows/(public-asset-(publish|receipt)|prebuilt-delivery)[.]yml$") or
+                test("^[.]github/workflows/(public-asset-(publish|receipt)|prebuilt-delivery|production-delivery)[.]yml$") or
                 test("^scripts/(externalize-|prepare-public-|verify-public-|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
                 test("^(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.]");
               all(.files[]; (.filename | delivery | not) and ((.previous_filename // .filename) | delivery | not))' "$RUNNER_TEMP/changes.json" >/dev/null
@@ -125,7 +125,7 @@ jobs:
     name: Check committed secrets before production delivery
     uses: ./.github/workflows/secret-scanning.yml
 
-  sync:
+  publish:
     needs: [changes, checks, secrets]
     if: >-
       !cancelled() && needs.changes.result == 'success' &&
@@ -142,28 +142,6 @@ jobs:
         github.event.workflow_run.path == '.github/workflows/ci.yml' &&
         github.event.workflow_run.repository.id == github.repository_id &&
         github.event.workflow_run.head_repository.id == github.repository_id))
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@main
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-
-  publish:
-    if: >-
-      !cancelled() && needs.sync.result == 'success' && needs.changes.result == 'success' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_sha == github.sha &&
-        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
-        github.event.workflow_run.repository.id == github.repository_id &&
-        github.event.workflow_run.head_repository.id == github.repository_id))
-    needs: [sync, changes]
     permissions:
       contents: read
       actions: read

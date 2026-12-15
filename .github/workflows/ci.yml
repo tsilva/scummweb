@@ -65,10 +65,16 @@ jobs:
           key: artwork-${{ runner.os }}-v1-${{ hashFiles('data/artwork-storage.json') }}
           restore-keys: artwork-${{ runner.os }}-v1-
 
-      - name: Prepare assets once and build the application
+      # Production compiles main once with its own public settings and deployment ID.
+      - name: Prepare assets on main and compile review builds
         env:
           SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
-        run: pnpm build
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            pnpm run prepare
+          else
+            pnpm build
+          fi
 
       - name: Test the prepared runtime and generated assets
         run: bash scripts/ci-tests.sh built

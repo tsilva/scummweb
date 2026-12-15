@@ -8,14 +8,21 @@ jobs in parallel on separate GitHub runners. The shared Node and pnpm workflow
 installs the locked workspace dependencies and runs the
 [local source checks](../.github/actions/node-pnpm-checks/action.yml), including
 the dependency audit, lint, source tests and tool suites. The build job uses the
-shared setup action, prepares ScummVM, runs `pnpm build` and tests the resulting
-runtime and social cards.
+shared setup action and tests the generated runtime and social cards.
+Pull requests and merge groups run `pnpm build`. Main pushes run
+`pnpm run prepare` instead. Production staging performs the only Next.js
+compilation for that release, using the synchronized public settings, release
+ID, CDN paths and source maps. A main CI pass alone does not certify the
+Production build. A failed build blocks submission and promotion.
 
 [The CI test script](../scripts/ci-tests.sh) partitions the same files as
 `pnpm test`. New files default to the source job. Assign tests that depend on
 generated files to the built group. To reproduce the two groups locally,
 run `bash scripts/ci-tests.sh source`, then `pnpm build` and
 `bash scripts/ci-tests.sh built` in sequence. Both jobs must pass.
+On main pushes four longer source tests run in the generated-assets job to
+balance the two runners. To reproduce that split set `GITHUB_EVENT_NAME=push`
+and `GITHUB_REF=refs/heads/main` for both test commands.
 
 CI reports the results under the required `Dependency security and application
 gates` and `Dependency review` checks.
@@ -41,6 +48,15 @@ cache. For a CLI update, review the dependency changes, install the exact
 version twice in empty Linux x64 prefixes using the installer flags, remove
 the generated hidden npm lockfile and compare the results of
 `node .github/staging/cli-tree.mjs PREFIX/node_modules` before updating the pin.
+
+The trusted sync job runs alongside checkout, installs and runtime setup.
+The build runner never receives Infisical access. Before reading Vercel
+configuration, it [checks the sync job](../.github/staging/require-sync.mjs)
+for the current main SHA, workflow run and attempt. Promotion also depends
+directly on sync success. Rerun the whole delivery workflow if a partial retry
+has no matching sync. Standalone staging leaves Production bindings unchanged.
+A source diff cannot detect rotations or edits to write-only Vercel secrets,
+so every Production delivery still reconciles the full runtime allowlist.
 
 Both installs must succeed before staging reads the project and binding
 metadata in parallel. After validating both responses it fetches only the

@@ -29,7 +29,22 @@ env:
   SCUMMWEB_IMMUTABLE_CATALOG: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG }}
 
 jobs:
+  sync:
+    if: >-
+      inputs.promote && github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@05992c61e55d094c167bfd32efe44b32d9676817
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
   stage:
+    permissions:
+      contents: read
+      actions: read
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
@@ -86,11 +101,6 @@ jobs:
           path: ${{ runner.temp }}/verified-vercel-cli/node_modules
           key: ${{ steps.cli-cache.outputs.cache-primary-key }}
 
-      - name: Read project settings and public build configuration
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: node .github/staging/public-config.mjs
-
       - name: Restore social cards
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -117,6 +127,18 @@ jobs:
       - name: Verify the standalone Sentry CLI
         if: inputs.promote
         run: bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh
+
+      - name: Require this attempt's trusted runtime sync before reading Production
+        if: inputs.promote
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/staging/require-sync.mjs
+
+      - name: Read project settings and public build configuration
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: node .github/staging/public-config.mjs
 
       - name: Prepare immutable site images and install assets
         if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
@@ -335,9 +357,9 @@ jobs:
       storage-only: ${{ inputs.storage-only }}
 
   promote:
-    needs: [stage, verify, upload, publish-assets]
+    needs: [sync, stage, verify, upload, publish-assets]
     if: >-
-      !cancelled() && inputs.promote && needs.stage.result == 'success' &&
+      !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
       needs.verify.result == 'success' && needs.upload.result == 'success' &&
       needs.stage.outputs.sentry-artifact != '' &&
       ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||

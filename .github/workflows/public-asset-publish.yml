@@ -37,7 +37,7 @@ jobs:
     steps:
       - name: Publish and verify the exact build's public assets
         id: publish
-        uses: tsilva/.github/.github/actions/publish-r2-assets@51af548f10acc0d6bdeb0941dd931c351116a992
+        uses: tsilva/.github/.github/actions/publish-r2-assets@05992c61e55d094c167bfd32efe44b32d9676817
         env:
           VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
         with:
