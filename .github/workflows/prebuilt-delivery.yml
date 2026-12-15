@@ -4,6 +4,10 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
+      previous-release:
+        description: Previous successful main delivery commit for the optional public asset index
+        type: string
+        default: ""
       storage-only:
         type: boolean
         default: false
@@ -58,6 +62,7 @@ jobs:
       sentry-artifact: ${{ steps.sentry-artifact.outputs.artifact-id }}
       public-assets: ${{ steps.public-assets.outputs.artifact-id }}
       manifest: ${{ steps.package.outputs.manifest }}
+      incremental: ${{ steps.handoff.outputs.incremental }}
       bytes: ${{ steps.package.outputs.bytes }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -126,6 +131,22 @@ jobs:
           restore-keys: |
             scummweb-social-cards-linux-v2-
             scummweb-social-cards-linux-v1-
+
+      - name: Restore only the last successful release's public manifest
+        id: previous
+        if: inputs.promote && inputs.previous-release != '' && github.event_name == 'workflow_run' && github.run_attempt == 1
+        continue-on-error: true
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/scummweb-release-assets/publication.json
+          key: scummweb-public-index-v1-${{ inputs.previous-release }}
+
+      - name: Keep the previous index separate from this build
+        if: steps.previous.outcome != 'skipped'
+        run: |
+          if [[ -d "$RUNNER_TEMP/scummweb-release-assets" ]]; then
+            mv -T "$RUNNER_TEMP/scummweb-release-assets" "$RUNNER_TEMP/scummweb-previous"
+          fi
 
       - name: Require the application dependencies before runtime preparation
         timeout-minutes: 6
@@ -247,13 +268,23 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Validate the complete plan and select changed files
+        if: steps.package.outputs.manifest != ''
+        id: handoff
+        env:
+          INCREMENTAL: ${{ inputs.promote && steps.previous.outputs.cache-hit == 'true' && github.event_name == 'workflow_run' && github.run_attempt == 1 }}
+        run: |
+          node .github/staging/asset-handoff.mjs "$RUNNER_TEMP/scummweb-release-assets" \
+            "$RUNNER_TEMP/scummweb-handoff" "$RUNNER_TEMP/scummweb-previous/publication.json"
+          echo "incremental=$INCREMENTAL" >> "$GITHUB_OUTPUT"
+
       - name: Hand off the immutable public assets for publication
         id: public-assets
         if: vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: scummweb-public-assets-${{ github.sha }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/scummweb-release-assets
+          path: ${{ runner.temp }}/scummweb-handoff
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
@@ -369,6 +400,7 @@ jobs:
     uses: ./.github/workflows/public-asset-publish.yml
     with:
       artifact-id: ${{ needs.stage.outputs.public-assets }}
+      incremental: ${{ needs.stage.outputs.incremental == 'true' }}
       manifest: ${{ needs.stage.outputs.manifest }}
       storage-only: ${{ inputs.storage-only }}
 

@@ -32,6 +32,7 @@ jobs:
       actions: read
       contents: read
     outputs:
+      base: ${{ steps.diff.outputs.base }}
       docs_only: ${{ steps.diff.outputs.docs_only }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
       snapshot_verified: ${{ steps.snapshot.outputs.verified }}
@@ -55,6 +56,7 @@ jobs:
                .status == "ahead" and .merge_base_commit.sha == $base and
                (.files | type == "array" and length > 0 and length < 300)' "$RUNNER_TEMP/changes.json" >/dev/null
           then
+            echo "base=$base" >> "$GITHUB_OUTPUT"
             if jq -e '
                 def doc:
                   test("^docs/.+[.]md\\z") or
@@ -69,7 +71,7 @@ jobs:
               def delivery:
                 test("^(cloudflare/|[.]github/staging/|[.]github/actions/prepare-scummvm/|web-shell/|data/runtime-|next[.]config[.]|vercel[.]json|pnpm-lock[.]yaml|package[.]json)") or
                 test("^[.]github/workflows/(public-asset-(publish|receipt)|prebuilt-delivery|production-delivery)[.]yml$") or
-                test("^scripts/(externalize-|prepare-public-|verify-public-|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
+                test("^scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
                 test("^(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.]");
               all(.files[]; (.filename | delivery | not) and ((.previous_filename // .filename) | delivery | not))' "$RUNNER_TEMP/changes.json" >/dev/null
             then
@@ -149,6 +151,7 @@ jobs:
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
       promote: true
+      previous-release: ${{ needs.changes.outputs.base }}
       storage-only: ${{ needs.changes.outputs.storage_only == 'true' && vars.SCUMMWEB_FULL_CDN_CHECK != '1' }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

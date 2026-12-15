@@ -236,9 +236,20 @@ the stored metadata after writing. Deploy this compatible Worker before
 enabling the batch client. Keep these objects available for old pages and
 rollback targets. Artwork and game publishers retain their separate scopes.
 
-The publisher checks all local bytes, checks all storage metadata, and sends
-only missing objects. Temporary network failures, rate limits and selected
-server failures get at most two retries. A rerun reuses completed uploads.
+[Staging](../.github/staging/asset-handoff.mjs) checks the bytes of every
+file before the handoff. On the first attempt of an automatic release it
+can restore the cached manifest from the previous successful main delivery.
+It sends the complete new manifest plus files with a new key, digest, length,
+MIME type or cache policy. Deployment query changes alone do not change bytes.
+The index is a hint and never authorizes reuse. Missing or unusable indexes,
+manual deployments and reruns send a complete artifact.
+
+The isolated publisher validates all supplied files and checks every R2 key
+through the authenticated Worker. If an omitted object is absent or its
+metadata disagrees, publication stops before any write. For missing objects,
+rerun the entire workflow to send the full set. Conflicting immutable content
+requires a new key. The publisher sends only missing objects. Temporary network
+failures, rate limits and selected server failures get at most two retries. A rerun reuses completed uploads.
 The staging job sets `scummwebPublicManifest` in Vercel metadata and the
 verification job checks it before promotion.
 The digest identifies the public dependency list at
@@ -275,7 +286,7 @@ Check the live hostname and deployment ID, then restore the previous known
 good deployment in Vercel if the site is broken. Retain its immutable assets.
 
 The [publication job](../.github/workflows/public-asset-publish.yml) pins
-the [shared R2 action](https://github.com/tsilva/.github/tree/51af548f10acc0d6bdeb0941dd931c351116a992/.github/actions/publish-r2-assets)
+the [shared R2 action](https://github.com/tsilva/.github/tree/88b7d57e26364a0d69c7ddacbdb15c0973dabc73/.github/actions/publish-r2-assets)
 to a reviewed commit. ScummWEB still prepares the public files, selects the
 verification mode and runs the independent CDN verifier. The shared action
 downloads the same run's artifact directly, validates it and publishes it
@@ -290,7 +301,23 @@ size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
 completion separately from CI and the publisher step.
 
-If Cloudflare challenges the hosted public verifier, download the exact
+For approved full CDN releases start the [one-run verifier](../scripts/confirm-release-cdn.mjs)
+on a trusted operator machine once Production delivery starts. Use the reviewed
+checkout with locked dependencies and the authorized GitHub CLI login.
+
+```sh
+node scripts/confirm-release-cdn.mjs PRODUCTION_RUN_ID FULL_COMMIT_SHA
+```
+
+It waits for this attempt's artifact, checks the GitHub archive hash and
+published manifest, verifies every public object and required byte range,
+then checks the active publisher and main commit before dispatching the
+independent receipt. It temporarily updates the existing verification variable
+and restores it after the receipt unless another writer has changed it.
+Check the variable if interrupted. The verifier exits after this run. It is
+not a persistent runner. Routine storage-only releases do not need it.
+
+For manual recovery if Cloudflare challenges the hosted verifier, download the exact
 `scummweb-public-assets` artifact and run
 `node scripts/verify-public-release-assets.mjs --verify-public DIRECTORY`
 from an approved network that can read the public CDN. After all checks pass,
