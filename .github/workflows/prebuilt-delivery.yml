@@ -123,14 +123,16 @@ jobs:
           path: ${{ runner.temp }}/verified-vercel-cli/node_modules
           key: ${{ steps.cli-cache.outputs.cache-primary-key }}
 
-      - name: Require the application dependencies before runtime preparation
+      # The runtime uses Node built-ins and the tracked catalog, even on a
+      # cache miss. Wait for pnpm before running any application scripts.
+      - name: Prepare the ScummVM runtime
+        uses: ./.github/actions/prepare-scummvm
+
+      - name: Require the application dependencies before asset generation
         timeout-minutes: 6
         env:
           DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
         run: bash .github/staging/dependencies.sh collect
-
-      - name: Prepare the ScummVM runtime
-        uses: ./.github/actions/prepare-scummvm
 
       - name: Start preparing public runtime files and artwork
         id: base
@@ -295,7 +297,7 @@ jobs:
         if: vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: scummweb-public-assets-${{ github.sha }}-${{ github.run_attempt }}
+          name: scummweb-public-assets-${{ github.sha }}-${{ github.run_attempt }}-${{ steps.package.outputs.manifest }}-${{ steps.handoff.outputs.incremental }}
           path: ${{ runner.temp }}/scummweb-handoff
           if-no-files-found: error
           retention-days: 7
@@ -321,8 +323,37 @@ jobs:
           PUBLIC_ARTIFACT: ${{ steps.public-assets.outputs.artifact-id }}
         run: bash .github/staging/submit-prebuilt.sh collect
 
-  # Only the deployment identity crosses runners. Readiness, R2 and Sentry
-  # are independent after submission and all must pass before promotion.
+  # Read metadata only. Neither the builder nor the observer can mint
+  # an OIDC token. Promotion compares these values to the final job outputs.
+  handoff:
+    needs: sync
+    if: inputs.promote
+    runs-on: ubuntu-24.04
+    timeout-minutes: 92
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      sentry-artifact: ${{ steps.match.outputs.sentry-artifact }}
+      public-assets: ${{ steps.match.outputs.public-assets }}
+      manifest: ${{ steps.match.outputs.manifest }}
+      incremental: ${{ steps.match.outputs.incremental }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: /.github/staging/release-handoff.mjs
+      - uses: tsilva/.github/.github/actions/hosted-node@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
+        with:
+          node-version: 24
+      - name: Identify immutable artifacts in this delivery attempt
+        id: match
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/staging/release-handoff.mjs
+
+  # Only the deployment identity crosses runners for Vercel verification.
   verify:
     needs: stage
     runs-on: ubuntu-24.04
@@ -392,7 +423,7 @@ jobs:
                 and ($functions | index("out/[gameSlug]/play") == null)'
 
   upload:
-    needs: stage
+    needs: handoff
     if: inputs.promote
     permissions:
       actions: read
@@ -400,28 +431,28 @@ jobs:
       id-token: write
     uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@06fa755dada20369912fb9d391a4d3055f4d1ac2
     with:
-      artifact_id: ${{ needs.stage.outputs.sentry-artifact }}
+      artifact_id: ${{ needs.handoff.outputs.sentry-artifact }}
 
   publish-assets:
-    needs: stage
-    if: inputs.promote && needs.stage.outputs.public-assets != ''
+    needs: handoff
+    if: inputs.promote && needs.handoff.outputs.public-assets != ''
     permissions:
       actions: read
       contents: read
       id-token: write
     uses: ./.github/workflows/public-asset-publish.yml
     with:
-      artifact-id: ${{ needs.stage.outputs.public-assets }}
-      incremental: ${{ needs.stage.outputs.incremental == 'true' }}
-      manifest: ${{ needs.stage.outputs.manifest }}
+      artifact-id: ${{ needs.handoff.outputs.public-assets }}
+      incremental: ${{ needs.handoff.outputs.incremental == 'true' }}
+      manifest: ${{ needs.handoff.outputs.manifest }}
       storage-only: ${{ inputs.storage-only }}
 
   promote:
-    needs: [sync, stage, verify, upload, publish-assets]
+    needs: [sync, stage, handoff, verify, upload, publish-assets]
     if: >-
       !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
       needs.verify.result == 'success' && needs.upload.result == 'success' &&
-      needs.stage.outputs.sentry-artifact != '' &&
+      needs.handoff.result == 'success' &&
       ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
        (needs.stage.outputs.public-assets != '' && needs.publish-assets.result == 'success'))
     runs-on: ubuntu-24.04
@@ -433,8 +464,30 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: Require exact staging and publisher receipts
+        shell: bash
+        env:
+          MAPS: ${{ needs.stage.outputs.sentry-artifact }}
+          ASSETS: ${{ needs.stage.outputs.public-assets }}
+          DIGEST: ${{ needs.stage.outputs.manifest }}
+          DELTA: ${{ needs.stage.outputs.incremental }}
+          SENT_MAPS: ${{ needs.handoff.outputs.sentry-artifact }}
+          SENT_ASSETS: ${{ needs.handoff.outputs.public-assets }}
+          SENT_DIGEST: ${{ needs.handoff.outputs.manifest }}
+          SENT_DELTA: ${{ needs.handoff.outputs.incremental }}
+          PUBLISH: ${{ needs.publish-assets.result }}
+        run: |
+          set -euo pipefail
+          [[ -n "$MAPS" && "$MAPS" == "$SENT_MAPS" && "$ASSETS" == "$SENT_ASSETS" ]] || exit 1
+          [[ "$DIGEST" == "$SENT_DIGEST" && "$DELTA" == "$SENT_DELTA" ]] || exit 1
+          if [[ -n "$SCUMMWEB_IMMUTABLE_CATALOG" ]]; then
+            [[ -n "$ASSETS" && -n "$DIGEST" && "$PUBLISH" == success ]] || exit 1
+          else
+            [[ -z "$ASSETS$DIGEST$DELTA" && "$PUBLISH" == skipped ]] || exit 1
+          fi
+
       - name: Promote the verified deployment
-        uses: tsilva/.github/.github/actions/production-delivery/promote-sentry@06fa755dada20369912fb9d391a4d3055f4d1ac2
+        uses: tsilva/.github/.github/actions/production-delivery/promote-sentry@de3e3b4789d367009d4e771c1f648a7da3a993db
         env:
           GH_TOKEN: ${{ github.token }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

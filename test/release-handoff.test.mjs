@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import { parse } from "yaml";
+import { selectHandoff, awaitHandoff } from "../.github/staging/release-handoff.mjs";
+
+const { jobs } = parse(readFileSync(".github/workflows/prebuilt-delivery.yml", "utf8"));
+const sha = "a".repeat(40);
+const digest = "b".repeat(64);
+const env = { GITHUB_REPOSITORY: "tsilva/scummweb", GH_TOKEN: "fixture", GITHUB_RUN_ID: "43",
+  GITHUB_RUN_ATTEMPT: "2", GITHUB_SHA: sha, SCUMMWEB_IMMUTABLE_CATALOG: "all" };
+const ref = { id: 43, head_sha: sha, head_branch: "main", repository_id: 1194484994, head_repository_id: 1194484994 };
+const maps = { id: 1, name: "sentry-maps-43-2.age", expired: false, size_in_bytes: 30,
+  digest: "sha256:" + digest, workflow_run: ref };
+const assets = { ...maps, id: 2, name: `scummweb-public-assets-${sha}-2-${digest}-true` };
+const list = (...artifacts) => ({ total_count: artifacts.length, artifacts });
+const expected = { "sentry-artifact": "1", "public-assets": "2", manifest: digest, incremental: "true" };
+
+test("only complete, unique artifacts for this exact run and attempt start publication", () => {
+  assert.deepEqual(selectHandoff(list(maps, assets), env), expected);
+  assert.deepEqual(selectHandoff(list(maps), { ...env, SCUMMWEB_IMMUTABLE_CATALOG: "" }), { "sentry-artifact": "1" });
+  assert.equal(selectHandoff(list(maps, { ...assets, name: assets.name.replace("-2-", "-20-") }), env), null);
+  for (const change of [{ id: 44 }, { head_branch: "other" }, { head_sha: "c".repeat(40) }, { head_repository_id: 2 }]) {
+    assert.throws(() => selectHandoff(list(maps, { ...assets, workflow_run: { ...ref, ...change } }), env));
+  }
+  for (const batch of [list(maps, assets, assets), list(maps, maps, assets), { ...list(maps, assets), total_count: 3 },
+    list(maps, { ...assets, name: assets.name + "x" }), list({ ...maps, expired: true }, assets)]) {
+    assert.throws(() => selectHandoff(batch, env));
+  }
+});
+
+test("discovery tolerates publication races but stops on failed staging or denied access", async () => {
+  const pause = async () => {};
+  const sequence = [null, { jobs: [] }, list(maps), list(maps, assets)];
+  const read = async () => sequence[0] ? Response.json(sequence.shift()) : new Response(sequence.shift(), { status: 503 });
+  assert.deepEqual(await awaitHandoff(env, read, pause), expected);
+  const failure = { jobs: [{ name: "publish / stage", status: "completed", conclusion: "failure" }] };
+  await assert.rejects(awaitHandoff(env, async url => Response.json(url.includes("/jobs") ? failure : list()), pause),
+    /Staging failed/);
+  await assert.rejects(awaitHandoff(env, async () => new Response(null, { status: 403 }), pause), /Cannot read/);
+});
+
+test("read-only handoff cannot promote until the final staging outputs agree", () => {
+  assert.equal(jobs.handoff.needs, "sync");
+  assert.deepEqual(jobs.handoff.permissions, { actions: "read", contents: "read" });
+  assert.equal(jobs.upload.needs, "handoff");
+  assert.equal(jobs["publish-assets"].needs, "handoff");
+  assert.equal(jobs.verify.needs, "stage");
+  const gate = jobs.promote.steps[0];
+  const check = changes => execFileSync("bash", ["-c", gate.run], { stdio: "pipe", env: {
+    MAPS: "1", SENT_MAPS: "1", ASSETS: "2", SENT_ASSETS: "2", DIGEST: digest, SENT_DIGEST: digest,
+    DELTA: "true", SENT_DELTA: "true", PUBLISH: "success", SCUMMWEB_IMMUTABLE_CATALOG: "all", ...changes,
+  } });
+  check({});
+  for (const mismatch of [{ SENT_MAPS: "3" }, { SENT_ASSETS: "4" }, { SENT_DIGEST: "f".repeat(64) },
+    { SENT_DELTA: "false" }, { PUBLISH: "skipped" }]) assert.throws(() => check(mismatch));
+  check({ SCUMMWEB_IMMUTABLE_CATALOG: "", ASSETS: "", SENT_ASSETS: "", DIGEST: "", SENT_DIGEST: "",
+    DELTA: "", SENT_DELTA: "", PUBLISH: "skipped" });
+});

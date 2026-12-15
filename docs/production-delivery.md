@@ -32,7 +32,9 @@ full snapshot secret scan all succeeded. Any failure, cancellation or
 unexpected skip still triggers the gate to reject the run. Dependency review
 remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
 requires successful CI for the exact main commit.
-Delivery verifies the exact CI run in parallel with change classification.
+Delivery verifies the exact CI run in parallel with change classification
+and the snapshot lookup. The comparison for each candidate starts alongside
+its job lookup. Only a confirmed promotion can supply the comparison result.
 It reuses the successful snapshot scan only when the job name, commit, run
 and attempt match. Manual delivery and missing evidence trigger a fresh
 scan before any Production sync. Automatic deliveries compare both sides
@@ -55,7 +57,9 @@ prefer a compatible hosted Node installation with pinned setup as a fallback.
 Staging starts the frozen pnpm install before restoring the CLI cache.
 It verifies the [installed Vercel CLI](../.github/staging/install-cli.sh) and
 the pinned Sentry CLI concurrently. It requires both tools when promoting
-and a successful install before runtime preparation. With the full immutable
+and restores and validates the runtime while pnpm is installing. This path
+uses Node built-ins and reuses the tracked catalog even on a cache miss.
+The install must succeed before application scripts prepare public assets. With the full immutable
 catalog, staging runs `pnpm run prepare:base` to prepare runtime files,
 artwork and game progress while restoring the social cards and previous
 manifest. Staging requires preparation to finish before reading Production
@@ -99,21 +103,28 @@ receives the Vercel token for this operation. The CLI has a four-minute
 timeout and writes only the validated deployment identity, runtime digest
 and duration to a private per-runner directory.
 
-Staging waits for submission and all required artifact IDs before releasing
-outputs to downstream jobs. A failed transfer blocks promotion even if Vercel
-already accepted the build. Do not retry submission inside the job. The
-staging summary records submission duration and time spent waiting after
-the uploads. Compare the elapsed time from submission start through the
-final wait, since the overlapping step times cannot be added together.
+After runtime sync, a [read-only job](../.github/staging/release-handoff.mjs)
+looks for the encrypted maps and, when enabled, the public artifact. It
+requires unique, unexpired artifacts for the same repository, main commit,
+run and attempt. The two isolated publishers can start while Vercel
+submission finishes. The observer uses an extra runner while waiting.
+It has no OIDC access and never downloads or executes the artifacts.
 
-After submission, three jobs can run in parallel. One waits for the exact
-Vercel deployment to reach `READY` and verifies the commit, run, attempt,
-manifests, empty alias list and function inventory. The other two publish
-the immutable R2 assets and upload the encrypted source maps to Sentry.
-Promotion requires all applicable jobs to succeed and rechecks the head
-of `main`. A failed run can leave unaliased deployments or unused immutable
-objects for later reconciliation. Staging without promotion still requires
-Vercel verification and skips both upload jobs.
+Staging still waits for the submission and all required artifact IDs. Do
+not retry submission inside the job. The staging summary records submission
+duration and the wait after uploads. The verification job waits for Vercel
+to reach `READY` and verifies the commit, run, attempt, manifests, empty
+alias list and function inventory. Before promotion the job compares both
+artifact IDs, the manifest digest and the incremental flag against the
+final staging outputs. It requires successful sync, staging, verification
+and all applicable publishers. The promotion action rechecks the head of
+`main`, then verifies the alias immediately after promotion and retries
+after one and two seconds before backing off. It logs poll count and timing.
+
+A failed run can leave an unaliased deployment, Sentry maps or unused
+immutable objects. Rerun the whole delivery for a new attempt. Staging
+without promotion requires Vercel verification and skips both publishers
+and the observer.
 Vercel's automatic Git deployments are disabled.
 
 After `vercel build`, the staging job packages the homepage, compatibility
@@ -234,7 +245,10 @@ Vercel for Next files again. Roll back to a known deployment for immediate
 recovery and retain both sets of assets.
 
 The prebuilt job generates the bytes and SHA-256 manifest in the
-`scummweb-public-assets-<commit>-<attempt>` Actions artifact. The dedicated
+`scummweb-public-assets-<commit>-<attempt>-<manifest-sha256>-<incremental>`
+Actions artifact. The last field is `true` or `false`. The independent
+verifier checks the digest against the downloaded manifest and also accepts
+the previous name ending at the attempt for older runs. The dedicated
 `public-asset-publish.yml` job receives that exact artifact, checks the local
 bytes, and calls the `scummweb-site-asset-publisher` Cloudflare Worker.
 The Worker source is in `cloudflare/site-asset-publisher.mjs`. Its

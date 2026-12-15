@@ -49,7 +49,7 @@ test("only runner setup overlaps sync and promotion still requires every depende
   assert.equal(stage.steps[gate].if, "inputs.promote");
   assert.equal(stage.steps[gate + 1].run, "node .github/staging/public-config.mjs");
   assert.equal(stage.steps.slice(0, gate).some(step => step.env?.VERCEL_TOKEN), false);
-  assert.deepEqual(promote.needs, ["sync", "stage", "verify", "upload", "publish-assets"]);
+  assert.deepEqual(promote.needs, ["sync", "stage", "handoff", "verify", "upload", "publish-assets"]);
   assert.match(promote.if, /needs\.sync\.result == 'success'/);
 });
 

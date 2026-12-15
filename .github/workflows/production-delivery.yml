@@ -35,21 +35,34 @@ jobs:
       base: ${{ steps.diff.outputs.base }}
       skip_delivery: ${{ steps.diff.outputs.skip_delivery }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
-      snapshot_verified: ${{ steps.snapshot.outputs.verified }}
+      snapshot_verified: ${{ steps.diff.outputs.verified }}
     steps:
       - name: Compare with the last confirmed promotion
         id: diff
         env:
           GH_TOKEN: ${{ github.token }}
+          CI_RUN: ${{ github.event.workflow_run.id }}
+          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
         shell: bash
         run: |
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 0; fi
           repo="repos/$GITHUB_REPOSITORY"
+          confirm_snapshot() {
+            # Missing evidence (including partial reruns) requires a fresh scan.
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN/attempts/$CI_ATTEMPT/jobs?per_page=100" |
+              jq -e --arg sha "$GITHUB_SHA" --argjson run "$CI_RUN" --argjson attempt "$CI_ATTEMPT" '
+                any(.jobs[];
+                  .name == "Production snapshot / Scan committed secrets" and
+                  .run_id == $run and .run_attempt == $attempt and .head_sha == $sha and
+                  .status == "completed" and .conclusion == "success")' >/dev/null
+          }
+          confirm_snapshot &
+          snapshot_pid=$!
           runs="$repo/actions/workflows/production-delivery.yml/runs"
           # A successful run can have intentionally skipped publication.
           # Only walk past explicit skips. Missing history requires a full delivery.
           last_promotion() {
-            local candidates run attempt sha jobs state
+            local candidates run attempt sha jobs state compare_pid
             candidates=$(gh api "$runs?branch=main&status=success&per_page=5" |
               jq -r --argjson number "$GITHUB_RUN_NUMBER" '
                 .workflow_runs[] | select(.run_number < $number) |
@@ -57,20 +70,29 @@ jobs:
             while read -r run attempt sha; do
               [[ "$run" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
               jobs="$repo/actions/runs/$run/attempts/$attempt/jobs?per_page=100"
+              # Start the read-only comparison while verifying the candidate.
+              # Discard its result on an explicit skip or missing evidence.
+              gh api "$repo/compare/$sha...$GITHUB_SHA" > "$RUNNER_TEMP/changes.json" &
+              compare_pid=$!
               state=$(gh api "$jobs" | jq -er --arg sha "$sha" --argjson run "$run" --argjson attempt "$attempt" '
                 select(.total_count == (.jobs | length)) |
                 [.jobs[] | select(.run_id == $run and .run_attempt == $attempt and .head_sha == $sha and .conclusion == "success")] |
                 if any(.name == "publish / promote") then "promoted"
                 elif any(.name == "Check for documentation or test changes" and
                   any(.steps[]?; .name == "Record intentional delivery skip" and .conclusion == "success"))
-                then "skipped" else error("Missing promotion or explicit delivery skip") end') || return 1
-              if [[ "$state" == promoted ]]; then echo "$sha"; return 0; fi
+                then "skipped" else error("Missing promotion or explicit delivery skip") end') || state=unknown
+              if [[ "$state" == promoted ]]; then
+                wait "$compare_pid" || return 1
+                echo "$sha"
+                return 0
+              fi
+              wait "$compare_pid" || true
+              [[ "$state" == skipped ]] || return 1
             done <<< "$candidates"
             return 1
           }
           if base=$(last_promotion) &&
              [[ "$base" =~ ^[0-9a-f]{40}$ ]] &&
-             gh api "$repo/compare/$base...$GITHUB_SHA" > "$RUNNER_TEMP/changes.json" &&
              jq -e --arg base "$base" '
                .status == "ahead" and .merge_base_commit.sha == $base and
                (.files | type == "array" and length > 0 and length < 300)' "$RUNNER_TEMP/changes.json" >/dev/null
@@ -101,31 +123,15 @@ jobs:
             fi
           fi
 
+          if wait "$snapshot_pid"; then
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No matching CI snapshot. A delivery requires a fresh scan."
+          fi
+
       - name: Record intentional delivery skip
         if: steps.diff.outputs.skip_delivery == 'true'
         run: echo "Only documentation or test suites changed since the last promotion. Skipping delivery." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Confirm the snapshot scan from this CI attempt
-        id: snapshot
-        if: github.event_name == 'workflow_run' && steps.diff.outputs.skip_delivery != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CI_RUN: ${{ github.event.workflow_run.id }}
-          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        shell: bash
-        run: |
-          # Missing evidence (including partial reruns) requires a fresh scan.
-          if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN/attempts/$CI_ATTEMPT/jobs?per_page=100" |
-            jq -e --arg sha "$GITHUB_SHA" --argjson run "$CI_RUN" --argjson attempt "$CI_ATTEMPT" '
-              any(.jobs[];
-                .name == "Production snapshot / Scan committed secrets" and
-                .run_id == $run and .run_attempt == $attempt and .head_sha == $sha and
-                .status == "completed" and .conclusion == "success")' >/dev/null
-          then
-            echo "verified=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No matching snapshot scan. Running the delivery scan." >> "$GITHUB_STEP_SUMMARY"
-          fi
 
   checks:
     name: Verify the exact Production CI run

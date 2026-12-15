@@ -32,6 +32,7 @@ function fixture(t) {
   writeFileSync(join(root, "gh"), `#!/bin/bash
 case "$2" in
   */workflows/production-delivery.yml/runs*) cat runs ;;
+  */runs/50/attempts/2/jobs*) cat scan ;;
   */runs/3/attempts/1/jobs*) cat second ;;
   */runs/2/attempts/1/jobs*) cat skip ;;
   */runs/1/attempts/2/jobs*) cat release ;;
@@ -101,4 +102,17 @@ test("consecutive skips retain the promoted R2 index and cannot hide a delivery 
   assert.deepEqual(compare([suite], next), { base, skip_delivery: "true" });
   assert.deepEqual(compare([suite, { ...suite, filename: "app/page.js" }], next), { base, storage_only: "true" });
   assert.deepEqual(compare([suite, { ...suite, filename: ".github/staging/asset-handoff.mjs" }], next), { base });
+});
+
+test("parallel snapshot evidence must match the CI run, attempt and exact SHA", t => {
+  const { compare, json } = fixture(t);
+  const event = { CI_RUN: "50", CI_ATTEMPT: "2" };
+  const scan = { name: "Production snapshot / Scan committed secrets", run_id: 50, run_attempt: 2,
+    head_sha: head, status: "completed", conclusion: "success" };
+  json("scan", { jobs: [scan] });
+  assert.equal(compare([suite], event).verified, "true");
+  for (const change of [{ run_id: 49 }, { run_attempt: 1 }, { head_sha: skipped }, { conclusion: "failure" }]) {
+    json("scan", { jobs: [{ ...scan, ...change }] });
+    assert.equal(compare([suite], event).verified, undefined);
+  }
 });

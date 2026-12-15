@@ -132,8 +132,9 @@ async function watch(id, sha) {
   checkRun(run, sha, id, true);
   const name = `scummweb-public-assets-${sha}-${run.run_attempt}`;
   for (let i = 0; i < 60; i++) {
-    const { artifacts } = await api(path + "/artifacts?name=" + name);
-    const matches = artifacts.filter(a => a.name === name);
+    const { artifacts, total_count: total } = await api(path + "/artifacts?per_page=100");
+    assert.equal(artifacts.length, total, "Incomplete artifact list");
+    const matches = artifacts.filter(a => a.name === name || a.name.startsWith(name + "-"));
     if (!matches.length) {
       await sleep(5000);
       continue;
@@ -144,6 +145,10 @@ async function watch(id, sha) {
     const { stdout } = await execute("gh", ["api", `repos/${repo}/actions/artifacts/${artifact.id}/zip`],
       { encoding: "buffer", timeout: 240000, maxBuffer: maxSize });
     const manifest = await readManifest(artifact, stdout, run);
+    if (artifact.name !== name) {
+      assert.ok(["true", "false"].some(mode => artifact.name === name + "-" + manifest.digest + "-" + mode),
+        "Artifact name does not bind the verified manifest");
+    }
     console.log("Matched GitHub artifact", artifact.id, artifact.size_in_bytes, manifest.digest);
     await verifyCdn(manifest);
     console.log("Verified", manifest.objects.length, "public objects");

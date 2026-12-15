@@ -45,3 +45,11 @@ exit 8
     else assert.match(run("collect").toString(), /Verified /);
   });
 }
+
+test("runtime restore overlaps pnpm but asset preparation requires the install", () => {
+  const start = stage.steps.findIndex(s => s.id === "dependencies");
+  const runtime = stage.steps.findIndex(s => s.uses === "./.github/actions/prepare-scummvm");
+  const join = stage.steps.findIndex(s => s.run === "bash .github/staging/dependencies.sh collect");
+  const prepare = stage.steps.findIndex(s => s.id === "base");
+  assert.ok(start >= 0 && start < runtime && runtime < join && join < prepare);
+});
