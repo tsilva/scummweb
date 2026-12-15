@@ -58,3 +58,15 @@ test("read-only handoff cannot promote until the final staging outputs agree", (
   check({ SCUMMWEB_IMMUTABLE_CATALOG: "", ASSETS: "", SENT_ASSETS: "", DIGEST: "", SENT_DIGEST: "",
     DELTA: "", SENT_DELTA: "", PUBLISH: "skipped" });
 });
+
+test("completed shared staging cannot publish a partial artifact pair or wait forever", async () => {
+  const stage = { name: "publish / stage / build", status: "completed", conclusion: "success" };
+  let reads = 0;
+  const request = async url => {
+    if (url.includes("/jobs")) return Response.json({ jobs: [stage] });
+    reads++;
+    return Response.json(list(maps));
+  };
+  await assert.rejects(awaitHandoff(env, request, async () => {}), /Missing required release artifacts/);
+  assert.ok(reads > 1 && reads < 10, "allow a short propagation delay after shared staging");
+});
