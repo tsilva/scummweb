@@ -50,9 +50,21 @@ once and writes their manifest before setting the default build command to
 `next build` in the runner's local project snapshot. Other rollout modes and
 local builds keep their normal preparation step.
 
-Delivery builds in GitHub Actions
-and submits the prebuilt output from the same runner with `--skip-domain`
-and `--no-wait`. Submission leaves the live domains unchanged.
+Delivery builds in GitHub Actions. After packaging and manifest checks,
+[the submission script](../.github/staging/submit-prebuilt.sh) starts one
+prebuilt Vercel deployment on the same runner with `--skip-domain` and
+`--no-wait`. While it runs, the pinned GitHub upload steps transfer the
+encrypted source maps and the public asset bundle. Only the submission step
+receives the Vercel token for this operation. The CLI has a four-minute
+timeout and writes only the validated deployment identity, runtime digest
+and duration to a private per-runner directory.
+
+Staging waits for submission and all required artifact IDs before releasing
+outputs to downstream jobs. A failed transfer blocks promotion even if Vercel
+already accepted the build. Do not retry submission inside the job. The
+staging summary records submission duration and time spent waiting after
+the uploads. Compare the elapsed time from submission start through the
+final wait, since the overlapping step times cannot be added together.
 
 After submission, three jobs can run in parallel. One waits for the exact
 Vercel deployment to reach `READY` and verifies the commit, run, attempt,

@@ -171,16 +171,6 @@ jobs:
           output-directory: ${{ github.workspace }}/.vercel/output
           next-server-source: ${{ runner.temp }}/sentry-next-server
 
-      - name: Publish only the encrypted source-map file
-        if: inputs.promote
-        id: sentry-artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
-          archive: false
-          if-no-files-found: error
-          retention-days: 1
-
       - name: Verify the R2 runtime and measure the deployment reduction
         id: package
         env:
@@ -206,6 +196,27 @@ jobs:
           fi
           echo "Static files and routing config (bytes) before=$before after=$after saved=$((before - after))" | tee -a "$GITHUB_STEP_SUMMARY"
 
+      - name: Verify immutable release assets on Cloudflare
+        if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
+        run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
+
+      - name: Start the unaliased prebuilt submission
+        id: submit
+        env:
+          PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: bash .github/staging/submit-prebuilt.sh start
+
+      - name: Publish only the encrypted source-map file
+        if: inputs.promote
+        id: sentry-artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: ${{ runner.temp }}/sentry-maps-${{ github.run_id }}-${{ github.run_attempt }}.age
+          archive: false
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Hand off the immutable public assets for publication
         id: public-assets
         if: vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
@@ -217,33 +228,17 @@ jobs:
           retention-days: 7
           compression-level: 1
 
-      - name: Verify immutable release assets on Cloudflare
-        if: ${{ !inputs.promote && (vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all') }}
-        run: node scripts/verify-public-release-assets.mjs --verify-public "$RUNNER_TEMP/scummweb-release-assets"
-
-      - name: Submit the prebuilt deployment without assigning production domains
+      - name: Join Vercel submission and GitHub artifact uploads
         id: deploy
+        if: ${{ !cancelled() && steps.submit.outcome == 'success' }}
+        timeout-minutes: 5
         env:
+          SUBMISSION_DIR: ${{ steps.submit.outputs.directory }}
+          PROMOTE: ${{ inputs.promote }}
           PUBLIC_MANIFEST: ${{ steps.package.outputs.manifest }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: |
-          set -euo pipefail
-          runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
-          extra=()
-          if [[ -n "$PUBLIC_MANIFEST" ]]; then extra+=(--meta "scummwebPublicManifest=$PUBLIC_MANIFEST"); fi
-          result=$(vercel deploy --prebuilt --prod --skip-domain --no-wait --archive=tgz --yes --non-interactive \
-            "${extra[@]}" --meta "scummwebRuntimeManifest=$runtime_manifest" \
-            --meta "scummwebBuildCommit=$GITHUB_SHA" \
-            --meta "scummwebBuildRun=$GITHUB_RUN_ID" \
-            --meta "prebuiltCommit=$GITHUB_SHA" --meta "prebuiltRun=$GITHUB_RUN_ID" \
-            --meta "prebuiltRunAttempt=$GITHUB_RUN_ATTEMPT" \
-            --meta "prebuiltAttempt=$GITHUB_RUN_ATTEMPT")
-          deployment_url=$(jq -er 'select(.status == "ok") | .deployment.url' <<< "$result")
-          deployment_id=$(jq -er 'select(.status == "ok") | .deployment.id' <<< "$result")
-          [[ "$deployment_url" =~ ^https://scummweb-[a-z0-9-]+-tsilvas-projects\.vercel\.app$ ]]
-          [[ "$deployment_id" =~ ^dpl_[A-Za-z0-9]+$ ]]
-          printf 'url=%s\nid=%s\nruntime=%s\n' "$deployment_url" "$deployment_id" "$runtime_manifest" >> "$GITHUB_OUTPUT"
-          printf '%s\n\n%s\n' "Submitted prebuilt deployment for $GITHUB_SHA" "$deployment_url" >> "$GITHUB_STEP_SUMMARY"
+          SENTRY_ARTIFACT: ${{ steps.sentry-artifact.outputs.artifact-id }}
+          PUBLIC_ARTIFACT: ${{ steps.public-assets.outputs.artifact-id }}
+        run: bash .github/staging/submit-prebuilt.sh collect
 
   # Only the deployment identity crosses runners. Readiness, R2 and Sentry
   # are independent after submission and all must pass before promotion.
