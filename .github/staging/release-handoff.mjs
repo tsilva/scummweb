@@ -49,8 +49,18 @@ export async function awaitHandoff(env, request = fetch, pause = sleep) {
   // Sync and checkout overlap the first part of the build. Back off for cold builds.
   await pause(20000);
   let completed = 0;
+  let inconsistent = 0;
   for (let poll = 0; poll < 140; poll++) {
     const batch = await get("artifacts");
+    // GitHub can update the artifact count and the list in separate reads
+    // while an upload finishes. Never select from that partial response.
+    if (Array.isArray(batch?.artifacts) && Number.isSafeInteger(batch.total_count) &&
+        batch.total_count >= 0 && batch.total_count <= 100 && batch.artifacts.length <= 100 &&
+        batch.total_count !== batch.artifacts.length && inconsistent < 3) {
+      inconsistent++;
+      await pause(1500);
+      continue;
+    }
     const result = batch && selectHandoff(batch, env);
     if (result) return result;
     if (completed && batch && ++completed > 6) throw new Error("Missing required release artifacts");

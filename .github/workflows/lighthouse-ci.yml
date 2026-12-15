@@ -15,6 +15,6 @@ concurrency:
 
 jobs:
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@5233e334fe9415a31590792c6cbb5c655f358816
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@f09eb9a805f5656f6b2828e938e2b2964216aa6b
     with:
       url: https://scummweb.tsilva.eu/

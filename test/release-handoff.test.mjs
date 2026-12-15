@@ -70,3 +70,23 @@ test("completed shared staging cannot publish a partial artifact pair or wait fo
   await assert.rejects(awaitHandoff(env, request, async () => {}), /Missing required release artifacts/);
   assert.ok(reads > 1 && reads < 10, "allow a short propagation delay after shared staging");
 });
+
+test("an inconsistent count during upload is retried but never authorizes publication", async () => {
+  for (const count of [1, 3]) {
+    const partial = { ...list(maps, assets), total_count: count };
+    const delays = [];
+    let reads = 0;
+    const read = async () => Response.json(++reads === 1 ? partial : list(maps, assets));
+    assert.deepEqual(await awaitHandoff(env, read, async value => delays.push(value)), expected);
+    assert.deepEqual(delays, [20000, 1500]);
+    assert.equal(reads, 2);
+    reads = 0;
+    await assert.rejects(awaitHandoff(env, async () => {
+      reads++;
+      return Response.json(partial);
+    }, async () => {}), /Incomplete artifact list/);
+    assert.equal(reads, 4);
+  }
+  await assert.rejects(awaitHandoff(env, async () => Response.json({ ...list(maps, assets), total_count: 101 }),
+    async () => {}), /Incomplete artifact list/);
+});
