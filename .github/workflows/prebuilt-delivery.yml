@@ -224,7 +224,7 @@ jobs:
             exit 1
           fi
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@f09eb9a805f5656f6b2828e938e2b2964216aa6b
+        uses: tsilva/.github/.github/actions/release-audit/verify@b73add01d35808ff022ee7e5c0c60912a996d574
         with:
           deployment: ${{ needs.promote.outputs.page-version }}
           pages: |
