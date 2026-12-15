@@ -16,6 +16,7 @@ concurrency:
 jobs:
   # Scheduled scoring is independent of the two post-purge release checks.
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@3ad64c26ae182a67a12b624df8630c3e16901961
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@cb1b216d765089b4c65db9c3527a645c9fb65ead
     with:
+      shared-browser: true
       url: https://scummweb.tsilva.eu/

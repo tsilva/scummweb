@@ -50,7 +50,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@54efc9950a313fdf35ac53e4d140cd5850f8aeda
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@cb1b216d765089b4c65db9c3527a645c9fb65ead
     with:
       promote: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
@@ -80,19 +80,10 @@ jobs:
       manifest: ${{ steps.match.outputs.manifest }}
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - id: match
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@cb1b216d765089b4c65db9c3527a645c9fb65ead
         with:
-          persist-credentials: false
-          sparse-checkout-cone-mode: false
-          sparse-checkout: /.github/staging/release-handoff.mjs
-      - uses: tsilva/.github/.github/actions/hosted-node@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
-        with:
-          node-version: 24
-      - name: Identify immutable artifacts in this delivery attempt
-        id: match
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: node .github/staging/release-handoff.mjs
+          assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
   # Only the deployment identity crosses runners for Vercel verification.
   verify:
@@ -105,7 +96,7 @@ jobs:
       deployment: false
     steps:
       - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@54efc9950a313fdf35ac53e4d140cd5850f8aeda
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@cb1b216d765089b4c65db9c3527a645c9fb65ead
         env:
           PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -224,7 +215,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@3ad64c26ae182a67a12b624df8630c3e16901961
+        uses: tsilva/.github/.github/actions/release-audit/verify@cb1b216d765089b4c65db9c3527a645c9fb65ead
         with:
           wait-for-purge: 'true'
           pages: |

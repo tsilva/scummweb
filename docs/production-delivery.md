@@ -32,7 +32,7 @@ full snapshot secret scan all succeeded. Any failure, cancellation or
 unexpected skip still triggers the gate to reject the run. Dependency review
 remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
 requires successful CI for the exact main commit.
-The [shared workflow](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/workflows/r2-prebuilt.yml)
+The [shared workflow](https://github.com/tsilva/.github/blob/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/workflows/r2-prebuilt.yml)
 owns checkout, the previous index, the sync barrier, public build configuration
 step, Next extraction, submission and artifact transfers. Pin the workflow,
 change classifier and Vercel verifier together. The
@@ -110,7 +110,7 @@ once and writes their manifest before setting the default build command to
 local builds keep their normal preparation step.
 
 Delivery builds in GitHub Actions. After packaging and manifest checks,
-[the submission script](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/actions/r2-prebuilt/submit-prebuilt.sh) starts one
+[the submission script](https://github.com/tsilva/.github/blob/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/actions/r2-prebuilt/submit-prebuilt.sh) starts one
 prebuilt Vercel deployment on the same runner with `--skip-domain` and
 `--no-wait`. While it runs, the pinned GitHub upload steps transfer the
 encrypted source maps and the public asset bundle. Only the submission step
@@ -118,7 +118,7 @@ receives the Vercel token for this operation. The CLI has a four-minute
 timeout and writes only the validated deployment identity, runtime digest
 and duration to a private per-runner directory.
 
-After runtime sync, a [read-only job](../.github/staging/release-handoff.mjs)
+After runtime sync, a [read-only job](https://github.com/tsilva/.github/tree/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/actions/r2-prebuilt/observe)
 looks for the encrypted maps and, when enabled, the public artifact. It
 requires unique, unexpired artifacts for the same repository, main commit,
 run and attempt. The two isolated publishers can start while Vercel
@@ -278,7 +278,7 @@ the stored metadata after writing. Deploy this compatible Worker before
 enabling the batch client. Keep these objects available for old pages and
 rollback targets. Artwork and game publishers retain their separate scopes.
 
-[Staging](https://github.com/tsilva/.github/blob/54efc9950a313fdf35ac53e4d140cd5850f8aeda/.github/actions/r2-prebuilt/asset-handoff.mjs) checks the bytes of every
+[Staging](https://github.com/tsilva/.github/blob/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/actions/r2-prebuilt/asset-handoff.mjs) checks the bytes of every
 file before the handoff. On the first attempt of an automatic release it
 can restore the cached manifest from the previous successful main delivery.
 It sends the complete new manifest plus files with a new key, digest, length,
@@ -330,7 +330,7 @@ Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
 and provision any replacement workflow pin in Infisical before changing
 its full SHA reference. Never expose the token to builds, Vercel or probes.
 
-A separate read-only [browser check](https://github.com/tsilva/.github/tree/3ad64c26ae182a67a12b624df8630c3e16901961/.github/actions/release-audit/verify)
+A separate read-only [browser check](https://github.com/tsilva/.github/tree/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/actions/release-audit/verify)
 starts alongside promotion. It restores pnpm downloads, installs from
 the frozen lockfile and starts the browser. The status reader checks
 the current run, attempt and commit for successful promotion and purge
@@ -349,7 +349,7 @@ jobs for that release. If broken, restore the previous deployment, purge
 both URLs again and verify the restored version.
 
 The [publication job](../.github/workflows/public-asset-publish.yml) pins
-the [shared R2 action](https://github.com/tsilva/.github/tree/88b7d57e26364a0d69c7ddacbdb15c0973dabc73/.github/actions/publish-r2-assets)
+the [shared R2 action](https://github.com/tsilva/.github/tree/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/actions/publish-r2-assets)
 to a reviewed commit. ScummWEB still prepares the public files, selects the
 verification mode and runs the independent CDN verifier. The shared action
 downloads the same run's artifact directly, validates it and publishes it
@@ -439,7 +439,7 @@ in-game bug report in Sentry.
 ## Production performance audits
 
 [Lighthouse CI](../.github/workflows/lighthouse-ci.yml) runs daily at 04:17 UTC.
-The [shared workflow](https://github.com/tsilva/.github/blob/3ad64c26ae182a67a12b624df8630c3e16901961/.github/workflows/daily-lighthouse.yml)
+The [shared workflow](https://github.com/tsilva/.github/blob/cb1b216d765089b4c65db9c3527a645c9fb65ead/.github/workflows/daily-lighthouse.yml)
 checks the last promotion, including its attempt, and skips an unchanged
 deployment with a successful audit receipt. Dispatch on main to force a
 measurement. A failed audit leaves the release eligible for another try.
