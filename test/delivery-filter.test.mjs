@@ -27,7 +27,7 @@ test("only scheduled and manual audits use the pinned daily workflow", () => {
   assert.deepEqual(permissions, { contents: "read", actions: "read" });
   assert.match(jobs.audit.uses, /^tsilva\/\.github\/\.github\/workflows\/daily-lighthouse\.yml@[a-f0-9]{40}$/);
   assert.equal(jobs.audit.with.url, "https://scummweb.tsilva.eu/");
-  assert.equal(jobs.audit.uses.split("@")[1], workflow("prebuilt-delivery")["verify-pages"].steps[1].uses.split("@")[1]);
+  assert.equal(jobs.audit.uses.split("@")[1], workflow("prebuilt-delivery")["verify-pages"].steps[0].uses.split("@")[1]);
 });
 
 test("only a successful promotion can purge the two canonical URLs before browser verification", () => {
@@ -45,12 +45,14 @@ test("only a successful promotion can purge the two canonical URLs before browse
   assert.deepEqual(files, ["https://scummweb.tsilva.eu/", "https://scummweb.tsilva.eu/compatibility"]);
   assert.doesNotMatch(purge.steps[0].run, /purge_everything/);
   assert.match(promote.outputs["page-version"], /steps[.]record[.]outputs[.]version/);
-  assert.deepEqual(verify.needs, ["promote", "refresh-pages"]);
-  assert.deepEqual(verify.permissions, { contents: "read" });
-  assert.match(verify.steps[0].env.REFRESH, /needs[.]refresh-pages[.]result/);
-  assert.match(verify.steps[0].run, /!= success/);
-  const probe = verify.steps[1];
+  assert.deepEqual(verify.needs, promote.needs);
+  assert.equal(verify.if, promote.if);
+  assert.deepEqual(verify.permissions, { contents: "read", actions: "read" });
+  assert.equal(verify.steps.length, 1);
+  const probe = verify.steps[0];
+  assert.match(probe.uses, /^tsilva\/\.github\/\.github\/actions\/release-audit\/verify@[a-f0-9]{40}$/);
   assert.deepEqual(probe.with.pages.trim().split("\n"), files);
-  assert.match(probe.with.deployment, /needs[.]promote[.]outputs[.]page-version/);
+  assert.equal(probe.with["wait-for-purge"], "true");
+  assert.equal(probe.with.deployment, undefined);
   assert.match(probe.with["asset-prefix"], /SCUMMWEB_R2_NEXT/);
 });

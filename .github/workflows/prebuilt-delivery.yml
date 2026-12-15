@@ -207,26 +207,26 @@ jobs:
       id-token: write
     uses: tsilva/scummweb/.github/workflows/refresh-pages.yml@6591838baa50923b1142d13740e2623d8372c998
 
+  # Prepare alongside promotion. The shared action waits for this run's
+  # successful promotion and pinned Cloudflare purge before any navigation.
   verify-pages:
-    needs: [promote, refresh-pages]
-    if: "!cancelled() && needs.promote.result == 'success'"
+    needs: [sync, stage, handoff, verify, upload, publish-assets]
+    if: >-
+      !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
+      needs.verify.result == 'success' && needs.upload.result == 'success' &&
+      needs.handoff.result == 'success' &&
+      ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
+       (needs.stage.outputs.public-assets != '' && needs.publish-assets.result == 'success'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 16
     permissions:
       contents: read
+      actions: read
     steps:
-      - name: Require the targeted purge before browser verification
-        env:
-          REFRESH: ${{ needs.refresh-pages.result }}
-        run: |
-          if [[ "$REFRESH" != success ]]; then
-            echo "::error::Already promoted. Cloudflare refresh did not succeed."
-            exit 1
-          fi
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@b73add01d35808ff022ee7e5c0c60912a996d574
+        uses: tsilva/.github/.github/actions/release-audit/verify@3ad64c26ae182a67a12b624df8630c3e16901961
         with:
-          deployment: ${{ needs.promote.outputs.page-version }}
+          wait-for-purge: 'true'
           pages: |
             https://scummweb.tsilva.eu/
             https://scummweb.tsilva.eu/compatibility

@@ -330,11 +330,18 @@ Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
 and provision any replacement workflow pin in Infisical before changing
 its full SHA reference. Never expose the token to builds, Vercel or probes.
 
-A separate read-only [browser check](https://github.com/tsilva/.github/tree/b73add01d35808ff022ee7e5c0c60912a996d574/.github/actions/release-audit/verify)
-uses the locked desktop navigation collector for both canonical URLs
-without query strings, scoring or stored traces. It verifies the HTML
-deployment ID and checks Next scripts and stylesheets for the configured
-origin, deployment version, successful response and content type. Keep
+A separate read-only [browser check](https://github.com/tsilva/.github/tree/3ad64c26ae182a67a12b624df8630c3e16901961/.github/actions/release-audit/verify)
+starts alongside promotion. It restores pnpm downloads, installs from
+the frozen lockfile and starts the browser. The status reader checks
+the current run, attempt and commit for successful promotion and purge
+jobs before either page loads. Partial retries preserve the original
+promotion version. Keep the job names in sync with the shared action.
+
+The locked desktop collectors check both canonical URLs concurrently
+in separate browser contexts without query strings, scoring or stored
+traces. Each verifies the HTML deployment ID and checks Next scripts
+and stylesheets for the configured origin, deployment version,
+successful response and content type. Keep
 the page list aligned with the purge job and Cloudflare cache rules.
 A failed purge, stale page or persistent challenge fails delivery after
 traffic has moved. Check the alias and both pages before retrying failed
@@ -432,7 +439,7 @@ in-game bug report in Sentry.
 ## Production performance audits
 
 [Lighthouse CI](../.github/workflows/lighthouse-ci.yml) runs daily at 04:17 UTC.
-The [shared workflow](https://github.com/tsilva/.github/blob/b73add01d35808ff022ee7e5c0c60912a996d574/.github/workflows/daily-lighthouse.yml)
+The [shared workflow](https://github.com/tsilva/.github/blob/3ad64c26ae182a67a12b624df8630c3e16901961/.github/workflows/daily-lighthouse.yml)
 checks the last promotion, including its attempt, and skips an unchanged
 deployment with a successful audit receipt. Dispatch on main to force a
 measurement. A failed audit leaves the release eligible for another try.
