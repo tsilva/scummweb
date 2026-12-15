@@ -20,9 +20,14 @@ concurrency:
 
 jobs:
   application:
-    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@main
+    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
     with:
       node-version: "22"
+      reuse-hosted-node: true
+      sparse-checkout: |
+        /*
+        !/scummvm-shell/data/
+        !/scummvm-shell/scummvm.js
       workspace-filters: |
         scummweb
         scummweb-agent-backbone
@@ -37,10 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
 
-      - uses: tsilva/.github/.github/actions/setup-node-pnpm@4be5202c421b9b398c3e7a97670213abf63963ef
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
         with:
           node-version: "22"
+          reuse-hosted-node: "true"
           workspace-filters: scummweb
 
       - name: Prepare the ScummVM runtime

@@ -37,8 +37,19 @@ scan before any Production sync. Documentation-only pushes skip sync and
 publication. The shared sync workflow rechecks completed CI for the exact
 commit before syncing the Production allowlist from Infisical.
 
-Staging verifies the [installed Vercel CLI](../.github/staging/install-cli.sh)
-while pnpm installs application dependencies from the lockfile. The CLI cache
+Application and staging checkouts omit generated `scummvm-shell/data/` and
+`scummvm-shell/scummvm.js`. Runtime inputs remain in the checkout. The build
+and staging jobs restore and validate the generated bundle or rebuild it
+before use. The security scan always checks the full snapshot. These jobs
+prefer a compatible hosted Node installation with pinned setup as a fallback.
+
+Staging starts the frozen pnpm install before restoring the CLI cache.
+It verifies the [installed Vercel CLI](../.github/staging/install-cli.sh) and
+the pinned Sentry CLI concurrently, then restores social cards. It requires
+both tools when promoting, and a successful install before runtime preparation.
+Only the install exit status crosses steps. A missing result blocks the build.
+Staging also saves the public manifest in a commit-specific cache for later
+handoffs. A cache miss or save failure never substitutes for verification. The CLI cache
 key covers the OS, architecture, Node major, installer and digest algorithm.
 Before adding the CLI to the path, the job compares every restored file,
 executable bit and symbolic link against the reviewed Linux x64 tree digest.

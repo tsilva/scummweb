@@ -63,11 +63,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.3.0
+      - uses: tsilva/.github/.github/actions/hosted-node@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
         with:
           node-version: 24
-          package-manager-cache: false
+
+      - name: Start installing locked application dependencies
+        id: dependencies
+        run: bash .github/staging/dependencies.sh start
 
       - name: Restore the pinned Vercel CLI
         id: cli-cache
@@ -76,23 +84,32 @@ jobs:
           path: ${{ runner.temp }}/verified-vercel-cli/node_modules
           key: scummweb-vercel-cli-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('.github/staging/install-cli.sh', '.github/staging/cli-tree.mjs') }}
 
-      - name: Verify or install the CLI alongside application dependencies
+      - name: Check out the pinned Sentry CLI verifier
+        if: inputs.promote
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tsilva/.github
+          ref: 06fa755dada20369912fb9d391a4d3055f4d1ac2
+          path: .sentry-handoff-tools
+          sparse-checkout: .github/actions/production-delivery/sentry_cli.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Verify the Vercel and Sentry tools in parallel
         id: install
         shell: bash
+        env:
+          PROMOTE: ${{ inputs.promote }}
         run: |
           set -euo pipefail
           bash .github/staging/install-cli.sh &
           cli=$!
-          (
-            corepack enable
-            corepack prepare pnpm@10.27.0 --activate
-            pnpm install --frozen-lockfile --ignore-scripts
-          ) &
-          app=$!
           failed=0
+          if [[ "$PROMOTE" == true ]]; then
+            bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh || failed=1
+          fi
           wait "$cli" || failed=1
-          wait "$app" || failed=1
-          if (( failed )); then exit 1; fi
+          exit "$failed"
 
       - name: Save only the verified CLI installation
         if: steps.install.outputs.save == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
@@ -110,23 +127,14 @@ jobs:
             scummweb-social-cards-linux-v2-
             scummweb-social-cards-linux-v1-
 
+      - name: Require the application dependencies before runtime preparation
+        timeout-minutes: 6
+        env:
+          DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
+        run: bash .github/staging/dependencies.sh collect
+
       - name: Prepare the ScummVM runtime
         uses: ./.github/actions/prepare-scummvm
-
-      - name: Check out the pinned Sentry CLI verifier
-        if: inputs.promote
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: tsilva/.github
-          ref: 06fa755dada20369912fb9d391a4d3055f4d1ac2
-          path: .sentry-handoff-tools
-          sparse-checkout: .github/actions/production-delivery/sentry_cli.sh
-          sparse-checkout-cone-mode: false
-          persist-credentials: false
-
-      - name: Verify the standalone Sentry CLI
-        if: inputs.promote
-        run: bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh
 
       - name: Require this attempt's trusted runtime sync before reading Production
         if: inputs.promote
@@ -249,6 +257,14 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 1
+
+      - name: Save the public manifest for later handoffs
+        if: inputs.promote && steps.package.outputs.manifest != ''
+        continue-on-error: true
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ runner.temp }}/scummweb-release-assets/publication.json
+          key: scummweb-public-index-v1-${{ github.sha }}
 
       - name: Join Vercel submission and GitHub artifact uploads
         id: deploy
