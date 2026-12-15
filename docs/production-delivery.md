@@ -327,7 +327,7 @@ Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
 and provision any replacement workflow pin in Infisical before changing
 its full SHA reference. Never expose the token to builds, Vercel or probes.
 
-A separate read-only [browser check](https://github.com/tsilva/.github/tree/663fd50142c89420448579b8fb18a3f9b181d6c2/.github/actions/release-audit/verify)
+A separate read-only [browser check](https://github.com/tsilva/.github/tree/5233e334fe9415a31590792c6cbb5c655f358816/.github/actions/release-audit/verify)
 loads both canonical URLs without query strings. It verifies the HTML
 deployment ID and checks Next scripts and stylesheets for the configured
 origin, deployment version, successful response and content type. Keep
@@ -428,7 +428,7 @@ in-game bug report in Sentry.
 ## Production performance audits
 
 [Lighthouse CI](../.github/workflows/lighthouse-ci.yml) runs daily at 04:17 UTC.
-The [shared workflow](https://github.com/tsilva/.github/blob/663fd50142c89420448579b8fb18a3f9b181d6c2/.github/workflows/daily-lighthouse.yml)
+The [shared workflow](https://github.com/tsilva/.github/blob/5233e334fe9415a31590792c6cbb5c655f358816/.github/workflows/daily-lighthouse.yml)
 checks the last promotion, including its attempt, and skips an unchanged
 deployment with a successful audit receipt. Dispatch on main to force a
 measurement. A failed audit leaves the release eligible for another try.
