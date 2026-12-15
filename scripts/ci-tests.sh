@@ -16,7 +16,8 @@ for file in test/*.test.mjs; do
     scummvm-shell-*|seo.*|skip-intro-config.*|social-cards.*) group=built ;;
     # Balance the longer source tests across both runners on main. Review
     # builds still compile here, so leave those tests on their source runner.
-    castle-master-character.*|dropbox-sync.*|local-game-archive.*|recursive-game-detection.*)
+    castle-master-character.*|dropbox-sync.*|full-throttle-speech.*|game-publishing.*|\
+    local-game-archive.*|recursive-game-detection.*|scummvm-transfer.*)
       group=source
       if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main ]]; then
         group=built

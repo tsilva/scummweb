@@ -22,6 +22,17 @@ runs:
     - name: Test application source and tools
       shell: bash
       run: |
-        bash scripts/ci-tests.sh source
-        pnpm test:backbone
-        pnpm test:browser-tools
+        # Keep each suite's status and logs even when another suite fails.
+        set -euo pipefail
+        logs=$(mktemp -d "$RUNNER_TEMP/scummweb-tests.XXXXXXXX")
+        trap 'rm -rf "$logs"' EXIT
+        pnpm test:backbone >"$logs/backbone" 2>&1 &
+        backbone=$!
+        pnpm test:browser-tools >"$logs/browser" 2>&1 &
+        browser=$!
+        failed=0
+        bash scripts/ci-tests.sh source || failed=1
+        wait "$backbone" || failed=1
+        wait "$browser" || failed=1
+        cat "$logs/backbone" "$logs/browser"
+        exit "$failed"

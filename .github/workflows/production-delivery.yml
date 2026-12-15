@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   changes:
-    name: Check for documentation-only changes
+    name: Check for documentation or test changes
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
@@ -33,11 +33,11 @@ jobs:
       contents: read
     outputs:
       base: ${{ steps.diff.outputs.base }}
-      docs_only: ${{ steps.diff.outputs.docs_only }}
+      skip_delivery: ${{ steps.diff.outputs.skip_delivery }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
       snapshot_verified: ${{ steps.snapshot.outputs.verified }}
     steps:
-      - name: Compare with the last successful automatic delivery
+      - name: Compare with the last confirmed promotion
         id: diff
         env:
           GH_TOKEN: ${{ github.token }}
@@ -46,10 +46,29 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 0; fi
           repo="repos/$GITHUB_REPOSITORY"
           runs="$repo/actions/workflows/production-delivery.yml/runs"
-          # Keep delivery enabled if history is unavailable or the comparison could be incomplete.
-          if base=$(gh api "$runs?event=workflow_run&branch=main&status=success&per_page=20" |
-              jq -r --argjson run "$GITHUB_RUN_NUMBER" --arg head "$GITHUB_SHA" '
-                first(.workflow_runs[] | select(.run_number < $run and .head_sha != $head) | .head_sha) // empty') &&
+          # A successful run can have intentionally skipped publication.
+          # Only walk past explicit skips. Missing history requires a full delivery.
+          last_promotion() {
+            local candidates run attempt sha jobs state
+            candidates=$(gh api "$runs?branch=main&status=success&per_page=5" |
+              jq -r --argjson number "$GITHUB_RUN_NUMBER" '
+                .workflow_runs[] | select(.run_number < $number) |
+                [.id, .run_attempt, .head_sha] | @tsv') || return 1
+            while read -r run attempt sha; do
+              [[ "$run" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ && "$sha" =~ ^[0-9a-f]{40}$ ]] || return 1
+              jobs="$repo/actions/runs/$run/attempts/$attempt/jobs?per_page=100"
+              state=$(gh api "$jobs" | jq -er --arg sha "$sha" --argjson run "$run" --argjson attempt "$attempt" '
+                select(.total_count == (.jobs | length)) |
+                [.jobs[] | select(.run_id == $run and .run_attempt == $attempt and .head_sha == $sha and .conclusion == "success")] |
+                if any(.name == "publish / promote") then "promoted"
+                elif any(.name == "Check for documentation or test changes" and
+                  any(.steps[]?; .name == "Record intentional delivery skip" and .conclusion == "success"))
+                then "skipped" else error("Missing promotion or explicit delivery skip") end') || return 1
+              if [[ "$state" == promoted ]]; then echo "$sha"; return 0; fi
+            done <<< "$candidates"
+            return 1
+          }
+          if base=$(last_promotion) &&
              [[ "$base" =~ ^[0-9a-f]{40}$ ]] &&
              gh api "$repo/compare/$base...$GITHUB_SHA" > "$RUNNER_TEMP/changes.json" &&
              jq -e --arg base "$base" '
@@ -61,10 +80,13 @@ jobs:
                 def doc:
                   test("^docs/.+[.]md\\z") or
                   test("^(README|CONTRIBUTING|CHANGELOG|CODE_OF_CONDUCT|SECURITY|AGENTS|CLAUDE|SPECS|RELEASE_CHECKLIST|DESIGN_SYSTEM|CONTEXT|PLAN)[.]md\\z");
-                all(.files[]; (.filename | doc) and ((.previous_filename // .filename) | doc))' "$RUNNER_TEMP/changes.json" >/dev/null
+                def nonrelease: doc or test("^(test/[A-Za-z0-9._-]+[.]test[.]mjs|agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\\z");
+                all(.files[];
+                  (.status == "added" or .status == "removed" or .status == "modified" or
+                    (.status == "renamed" and (.previous_filename | type == "string"))) and
+                  (.filename | nonrelease) and ((.previous_filename // .filename) | nonrelease))' "$RUNNER_TEMP/changes.json" >/dev/null
             then
-              echo "docs_only=true" >> "$GITHUB_OUTPUT"
-              echo "Only documentation changed. Skipping automatic delivery." >> "$GITHUB_STEP_SUMMARY"
+              echo "skip_delivery=true" >> "$GITHUB_OUTPUT"
             elif jq -e '
               # Check both sides of renames. Changes to asset generation, serving
               # or storage require a fresh verification through the public CDN.
@@ -79,9 +101,13 @@ jobs:
             fi
           fi
 
+      - name: Record intentional delivery skip
+        if: steps.diff.outputs.skip_delivery == 'true'
+        run: echo "Only documentation or test suites changed since the last promotion. Skipping delivery." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Confirm the snapshot scan from this CI attempt
         id: snapshot
-        if: github.event_name == 'workflow_run' && steps.diff.outputs.docs_only != 'true'
+        if: github.event_name == 'workflow_run' && steps.diff.outputs.skip_delivery != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           CI_RUN: ${{ github.event.workflow_run.id }}
@@ -123,7 +149,7 @@ jobs:
 
   secrets:
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.snapshot_verified != 'true'
+    if: needs.changes.outputs.skip_delivery != 'true' && needs.changes.outputs.snapshot_verified != 'true'
     name: Check committed secrets before production delivery
     uses: ./.github/workflows/secret-scanning.yml
 
@@ -131,7 +157,7 @@ jobs:
     needs: [changes, checks, secrets]
     if: >-
       !cancelled() && needs.changes.result == 'success' &&
-      needs.changes.outputs.docs_only != 'true' && needs.checks.result == 'success' &&
+      needs.changes.outputs.skip_delivery != 'true' && needs.checks.result == 'success' &&
       (needs.secrets.result == 'success' ||
        (needs.secrets.result == 'skipped' && needs.changes.outputs.snapshot_verified == 'true')) &&
       github.ref == 'refs/heads/main' &&

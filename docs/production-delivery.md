@@ -20,8 +20,9 @@ Production build. A failed build blocks submission and promotion.
 generated files to the built group. To reproduce the two groups locally,
 run `bash scripts/ci-tests.sh source`, then `pnpm build` and
 `bash scripts/ci-tests.sh built` in sequence. Both jobs must pass.
-On main pushes four longer source tests run in the generated-assets job to
-balance the two runners. To reproduce that split set `GITHUB_EVENT_NAME=push`
+The source, backbone and browser-tool suites run concurrently and every
+exit status must pass. On main pushes seven longer source suites run in
+the generated-assets job to balance the two runners. To reproduce that split set `GITHUB_EVENT_NAME=push`
 and `GITHUB_REF=refs/heads/main` for both test commands.
 
 CI reports the results under the required `Dependency security and application
@@ -33,8 +34,15 @@ application checks. The application gate requires that scan to pass.
 Delivery verifies the exact CI run in parallel with change classification.
 It reuses the successful snapshot scan only when the job name, commit, run
 and attempt match. Manual delivery and missing evidence trigger a fresh
-scan before any Production sync. Documentation-only pushes skip sync and
-publication. The shared sync workflow rechecks completed CI for the exact
+scan before any Production sync. Automatic deliveries compare both sides
+of renames against the last confirmed promotion. Documentation and direct
+test suites (`test/*.test.mjs`, `scripts/test/*.test.mjs`, and
+`agent-backbone/test/*.test.js`) still run CI. If those are the only
+changes, the workflow records a skip and omits sync, staging, publication
+and Lighthouse measurements. The live commit remains the last promotion.
+The next run looks through explicit skips in the five most recent successful
+runs for its comparison and R2 cache key. Unknown history, incomplete
+comparisons and manual delivery use the full release path. The shared sync workflow rechecks completed CI for the exact
 commit before syncing the Production allowlist from Infisical.
 
 Application and staging checkouts omit generated `scummvm-shell/data/` and
@@ -45,9 +53,13 @@ prefer a compatible hosted Node installation with pinned setup as a fallback.
 
 Staging starts the frozen pnpm install before restoring the CLI cache.
 It verifies the [installed Vercel CLI](../.github/staging/install-cli.sh) and
-the pinned Sentry CLI concurrently, then restores social cards. It requires
-both tools when promoting, and a successful install before runtime preparation.
-Only the install exit status crosses steps. A missing result blocks the build.
+the pinned Sentry CLI concurrently. It requires both tools when promoting
+and a successful install before runtime preparation. With the full immutable
+catalog, staging runs `pnpm run prepare:base` to prepare runtime files,
+artwork and game progress while restoring the social cards and previous
+manifest. Staging requires preparation to finish before reading Production
+settings and generating cards. Local `pnpm run prepare` runs both phases
+in sequence. Only background task exit statuses cross steps. A missing result blocks the build.
 Staging also saves the public manifest in a commit-specific cache for later
 handoffs. A cache miss or save failure never substitutes for verification. The CLI cache
 key covers the OS, architecture, Node major, installer and digest algorithm.

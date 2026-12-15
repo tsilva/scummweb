@@ -123,6 +123,20 @@ jobs:
           path: ${{ runner.temp }}/verified-vercel-cli/node_modules
           key: ${{ steps.cli-cache.outputs.cache-primary-key }}
 
+      - name: Require the application dependencies before runtime preparation
+        timeout-minutes: 6
+        env:
+          DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
+        run: bash .github/staging/dependencies.sh collect
+
+      - name: Prepare the ScummVM runtime
+        uses: ./.github/actions/prepare-scummvm
+
+      - name: Start preparing public runtime files and artwork
+        id: base
+        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
+        run: bash .github/staging/dependencies.sh start-base
+
       - name: Restore social cards
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -148,14 +162,12 @@ jobs:
             mv -T "$RUNNER_TEMP/scummweb-release-assets" "$RUNNER_TEMP/scummweb-previous"
           fi
 
-      - name: Require the application dependencies before runtime preparation
+      - name: Require prepared assets before generating cards or reading Production
+        if: vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all'
         timeout-minutes: 6
         env:
-          DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
-        run: bash .github/staging/dependencies.sh collect
-
-      - name: Prepare the ScummVM runtime
-        uses: ./.github/actions/prepare-scummvm
+          DEPENDENCY_DIR: ${{ steps.base.outputs.directory }}
+        run: bash .github/staging/dependencies.sh collect-base
 
       - name: Require this attempt's trusted runtime sync before reading Production
         if: inputs.promote
@@ -174,7 +186,7 @@ jobs:
         env:
           SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
         run: |
-          pnpm run prepare
+          pnpm run generate:social-cards
           node scripts/prepare-public-site-assets.mjs "$RUNNER_TEMP/scummweb-release-assets" .vercel/public-file-hashes.json
           # The manifest above binds the prepared files to this run. Only
           # replace the default build command in this local project snapshot.
