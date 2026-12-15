@@ -17,6 +17,12 @@ test("incremental transfer preserves the complete manifest and checks even omitt
   const data = JSON.stringify({ objects });
   await writeFile(join(root, "publication.json"), data);
   for (const file of objects) await writeFile(join(root, file.key), file.url);
+  for (const kind of ["missing", "malformed"]) {
+    if (kind === "malformed") await writeFile(hint, "{");
+    const fallback = join(dir, kind);
+    assert.deepEqual(await makeHandoff(root, fallback, hint, true), { files: 2, omitted: 0, bytes: 6 });
+    assert.equal(await readFile(join(fallback, "publication.json"), "utf8"), data);
+  }
   await writeFile(hint, JSON.stringify({ objects: [{ ...objects[0], url: "prior" },
     { ...objects[1], sha256: sha256Of("old") }] }));
   const out = join(dir, "out");
