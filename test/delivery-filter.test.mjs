@@ -11,6 +11,7 @@ const { changes, publish, secrets } = workflow("production-delivery");
 const { audit } = workflow("lighthouse-ci");
 const base = "a".repeat(40);
 const skipped = "b".repeat(40);
+const secondSkip = "d".repeat(40);
 const head = "c".repeat(40);
 const suite = { filename: "test/a.test.mjs", status: "modified" };
 
@@ -31,6 +32,7 @@ function fixture(t) {
   writeFileSync(join(root, "gh"), `#!/bin/bash
 case "$2" in
   */workflows/production-delivery.yml/runs*) cat runs ;;
+  */runs/3/attempts/1/jobs*) cat second ;;
   */runs/2/attempts/1/jobs*) cat skip ;;
   */runs/1/attempts/2/jobs*) cat release ;;
   */compare/${base}...${head}) cat diff ;;
@@ -82,4 +84,21 @@ test("only explicit skips bypass Lighthouse and missing job evidence forces full
   assert.deepEqual(compare([suite]), {});
   assert.throws(() => classify("2", "1", skipped));
   for (const step of audit.steps.slice(1)) assert.match(step.if, /delivery.outputs.state != 'skipped'/);
+});
+
+test("consecutive skips retain the promoted R2 index and cannot hide a delivery change", t => {
+  const { compare, json } = fixture(t);
+  json("runs", { workflow_runs: [
+    { id: 3, run_attempt: 1, run_number: 3, head_sha: secondSkip },
+    { id: 2, run_attempt: 1, run_number: 2, head_sha: skipped },
+    { id: 1, run_attempt: 2, run_number: 1, head_sha: base },
+  ] });
+  json("second", { total_count: 1, jobs: [{ name: changes.name, conclusion: "success",
+    run_id: 3, run_attempt: 1, head_sha: secondSkip, steps: [
+      { name: "Record intentional delivery skip", conclusion: "success" },
+    ] }] });
+  const next = { GITHUB_RUN_NUMBER: "4" };
+  assert.deepEqual(compare([suite], next), { base, skip_delivery: "true" });
+  assert.deepEqual(compare([suite, { ...suite, filename: "app/page.js" }], next), { base, storage_only: "true" });
+  assert.deepEqual(compare([suite, { ...suite, filename: ".github/staging/asset-handoff.mjs" }], next), { base });
 });
