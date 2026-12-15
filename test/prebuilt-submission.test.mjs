@@ -79,3 +79,10 @@ test("production requires both expected artifact receipts", (t) => {
     assert.ok(!existsSync(join(cwd, "collect")));
   }
 });
+
+test("standalone staging without the immutable catalog requires no upload receipts", (t) => {
+  const { collect, read } = fixture(t, { catalog: false });
+  assert.equal(collect({ PROMOTE: "false", PUBLIC_ARTIFACT: "", SENTRY_ARTIFACT: "" }),
+    `url=${url}\nid=dpl_123\nruntime=${runtime}\n`);
+  assert.doesNotMatch(read("args"), /scummwebPublicManifest/);
+});
