@@ -93,3 +93,9 @@ test("CLI cache verification covers file contents, paths and symlink targets", (
   writeFileSync(join(root, "extra"), "one");
   assert.notEqual(treeDigest(root), original);
 });
+
+test("staging refuses a Dropbox value reclassified as secret after the metadata check", async () => {
+  const { values, request } = fixture();
+  values["/v1/projects/project/env/app"].visibility = "secret";
+  await assert.rejects(readBuildConfig(env, request), /Invalid Dropbox app key/);
+});
