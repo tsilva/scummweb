@@ -140,6 +140,8 @@ jobs:
       storage-only: ${{ inputs.storage-only }}
 
   promote:
+    outputs:
+      page-version: ${{ steps.record.outputs.version }}
     needs: [sync, stage, handoff, verify, upload, publish-assets]
     if: >-
       !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
@@ -186,41 +188,46 @@ jobs:
           SENTRY_STAGED_DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
 
       - name: Record production delivery
+        id: record
         env:
           DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
           STATIC_BYTES: ${{ needs.stage.outputs.bytes }}
           R2: ${{ needs.publish-assets.outputs.receipt }}
         run: |
+          echo "version=gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           jq -cn --arg commit "$GITHUB_SHA" --arg deployment "$DEPLOYMENT" \
             --argjson bytes "$STATIC_BYTES" --argjson assets "${R2:-null}" \
             '{commit: $commit, deployment: $deployment, staticBytes: $bytes, assets: $assets}' |
             tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Check the live homepage and its script and stylesheet URLs
+  refresh-pages:
+    needs: promote
+    if: "!cancelled() && needs.promote.result == 'success'"
+    permissions:
+      id-token: write
+    uses: tsilva/scummweb/.github/workflows/refresh-pages.yml@6591838baa50923b1142d13740e2623d8372c998
+
+  verify-pages:
+    needs: [promote, refresh-pages]
+    if: "!cancelled() && needs.promote.result == 'success'"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Require the targeted purge before browser verification
+        env:
+          REFRESH: ${{ needs.refresh-pages.result }}
         run: |
-          set -euo pipefail
-          id="gha-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
-          prefix=""
-          if [[ "$SCUMMWEB_R2_NEXT" == 1 ]]; then
-            prefix="https://games[.]scummweb[.]tsilva[.]eu/site-assets/next"
+          if [[ "$REFRESH" != success ]]; then
+            echo "::error::Already promoted. Cloudflare refresh did not succeed."
+            exit 1
           fi
-          page="$RUNNER_TEMP/live-home.html"
-          for attempt in 1 2 3 4; do
-            response=$(curl -sS --max-time 10 -o "$page" -w '%{http_code}:%header{cf-mitigated}' \
-              "https://scummweb.tsilva.eu/?release-check=$id-$attempt") || response=network-error
-            if [[ "$response" == 403:challenge && "$attempt" == 1 ]]; then
-              echo "::warning::Cloudflare challenged the homepage probe. Alias verified. Live browser verification pending in Lighthouse CI."
-              echo "Homepage probe inconclusive due to a Cloudflare challenge. Check Lighthouse CI for this deployment." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            if [[ "$response" == 200: ]] &&
-               grep -Fq "data-dpl-id=\"$id\"" "$page" &&
-               grep -Eq "src=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]js[?]dpl=$id\"" "$page" &&
-               grep -Eq "href=\"$prefix/_next/static/chunks/[a-zA-Z0-9_-]+[.]css[?]dpl=$id\"" "$page"; then
-              echo "Verified live homepage and asset prefix for $id"
-              exit 0
-            fi
-            sleep "$attempt"
-          done
-          echo "::error::Already promoted. Check live homepage for $id and roll back if broken."
-          exit 1
+      - name: Verify the canonical pages and versioned scripts and stylesheets
+        uses: tsilva/.github/.github/actions/release-audit/verify@663fd50142c89420448579b8fb18a3f9b181d6c2
+        with:
+          deployment: ${{ needs.promote.outputs.page-version }}
+          pages: |
+            https://scummweb.tsilva.eu/
+            https://scummweb.tsilva.eu/compatibility
+          asset-prefix: ${{ env.SCUMMWEB_R2_NEXT == '1' && 'https://games.scummweb.tsilva.eu/site-assets/next' || '' }}

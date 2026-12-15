@@ -1,9 +1,8 @@
 name: Lighthouse CI
 
 on:
-  workflow_run:
-    workflows: ["Production delivery"]
-    types: [completed]
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
@@ -11,56 +10,11 @@ permissions:
   actions: read
 
 concurrency:
-  group: lighthouse-ci-${{ github.event.workflow_run.id || github.ref }}
-  cancel-in-progress: true
+  group: production-lighthouse
+  cancel-in-progress: false
 
 jobs:
   audit:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check for an intentional delivery skip
-        if: github.event_name == 'workflow_run'
-        id: delivery
-        shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RUN: ${{ github.event.workflow_run.id }}
-          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-          SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          # The shared "publish / stage / build" job creates an unaliased
-          # deployment. Even successful R2 and Sentry jobs can precede it.
-          # Only "publish / promote" proves this attempt reached the site.
-          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/attempts/$ATTEMPT/jobs?per_page=100" |
-            jq -er --arg sha "$SHA" --argjson run "$RUN" --argjson attempt "$ATTEMPT" '
-              select(.total_count == (.jobs | length)) |
-              [.jobs[] | select(.run_id == $run and .run_attempt == $attempt and .head_sha == $sha and .conclusion == "success")] |
-              if any(.name == "publish / promote") then "promoted"
-              elif any(.name == "Check for documentation or test changes" and
-                any(.steps[]?; .name == "Record intentional delivery skip" and .conclusion == "success"))
-              then "skipped" else error("Missing promotion or explicit delivery skip") end')
-          echo "state=$state" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.delivery.outputs.state != 'skipped'
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.3.0
-        if: steps.delivery.outputs.state != 'skipped'
-        with:
-          node-version: 22
-      - name: Install locked dependencies without lifecycle scripts
-        uses: tsilva/.github/.github/actions/corepack-pnpm@8d641bed8870649b574620247d080acac86c9208
-        if: steps.delivery.outputs.state != 'skipped'
-        with:
-          pnpm-version: pnpm@10.27.0
-      - name: Audit Production and preserve redacted reports
-        if: always() && steps.delivery.outputs.state != 'skipped' && steps.delivery.outcome != 'failure'
-        uses: tsilva/.github/.github/actions/deployment-lighthouse@8d641bed8870649b574620247d080acac86c9208
-        with:
-          url: https://scummweb.tsilva.eu/
-          expected-deployment: ${{ github.event_name == 'workflow_run' && format('gha-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || '' }}
-          run-audit: ${{ job.status == 'success' }}
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@663fd50142c89420448579b8fb18a3f9b181d6c2
+    with:
+      url: https://scummweb.tsilva.eu/

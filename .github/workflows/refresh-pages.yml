@@ -1,0 +1,92 @@
+name: Refresh ScummWEB public pages
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  purge:
+    if: >-
+      github.repository == 'tsilva/scummweb' && github.repository_id == '1194484994' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main' &&
+      (github.event_name == 'workflow_run' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      id-token: write
+    environment:
+      name: Production
+      deployment: false
+    steps:
+      # No checkout, caller inputs, caches or artifacts in this trusted reader.
+      - name: Purge only the public HTML URLs after verified promotion
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          const vault = "https://app.infisical.com";
+          const identityId = "672c01c3-c025-40f9-b89b-5abcc03e8261";
+          const projectId = "e6ce4a5d-3d47-4598-91b5-9c7b127202cd";
+          const key = "CLOUDFLARE_CACHE_PURGE_TOKEN";
+          const zone = "524c77bba4357898cc6ad2d6eed44027";
+          const files = ["https://scummweb.tsilva.eu/", "https://scummweb.tsilva.eu/compatibility"];
+          const env = process.env;
+          let step = "GitHub OIDC";
+          async function request(url, token, body) {
+            if (token !== null && (typeof token !== "string" || !token.trim())) throw Error();
+            const headers = { "Content-Type": "application/json" };
+            if (token) headers.Authorization = "Bearer " + token;
+            const response = await fetch(url, {
+              method: body ? "POST" : "GET", headers, body: JSON.stringify(body),
+              redirect: "error", signal: AbortSignal.timeout(12000),
+            });
+            if (!response.ok) throw Error();
+            return response.json();
+          }
+          try {
+            const url = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+            url.searchParams.set("audience", vault);
+            const { value: jwt } = await request(url, env.ACTIONS_ID_TOKEN_REQUEST_TOKEN);
+            const claims = JSON.parse(Buffer.from(jwt.split(".")[1], "base64url").toString());
+            const expected = {
+              iss: "https://token.actions.githubusercontent.com", aud: vault,
+              repository_owner_id: "26742", repository_id: "1194484994", repository: "tsilva/scummweb",
+              ref: "refs/heads/main", environment: "Production", runner_environment: "github-hosted",
+              workflow_ref: "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main",
+              event_name: env.GITHUB_EVENT_NAME, sha: env.GITHUB_SHA, run_id: env.GITHUB_RUN_ID,
+              run_attempt: env.GITHUB_RUN_ATTEMPT,
+              job_workflow_ref: "tsilva/scummweb/.github/workflows/refresh-pages.yml@" + claims.job_workflow_sha,
+            };
+            const now = Math.floor(Date.now() / 1000);
+            if (!/^[a-f0-9]{40}$/.test(claims.job_workflow_sha) ||
+                !["workflow_run", "workflow_dispatch"].includes(claims.event_name) ||
+                !Number.isInteger(claims.exp) || claims.exp <= now || claims.exp > now + 900 ||
+                Object.entries(expected).some(([k, v]) => claims[k] !== v)) throw Error();
+            // Infisical verifies the signature and the exact workflow pin before issuing access.
+            step = "Infisical OIDC";
+            const { accessToken } = await request(vault + "/api/v1/auth/oidc-auth/login", null, { identityId, jwt });
+            step = "Production cache token";
+            const query = new URLSearchParams({ projectId, environment: "prod", secretPath: "/", type: "shared",
+              viewSecretValue: "true", expandSecretReferences: "false", includeImports: "false" });
+            const { secret } = await request(vault + "/api/v4/secrets/" + key + "?" + query, accessToken);
+            if (secret.secretKey !== key || !/^[A-Za-z0-9_-]{20,200}$/.test(secret.secretValue)) throw Error();
+            step = "Cloudflare purge";
+            const endpoint = "https://api.cloudflare.com/client/v4/zones/" + zone + "/purge_cache";
+            for (let attempt = 1; ; attempt++) {
+              try {
+                const reply = await request(endpoint, secret.secretValue, { files });
+                if (reply.success !== true) throw Error();
+                break;
+              } catch {
+                if (attempt === 3) throw Error();
+                await new Promise(resolve => setTimeout(resolve, 1000 * attempt));
+              }
+            }
+            console.log("Cloudflare accepted the purge for " + files.join(", "));
+          } catch {
+            // Provider error bodies and authentication material must never reach logs.
+            console.error("::error::Already promoted. " + step + " failed. Refresh both public pages before verifying.");
+            process.exitCode = 1;
+          }
+          JS

@@ -313,16 +313,29 @@ checks every manifest URL for status, size, SHA-256, MIME type, cache policy
 and CORS, plus byte ranges for player data. Standalone staging keeps its
 public checks without a publisher identity.
 
-After promotion a lightweight check fetches the public homepage, verifies
-the deployment ID and checks script and stylesheet URLs for that release.
-It does not download the assets. An initial HTTP 403 with Cloudflare's
-explicit challenge header leaves this check inconclusive and emits a warning.
-The promotion step already verified the Vercel alias. Lighthouse CI exercises
-the live page in a browser and checks versioned scripts and stylesheets from
-the site or its R2 hostname. Ordinary 403s and persistent stale pages fail the
-smoke test. A smoke-test failure happens after traffic moves.
-Check the live hostname and deployment ID, then restore the previous known
-good deployment in Vercel if the site is broken. Retain its immutable assets.
+After the Vercel alias is verified, [the pinned purge job](../.github/workflows/refresh-pages.yml)
+requests a Cloudflare purge for exactly `https://scummweb.tsilva.eu/` and
+`https://scummweb.tsilva.eu/compatibility`. These are the two canonical
+HTML entries with a ten-minute edge lifetime. Immutable assets remain
+available to older pages. The purge runs after each promotion, including
+manual Production delivery. Skipped deliveries and staging do not purge.
+
+The trusted reader has no checkout, inputs or build artifacts. Keep the
+Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
+`scummweb-cache-production` project. The token grants Cache Purge for the
+`tsilva.eu` zone. The immutable job limits use to those two URLs. Review
+and provision any replacement workflow pin in Infisical before changing
+its full SHA reference. Never expose the token to builds, Vercel or probes.
+
+A separate read-only [browser check](https://github.com/tsilva/.github/tree/663fd50142c89420448579b8fb18a3f9b181d6c2/.github/actions/release-audit/verify)
+loads both canonical URLs without query strings. It verifies the HTML
+deployment ID and checks Next scripts and stylesheets for the configured
+origin, deployment version, successful response and content type. Keep
+the page list aligned with the purge job and Cloudflare cache rules.
+A failed purge, stale page or persistent challenge fails delivery after
+traffic has moved. Check the alias and both pages before retrying failed
+jobs for that release. If broken, restore the previous deployment, purge
+both URLs again and verify the restored version.
 
 The [publication job](../.github/workflows/public-asset-publish.yml) pins
 the [shared R2 action](https://github.com/tsilva/.github/tree/88b7d57e26364a0d69c7ddacbdb15c0973dabc73/.github/actions/publish-r2-assets)
@@ -414,7 +427,14 @@ in-game bug report in Sentry.
 
 ## Production performance audits
 
-Lighthouse CI runs after a confirmed promotion or by manual dispatch.
+[Lighthouse CI](../.github/workflows/lighthouse-ci.yml) runs daily at 04:17 UTC.
+The [shared workflow](https://github.com/tsilva/.github/blob/663fd50142c89420448579b8fb18a3f9b181d6c2/.github/workflows/daily-lighthouse.yml)
+checks the last promotion, including its attempt, and skips an unchanged
+deployment with a successful audit receipt. Dispatch on main to force a
+measurement. A failed audit leaves the release eligible for another try.
+The comparison receipt lasts up to 90 days. Missing history triggers a
+new measurement. Category score drops produce warnings in the audit run.
+The daily audit is independent of the two-page release check.
 It uses the exact Lighthouse version pinned in the package lock, the standard
 simulated desktop settings, and three runs. Existing analytics request exclusions
 remain; application and Cloudflare bot-protection scripts are included.
@@ -428,10 +448,9 @@ release consistently, the browser closes and the collector waits for the
 remaining homepage cache lifetime (600 seconds minus Age, plus five seconds).
 With no usable Age it tries one immediate navigation before allowing a single
 bounded wait. Keep the collector's TTL aligned with the homepage cache rule.
-All three scored samples must match the triggering Production deployment.
+All three scored samples must match the selected Production deployment.
 Mixed, unavailable or newer assets and stale pages after the wait fail
-verification. Manual audits report the deployment
-actually measured. Run `node --test test/lighthouse-ci.test.mjs` for collector
+verification. Run `node --test test/lighthouse-ci.test.mjs` for collector
 validation without launching a browser.
 
 ## Runtime storage
