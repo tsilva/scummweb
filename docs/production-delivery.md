@@ -387,7 +387,7 @@ in-game bug report in Sentry.
 
 ## Production performance audits
 
-Lighthouse CI runs after successful Production delivery, or by manual dispatch.
+Lighthouse CI runs after a confirmed promotion or by manual dispatch.
 It uses the exact Lighthouse version pinned in the package lock, the standard
 simulated desktop settings, and three runs. Existing analytics request exclusions
 remain; application and Cloudflare bot-protection scripts are included.
@@ -396,9 +396,14 @@ The run summary lists every score and identifies Lighthouse's representative run
 using its median FCP/TTI selection. The `lighthouse` artifact retains every HTML
 and JSON report plus traces and network logs for seven days. Cookie and authorization
 values are removed in memory before artifacts are written. Automatic audits
-preserve and retry one stale opening navigation before scoring. All three
-scored samples must match the triggering Production deployment. Mixed or
-superseded deployments fail verification. Manual audits report the deployment
+preserve stale opening reports separately. If Cloudflare serves one older
+release consistently, the browser closes and the collector waits for the
+remaining homepage cache lifetime (600 seconds minus Age, plus five seconds).
+With no usable Age it tries one immediate navigation before allowing a single
+bounded wait. Keep the collector's TTL aligned with the homepage cache rule.
+All three scored samples must match the triggering Production deployment.
+Mixed, unavailable or newer assets and stale pages after the wait fail
+verification. Manual audits report the deployment
 actually measured. Run `node --test test/lighthouse-ci.test.mjs` for collector
 validation without launching a browser.
 
