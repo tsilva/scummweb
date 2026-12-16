@@ -317,7 +317,12 @@ public checks without a publisher identity.
 After the Vercel alias is verified, [the pinned purge job](../.github/workflows/refresh-pages.yml)
 requests a Cloudflare purge for exactly `https://scummweb.tsilva.eu/` and
 `https://scummweb.tsilva.eu/compatibility`. These are the two canonical
-HTML entries with a ten-minute edge lifetime. Immutable assets remain
+HTML entries with a 24-hour Cloudflare-only lifetime. The response rule
+sets s-maxage to 86400 for eligible 200 HTML responses without Set-Cookie.
+Browsers revalidate. Keep PURGE in the cache eligibility method filter.
+Confirm a warm entry changes before expiry and both pages return HIT with
+the promoted version. Apply the same invalidation on rollback.
+Immutable assets remain
 available to older pages. The purge runs after each promotion, including
 manual Production delivery. Skipped deliveries and staging do not purge.
 
@@ -459,9 +464,9 @@ and JSON report plus traces and network logs for seven days. Cookie and authoriz
 values are removed in memory before artifacts are written. Automatic audits
 preserve stale opening reports separately. If Cloudflare serves one older
 release consistently, the browser closes and the collector waits for the
-remaining homepage cache lifetime (600 seconds minus Age, plus five seconds).
+bounded retry interval (up to 605 seconds, independent of the 24-hour TTL).
 With no usable Age it tries one immediate navigation before allowing a single
-bounded wait. Keep the collector's TTL aligned with the homepage cache rule.
+bounded wait. A stale release requires investigating the purge.
 All three scored samples must match the selected Production deployment.
 Mixed, unavailable or newer assets and stale pages after the wait fail
 verification. Run `node --test test/lighthouse-ci.test.mjs` for collector
