@@ -13,7 +13,9 @@ concurrency:
   group: production-lighthouse
   cancel-in-progress: false
 
-# Use Production delivery with cache_audit for a read-only freshness check.
+# To verify the current release without deploying or purging, use
+# gh workflow run production-delivery.yml --ref main -f cache_audit=true
+# The cache check requires a warm HTML hit and live release assets.
 # This separate schedule scores the last promoted release.
 jobs:
   # The shared browser uses its own locked dependencies for the audit.
