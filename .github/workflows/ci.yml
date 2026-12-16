@@ -97,7 +97,8 @@ jobs:
           path: .next/cache/scummweb-social-cards
           key: ${{ steps.social-cards.outputs.cache-primary-key }}
 
-  # The shared release gate matches the job name, commit, run and attempt.
+  # Keep the scan independent so it can overlap both suites. The shared
+  # release gate matches the job name, commit, run and attempt.
   production-scan:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'

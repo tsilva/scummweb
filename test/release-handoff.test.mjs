@@ -113,3 +113,13 @@ test("the classifier and public asset checks use the reviewed staging revision",
     assert.equal(step.uses.split("@")[1], revision, `${file} / ${id}`);
   }
 });
+
+test("the production snapshot is independent of the application and covers current files", () => {
+  const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
+  const snapshot = ci.jobs["production-scan"];
+  assert.equal(snapshot.name, "Production snapshot");
+  assert.equal(snapshot.needs, undefined);
+  assert.equal(snapshot.with.current_files, true);
+  assert.equal(snapshot.uses.split("@")[1], jobs.stage.uses.split("@")[1]);
+  assert.ok(ci.jobs["application-check"].needs.includes("production-scan"));
+});
