@@ -1,24 +1,46 @@
 name: Production delivery
+run-name: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'Audit public HTML cache' || 'Production delivery' }}
 
 on:
+  schedule:
+    - cron: '47 3 * * *'
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      cache_audit:
+        type: boolean
+        description: Only audit public HTML caching without deployment or purge
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: production-secret-delivery
+  group: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'cache-audit' || 'production-secret-delivery' }}
   cancel-in-progress: false
 
 jobs:
+  cache:
+    needs: changes
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' || inputs.cache_audit == true) ||
+       (needs.changes.result == 'success' && needs.changes.outputs.skip_delivery != 'true'))
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+    with:
+      audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
+
   changes:
     name: Check for documentation or test changes
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
@@ -40,7 +62,7 @@ jobs:
     steps:
       - name: Compare with the last confirmed promotion
         id: diff
-        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@8468b0aef6c14481de3a1b9eeb54731ee19e177c
         with:
           extra-test-pattern: '^(agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\z'
           full-check-pattern: '^(web-shell/|data/runtime-|scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)|(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.])'
@@ -53,7 +75,7 @@ jobs:
     name: Verify the exact Production CI run
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -65,7 +87,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: tsilva/.github/.github/workflows/production-ci-check.yml@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
+    uses: tsilva/.github/.github/workflows/production-ci-check.yml@8468b0aef6c14481de3a1b9eeb54731ee19e177c
     with:
       verify-caller-boundaries: false
 
@@ -83,7 +105,7 @@ jobs:
       (needs.secrets.result == 'success' ||
        (needs.secrets.result == 'skipped' && needs.changes.outputs.snapshot_verified == 'true')) &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
