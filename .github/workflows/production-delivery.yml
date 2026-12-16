@@ -23,6 +23,8 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Both / and /compatibility need old and new HITs in a matching location.
+  # A manual release sends the full archive. Use cache_audit for a read-only check.
   cache:
     needs: changes
     if: >-
