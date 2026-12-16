@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TextReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
-import { checkRun, confirm, readManifest, validateObjects, verifyCdn } from "../scripts/confirm-release-cdn.mjs";
+import { checkRun, confirm, readManifest, validateObjects, verifyCdn, storageReady, waitForStorage } from "../scripts/confirm-release-cdn.mjs";
 import { describePublicReleaseFile, sha256Of } from "../scripts/public-release-publication.mjs";
 
 const repo = { id: 1194484994 };
@@ -10,6 +10,27 @@ const run = { id: 23, run_attempt: 1, repository: repo, head_repository: repo, h
 const objects = ["one", "two"].map(text => describePublicReleaseFile("/" + text + ".json", text));
 const manifest = JSON.stringify({ objects });
 const digest = sha256Of(manifest);
+
+const stored = { name: "Store immutable ScummWEB assets", status: "completed", conclusion: "success" };
+const publisher = { ...run, run_id: run.id, name: "publish / publish-assets / publish", steps: [stored] };
+const list = (...jobs) => ({ jobs, total_count: jobs.length });
+
+test("no independent CDN requests before this attempt's successful storage step", async () => {
+  const events = [list(), { ...list(publisher), total_count: 2 },
+    list({ ...publisher, steps: [{ ...stored, status: "in_progress" }] }), list(publisher)];
+  await waitForStorage(run, async path => {
+    assert.equal(path, "actions/runs/23/attempts/1/jobs?per_page=100");
+    return events.shift();
+  }, async () => {});
+  assert.equal(events.length, 0);
+  for (const edit of [{ run_attempt: 2 }, { run_id: 24 }, { head_sha: "other" },
+    { head_branch: "other" }, { status: "completed" }, { steps: [stored, stored] },
+    { steps: [{ ...stored, conclusion: "failure" }] }, { steps: [{ ...stored, conclusion: "skipped" }] }]) {
+    assert.throws(() => storageReady(list({ ...publisher, ...edit }), run));
+  }
+  assert.throws(() => storageReady(list(publisher, publisher), run));
+  assert.equal(storageReady(list({ ...publisher, steps: [] }), run), false);
+});
 
 test("only the correct main artifact and immutable public URLs can be checked", async () => {
   const zip = new ZipWriter(new Uint8ArrayWriter(), { useWebWorkers: false });
@@ -49,7 +70,7 @@ test("only the current attempt can dispatch a receipt, restoring the previous va
   };
   const api = async path => {
     if (path.startsWith("git/")) return { object: { sha: run.head_sha } };
-    if (path.includes("/jobs")) return { jobs: [{ ...run, run_id: 23, name: "publish / publish-assets / publish" }] };
+    if (path.includes("/jobs")) return list(publisher);
     if (path.includes("/workflows/")) return { workflow_runs: [{ ...run, status: "completed",
       display_title: "R2 23 " + digest, conclusion: "failure" }] };
     return run;

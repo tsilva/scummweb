@@ -34,17 +34,26 @@ jobs:
       deployment: false
     timeout-minutes: 15
     outputs:
-      receipt: ${{ steps.publish.outputs.receipt }}
+      receipt: ${{ inputs.storage-only && steps.store.outputs.receipt || steps.publish.outputs.receipt }}
     # Keep this job identity stable. The Worker verifies the signed workflow,
     # environment and caller. The shared action never checks out this repository.
     steps:
-      - name: Publish and verify the exact build's public assets
-        id: publish
-        uses: tsilva/.github/.github/actions/publish-r2-assets@cb1b216d765089b4c65db9c3527a645c9fb65ead
-        env:
-          VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
+      - name: Store immutable ScummWEB assets
+        id: store
+        uses: tsilva/.github/.github/actions/publish-r2-assets@653bd55dcdeb6cab48189ec2bb106fabf49f6959
         with:
           artifact-id: ${{ inputs.artifact-id }}
           manifest: ${{ inputs.manifest }}
           incremental: ${{ inputs.incremental }}
-          verification: ${{ inputs.storage-only && 'storage' || 'full' }}
+          verification: storage
+
+      - name: Verify the stored manifest on the public CDN
+        id: publish
+        if: "!inputs.storage-only"
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-public@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        env:
+          VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
+        with:
+          manifest: ${{ inputs.manifest }}
+          manifest-path: ${{ steps.store.outputs.manifest-path }}
+          storage: ${{ steps.store.outputs.receipt }}

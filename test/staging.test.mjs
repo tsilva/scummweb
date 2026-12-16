@@ -1,9 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
-import { treeDigest } from "../.github/staging/cli-tree.mjs";
 import { readBuildConfig } from "../.github/staging/public-config.mjs";
 
 const env = { VERCEL_PROJECT_ID: "project", VERCEL_ORG_ID: "team", VERCEL_TOKEN: "fixture" };
@@ -71,27 +67,6 @@ test("staging rejects changed values and does not expose a failed response", asy
   await assert.rejects(readBuildConfig(env, request), /Invalid Dropbox app key/);
   await assert.rejects(readBuildConfig(env, async () => new Response("private", { status: 403 })),
     { message: "Vercel configuration request failed (403)" });
-});
-
-test("CLI cache verification covers file contents, paths and symlink targets", (t) => {
-  const root = mkdtempSync(join(tmpdir(), "scummweb-cli-"));
-  t.after(() => rmSync(root, { recursive: true }));
-  const cli = join(root, "cli");
-  const bin = join(root, "bin");
-  writeFileSync(cli, "one");
-  symlinkSync("cli", bin);
-  const original = treeDigest(root);
-  writeFileSync(cli, "two");
-  assert.notEqual(treeDigest(root), original);
-  writeFileSync(cli, "one");
-  assert.equal(treeDigest(root), original);
-  unlinkSync(bin);
-  symlinkSync("../other", bin);
-  assert.notEqual(treeDigest(root), original);
-  unlinkSync(bin);
-  symlinkSync("cli", bin);
-  writeFileSync(join(root, "extra"), "one");
-  assert.notEqual(treeDigest(root), original);
 });
 
 test("staging refuses a Dropbox value reclassified as secret after the metadata check", async () => {

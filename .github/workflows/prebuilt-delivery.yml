@@ -50,9 +50,10 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@cb1b216d765089b4c65db9c3527a645c9fb65ead
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@653bd55dcdeb6cab48189ec2bb106fabf49f6959
     with:
       promote: ${{ inputs.promote || false }}
+      parallel-preparation: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
       assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
       asset-mode: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG || '' }}
@@ -81,7 +82,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@cb1b216d765089b4c65db9c3527a645c9fb65ead
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@653bd55dcdeb6cab48189ec2bb106fabf49f6959
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
@@ -96,7 +97,7 @@ jobs:
       deployment: false
     steps:
       - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@cb1b216d765089b4c65db9c3527a645c9fb65ead
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@653bd55dcdeb6cab48189ec2bb106fabf49f6959
         env:
           PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -161,12 +162,22 @@ jobs:
           SENT_DIGEST: ${{ needs.handoff.outputs.manifest }}
           SENT_DELTA: ${{ needs.handoff.outputs.incremental }}
           PUBLISH: ${{ needs.publish-assets.result }}
+          R2: ${{ needs.publish-assets.outputs.receipt }}
+          STORAGE_ONLY: ${{ inputs.storage-only }}
         run: |
           set -euo pipefail
           [[ -n "$MAPS" && "$MAPS" == "$SENT_MAPS" && "$ASSETS" == "$SENT_ASSETS" ]] || exit 1
           [[ "$DIGEST" == "$SENT_DIGEST" && "$DELTA" == "$SENT_DELTA" ]] || exit 1
           if [[ -n "$SCUMMWEB_IMMUTABLE_CATALOG" ]]; then
-            [[ -n "$ASSETS" && -n "$DIGEST" && "$PUBLISH" == success ]] || exit 1
+            [[ -n "$ASSETS" && -n "$DIGEST" && "$PUBLISH" == success && -n "$R2" ]] || exit 1
+            jq -es --arg digest "$DIGEST" --argjson storage "$STORAGE_ONLY" '
+              length == 1 and (.[0] |
+                .manifestSha256 == $digest and
+                ([.assets, .uploaded, .reused] | all(type == "number" and . >= 0 and . == floor)) and
+                .assets >= 2 and .uploaded + .reused == .assets and
+                (if $storage then .mode == "storage" and .publicChecks == 0
+                 else .mode == "full" and .publicChecks == .assets end))
+            ' <<< "$R2" >/dev/null
           else
             [[ -z "$ASSETS$DIGEST$DELTA" && "$PUBLISH" == skipped ]] || exit 1
           fi
@@ -215,7 +226,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@cb1b216d765089b4c65db9c3527a645c9fb65ead
+        uses: tsilva/.github/.github/actions/release-audit/verify@653bd55dcdeb6cab48189ec2bb106fabf49f6959
         with:
           wait-for-purge: 'true'
           pages: |

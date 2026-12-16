@@ -51,7 +51,7 @@ export function validateObjects(objects, deployment) {
 }
 
 export async function verifyCdn({ objects, digest }, request = fetch, pause = sleep) {
-  // The manifest is created before the new files. Retry short publication races.
+  // The upload is complete. Retry transient edge propagation failures.
   async function get(url, options, retries = 5) {
     for (let attempt = 0; ; attempt++) {
       const response = await request(url, options);
@@ -89,21 +89,51 @@ export function checkRun(run, sha, id, starting = false) {
   "Expected an active ScummWEB main delivery for the approved commit");
 }
 
+export function storageReady({ jobs, total_count: total }, run) {
+  assert.ok(Array.isArray(jobs) && Number.isSafeInteger(total) && total <= 100);
+  if (jobs.length !== total) return false;
+  const publishers = jobs.filter(j => j.name === "publish / publish-assets / publish");
+  assert.ok(publishers.length <= 1, "Ambiguous publisher");
+  const [job] = publishers;
+  if (!job) return false;
+  assert.ok(job.run_id === run.id && job.run_attempt === run.run_attempt &&
+    job.head_sha === run.head_sha && job.head_branch === "main", "Mismatched publisher");
+  assert.notEqual(job.status, "completed", "Publisher is no longer waiting");
+  if (job.status !== "in_progress") return false;
+  const steps = job.steps.filter(s => s.name === "Store immutable ScummWEB assets");
+  assert.ok(steps.length <= 1, "Ambiguous storage step");
+  if (steps[0]?.status !== "completed") return false;
+  assert.equal(steps[0].conclusion, "success", "Storage verification failed");
+  return true;
+}
+
+const jobsPath = run => `actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`;
+
+export async function waitForStorage(run, read = api, pause = sleep) {
+  for (let poll = 0; poll < 65; poll++) {
+    if (storageReady(await read(jobsPath(run)), run)) return;
+    if (poll % 10 === 9) {
+      const current = await read("actions/runs/" + run.id);
+      checkRun(current, run.head_sha, run.id, true);
+      assert.equal(current.run_attempt, run.run_attempt);
+    }
+    await pause(poll < 20 ? 1000 : 5000);
+  }
+  throw new Error("Missing verified storage for this attempt");
+}
+
 export async function confirm(run, digest, cli = gh, read = api, pause = sleep) {
   assert.match(digest, digestPattern);
   const current = async () => cli("variable", "get", variable, "-R", repo);
   const set = value => cli("variable", "set", variable, "-R", repo, "--body", value);
-  const previous = await current();
+  const [previous, main, live, jobs] = await Promise.all([
+    current(), read("git/ref/heads/main"), read("actions/runs/" + run.id), read(jobsPath(run)),
+  ]);
   assert.match(previous, digestPattern);
-  assert.equal((await read("git/ref/heads/main")).object.sha, run.head_sha);
-  const live = await read("actions/runs/" + run.id);
+  assert.equal(main.object.sha, run.head_sha);
   checkRun(live, run.head_sha, run.id);
   assert.equal(live.run_attempt, run.run_attempt);
-  const { jobs } = await read(`actions/runs/${run.id}/attempts/${run.run_attempt}/jobs?per_page=100`);
-  const active = jobs.filter(j => j.name === "publish / publish-assets / publish" &&
-    j.run_id === run.id && j.run_attempt === run.run_attempt &&
-    j.head_sha === run.head_sha && j.status === "in_progress");
-  assert.equal(active.length, 1, "Publisher is no longer waiting");
+  assert.ok(storageReady(jobs, run), "Publisher is no longer waiting");
   assert.equal(await current(), previous, "Concurrent receipt update");
   try {
     await set(digest);
@@ -131,9 +161,13 @@ async function watch(id, sha) {
   const run = await api(path);
   checkRun(run, sha, id, true);
   const name = `scummweb-public-assets-${sha}-${run.run_attempt}`;
+  const started = Date.now();
   for (let i = 0; i < 60; i++) {
     const { artifacts, total_count: total } = await api(path + "/artifacts?per_page=100");
-    assert.equal(artifacts.length, total, "Incomplete artifact list");
+    if (artifacts.length !== total) {
+      await sleep(1500);
+      continue;
+    }
     const matches = artifacts.filter(a => a.name === name || a.name.startsWith(name + "-"));
     if (!matches.length) {
       await sleep(5000);
@@ -150,7 +184,12 @@ async function watch(id, sha) {
         "Artifact name does not bind the verified manifest");
     }
     console.log("Matched GitHub artifact", artifact.id, artifact.size_in_bytes, manifest.digest);
+    const downloaded = Date.now();
+    await waitForStorage(run);
+    const ready = Date.now();
     await verifyCdn(manifest);
+    console.log("Artifact ms", downloaded - started, "storage wait ms", ready - downloaded,
+      "CDN verification ms", Date.now() - ready);
     console.log("Verified", manifest.objects.length, "public objects");
     console.log("Confirmed receipt", await confirm(run, manifest.digest));
     return;

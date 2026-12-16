@@ -17,7 +17,7 @@ jobs:
   # The shared browser uses its own locked dependencies for the audit.
   # Scheduled scoring is independent of the two post-purge release checks.
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@cb1b216d765089b4c65db9c3527a645c9fb65ead
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@653bd55dcdeb6cab48189ec2bb106fabf49f6959
     with:
       shared-browser: true
       url: https://scummweb.tsilva.eu/

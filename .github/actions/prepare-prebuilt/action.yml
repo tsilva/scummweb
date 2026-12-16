@@ -41,7 +41,7 @@ runs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ${{ runner.temp }}/verified-vercel-cli/node_modules
-        key: scummweb-vercel-cli-${{ runner.os }}-${{ runner.arch }}-node24-${{ hashFiles('.github/staging/install-cli.sh', '.github/staging/cli-tree.mjs') }}
+        key: verified-vercel-cli-linux-x64-node24-${{ env.SHARED_CLI_KEY }}
 
     - name: Check out the pinned Sentry CLI verifier
       if: inputs.promote == 'true'
@@ -61,7 +61,8 @@ runs:
       shell: bash
       run: |
         set -euo pipefail
-        bash .github/staging/install-cli.sh &
+        [[ "$SHARED_CLI_KEY" =~ ^[0-9a-f]{64}$ ]]
+        bash "$SHARED_STAGING_TOOLS/install-cli.sh" &
         cli=$!
         failed=0
         if [[ "$PROMOTE" == true ]]; then
