@@ -20,7 +20,7 @@ concurrency:
 
 jobs:
   application:
-    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
+    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
     with:
       node-version: "22"
       reuse-hosted-node: true
@@ -48,7 +48,7 @@ jobs:
             !/scummvm-shell/data/
             !/scummvm-shell/scummvm.js
 
-      - uses: tsilva/.github/.github/actions/setup-node-pnpm@88b7d57e26364a0d69c7ddacbdb15c0973dabc73
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         with:
           node-version: "22"
           reuse-hosted-node: "true"
@@ -100,7 +100,7 @@ jobs:
   production-scan:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@4be5202c421b9b398c3e7a97670213abf63963ef
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
     with:
       current_files: true
 
@@ -129,7 +129,7 @@ jobs:
           fi
 
   review-dependencies:
-    uses: tsilva/.github/.github/workflows/dependency-review.yml@main
+    uses: tsilva/.github/.github/workflows/dependency-review.yml@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
 
   dependency-review:
     name: Dependency review

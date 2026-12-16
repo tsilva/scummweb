@@ -40,7 +40,7 @@ jobs:
     steps:
       - name: Store immutable ScummWEB assets
         id: store
-        uses: tsilva/.github/.github/actions/publish-r2-assets@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        uses: tsilva/.github/.github/actions/publish-r2-assets@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         with:
           artifact-id: ${{ inputs.artifact-id }}
           manifest: ${{ inputs.manifest }}
@@ -50,7 +50,7 @@ jobs:
       - name: Verify the stored manifest on the public CDN
         id: publish
         if: "!inputs.storage-only"
-        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-public@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-public@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         env:
           VERIFIED_MANIFEST: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
         with:

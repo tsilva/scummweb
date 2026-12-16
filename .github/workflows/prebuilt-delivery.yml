@@ -50,7 +50,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
     with:
       promote: ${{ inputs.promote || false }}
       parallel-preparation: ${{ inputs.promote || false }}
@@ -82,7 +82,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
@@ -97,7 +97,7 @@ jobs:
       deployment: false
     steps:
       - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         env:
           PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -226,7 +226,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@653bd55dcdeb6cab48189ec2bb106fabf49f6959
+        uses: tsilva/.github/.github/actions/release-audit/verify@2b59b6b44f77fbea8925c9c5f6bc7c33761dcd27
         with:
           wait-for-purge: 'true'
           pages: |
