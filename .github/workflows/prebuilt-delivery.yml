@@ -50,7 +50,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@07d82597e9356dc62fcf76355a9f7afe85c689c7
     with:
       promote: ${{ inputs.promote || false }}
       parallel-preparation: ${{ inputs.promote || false }}
@@ -82,7 +82,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@07d82597e9356dc62fcf76355a9f7afe85c689c7
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
@@ -97,7 +97,7 @@ jobs:
       deployment: false
     steps:
       - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@07d82597e9356dc62fcf76355a9f7afe85c689c7
         env:
           PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -183,7 +183,7 @@ jobs:
           fi
 
       - name: Require this attempt's registered cache preflight
-        uses: tsilva/.github/.github/actions/release-audit@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+        uses: tsilva/.github/.github/actions/release-audit@07d82597e9356dc62fcf76355a9f7afe85c689c7
         with:
           mode: cache-gate
       - name: Promote the verified deployment
@@ -230,7 +230,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+        uses: tsilva/.github/.github/actions/release-audit/verify@07d82597e9356dc62fcf76355a9f7afe85c689c7
         with:
           wait-for-purge: 'true'
           pages: |

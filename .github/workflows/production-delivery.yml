@@ -33,7 +33,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@07d82597e9356dc62fcf76355a9f7afe85c689c7
     with:
       audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
 
@@ -62,7 +62,7 @@ jobs:
     steps:
       - name: Compare with the last confirmed promotion
         id: diff
-        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@07d82597e9356dc62fcf76355a9f7afe85c689c7
         with:
           extra-test-pattern: '^(agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\z'
           full-check-pattern: '^(web-shell/|data/runtime-|scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)|(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.])'
@@ -87,7 +87,7 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: tsilva/.github/.github/workflows/production-ci-check.yml@8468b0aef6c14481de3a1b9eeb54731ee19e177c
+    uses: tsilva/.github/.github/workflows/production-ci-check.yml@07d82597e9356dc62fcf76355a9f7afe85c689c7
     with:
       verify-caller-boundaries: false
 
