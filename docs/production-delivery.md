@@ -620,11 +620,11 @@ This refreshes only that target from the bucket, preserving other fingerprints.
 Use the separate [artwork publishing flow](maintaining-scummweb.md#artwork-storage-and-publishing)
 for images.
 
-## Documentation-only changes
+## Automatic release filtering
 
 CI still runs on `main`. Before automatic delivery, GitHub compares the candidate
 with the last confirmed promotion. Changes confined to Markdown under
-`docs/` and the root documentation files listed in the workflow skip deployment.
+`docs/`, allowlisted root documents and recognized standalone tests skip deployment.
 The check considers both names of a renamed file. Mixed changes, missing history,
 divergent commits and comparisons of 300 or more files follow normal delivery.
 Manual and secret-change dispatches still require successful CI and bypass this filter.
