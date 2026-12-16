@@ -13,6 +13,8 @@ concurrency:
   group: production-lighthouse
   cancel-in-progress: false
 
+# Use Production delivery with cache_audit for a read-only freshness check.
+# This separate schedule scores the last promoted release.
 jobs:
   # The shared browser uses its own locked dependencies for the audit.
   # Scoring runs separately. Full and storage-only releases both check
