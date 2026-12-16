@@ -99,3 +99,17 @@ test("an inconsistent count during upload is retried but never authorizes public
   await assert.rejects(awaitHandoff(env, async () => Response.json({ ...list(maps, assets), total_count: 101 }),
     async () => {}), /Incomplete artifact list/);
 });
+
+test("the classifier and public asset checks use the reviewed staging revision", () => {
+  const revision = jobs.stage.uses.split("@")[1];
+  assert.match(revision, /^[0-9a-f]{40}$/);
+  for (const [file, job, id] of [
+    ["production-delivery", "changes", "diff"],
+    ["public-asset-publish", "publish", "store"],
+    ["public-asset-publish", "publish", "publish"],
+  ]) {
+    const workflow = parse(readFileSync(`.github/workflows/${file}.yml`, "utf8"));
+    const step = workflow.jobs[job].steps.find(step => step.id === id);
+    assert.equal(step.uses.split("@")[1], revision, `${file} / ${id}`);
+  }
+});

@@ -35,6 +35,7 @@ jobs:
       base: ${{ steps.diff.outputs.base }}
       skip_delivery: ${{ steps.diff.outputs.skip_delivery }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
+      # Reuse only a completed scan from this commit and CI attempt.
       snapshot_verified: ${{ steps.diff.outputs.verified }}
     steps:
       - name: Compare with the last confirmed promotion
