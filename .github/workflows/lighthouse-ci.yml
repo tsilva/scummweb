@@ -15,7 +15,8 @@ concurrency:
 
 jobs:
   # The shared browser uses its own locked dependencies for the audit.
-  # Scheduled scoring is independent of the two post-purge release checks.
+  # Scoring runs separately. Full and storage-only releases both check
+  # the two canonical pages after purging their cached HTML.
   audit:
     uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@653bd55dcdeb6cab48189ec2bb106fabf49f6959
     with:

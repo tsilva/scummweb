@@ -81,3 +81,17 @@ test("only the current attempt can dispatch a receipt, restoring the previous va
   assert.equal(current, old);
   assert.equal(dispatched, 1);
 });
+
+test("the CDN verifier stops when storage evidence stays incomplete or a new attempt takes over", async () => {
+  let polls = 0;
+  const read = async path => {
+    if (path === "actions/runs/23") return run;
+    polls++;
+    return { ...list(publisher), total_count: 2 };
+  };
+  await assert.rejects(waitForStorage(run, read, async () => {}), /Missing verified storage/);
+  assert.ok(polls > 10 && polls < 100);
+  await assert.rejects(waitForStorage(run, async path =>
+    path === "actions/runs/23" ? { ...run, run_attempt: 2 } : list(), async () => {}),
+  { code: "ERR_ASSERTION" });
+});
