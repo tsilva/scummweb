@@ -480,6 +480,14 @@ and bookmarks.
 The JavaScript, plugin index, source page, checksums and license notices stay
 on the application origin. The delivery job needs no bucket credentials.
 
+On a runtime cache miss, the preparation action can reuse the exact published
+engine cache for changes confined to the browser shell. It matches the tracked
+non-shell inputs and storage receipt, validates the bundle, checks the compiled
+JavaScript and R2 manifest, then runs the shell-only build. A missing cache or
+changed base takes the full build path. A checksum mismatch stops the job.
+When publishing another engine, update the cache key, base fingerprint and
+compiled JavaScript checksum together from the verified Actions build.
+
 For a new runtime, publish only missing keys from the matching GitHub Actions
 bundle before promotion. Preserve existing objects for older releases. Set
 `application/wasm` or `application/zip`, use long-lived immutable caching

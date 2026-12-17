@@ -204,16 +204,22 @@ async function pinRuntimeUrls(directory, assets, addPublicFile) {
   return urls;
 }
 
+// Call after the bundle validator has checked the actual bytes against source-info.json.
+export async function publishedRuntime(directory, published) {
+  const assets = await runtimePlan(directory);
+  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
+  assert.deepEqual(receipt(assets), verified,
+    "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
+  return { assets, verified };
+}
+
 export async function externalizeRuntime(output = ".vercel/output", published, addPublicFile) {
   const directory = join(output, "static");
   const configPath = join(output, "config.json");
   const config = await readJson(configPath);
   assert.ok(config.version === 3 && config.routes?.some(({ handle }) => handle === "filesystem"),
     "Expected Vercel Build Output v3 with filesystem routing");
-  const assets = await runtimePlan(directory);
-  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
-  assert.deepEqual(receipt(assets), verified,
-    "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
+  const { assets, verified } = await publishedRuntime(directory, published);
   const urls = await pinRuntimeUrls(directory, assets, addPublicFile);
   const redirects = assets.map(({ path, key }) => ({ path, url: origin + "/" + key }));
   if (addPublicFile) {
