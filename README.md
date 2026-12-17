@@ -14,52 +14,23 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-0BSD-blue" alt="License: 0BSD (original ScummWEB code)" /></a>
 </p>
 
-ScummWEB is an independent browser frontend powered by
-[ScummVM](https://www.scummvm.org/). Play freeware and demos from the library
-or import compatible graphical and text adventures from your own collection.
+ScummWEB is an independent browser player powered by [ScummVM](https://www.scummvm.org/). Play freeware and demos or import compatible adventures from your collection.
 
 ## Play online
 
-[Browse the library](https://scummweb.tsilva.eu) or play
-[Beneath a Steel Sky](https://scummweb.tsilva.eu/beneath-a-steel-sky/play).
-Wait for the opening scene and select **Start audio** if prompted. Phones and
-tablets have touch controls.
+[Start Beneath a Steel Sky](https://scummweb.tsilva.eu/beneath-a-steel-sky/play). Wait for the opening scene and select **Start audio** if prompted. Phones and tablets support touch controls.
 
-Try official demos such as [Full Throttle](https://scummweb.tsilva.eu/full-throttle-demo),
-[Pajama Sam](https://scummweb.tsilva.eu/pajama-sam-no-need-to-hide-when-it-s-dark-outside-demo)
-and [Spy Fox](https://scummweb.tsilva.eu/spy-fox-in-dry-cereal-demo).
-Edition-specific limitations are listed in the
-[compatibility results](https://scummweb.tsilva.eu/compatibility).
+[Browse the library](https://scummweb.tsilva.eu) for more games and demos, including [Full Throttle](https://scummweb.tsilva.eu/full-throttle-demo), [Pajama Sam](https://scummweb.tsilva.eu/pajama-sam-no-need-to-hide-when-it-s-dark-outside-demo) and [Spy Fox](https://scummweb.tsilva.eu/spy-fox-in-dry-cereal-demo).
 
-Saves stay in your browser. Before clearing site data or moving devices, export
-them through **Settings → Saved games**. See
-[save backups and transfers](docs/maintaining-scummweb.md#backing-up-and-transferring-saved-progress).
+Saves stay in your browser. Before clearing site data or changing devices, [export your saves](docs/maintaining-scummweb.md#backing-up-and-transferring-saved-progress) through **Settings → Saved games**.
 
 ## Add your games
 
-Choose **Add a game** or drop a ZIP onto the page. Put one game in each ZIP,
-with its data at the root or in one folder. Local game files stay on your
-device. See [import limits and file access](docs/maintaining-scummweb.md#playing-and-importing-games)
-and [compatibility results](https://scummweb.tsilva.eu/compatibility).
+Choose **Add a game** or drop a ZIP onto the page. Put one game in each ZIP, with its files at the root or in one folder. Imported game files stay on your device. Check [import limits](docs/maintaining-scummweb.md#playing-and-importing-games) and [edition compatibility](https://scummweb.tsilva.eu/compatibility).
 
 ## Run locally
 
-Use Node.js 22 (the CI-tested version) and pnpm 10.27.0.
-
-```bash
-git clone https://github.com/tsilva/scummweb.git
-cd scummweb
-pnpm install --frozen-lockfile
-pnpm run dev
-```
-
-Open `http://localhost:47831` and select **Beneath a Steel Sky → Play**.
-
-## Further reading
-
-- [Player guide and maintenance](docs/maintaining-scummweb.md)
-- [Game testing](docs/game-testing.md) and [story progress](docs/game-progress.md)
-- [Production delivery and game publishing](docs/production-delivery.md)
+See [local setup](docs/maintaining-scummweb.md#development-commands), [game testing](docs/game-testing.md), [story progress](docs/game-progress.md) and [production delivery](docs/production-delivery.md).
 
 ## License
 
