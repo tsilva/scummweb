@@ -35,7 +35,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@d95577b3888478aa5d2fd8e8ddc187066f6273ce
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@9062b057ac84c558c5dbfeaa3ff1a469bd7967ee
     with:
       audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
 
