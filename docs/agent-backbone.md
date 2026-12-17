@@ -42,6 +42,14 @@ initialization; `mcp_version` identifies the backbone package protocol version.
 These are separate from the agent checkout and the deployed ScummVM runtime.
 Source pins alone do not verify deployed runtime or game-asset bytes.
 
+## Native save acknowledgements
+
+The browser shell dispatches a save slot once. After the engine confirms the
+save, the command stays busy until browser storage commits. A paused game
+stays at the same tick during that wait. If the command times out, a late
+storage response cannot acknowledge a subsequent command. Check the original
+request receipt before deciding how to recover from uncertain delivery.
+
 ## Profiles and migration
 
 New default profiles and spectator builds live in ignored `.runs/agent-backbone/`.

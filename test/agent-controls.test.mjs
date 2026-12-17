@@ -37,6 +37,84 @@ test("agent controls stop on the exact game tick and acknowledge native saves", 
   assert.equal(boundary(), -1);
 });
 
+test("Queen yields after one native save while the paused slot is being committed", async () => {
+  const scope = { setTimeout, clearTimeout };
+  installAgentControls(scope, "a".repeat(64));
+  const controls = scope.scummwebAgentControls;
+  const boundary = (completed = false) => scope.__scummwebAgentBoundary(completed, 98);
+  boundary();
+  const pause = controls.run("pause");
+  assert.equal(boundary(), -1);
+  await pause;
+  const advance = controls.run("wait_ticks", 3);
+  assert.equal(boundary(), 0);
+  assert.equal(boundary(true), 0);
+  assert.equal(boundary(true), 0);
+  assert.equal(boundary(true), -1);
+  assert.deepEqual(await advance, { tick: 3, paused: true });
+
+  const storage = Promise.withResolvers();
+  let commits = 0;
+  scope.__scummwebFlushSaveStorage = () => { commits++; return storage.promise; };
+  const save = controls.run("save", 2);
+  assert.equal(boundary(), 2);
+  scope.__scummwebSaveStatus = { saves: [{ slot: 2 }] };
+  scope.__scummwebAgentSaveResult("");
+  // The engine polls synchronously after reporting success, before JS can
+  // run even the first microtask of the storage commit.
+  const next = boundary();
+  scope.__scummwebAgentSaveResult("");
+  const busy = controls.run("resume");
+  storage.resolve();
+  assert.deepEqual(await save, { tick: 3, paused: true });
+  assert.equal(next, -1);
+  assert.equal(commits, 1);
+  assert.match(busy.error, /pending/);
+  const resume = controls.run("resume");
+  assert.equal(boundary(), 0);
+  assert.deepEqual(await resume, { tick: 3, paused: false });
+});
+
+test("a late save commit cannot acknowledge the next native command", async () => {
+  let expire;
+  const scope = { setTimeout(callback) { expire = callback; }, clearTimeout() {} };
+  installAgentControls(scope, "b".repeat(64));
+  const controls = scope.scummwebAgentControls;
+  const frame = () => scope.__scummwebAgentFrameBoundary(false, 9, 0, true, true);
+  frame();
+  const storage = Promise.withResolvers();
+  scope.__scummwebFlushSaveStorage = () => storage.promise;
+  const save = controls.run("save", 2);
+  assert.equal(frame(), 2);
+  scope.__scummwebAgentSaveResult(null);
+  expire();
+  assert.match((await save).error, /timed out/);
+  const pause = controls.run("pause");
+  storage.resolve();
+  await storage.promise;
+  assert.equal(frame(), -1);
+  assert.deepEqual(await pause, { tick: 0, paused: true });
+});
+
+test("frame saves report storage failure once and leave the running engine usable", async () => {
+  const scope = { setTimeout, clearTimeout };
+  installAgentControls(scope, "c".repeat(64));
+  const controls = scope.scummwebAgentControls;
+  const frame = () => scope.__scummwebAgentFrameBoundary(false, 9, 0, true, true);
+  frame();
+  scope.__scummwebFlushSaveStorage = async () => { throw new Error("quota"); };
+  const save = controls.run("save", 4);
+  assert.equal(frame(), 4);
+  scope.__scummwebAgentSaveResult(null);
+  const next = frame();
+  assert.match((await save).error, /Could not store/);
+  assert.equal(next, 0);
+  const load = controls.run("load", 2);
+  assert.equal(frame(), 11);
+  scope.__scummwebAgentSaveResult(null);
+  assert.deepEqual(await load, { tick: 0, paused: false });
+});
+
 test("scoped save launch parameters propagate only within the ScummWEB origin", () => {
   const scope = "a".repeat(64);
   const route = `https://scummweb.test/sky/play?agentSaveScope=${scope}&unrelated=1`;
