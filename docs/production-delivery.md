@@ -630,9 +630,11 @@ Manual and secret-change dispatches still require successful CI and bypass this 
 
 Production delivery checks Cloudflare's ordered cache rules and the
 registered purge targets while staging. Promotion requires a warm HIT on
-both `/` and `/compatibility`. After the targeted purge, the same Cloudflare
-location must serve the new release from cache before the previous entry
-would have expired. The browser revalidates HTML. Query, cookie, authorization
+both `/` and `/compatibility`. After the targeted purge, prefer a cache hit
+for the promoted release at the original Cloudflare location before expiry.
+If routing changes completely, both browser contexts must return HITs for
+that release in two consecutive rounds before expiry. This verifies freshness
+at the new edge. A stale response blocks this fallback. The browser revalidates HTML. Query, cookie, authorization
 and range requests and Next.js data and prefetch requests must bypass shared caching.
 Keep the separate live bundle check enabled.
 
