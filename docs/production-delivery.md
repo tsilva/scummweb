@@ -32,7 +32,7 @@ full snapshot secret scan all succeeded. Any failure, cancellation or
 unexpected skip still triggers the gate to reject the run. Dependency review
 remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
 requires successful CI for the exact main commit.
-The [shared workflow](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/workflows/r2-prebuilt.yml)
+The [shared workflow](https://github.com/tsilva/.github/blob/6b6b4fb4544daeea17d180e5155eb70f8e0a5dd9/.github/workflows/broker-r2.yml)
 owns checkout, the previous index, the sync barrier, public build configuration
 step, Next extraction, submission and artifact transfers. Pin the workflow,
 change classifier and Vercel verifier together. The
@@ -90,31 +90,24 @@ disabled and a one-day release cooldown. Only matching trees can seed the
 cache. A fresh install must also match before use. Review CLI updates and
 the Linux tree digest in the shared repository before updating the pin.
 
-The trusted sync job runs alongside checkout, installs and runtime setup.
-The build runner never receives Infisical access. Before reading Vercel
-configuration, it [checks the sync job](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/wait-sync.mjs)
-and the allowlisted sync step for the current main SHA, workflow run and attempt. Promotion also depends
-directly on sync success. Rerun the whole delivery workflow if a partial retry
-has no matching sync. Standalone staging leaves Production bindings unchanged.
-A source diff cannot detect rotations or edits to write-only Vercel secrets,
-so every Production delivery still reconciles the full runtime allowlist.
+The Production broker reconciles the Infisical runtime allowlist before
+staging. A source diff cannot detect changes to write-only Vercel secrets.
+Staging without promotion leaves Production bindings unchanged. The settings
+job verifies the project and passes only public settings to the build,
+including the Sentry DSN and Dropbox app key. For the full immutable catalog,
+staging prepares assets once and sets the local build command to `next build`.
 
-Both installs must succeed before staging reads the project and binding
-metadata in parallel. After validating both responses it fetches only the
-public Sentry DSN and Dropbox app key together. No values are exported until
-both pass validation. For the full immutable catalog, staging prepares assets
-once and writes their manifest before setting the default build command to
-`next build` in the runner's local project snapshot. Other rollout modes and
-local builds keep their normal preparation step.
+The build runs `vercel build --prod --standalone` in GitHub Actions. Keep
+`--standalone` so server functions include their dependencies. The build
+rejects function configurations with file references back to the build
+workspace. Only `.vercel/output` goes into the prebuilt archive.
 
-Delivery builds in GitHub Actions. After packaging and manifest checks,
-[the submission script](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/submit-prebuilt.sh) starts one
-prebuilt Vercel deployment on the same runner with `--skip-domain` and
-`--no-wait`. While it runs, the pinned GitHub upload steps transfer the
-encrypted source maps and the public asset bundle. Only the submission step
-receives the Vercel token for this operation. The CLI has a four-minute
-timeout and writes only the validated deployment identity, runtime digest
-and duration to a private per-runner directory.
+The [deployment broker](https://github.com/tsilva/.github/blob/6b6b4fb4544daeea17d180e5155eb70f8e0a5dd9/.github/actions/production-delivery/fleet_delivery.py)
+checks the artifact ID, repository, commit, run, attempt and digest. It
+extracts the archive on a separate runner and stages the verified package
+with `--skip-domain` and `--no-wait`. The build has no access to the
+deployment token or the Infisical reader. The broker checks the returned
+deployment identity and waits for Vercel to report readiness.
 
 After runtime sync, a [read-only job](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/observe)
 looks for the encrypted maps and, when enabled, the public artifact. It
@@ -123,10 +116,8 @@ run and attempt. The two isolated publishers can start while Vercel
 submission finishes. The observer uses an extra runner while waiting.
 It has no OIDC access and never downloads or executes the artifacts.
 
-Staging still waits for the submission and all required artifact IDs. Do
-not retry submission inside the job. The staging summary records submission
-duration and the wait after uploads. The verification job waits for Vercel
-to reach `READY` and verifies the commit, run, attempt, manifests, empty
+Staging requires all artifact IDs and a successful submission. Do not retry
+submission inside the job. Verification checks the commit, run, attempt, manifests, empty
 alias list and function inventory. Before promotion the job compares both
 artifact IDs, the manifest digest and the incremental flag against the
 final staging outputs. It requires successful sync, staging, verification

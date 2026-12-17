@@ -45,7 +45,11 @@ runs:
         if [[ "$SENTRY_MAP_HANDOFF" == true ]]; then
           export SENTRY_HANDOFF_CLI="$RUNNER_TEMP/trusted-sentry-cli"
         fi
-        vercel build --prod --non-interactive
+        vercel build --prod --standalone --non-interactive
+        # The isolated uploader receives only .vercel/output.
+        test -n "$(find .vercel/output/functions -name .vc-config.json -type f -print -quit)"
+        find .vercel/output/functions -name .vc-config.json -type f -print0 |
+          xargs -0 jq -es 'length > 0 and all(.[]; (.filePathMap // {}) == {})' >/dev/null
         test -s .vercel/output/config.json
         jq -e --arg id "$SCUMMWEB_DEPLOYMENT_ID" '.deploymentId == $id' .vercel/output/config.json
         # A managed telemetry proxy must never ship with the application.
