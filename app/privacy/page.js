@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { connection } from "next/server";
 import { PrivacyChoicesButton } from "../../lib/privacy-consent/controls";
 import styles from "./privacy.module.css";
 
@@ -11,8 +10,7 @@ export const metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-export default async function PrivacyPage() {
-  await connection();
+export default function PrivacyPage() {
   return (
     <main className={styles.page}>
       <Link className={styles.back} href="/">Back to ScummWEB</Link>

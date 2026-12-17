@@ -310,8 +310,12 @@ public checks without a publisher identity.
 
 After the Vercel alias is verified, [the pinned purge job](../.github/workflows/refresh-pages.yml)
 requests a Cloudflare purge for exactly `https://scummweb.tsilva.eu/` and
-`https://scummweb.tsilva.eu/compatibility`. These are the two canonical
-HTML entries with a 24-hour Cloudflare-only lifetime. The response rule
+`https://scummweb.tsilva.eu/compatibility`. The additional `invalidate` job verifies promotion
+and purges the entire `scummweb.tsilva.eu` hostname. This covers game
+landings, public player shells, and static pages such as the privacy notice.
+The region-specific consent API, callbacks, in-app browser rewrites,
+credentials and navigation payloads bypass the HTML cache. Use a 24-hour
+Cloudflare-only lifetime and revalidate in browsers. The response rule
 sets s-maxage to 86400 for eligible 200 HTML responses without Set-Cookie.
 Browsers revalidate. Keep PURGE in the cache eligibility method filter.
 Confirm a warm entry changes before expiry and both pages return HIT with
@@ -323,7 +327,8 @@ manual Production delivery. Skipped deliveries and staging do not purge.
 The trusted reader has no checkout, inputs or build artifacts. Keep the
 Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
 `scummweb-cache-production` project. The token grants Cache Purge for the
-`tsilva.eu` zone. The immutable job limits use to those two URLs. Review
+`tsilva.eu` zone. The original purge job limits use to those two URLs. The additional job
+uses the same revision as the cache contract and only the site hostname. Review
 and provision any replacement workflow pin in Infisical before changing
 its full SHA reference. Never expose the token to builds, Vercel or probes.
 
@@ -343,7 +348,7 @@ the page list aligned with the purge job and Cloudflare cache rules.
 A failed purge, stale page or persistent challenge fails delivery after
 traffic has moved. Check the alias and both pages before retrying failed
 jobs for that release. If broken, restore the previous deployment, purge
-both URLs again and verify the restored version.
+the site hostname again and verify the restored version.
 
 The [publication job](../.github/workflows/public-asset-publish.yml) pins
 the [shared R2 action](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/publish-r2-assets)
