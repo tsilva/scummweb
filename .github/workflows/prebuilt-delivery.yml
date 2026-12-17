@@ -35,7 +35,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@aa2b16ef20d4910a869350765cb5fc9e81307b6a
     with:
       operation: sync
 
@@ -46,7 +46,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@aa2b16ef20d4910a869350765cb5fc9e81307b6a
     with:
       promote: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
@@ -193,7 +193,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@aa2b16ef20d4910a869350765cb5fc9e81307b6a
     with:
       operation: promote
       deployment: ${{ needs.stage.outputs.deployment }}
