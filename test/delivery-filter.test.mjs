@@ -31,7 +31,7 @@ test("only scheduled and manual audits use the pinned daily workflow", () => {
 });
 
 test("only a successful promotion can purge the two canonical URLs before browser verification", () => {
-  const { promote, "refresh-pages": refresh, "verify-pages": verify } = workflow("prebuilt-delivery");
+  const { promote, promotion, receipts, "refresh-pages": refresh, "verify-pages": verify } = workflow("prebuilt-delivery");
   assert.equal(refresh.needs, "promote");
   assert.match(refresh.if, /needs[.]promote[.]result == 'success'/);
   assert.equal(refresh.uses, "tsilva/scummweb/.github/workflows/refresh-pages.yml@6591838baa50923b1142d13740e2623d8372c998");
@@ -44,9 +44,16 @@ test("only a successful promotion can purge the two canonical URLs before browse
   const files = JSON.parse(purge.steps[0].run.match(/const files = (.+);/)[1]);
   assert.deepEqual(files, ["https://scummweb.tsilva.eu/", "https://scummweb.tsilva.eu/compatibility"]);
   assert.doesNotMatch(purge.steps[0].run, /purge_everything/);
-  assert.match(promote.outputs["page-version"], /steps[.]record[.]outputs[.]version/);
-  assert.deepEqual(verify.needs, promote.needs);
-  assert.equal(verify.if, promote.if);
+  assert.match(receipts.outputs["page-version"], /steps[.]record[.]outputs[.]version/);
+  assert.match(promote.outputs["page-version"], /needs[.]receipts[.]outputs[.]page-version/);
+  assert.deepEqual(promote.needs, ["promotion", "receipts"]);
+  assert.match(promote.if, /needs[.]promotion[.]result == 'success'/);
+  assert.match(promote.if, /needs[.]receipts[.]result == 'success'/);
+  assert.deepEqual(promotion.needs, ["stage", "receipts"]);
+  assert.equal(promotion.with.operation, "promote");
+  assert.match(promotion.if, /needs[.]receipts[.]result == 'success'/);
+  assert.deepEqual(verify.needs, receipts.needs);
+  assert.equal(verify.if, receipts.if);
   assert.deepEqual(verify.permissions, { contents: "read", actions: "read" });
   assert.equal(verify.steps.length, 1);
   const probe = verify.steps[0];
