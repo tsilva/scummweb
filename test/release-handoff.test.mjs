@@ -47,7 +47,7 @@ test("read-only handoff cannot promote until the final staging outputs agree", (
   assert.equal(jobs.upload.needs, "handoff");
   assert.equal(jobs["publish-assets"].needs, "handoff");
   assert.equal(jobs.verify.needs, "stage");
-  const gate = jobs.promote.steps[0];
+  const gate = jobs.receipts.steps[0];
   const full = { manifestSha256: digest, assets: 3, reused: 2, uploaded: 1, mode: "full", publicChecks: 3, fetched: 3, carried: 0 };
   const storage = { ...full, mode: "storage", publicChecks: 0 };
   const check = changes => execFileSync("bash", ["-c", gate.run], { stdio: "pipe", env: {
@@ -104,8 +104,8 @@ test("an inconsistent count during upload is retried but never authorizes public
     async () => {}), /Incomplete artifact list/);
 });
 
-test("the classifier and public asset checks use the reviewed staging revision", () => {
-  const revision = jobs.stage.uses.split("@")[1];
+test("the classifier and public asset checks use the reviewed observer revision", () => {
+  const revision = jobs.handoff.steps[0].uses.split("@")[1];
   assert.match(revision, /^[0-9a-f]{40}$/);
   for (const [file, job, id] of [
     ["production-delivery", "changes", "diff"],
@@ -124,6 +124,6 @@ test("the production snapshot is independent of the application and covers curre
   assert.equal(snapshot.name, "Production snapshot");
   assert.equal(snapshot.needs, undefined);
   assert.equal(snapshot.with.current_files, true);
-  assert.equal(snapshot.uses.split("@")[1], jobs.stage.uses.split("@")[1]);
+  assert.equal(snapshot.uses.split("@")[1], jobs.handoff.steps[0].uses.split("@")[1]);
   assert.ok(ci.jobs["application-check"].needs.includes("production-scan"));
 });

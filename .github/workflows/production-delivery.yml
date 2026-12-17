@@ -10,6 +10,10 @@ on:
     branches: [main]
   workflow_dispatch:
     inputs:
+      stage_prebuilt:
+        description: Stage without synchronization, asset publication or promotion
+        type: boolean
+        default: false
       cache_audit:
         type: boolean
         description: Only audit public HTML caching without deployment or purge
@@ -120,10 +124,9 @@ jobs:
       contents: read
       actions: read
       id-token: write
+    # Reviewed broker for the local release adapter: vercel-fleet.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
-      promote: true
+      promote: ${{ !inputs.stage_prebuilt }}
       previous-release: ${{ needs.changes.outputs.base }}
       storage-only: ${{ needs.changes.outputs.storage_only == 'true' && vars.SCUMMWEB_FULL_CDN_CHECK != '1' }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}

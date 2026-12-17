@@ -16,24 +16,26 @@ test("the pinned CLI installer runs alongside Sentry before the verified cache i
   assert.ok(save.if.includes("steps.install.outputs.save == 'true'"));
 });
 
-test("only runner setup overlaps sync and promotion still requires every dependency", () => {
+test("staging waits for sync and promotion still requires every dependency", () => {
   const workflow = (file) => parse(readFileSync(".github/workflows/" + file + ".yml", "utf8")).jobs;
   const { publish } = workflow("production-delivery");
   assert.deepEqual(publish.needs, ["changes", "checks", "secrets"]);
   assert.match(publish.if, /needs\.checks\.result == 'success'/);
   assert.match(publish.if, /snapshot_verified == 'true'/);
-  const { stage, sync: trusted, promote } = workflow("prebuilt-delivery");
-  assert.match(trusted.uses, /production-runtime-sync\.yml@[a-f0-9]{40}$/);
+  const { stage, sync: trusted, receipts: promote, promotion } = workflow("prebuilt-delivery");
+  assert.match(trusted.uses, /vercel-fleet\.yml@[a-f0-9]{40}$/);
   assert.match(trusted.if, /inputs\.promote/);
-  assert.equal(stage.with["parallel-preparation"], "${{ inputs.promote || false }}");
-  assert.equal(stage.permissions["id-token"], undefined);
-  assert.match(stage.uses, /workflows\/r2-prebuilt\.yml@[a-f0-9]{40}$/);
-  const pin = stage.uses.split("@")[1];
-  const { verify } = workflow("prebuilt-delivery");
-  assert.equal(verify.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/verify@" + pin);
-  assert.equal(workflow("production-delivery").changes.steps[0].uses,
-    "tsilva/.github/.github/actions/r2-prebuilt/changes@" + pin);
-  assert.deepEqual(Object.keys(stage.secrets), ["VERCEL_TOKEN"]);
+  assert.equal(stage.needs, "sync");
+  assert.match(stage.if, /needs\.sync\.result == 'success'/);
+  assert.match(stage.uses, /workflows\/broker-r2\.yml@[a-f0-9]{40}$/);
+  assert.equal(stage.permissions["id-token"], "write");
+  assert.equal(trusted.uses, promotion.uses);
+  assert.equal(stage.uses.split("@")[1], promotion.uses.split("@")[1]);
+  assert.equal(promotion.with.operation, "promote");
+  assert.deepEqual(promotion.needs, ["stage", "receipts"]);
+  assert.match(promotion.if, /needs\.receipts\.result == 'success'/);
+  assert.equal(stage.secrets, undefined);
+  assert.doesNotMatch(JSON.stringify(workflow("prebuilt-delivery")), /VERCEL_TOKEN/);
   for (const name of ["prepare-prebuilt", "build-prebuilt"]) {
     const action = readFileSync(".github/actions/" + name + "/action.yml", "utf8");
     assert.doesNotMatch(action, /VERCEL_TOKEN|GH_TOKEN|id-token:/);
@@ -59,10 +61,11 @@ test("only main pushes defer Next.js compilation to production staging", () => {
   }
 });
 
-test("the read-only observer and publisher follow the staging revision", () => {
+test("the read-only observer and publisher share an independent revision", () => {
   const jobs = name => parse(readFileSync(".github/workflows/" + name + ".yml", "utf8")).jobs;
   const { stage, handoff } = jobs("prebuilt-delivery");
-  const pin = stage.uses.split("@")[1];
+  const pin = jobs("production-delivery").changes.steps[0].uses.split("@")[1];
+  assert.match(pin, /^[a-f0-9]{40}$/);
   assert.deepEqual(handoff.permissions, { contents: "read", actions: "read" });
   assert.equal(handoff.steps.length, 1);
   assert.equal(handoff.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/observe@" + pin);

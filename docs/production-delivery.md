@@ -213,8 +213,11 @@ to server entrypoints when the compiler omits them. The shared Sentry handoff se
 before staging. The trusted uploader obtains the upload credential through
 Infisical OIDC and waits for Sentry to process the exact commit's maps.
 Promotion requires that upload and the existing staged runtime checks to
-pass. The GitHub Production environment supplies `VERCEL_TOKEN` for Vercel
-operations.
+pass. The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from
+`scummweb-vercel-broker` in Infisical (`prod`, root). Application builds
+receive public settings only. To stage without promotion, use the
+`stage_prebuilt` input on Production delivery. The nested prebuilt workflow
+accepts only the registered Production caller.
 
 The Infisical webhook relay can dispatch the same workflow on `main`.
 Its signed webhook is scoped to `prod`, `/`, and `secrets.modified`.
@@ -531,7 +534,10 @@ An incomplete inventory or unknown deployment stops planning. The report's
 default grace period is 30 days.
 
 Run **Runtime retention scan** from GitHub Actions when reviewing the bucket.
-It is an on-demand, read-only workflow. Each successful scan saves a report
+The owner can start this read-only workflow on current main after CI passes.
+The pinned inventory job checks all retained deployments and returns only
+deployment IDs with validated runtime references. The planner runs separately
+without provider credentials or OIDC access. Each successful scan saves a report
 artifact for up to 60 days and uses the prior report from a trusted main-branch
 workflow to carry forward the observed timestamps. If no report is available,
 a new observation starts the grace period.

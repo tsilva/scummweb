@@ -1,7 +1,6 @@
 name: Stage prebuilt deployment
 
 on:
-  workflow_dispatch:
   workflow_call:
     inputs:
       previous-release:
@@ -15,9 +14,6 @@ on:
         description: Promote the verified deployment to the production domains
         type: boolean
         default: false
-    secrets:
-      VERCEL_TOKEN:
-        required: false
 
 permissions:
   contents: read
@@ -39,21 +35,20 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@05992c61e55d094c167bfd32efe44b32d9676817
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
+    with:
+      operation: sync
 
   stage:
+    needs: sync
+    if: "!cancelled() && ((!inputs.promote && needs.sync.result == 'skipped') || needs.sync.result == 'success')"
     permissions:
       contents: read
       actions: read
-    if: >-
-      github.ref == 'refs/heads/main' &&
-      (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+      id-token: write
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
     with:
       promote: ${{ inputs.promote || false }}
-      parallel-preparation: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
       assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
       asset-mode: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG || '' }}
@@ -62,8 +57,6 @@ jobs:
         /*
         !/scummvm-shell/data/
         !/scummvm-shell/scummvm.js
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
   # Read metadata only. Neither the builder nor the observer can mint
   # an OIDC token. Promotion compares these values to the final job outputs.
@@ -90,21 +83,14 @@ jobs:
   verify:
     needs: stage
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
     permissions: {}
-    environment:
-      name: Production
-      deployment: false
+    timeout-minutes: 2
     steps:
-      - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+      - name: Require broker verification of the deployed function inventory
         env:
-          PROMOTE: ${{ inputs.promote || false }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          PUBLIC_MANIFEST: ${{ needs.stage.outputs.manifest }}
-          RUNTIME_MANIFEST: ${{ needs.stage.outputs.runtime-manifest }}
-          DEPLOYMENT_URL: ${{ needs.stage.outputs.deployment-url }}
-          DEPLOYMENT_ID: ${{ needs.stage.outputs.deployment }}
+          ID: ${{ needs.stage.outputs.deployment }}
+          DIGEST: ${{ needs.stage.outputs.digest }}
+        run: '[[ "$ID" =~ ^dpl_[a-zA-Z0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]'
 
   upload:
     needs: handoff
@@ -131,7 +117,7 @@ jobs:
       manifest: ${{ needs.handoff.outputs.manifest }}
       storage-only: ${{ inputs.storage-only }}
 
-  promote:
+  receipts:
     outputs:
       page-version: ${{ steps.record.outputs.version }}
     needs: [sync, stage, handoff, verify, upload, publish-assets]
@@ -187,13 +173,6 @@ jobs:
         uses: tsilva/.github/.github/actions/release-audit@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           mode: cache-gate
-      - name: Promote the verified deployment
-        uses: tsilva/.github/.github/actions/production-delivery/promote-sentry@de3e3b4789d367009d4e771c1f648a7da3a993db
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          SENTRY_STAGED_DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
-
       - name: Record production delivery
         id: record
         env:
@@ -206,6 +185,32 @@ jobs:
             --argjson bytes "$STATIC_BYTES" --argjson assets "${R2:-null}" \
             '{commit: $commit, deployment: $deployment, staticBytes: $bytes, assets: $assets}' |
             tee -a "$GITHUB_STEP_SUMMARY"
+
+  promotion:
+    needs: [stage, receipts]
+    if: "!cancelled() && needs.stage.result == 'success' && needs.receipts.result == 'success'"
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f7124a442b719e2f2f9dff8251c11aae1862ff94
+    with:
+      operation: promote
+      deployment: ${{ needs.stage.outputs.deployment }}
+      previous: ${{ needs.stage.outputs.previous }}
+      digest: ${{ needs.stage.outputs.digest }}
+      manifest: ${{ needs.stage.outputs.manifest }}
+
+  promote:
+    needs: [promotion, receipts]
+    if: "!cancelled() && needs.promotion.result == 'success' && needs.receipts.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 4
+    outputs:
+      page-version: ${{ needs.receipts.outputs.page-version }}
+    steps:
+      - run: echo "Verified release promoted to the registered Production domains."
 
   refresh-pages:
     needs: promote
