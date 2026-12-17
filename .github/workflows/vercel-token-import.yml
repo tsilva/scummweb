@@ -1,0 +1,16 @@
+name: One-time Vercel broker provisioning
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+concurrency:
+  group: vercel-broker-import
+  cancel-in-progress: false
+jobs:
+  provision:
+    if: github.actor_id == '26742' && github.run_attempt == '1' && github.ref == 'refs/heads/main'
+    uses: tsilva/.github/.github/workflows/vercel-fleet-import.yml@6b2ce136d7dc7900294a11ddc166405a634c561b
+    secrets:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
