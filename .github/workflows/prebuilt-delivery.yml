@@ -50,7 +50,7 @@ jobs:
     if: >-
       github.ref == 'refs/heads/main' &&
       (!inputs.promote || github.workflow_ref == 'tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main')
-    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@07d82597e9356dc62fcf76355a9f7afe85c689c7
+    uses: tsilva/.github/.github/workflows/r2-prebuilt.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
     with:
       promote: ${{ inputs.promote || false }}
       parallel-preparation: ${{ inputs.promote || false }}
@@ -82,7 +82,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@07d82597e9356dc62fcf76355a9f7afe85c689c7
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
@@ -97,7 +97,7 @@ jobs:
       deployment: false
     steps:
       - name: Verify the registered deployment and function layout
-        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@07d82597e9356dc62fcf76355a9f7afe85c689c7
+        uses: tsilva/.github/.github/actions/r2-prebuilt/verify@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         env:
           PROMOTE: ${{ inputs.promote || false }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
@@ -175,15 +175,16 @@ jobs:
                 .manifestSha256 == $digest and
                 ([.assets, .uploaded, .reused] | all(type == "number" and . >= 0 and . == floor)) and
                 .assets >= 2 and .uploaded + .reused == .assets and
-                (if $storage then .mode == "storage" and .publicChecks == 0
-                 else .mode == "full" and .publicChecks == .assets end))
+                .mode == "full" and .publicChecks == .assets and
+                .fetched + .carried == .assets and .fetched >= .uploaded and
+                ($storage or .carried == 0))
             ' <<< "$R2" >/dev/null
           else
             [[ -z "$ASSETS$DIGEST$DELTA" && "$PUBLISH" == skipped ]] || exit 1
           fi
 
       - name: Require this attempt's registered cache preflight
-        uses: tsilva/.github/.github/actions/release-audit@07d82597e9356dc62fcf76355a9f7afe85c689c7
+        uses: tsilva/.github/.github/actions/release-audit@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           mode: cache-gate
       - name: Promote the verified deployment
@@ -230,7 +231,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@07d82597e9356dc62fcf76355a9f7afe85c689c7
+        uses: tsilva/.github/.github/actions/release-audit/verify@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           wait-for-purge: 'true'
           pages: |

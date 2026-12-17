@@ -297,10 +297,10 @@ The digest identifies the public dependency list at
 delivery success. Protect staged deployments and unfinished publications
 during any independent cleanup. No deployment job prunes objects.
 
-Routine automatic releases use storage verification. Every release checks
+Routine automatic releases use incremental public verification. Every release checks
 local bytes and the R2 checksum, size, MIME type and cache metadata for each
 key, including readback on creation. A storage error blocks promotion. The
-publisher skips public downloads in this mode and records zero public checks.
+publisher checks the manifest, all writes and changed assets publicly. Uncertain history triggers full public checks.
 
 The Production workflow compares both sides of renames against the last
 confirmed promotion. It requires a full public CDN check for changes to
@@ -370,36 +370,14 @@ size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
 completion separately from CI and the publisher step.
 
-For approved full CDN releases start the [one-run verifier](../scripts/confirm-release-cdn.mjs)
-on a trusted operator machine once Production delivery starts. Use the reviewed
-checkout with locked dependencies and the authorized GitHub CLI login.
+The push watcher starts the shared one-run verifier automatically. For a
+manual release or recovery, use the reviewed shared checkout and run
+`node .github/actions/publish-r2-assets/confirm-release.mjs tsilva/scummweb RUN_ID ATTEMPT FULL_COMMIT_SHA`.
+It waits for successful storage and active public verification before checking
+the manifest, selected asset bytes and ranges. Only an owner receipt for
+the active attempt, digest and main commit resolves a Cloudflare challenge.
+The previous local verifier and repository variable are for rollback only.
 
-```sh
-node scripts/confirm-release-cdn.mjs PRODUCTION_RUN_ID FULL_COMMIT_SHA
-```
-
-It waits for this attempt's artifact, checks the GitHub archive hash and
-published manifest, then waits for the successful `Store immutable ScummWEB assets`
-step in the same attempt before requesting any CDN URL. Keep that step name
-stable. The verifier checks every public object and required byte range,
-then checks the active publisher and main commit before dispatching the
-independent receipt. It temporarily updates the existing verification variable
-and restores it after the receipt unless another writer has changed it.
-Check the variable if interrupted. The verifier exits after this run. It is
-not a persistent runner. Routine storage-only releases do not need it.
-
-For manual recovery if Cloudflare challenges the hosted verifier, download the exact
-`scummweb-public-assets` artifact and run
-`node scripts/verify-public-release-assets.mjs --verify-public DIRECTORY`
-from an approved network that can read the public CDN. After all checks pass,
-set the repository's `SCUMMWEB_PUBLIC_VERIFIED_MANIFEST` Actions variable to the
-printed manifest digest. Within the eight-minute wait, dispatch
-`gh workflow run public-asset-receipt.yml --ref main -f run_id=RUN_ID -f manifest=DIGEST`
-using the waiting Production run ID. The job checks the independent receipt
-against that variable. Only a successful receipt on the same main commit
-for the exact run and digest can resolve a Cloudflare challenge. Rebuilding
-generates a different deployment ID and requires fresh verification. Storage
-readback and other delivery failures still block promotion.
 The catalog points to the exact gallery version. HTML on canonical site URLs
 continues to discover the current catalog. Cloudflare's terminal `v=` rule
 makes the versioned responses eligible and uses their origin cache lifetime.

@@ -48,7 +48,7 @@ test("read-only handoff cannot promote until the final staging outputs agree", (
   assert.equal(jobs["publish-assets"].needs, "handoff");
   assert.equal(jobs.verify.needs, "stage");
   const gate = jobs.promote.steps[0];
-  const full = { manifestSha256: digest, assets: 3, reused: 2, uploaded: 1, mode: "full", publicChecks: 3 };
+  const full = { manifestSha256: digest, assets: 3, reused: 2, uploaded: 1, mode: "full", publicChecks: 3, fetched: 3, carried: 0 };
   const storage = { ...full, mode: "storage", publicChecks: 0 };
   const check = changes => execFileSync("bash", ["-c", gate.run], { stdio: "pipe", env: {
     PATH: process.env.PATH, STORAGE_ONLY: "false", R2: JSON.stringify(full),
@@ -56,8 +56,12 @@ test("read-only handoff cannot promote until the final staging outputs agree", (
     DELTA: "true", SENT_DELTA: "true", PUBLISH: "success", SCUMMWEB_IMMUTABLE_CATALOG: "all", ...changes,
   } });
   check({});
-  check({ STORAGE_ONLY: "true", R2: JSON.stringify(storage) });
-  assert.throws(() => check({ STORAGE_ONLY: "true" }));
+  const delta = { ...full, fetched: 1, carried: 2 };
+  check({ STORAGE_ONLY: "true", R2: JSON.stringify(delta) });
+  check({ STORAGE_ONLY: "true" });
+  assert.throws(() => check({ R2: JSON.stringify(delta) }));
+  assert.throws(() => check({ STORAGE_ONLY: "true", R2: JSON.stringify(storage) }));
+  assert.throws(() => check({ STORAGE_ONLY: "true", R2: JSON.stringify({ ...delta, fetched: 0, carried: 3 }) }));
   assert.throws(() => check({ R2: JSON.stringify(storage) }));
   for (const edit of [{ manifestSha256: "wrong" }, { publicChecks: 2 }, { reused: 1 }, { uploaded: -1, reused: 4 }]) {
     assert.throws(() => check({ R2: JSON.stringify({ ...full, ...edit }) }));

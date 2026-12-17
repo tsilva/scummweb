@@ -1,10 +1,13 @@
 name: Confirm independent public asset verification
-run-name: R2 ${{ inputs.run_id }} ${{ inputs.manifest }}
+run-name: R2 ${{ inputs.run_id }}-${{ inputs.attempt }} ${{ inputs.manifest }}
 
 on:
   workflow_dispatch:
     inputs:
       run_id:
+        required: true
+        type: string
+      attempt:
         required: true
         type: string
       manifest:
@@ -17,13 +20,34 @@ jobs:
   attest:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    permissions:
+      actions: read
     steps:
-      - name: Require an exact operator-verified manifest for this release
+      - name: Require owner confirmation for the active immutable handoff
         env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_ATTEMPT: ${{ inputs.attempt }}
           RELEASE: ${{ inputs.run_id }}
           DIGEST: ${{ inputs.manifest }}
-          VERIFIED: ${{ vars.SCUMMWEB_PUBLIC_VERIFIED_MANIFEST }}
         run: |
           set -euo pipefail
-          [[ "$GITHUB_REF" == refs/heads/main && "$RELEASE" =~ ^[0-9]+$ ]]
-          [[ "$DIGEST" =~ ^[0-9a-f]{64}$ && "$DIGEST" == "$VERIFIED" ]]
+          [[ "$GITHUB_REPOSITORY_ID" == 1194484994 && "$GITHUB_ACTOR_ID" == 26742 ]] || exit 1
+          [[ "$GITHUB_TRIGGERING_ACTOR" == tsilva && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          [[ "$RELEASE" =~ ^[1-9][0-9]+$ && "$DIGEST" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          api="repos/tsilva/scummweb/actions/runs/$RELEASE"
+          attempt=$(gh api "$api" | jq -er --arg sha "$GITHUB_SHA" '
+            select(.head_sha == $sha and .head_branch == "main" and
+              (.event == "workflow_run" or (.event == "workflow_dispatch" and .actor.id == 26742))
+              and .status == "in_progress"
+              and .path == ".github/workflows/production-delivery.yml") | .run_attempt')
+          [[ "$EXPECTED_ATTEMPT" =~ ^[1-9][0-9]*$ && "$attempt" == "$EXPECTED_ATTEMPT" ]] || exit 1
+          gh api "$api/attempts/$attempt/jobs?per_page=100" | jq -e --arg sha "$GITHUB_SHA" --argjson attempt "$attempt" --argjson run "$RELEASE" '
+            .total_count == (.jobs|length) and
+            ([.jobs[] | select(.name == "publish / publish-assets / publish" and .head_sha == $sha and .run_id == $run and
+              .run_attempt == $attempt and .status == "in_progress") |
+              .steps[] | select(.name == "Publish and verify immutable storage" and
+              .status == "completed" and .conclusion == "success")] | length == 1)'
+          name="scummweb-public-assets-$GITHUB_SHA-$attempt-$DIGEST-"
+          gh api "$api/artifacts?per_page=100" | jq -e --arg name "$name" '
+            .total_count == (.artifacts|length) and
+            ([.artifacts[] | select(.expired == false and (.name == ($name + "true") or .name == ($name + "false")))] | length == 1)'

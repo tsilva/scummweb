@@ -68,9 +68,11 @@ test("the read-only observer and publisher follow the staging revision", () => {
   assert.equal(handoff.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/observe@" + pin);
   assert.equal(handoff.steps[0].with.assets, stage.with.assets);
   const [store, verify] = jobs("public-asset-publish").publish.steps;
-  assert.equal(store.name, "Store immutable ScummWEB assets");
+  assert.equal(store.name, "Publish and verify immutable storage");
   assert.equal(store.with.verification, "storage");
-  assert.equal(verify.if, "!inputs.storage-only");
+  assert.equal(verify.if, undefined);
+  assert.match(store.with["public-scope"], /inputs.storage-only && 'routine' \|\| 'full'/);
+  assert.equal(verify.name, "Verify the exact public manifest and files");
   assert.equal(verify.with.storage, "${{ steps.store.outputs.receipt }}");
   assert.equal(verify.with["manifest-path"], "${{ steps.store.outputs.manifest-path }}");
   assert.equal(verify.uses, "tsilva/.github/.github/actions/publish-r2-assets/verify-public@" + pin);
