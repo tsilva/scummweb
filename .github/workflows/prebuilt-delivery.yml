@@ -75,7 +75,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
