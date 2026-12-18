@@ -1,0 +1,17 @@
+name: Warm public HTML
+on:
+  workflow_run:
+    workflows: [Production delivery]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+
+jobs:
+  warm:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.display_title != 'Audit public HTML cache' &&
+      github.event.workflow_run.display_title != 'Sync Yomiru Production configuration'
+    uses: tsilva/.github/.github/workflows/warm-public-pages.yml@f2b86ba69267c206dff1c6ee8817df0ba51fc86d
