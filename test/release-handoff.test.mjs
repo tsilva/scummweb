@@ -104,9 +104,11 @@ test("an inconsistent count during upload is retried but never authorizes public
     async () => {}), /Incomplete artifact list/);
 });
 
-test("the classifier and public asset checks use the reviewed observer revision", () => {
+test("the classifier follows the registered observer and both hosted publisher steps share the reviewed pin", () => {
   const revision = jobs.handoff.steps[0].uses.split("@")[1];
   assert.match(revision, /^[0-9a-f]{40}$/);
+  assert.equal(revision, "80d3ba6db89ed975a3c9abe44798f1b35bcf8113");
+  const publisher = "f1e8a12df2d794978cba945da202128d858d5f94";
   for (const [file, job, id] of [
     ["production-delivery", "changes", "diff"],
     ["public-asset-publish", "publish", "store"],
@@ -114,7 +116,7 @@ test("the classifier and public asset checks use the reviewed observer revision"
   ]) {
     const workflow = parse(readFileSync(`.github/workflows/${file}.yml`, "utf8"));
     const step = workflow.jobs[job].steps.find(step => step.id === id);
-    assert.equal(step.uses.split("@")[1], revision, `${file} / ${id}`);
+    assert.equal(step.uses.split("@")[1], id === "diff" ? revision : publisher, `${file} / ${id}`);
   }
 });
 

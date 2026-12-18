@@ -61,7 +61,7 @@ test("only main pushes defer Next.js compilation to production staging", () => {
   }
 });
 
-test("the read-only observer and publisher share an independent revision", () => {
+test("the observer is read-only and both hosted checks use the same publisher", () => {
   const jobs = name => parse(readFileSync(".github/workflows/" + name + ".yml", "utf8")).jobs;
   const { stage, handoff } = jobs("prebuilt-delivery");
   const pin = jobs("production-delivery").changes.steps[0].uses.split("@")[1];
@@ -71,6 +71,8 @@ test("the read-only observer and publisher share an independent revision", () =>
   assert.equal(handoff.steps[0].uses, "tsilva/.github/.github/actions/r2-prebuilt/observe@" + pin);
   assert.equal(handoff.steps[0].with.assets, stage.with.assets);
   const [store, verify] = jobs("public-asset-publish").publish.steps;
+  const publisher = store.uses.split("@")[1];
+  assert.match(publisher, /^[a-f0-9]{40}$/);
   assert.equal(store.name, "Publish and verify immutable storage");
   assert.equal(store.with.verification, "storage");
   assert.equal(verify.if, undefined);
@@ -78,8 +80,8 @@ test("the read-only observer and publisher share an independent revision", () =>
   assert.equal(verify.name, "Verify the exact public manifest and files");
   assert.equal(verify.with.storage, "${{ steps.store.outputs.receipt }}");
   assert.equal(verify.with["manifest-path"], "${{ steps.store.outputs.manifest-path }}");
-  assert.equal(verify.uses, "tsilva/.github/.github/actions/publish-r2-assets/verify-public@" + pin);
+  assert.equal(verify.uses, "tsilva/.github/.github/actions/publish-r2-assets/verify-public@" + publisher);
   assert.equal(store.uses,
-    "tsilva/.github/.github/actions/publish-r2-assets@" + pin);
+    "tsilva/.github/.github/actions/publish-r2-assets@" + publisher);
   assert.equal(jobs("lighthouse-ci").audit.with["shared-browser"], true);
 });

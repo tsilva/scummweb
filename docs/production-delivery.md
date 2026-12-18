@@ -369,7 +369,10 @@ size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
 completion separately from CI and the publisher step.
 
-The hosted publisher verifies the manifest, selected asset bytes and ranges
+The broker validates the complete caller and prebuilt workflow digests.
+Keep their observer revision registered together with the CI snapshot.
+Update the storage and public verification actions together in the separate
+publisher workflow. The hosted publisher verifies the manifest, selected asset bytes and ranges
 after successful storage. Only an explicit Cloudflare challenge can trigger
 an independent hosted read, which must pass the same checks. A local process
 cannot authorize promotion.
