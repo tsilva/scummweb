@@ -68,7 +68,7 @@ jobs:
     steps:
       - name: Compare with the last confirmed promotion
         id: diff
-        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf
         with:
           extra-test-pattern: '^(agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\z'
           full-check-pattern: '^(web-shell/|data/runtime-|scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)|(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.])'

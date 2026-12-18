@@ -102,7 +102,7 @@ jobs:
   production-scan:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@3b2ee9c0021fe0c947d4c78bfaf6ab15bfd7ddaf
     with:
       current_files: true
 
@@ -115,7 +115,8 @@ jobs:
       always() && (github.event_name != 'push' || github.ref != 'refs/heads/main' ||
       needs.application.result != 'success' || needs.build.result != 'success' ||
       needs.production-scan.result != 'success')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require successful application checks
@@ -137,7 +138,8 @@ jobs:
     name: Dependency review
     needs: review-dependencies
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: Require successful dependency review
         env:
