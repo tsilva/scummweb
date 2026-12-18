@@ -631,7 +631,9 @@ for the promoted release at the original Cloudflare location before expiry.
 If routing changes completely, both browser contexts must return HITs for
 that release in two consecutive rounds before expiry. This verifies freshness
 at the new edge. A stale response blocks this fallback. The browser revalidates HTML. Query, cookie, authorization
-and range requests and Next.js data and prefetch requests must bypass shared caching.
+and range requests and Next.js data and router prefetch requests must bypass shared caching.
+Anonymous browser GETs with `Sec-Purpose: prefetch` can reuse warm HTML.
+Cloudflare can return HTTP 503 for cold prefetches without contacting the origin.
 Keep the separate live bundle check enabled.
 
 For a read-only check, run **Production delivery** on main with only
