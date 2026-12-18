@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TextReader, Uint8ArrayWriter, ZipWriter } from "@zip.js/zip.js";
-import { checkRun, confirm, readManifest, validateObjects, verifyCdn, storageReady, waitForStorage } from "../scripts/confirm-release-cdn.mjs";
+import { checkRun, readManifest, validateObjects, verifyCdn, storageReady, waitForStorage } from "../scripts/confirm-release-cdn.mjs";
 import { describePublicReleaseFile, sha256Of } from "../scripts/public-release-publication.mjs";
 
 const repo = { id: 1194484994 };
@@ -56,30 +56,6 @@ test("CDN verification checks every file and rejects corrupted bytes", async () 
   };
   await verifyCdn({ objects, digest }, request);
   await assert.rejects(verifyCdn({ objects, digest }, async () => new Response("bad")), /manifest mismatch/);
-});
-
-test("only the current attempt can dispatch a receipt, restoring the previous variable on failure", async () => {
-  const old = "c".repeat(64);
-  let current = old, dispatched = 0;
-  const cli = async (...args) => {
-    if (args[1] === "get") return current;
-    if (args[1] === "set") { current = args.at(-1); return; }
-    assert.equal(current, digest);
-    assert.deepEqual(args.slice(-4), ["-f", "run_id=23", "-f", "manifest=" + digest]);
-    dispatched++;
-  };
-  const api = async path => {
-    if (path.startsWith("git/")) return { object: { sha: run.head_sha } };
-    if (path.includes("/jobs")) return list(publisher);
-    if (path.includes("/workflows/")) return { workflow_runs: [{ ...run, status: "completed",
-      display_title: "R2 23 " + digest, conclusion: "failure" }] };
-    return run;
-  };
-  await assert.rejects(confirm({ ...run, run_attempt: 2 }, digest, cli, api));
-  assert.equal(dispatched, 0);
-  await assert.rejects(confirm(run, digest, cli, api, async () => {}), /receipt failed/);
-  assert.equal(current, old);
-  assert.equal(dispatched, 1);
 });
 
 test("the CDN verifier stops when storage evidence stays incomplete or a new attempt takes over", async () => {

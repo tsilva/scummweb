@@ -353,7 +353,7 @@ the site hostname again and verify the restored version.
 The [publication job](../.github/workflows/public-asset-publish.yml) pins
 the [shared R2 action](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/publish-r2-assets)
 to a reviewed commit. ScummWEB still prepares the public files, selects the
-verification mode and runs the independent CDN verifier. The shared action
+verification mode and requests hosted CDN verification. The shared action
 downloads the same run's artifact directly, validates it and publishes it
 without a checkout. Keep this job in the local reusable workflow so the Worker
 can verify its existing GitHub OIDC identity. The deployment verification,
@@ -369,13 +369,10 @@ size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
 completion separately from CI and the publisher step.
 
-The push watcher starts the shared one-run verifier automatically. For a
-manual release or recovery, use the reviewed shared checkout and run
-`node .github/actions/publish-r2-assets/confirm-release.mjs tsilva/scummweb RUN_ID ATTEMPT FULL_COMMIT_SHA`.
-It waits for successful storage and active public verification before checking
-the manifest, selected asset bytes and ranges. Only an owner receipt for
-the active attempt, digest and main commit resolves a Cloudflare challenge.
-The previous local verifier and repository variable are for rollback only.
+The hosted publisher verifies the manifest, selected asset bytes and ranges
+after successful storage. Only an explicit Cloudflare challenge can trigger
+an independent hosted read, which must pass the same checks. A local process
+cannot authorize promotion.
 
 The catalog points to the exact gallery version. HTML on canonical site URLs
 continues to discover the current catalog. Cloudflare's terminal `v=` rule

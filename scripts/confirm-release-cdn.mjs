@@ -10,8 +10,6 @@ import { nextAddress, sha256Of, verifyPublicReleaseAsset } from "./public-releas
 
 const repo = "tsilva/scummweb";
 const repositoryId = 1194484994;
-const variable = "SCUMMWEB_PUBLIC_VERIFIED_MANIFEST";
-const receipt = "public-asset-receipt.yml";
 const maxSize = 160 * 1024 * 1024;
 const execute = promisify(execFile);
 const digestPattern = /^[a-f0-9]{64}$/;
@@ -120,84 +118,4 @@ export async function waitForStorage(run, read = api, pause = sleep) {
     await pause(poll < 20 ? 1000 : 5000);
   }
   throw new Error("Missing verified storage for this attempt");
-}
-
-export async function confirm(run, digest, cli = gh, read = api, pause = sleep) {
-  assert.match(digest, digestPattern);
-  const current = async () => cli("variable", "get", variable, "-R", repo);
-  const set = value => cli("variable", "set", variable, "-R", repo, "--body", value);
-  const [previous, main, live, jobs] = await Promise.all([
-    current(), read("git/ref/heads/main"), read("actions/runs/" + run.id), read(jobsPath(run)),
-  ]);
-  assert.match(previous, digestPattern);
-  assert.equal(main.object.sha, run.head_sha);
-  checkRun(live, run.head_sha, run.id);
-  assert.equal(live.run_attempt, run.run_attempt);
-  assert.ok(storageReady(jobs, run), "Publisher is no longer waiting");
-  assert.equal(await current(), previous, "Concurrent receipt update");
-  try {
-    await set(digest);
-    await cli("workflow", "run", receipt, "-R", repo, "--ref", "main",
-      "-f", "run_id=" + run.id, "-f", "manifest=" + digest);
-    for (let i = 0; i < 24; i++) {
-      await pause(5000);
-      const { workflow_runs: runs } = await read(`actions/workflows/${receipt}/runs?branch=main&event=workflow_dispatch&per_page=10`);
-      const result = runs.find(r => r.head_sha === run.head_sha && r.display_title === `R2 ${run.id} ${digest}`);
-      if (result?.status === "completed") {
-        assert.equal(result.conclusion, "success", "Independent receipt failed");
-        return result.id;
-      }
-    }
-    throw new Error("Independent receipt timed out");
-  } finally {
-    if (await current() === digest) await set(previous);
-    assert.equal(await current(), previous, "Receipt variable changed concurrently. Check manually.");
-  }
-}
-
-async function watch(id, sha) {
-  assert.ok(Number.isSafeInteger(id) && id > 0 && /^[a-f0-9]{40}$/.test(sha));
-  const path = "actions/runs/" + id;
-  const run = await api(path);
-  checkRun(run, sha, id, true);
-  const name = `scummweb-public-assets-${sha}-${run.run_attempt}`;
-  const started = Date.now();
-  for (let i = 0; i < 60; i++) {
-    const { artifacts, total_count: total } = await api(path + "/artifacts?per_page=100");
-    if (artifacts.length !== total) {
-      await sleep(1500);
-      continue;
-    }
-    const matches = artifacts.filter(a => a.name === name || a.name.startsWith(name + "-"));
-    if (!matches.length) {
-      await sleep(5000);
-      continue;
-    }
-    assert.equal(matches.length, 1);
-    const [artifact] = matches;
-    assert.ok(Number.isSafeInteger(artifact.id) && artifact.size_in_bytes <= maxSize);
-    const { stdout } = await execute("gh", ["api", `repos/${repo}/actions/artifacts/${artifact.id}/zip`],
-      { encoding: "buffer", timeout: 240000, maxBuffer: maxSize });
-    const manifest = await readManifest(artifact, stdout, run);
-    if (artifact.name !== name) {
-      assert.ok(["true", "false"].some(mode => artifact.name === name + "-" + manifest.digest + "-" + mode),
-        "Artifact name does not bind the verified manifest");
-    }
-    console.log("Matched GitHub artifact", artifact.id, artifact.size_in_bytes, manifest.digest);
-    const downloaded = Date.now();
-    await waitForStorage(run);
-    const ready = Date.now();
-    await verifyCdn(manifest);
-    console.log("Artifact ms", downloaded - started, "storage wait ms", ready - downloaded,
-      "CDN verification ms", Date.now() - ready);
-    console.log("Verified", manifest.objects.length, "public objects");
-    console.log("Confirmed receipt", await confirm(run, manifest.digest));
-    return;
-  }
-  throw new Error("Timed out waiting for the publication artifact");
-}
-
-if (import.meta.main) {
-  const [id, sha] = process.argv.slice(2);
-  await watch(Number(id), sha);
 }
