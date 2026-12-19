@@ -333,7 +333,7 @@ and provision any replacement workflow pin in Infisical before changing
 its full SHA reference. Never expose the token to builds, Vercel or probes.
 
 A separate read-only [browser check](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/release-audit/verify)
-starts alongside promotion. It restores pnpm downloads, installs from
+starts after the page purge succeeds. It restores pnpm downloads, installs from
 the frozen lockfile and starts the browser. The status reader checks
 the current run, attempt and commit for successful promotion and purge
 jobs before either page loads. Partial retries preserve the original

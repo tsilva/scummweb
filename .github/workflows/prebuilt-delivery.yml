@@ -35,7 +35,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
     with:
       operation: sync
 
@@ -46,7 +46,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
     with:
       promote: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
@@ -193,7 +193,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
     with:
       operation: promote
       deployment: ${{ needs.stage.outputs.deployment }}
@@ -219,12 +219,11 @@ jobs:
       id-token: write
     uses: tsilva/scummweb/.github/workflows/refresh-pages.yml@6591838baa50923b1142d13740e2623d8372c998
 
-  # Prepare alongside promotion. The shared action waits for this run's
-  # successful promotion and pinned Cloudflare purge before any navigation.
+  # Start the browser budget after the page purge. Independently verify its receipt.
   verify-pages:
-    needs: [sync, stage, handoff, verify, upload, publish-assets]
+    needs: [sync, stage, handoff, verify, upload, publish-assets, refresh-pages]
     if: >-
-      !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
+      !cancelled() && needs.refresh-pages.result == 'success' && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
       needs.verify.result == 'success' && needs.upload.result == 'success' &&
       needs.handoff.result == 'success' &&
       ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
