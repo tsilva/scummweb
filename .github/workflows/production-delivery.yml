@@ -39,7 +39,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/cache-contract.yml@f2c782e1a8c4291933a5a989c83bb5a3f23b23cc
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
     with:
       audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
 
@@ -124,7 +124,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    # Reviewed broker for the local release adapter: vercel-fleet.yml@f2c782e1a8c4291933a5a989c83bb5a3f23b23cc
+    # Reviewed broker for the local release adapter: vercel-fleet.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
       promote: ${{ !inputs.stage_prebuilt }}
@@ -139,4 +139,4 @@ jobs:
     permissions:
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/refresh-public-pages.yml@f2c782e1a8c4291933a5a989c83bb5a3f23b23cc
+    uses: tsilva/.github/.github/workflows/refresh-public-pages.yml@f202c7b46fa13a9e0ce629986ef35ef3db72a2e6
