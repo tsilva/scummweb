@@ -52,8 +52,10 @@ test("only a successful promotion can purge the two canonical URLs before browse
   assert.deepEqual(promotion.needs, ["stage", "receipts"]);
   assert.equal(promotion.with.operation, "promote");
   assert.match(promotion.if, /needs[.]receipts[.]result == 'success'/);
-  assert.deepEqual(verify.needs, receipts.needs);
-  assert.equal(verify.if, receipts.if);
+  assert.deepEqual(verify.needs, [...receipts.needs, "refresh-pages"]);
+  const purgeGate = "needs.refresh-pages.result == 'success' && ";
+  assert.ok(verify.if.includes(purgeGate));
+  assert.equal(verify.if.replace(purgeGate, ""), receipts.if);
   assert.deepEqual(verify.permissions, { contents: "read", actions: "read" });
   assert.equal(verify.steps.length, 1);
   const probe = verify.steps[0];
