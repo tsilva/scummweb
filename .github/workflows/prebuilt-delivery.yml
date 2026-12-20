@@ -35,7 +35,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
     with:
       operation: sync
 
@@ -46,7 +46,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
     with:
       promote: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
@@ -79,19 +79,6 @@ jobs:
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
-  # Only the deployment identity crosses runners for Vercel verification.
-  verify:
-    needs: stage
-    runs-on: ubuntu-24.04
-    permissions: {}
-    timeout-minutes: 2
-    steps:
-      - name: Require broker verification of the deployed function inventory
-        env:
-          ID: ${{ needs.stage.outputs.deployment }}
-          DIGEST: ${{ needs.stage.outputs.digest }}
-        run: '[[ "$ID" =~ ^dpl_[a-zA-Z0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]'
-
   upload:
     needs: handoff
     if: inputs.promote
@@ -118,12 +105,10 @@ jobs:
       storage-only: ${{ inputs.storage-only }}
 
   receipts:
-    outputs:
-      page-version: ${{ steps.record.outputs.version }}
-    needs: [sync, stage, handoff, verify, upload, publish-assets]
+    needs: [sync, stage, handoff, upload, publish-assets]
     if: >-
       !cancelled() && inputs.promote && needs.sync.result == 'success' && needs.stage.result == 'success' &&
-      needs.verify.result == 'success' && needs.upload.result == 'success' &&
+      needs.upload.result == 'success' &&
       needs.handoff.result == 'success' &&
       ((needs.stage.outputs.public-assets == '' && needs.publish-assets.result == 'skipped') ||
        (needs.stage.outputs.public-assets != '' && needs.publish-assets.result == 'success'))
@@ -136,7 +121,7 @@ jobs:
       actions: read
       contents: read
     steps:
-      - name: Require exact staging and publisher receipts
+      - name: Require exact build and publisher receipts
         shell: bash
         env:
           MAPS: ${{ needs.stage.outputs.sentry-artifact }}
@@ -173,10 +158,40 @@ jobs:
         uses: tsilva/.github/.github/actions/release-audit@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           mode: cache-gate
+
+  verified-stage:
+    needs: [stage, receipts]
+    if: >-
+      !cancelled() && needs.stage.result == 'success' && needs.receipts.result == 'success' && needs.stage.outputs.package != ''
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    with:
+      operation: stage
+      package: ${{ needs.stage.outputs.package }}
+      previous: ${{ needs.stage.outputs.previous }}
+      manifest: ${{ needs.stage.outputs.manifest }}
+
+  verify:
+    needs: [verified-stage, stage, publish-assets]
+    outputs:
+      page-version: ${{ steps.record.outputs.version }}
+    if: "!cancelled() && needs.verified-stage.result == 'success'"
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 2
+    steps:
+      - name: Require broker verification of the deployed function inventory
+        env:
+          ID: ${{ needs.verified-stage.outputs.deployment }}
+          DIGEST: ${{ needs.verified-stage.outputs.digest }}
+        run: '[[ "$ID" =~ ^dpl_[a-zA-Z0-9]+$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]]'
       - name: Record production delivery
         id: record
         env:
-          DEPLOYMENT: ${{ needs.stage.outputs.deployment }}
+          DEPLOYMENT: ${{ needs.verified-stage.outputs.deployment }}
           STATIC_BYTES: ${{ needs.stage.outputs.bytes }}
           R2: ${{ needs.publish-assets.outputs.receipt }}
         run: |
@@ -187,28 +202,28 @@ jobs:
             tee -a "$GITHUB_STEP_SUMMARY"
 
   promotion:
-    needs: [stage, receipts]
-    if: "!cancelled() && needs.stage.result == 'success' && needs.receipts.result == 'success'"
+    needs: [stage, receipts, verified-stage, verify]
+    if: "!cancelled() && needs.stage.result == 'success' && needs.receipts.result == 'success' && needs.verified-stage.result == 'success' && needs.verify.result == 'success'"
     permissions:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e51d3b38eb48591c8d10353cb571998a6a7d8e5d
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
     with:
       operation: promote
-      deployment: ${{ needs.stage.outputs.deployment }}
+      deployment: ${{ needs.verified-stage.outputs.deployment }}
       previous: ${{ needs.stage.outputs.previous }}
-      digest: ${{ needs.stage.outputs.digest }}
+      digest: ${{ needs.verified-stage.outputs.digest }}
       manifest: ${{ needs.stage.outputs.manifest }}
 
   promote:
-    needs: [promotion, receipts]
+    needs: [promotion, receipts, verify]
     if: "!cancelled() && needs.promotion.result == 'success' && needs.receipts.result == 'success'"
     runs-on: ubuntu-24.04
     permissions: {}
     timeout-minutes: 4
     outputs:
-      page-version: ${{ needs.receipts.outputs.page-version }}
+      page-version: ${{ needs.verify.outputs.page-version }}
     steps:
       - run: echo "Verified release promoted to the registered Production domains."
 

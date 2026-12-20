@@ -46,7 +46,8 @@ test("read-only handoff cannot promote until the final staging outputs agree", (
   assert.deepEqual(jobs.handoff.permissions, { actions: "read", contents: "read" });
   assert.equal(jobs.upload.needs, "handoff");
   assert.equal(jobs["publish-assets"].needs, "handoff");
-  assert.equal(jobs.verify.needs, "stage");
+  assert.deepEqual(jobs["verified-stage"].needs, ["stage", "receipts"]);
+  assert.deepEqual(jobs.verify.needs, ["verified-stage", "stage", "publish-assets"]);
   const gate = jobs.receipts.steps[0];
   const full = { manifestSha256: digest, assets: 3, reused: 2, uploaded: 1, mode: "full", publicChecks: 3, fetched: 3, carried: 0 };
   const storage = { ...full, mode: "storage", publicChecks: 0 };

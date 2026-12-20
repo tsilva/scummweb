@@ -32,7 +32,11 @@ test("staging waits for sync and promotion still requires every dependency", () 
   assert.equal(trusted.uses, promotion.uses);
   assert.equal(stage.uses.split("@")[1], promotion.uses.split("@")[1]);
   assert.equal(promotion.with.operation, "promote");
-  assert.deepEqual(promotion.needs, ["stage", "receipts"]);
+  const submit = workflow("prebuilt-delivery")["verified-stage"];
+  assert.deepEqual(submit.needs, ["stage", "receipts"]);
+  assert.equal(submit.with.operation, "stage");
+  assert.equal(submit.uses, promotion.uses);
+  assert.deepEqual(promotion.needs, ["stage", "receipts", "verified-stage", "verify"]);
   assert.match(promotion.if, /needs\.receipts\.result == 'success'/);
   assert.equal(stage.secrets, undefined);
   assert.doesNotMatch(JSON.stringify(workflow("prebuilt-delivery")), /VERCEL_TOKEN/);
@@ -41,7 +45,7 @@ test("staging waits for sync and promotion still requires every dependency", () 
     assert.doesNotMatch(action, /VERCEL_TOKEN|GH_TOKEN|id-token:/);
     for (const step of parse(action).runs.steps) if (step.run) assert.equal(step.shell, "bash");
   }
-  assert.deepEqual(promote.needs, ["sync", "stage", "handoff", "verify", "upload", "publish-assets"]);
+  assert.deepEqual(promote.needs, ["sync", "stage", "handoff", "upload", "publish-assets"]);
   assert.match(promote.if, /needs\.sync\.result == 'success'/);
 });
 
