@@ -49,6 +49,7 @@ BUILD_FILES = (
     "web-shell/cloud-transfer-fetch.mjs",
     "web-shell/diagnostic-saves.mjs",
     "web-shell/first-frame.mjs",
+    "web-shell/engine-input.mjs",
     "web-shell/game-defaults.mjs",
     "web-shell/game-download-storage.mjs",
     "web-shell/player-controls.mjs",

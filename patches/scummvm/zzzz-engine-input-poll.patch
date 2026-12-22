@@ -1,0 +1,70 @@
+--- a/backends/events/default/default-events.cpp
++++ b/backends/events/default/default-events.cpp
+@@ -23,6 +23,10 @@
+ 
+ #if !defined(DISABLE_DEFAULT_EVENTMANAGER)
+ 
++#ifdef __EMSCRIPTEN__
++#include <emscripten/em_asm.h>
++#endif
++
+ #include "common/system.h"
+ #include "common/config-manager.h"
+ #include "common/translation.h"
+@@ -86,11 +90,52 @@
+ 		// Handle autosaves if enabled
+ 		g_engine->handleAutoSave();
+ 
+-	if (_eventQueue.empty()) {
+-		return false;
+-	}
++	bool pending = !_eventQueue.empty();
++	if (pending)
++		event = _eventQueue.pop();
+ 
+-	event = _eventQueue.pop();
++#ifdef __EMSCRIPTEN__
++	// Observe the mapped queue, including empty polls, before updating the
++	// manager's mouse/button/modifier state. Opt in before the first poll.
++	static const bool trackInput = EM_ASM_INT({
++		return typeof Module["scummwebInputPoll"] === "function";
++	});
++	if (trackInput) {
++		int data[10] = {};
++		if (pending) {
++			data[0] = event.type;
++			if (event.type == Common::EVENT_KEYDOWN || event.type == Common::EVENT_KEYUP) {
++				data[1] = event.kbd.keycode;
++				data[2] = event.kbd.ascii;
++				data[3] = event.kbd.flags;
++				data[4] = event.kbdRepeat;
++			}
++			data[5] = event.mouse.x;
++			data[6] = event.mouse.y;
++			data[7] = event.relMouse.x;
++			data[8] = event.relMouse.y;
++			data[9] = static_cast<int>(event.customType);
++		}
++		const int replace = EM_ASM_INT({
++			const at = $0 >>> 2;
++			return Module["scummwebInputPoll"](HEAP32.subarray(at, at + 10)) ? 1 : 0;
++		}, data);
++		if (replace) {
++			pending = data[0] != 0;
++			if (pending) {
++				event = Common::Event();
++				event.type = static_cast<Common::EventType>(data[0]);
++				event.kbd = Common::KeyState(static_cast<Common::KeyCode>(data[1]), data[2], data[3]);
++				event.kbdRepeat = data[4] != 0;
++				event.mouse = Common::Point(data[5], data[6]);
++				event.relMouse = Common::Point(data[7], data[8]);
++				event.customType = data[9];
++			}
++		}
++	}
++#endif
++	if (!pending)
++		return false;
+ 	bool forwardEvent = true;
+ 
+ 	// If the backend has the kFeatureNoQuit or the "Return to Launcher at Exit" option is enabled,

@@ -49,3 +49,5 @@ tmp/
 /scummvm-shell/doc/scummvm-source.zip
 
 /.runbox.yaml
+
+/.local/

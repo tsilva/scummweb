@@ -7,6 +7,9 @@ native controls and evaluation receipts. ScummBench owns the public MCP endpoint
 task conditions, budgets, grading and result archives. Agents own puzzle solving.
 The backbone never imports or launches AgentSCUMM.
 
+See [engine input recording and headless replay](engine-replay.md) for local
+reproducibility checks outside scored gameplay.
+
 ## Setup
 
 The default ScummWEB install is for the site. For ScummBench or AgentSCUMM,
@@ -82,3 +85,27 @@ The mechanical implementation and native spectator were migrated from
 AgentSCUMM's driver. Its legacy modules remain available to in-flight sessions;
 new changes belong here. No model calls, game assets or personal run data belong
 in the component's test fixtures.
+
+## Headless development sessions
+
+ScummBench's `headless` command uses `agent-backbone/src/headless.js` with
+the [input-enabled runtime and extracted game directories](engine-replay.md).
+There is no standalone agent launcher here. The regular MCP server, profiles,
+screenshots, native evaluator and scored task path are unchanged.
+
+Each worker instantiates its own Wasm memory, filesystem, plugin, input queue
+and fixed-rate mixer. Game files are checked against the selected edition.
+A worker sleeps inside a completed boundary until ScummBench sends more input.
+During stretches without native ticks, the first timer yield after 250 virtual
+milliseconds supplies a checkpoint for the interactive trace format
+`headless-v1`. Replaying it uses the same rule. Browser recordings retain their
+original clock and boundary behavior.
+
+The worker reconstructs indexed game surfaces from full-width dirty strips and
+their own palettes. It encodes the native resolution PNG on a turn boundary.
+Cursor sprites, GUI overlays, scaling effects and true-color surfaces are
+outside this diagnostic. Inspect frames for menus, black screens or stale
+content before treating a game as playable. A matching replay alone cannot
+establish useful gameplay. ScummBench compares the recorded native trace and
+every captured PNG in a fresh worker. The standalone replay CLI checks the
+engine trace only.
