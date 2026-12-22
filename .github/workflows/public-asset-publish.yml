@@ -40,7 +40,7 @@ jobs:
     steps:
       - name: Publish and verify immutable storage
         id: store
-        uses: tsilva/.github/.github/actions/publish-r2-assets@f1e8a12df2d794978cba945da202128d858d5f94
+        uses: tsilva/.github/.github/actions/publish-r2-assets@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           artifact-id: ${{ inputs.artifact-id }}
           manifest: ${{ inputs.manifest }}
@@ -50,7 +50,7 @@ jobs:
 
       - name: Verify the exact public manifest and files
         id: publish
-        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-public@f1e8a12df2d794978cba945da202128d858d5f94
+        uses: tsilva/.github/.github/actions/publish-r2-assets/verify-public@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           manifest: ${{ inputs.manifest }}
           manifest-path: ${{ steps.store.outputs.manifest-path }}

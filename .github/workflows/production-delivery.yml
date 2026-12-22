@@ -68,7 +68,7 @@ jobs:
     steps:
       - name: Compare with the last confirmed promotion
         id: diff
-        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           extra-test-pattern: '^(agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\z'
           full-check-pattern: '^(web-shell/|data/runtime-|scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)|(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.])'
@@ -124,7 +124,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    # Reviewed broker for the local release adapter: vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    # Reviewed broker for the local release adapter: vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
       promote: ${{ !inputs.stage_prebuilt }}

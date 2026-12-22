@@ -19,7 +19,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e394f45adfb03648a43c706c231dec4c414dbe79
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: inventory
 

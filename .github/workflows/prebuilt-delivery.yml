@@ -35,7 +35,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: sync
 
@@ -46,7 +46,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/broker-r2.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    uses: tsilva/.github/.github/workflows/broker-r2.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       promote: ${{ inputs.promote || false }}
       previous-release: ${{ inputs.previous-release || '' }}
@@ -75,7 +75,7 @@ jobs:
       incremental: ${{ steps.match.outputs.incremental }}
     steps:
       - id: match
-        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        uses: tsilva/.github/.github/actions/r2-prebuilt/observe@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           assets: ${{ vars.SCUMMWEB_IMMUTABLE_CATALOG == '1' || vars.SCUMMWEB_IMMUTABLE_CATALOG == 'all' }}
 
@@ -86,7 +86,7 @@ jobs:
       actions: read
       contents: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@06fa755dada20369912fb9d391a4d3055f4d1ac2
+    uses: tsilva/.github/.github/workflows/production-sentry-upload.yml@26219cba248efa0beeeac90f6384d8ce663d89b4
     with:
       artifact_id: ${{ needs.handoff.outputs.sentry-artifact }}
 
@@ -155,7 +155,7 @@ jobs:
           fi
 
       - name: Require this attempt's registered cache preflight
-        uses: tsilva/.github/.github/actions/release-audit@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        uses: tsilva/.github/.github/actions/release-audit@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           mode: cache-gate
 
@@ -167,7 +167,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: stage
       package: ${{ needs.stage.outputs.package }}
@@ -208,7 +208,7 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       operation: promote
       deployment: ${{ needs.verified-stage.outputs.deployment }}
@@ -250,7 +250,7 @@ jobs:
       actions: read
     steps:
       - name: Verify the canonical pages and versioned scripts and stylesheets
-        uses: tsilva/.github/.github/actions/release-audit/verify@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        uses: tsilva/.github/.github/actions/release-audit/verify@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
         with:
           wait-for-purge: 'true'
           pages: |
