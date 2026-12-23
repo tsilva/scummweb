@@ -1208,6 +1208,8 @@ demos that require an import. Each unranked group uses title order.
 Generate heroes from original promotional references. Faithfully restore
 original box fronts for card covers. Keep gameplay screenshots as original
 captures, with delivery resizing or lossless encoding only.
+The screenshot strip and expanded viewer use a CSS mask for 2px scanlines
+with up to 16% darkening. The mask applies only to the images.
 
 The homepage sends artwork delivery metadata only for the heroes and covers it renders, plus the featured screenshot strip. Alternate mobile sources remain available for heroes without responsive renditions. All responsive candidates and image placeholders are preserved; other screenshot metadata loads when its gallery becomes visible.
 

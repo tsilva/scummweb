@@ -1776,6 +1776,12 @@ html:not([data-playback="supported"][data-save-storage="checking"]) .hero-action
   overflow: hidden;
 }
 
+.game-screenshot-thumb img,
+.game-screenshot-viewer-image img {
+  mask-image: linear-gradient(#000 35%, rgb(0 0 0 / 84%) 80%, #000);
+  mask-size: 100% 2px;
+}
+
 .game-screenshot-thumb img {
   width: 100%;
   height: 100%;
