@@ -912,7 +912,8 @@ boundaries, typically every 250 ms and on room changes.
 
 [Patch 19](../patches/scummvm/19-query-engine-game-state.patch) defines the query
 interface, and [patch 20](../patches/scummvm/20-extend-native-game-telemetry.patch)
-adds engine providers. Use `ScummWebTelemetry::Sample` at a native
+adds engine providers. The [native state reference](native-telemetry.md)
+lists additional banks and edition limits. Use `ScummWebTelemetry::Sample` at a native
 update boundary when adding a provider. Verify an initial sample and a change
 in an actual game. For edition identity and story rules, see the
 [map guide](game-progress.md).

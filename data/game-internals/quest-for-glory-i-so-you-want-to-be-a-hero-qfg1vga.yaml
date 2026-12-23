@@ -9,6 +9,17 @@ edition:
 telemetry: snapshot
 completion_milestone: winning-ending
 flags:
+  # SolvePuzzle awards by script flag number and source.
+  rented-a-room: { bank: globals, index: 335, mask: 0x2000 } # 722, rm301
+  started-work-at-the-stables: { bank: globals, index: 331, mask: 0x0200 } # 662, rm40
+  danced-with-the-fairies: { bank: globals, index: 333, mask: 0x8000 } # 688, rm170
+  defeated-a-troll-as-a-fighter: { bank: globals, index: 328, mask: 0x1000 } # 611, trollArena
+  defeated-a-cheetaur-as-a-fighter: { bank: globals, index: 328, mask: 0x0800 } # 612, cheetaurArena
+  defeated-a-dragon-as-a-fighter: { bank: globals, index: 328, mask: 0x0400 } # 613, dragonArena
+  defeated-the-kobold: { bank: globals, index: 327, mask: 0x0020 } # 602, rm15
+  recovered-the-ring-from-the-nest: { bank: globals, index: 331, mask: 0x0010 } # 667, rm54
+  caught-the-flying-seed: { bank: globals, index: 330, mask: 0x0010 } # 651, rm16
+  retrieved-the-mandrake-root: { bank: globals, index: 332, mask: 0x0010 } # 683, rm64
   # Main.sc stores the numbered puzzle flags most-significant bit first.
   # SolvePuzzle sets each flag once before adding its points; optional/class routes can skip outcomes.
   soothed-cave-bear: { bank: globals, index: 330, mask: 0x0200 } # 646, rm14
@@ -33,12 +44,36 @@ flags:
   banished-baba-yaga: { bank: globals, index: 300, mask: 0x0004 } # 173, rm22
   winning-ending: { bank: globals, index: 335, mask: 0x0002 } # 734, EndGame or EndGame2
 milestones:
+  - id: rented-a-room
+    label: Rented a room
+    when: { flag: rented-a-room }
+  - id: started-work-at-the-stables
+    label: Started work at the stables
+    when: { flag: started-work-at-the-stables }
+  - id: danced-with-the-fairies
+    label: Danced with the fairies
+    when: { flag: danced-with-the-fairies }
+  - id: defeated-a-troll-as-a-fighter
+    label: Defeated a troll as a fighter
+    when: { flag: defeated-a-troll-as-a-fighter }
+  - id: defeated-a-cheetaur-as-a-fighter
+    label: Defeated a cheetaur as a fighter
+    when: { flag: defeated-a-cheetaur-as-a-fighter }
+  - id: defeated-a-dragon-as-a-fighter
+    label: Defeated a dragon as a fighter
+    when: { flag: defeated-a-dragon-as-a-fighter }
   - id: soothed-cave-bear
     label: Calmed the bear in the kobold’s cave
     when: { flag: soothed-cave-bear }
+  - id: defeated-the-kobold
+    label: Defeated the kobold
+    when: { flag: defeated-the-kobold }
   - id: freed-barnard
     label: Freed the baron’s son
     when: { flag: freed-barnard }
+  - id: recovered-the-ring-from-the-nest
+    label: Recovered the ring from the nest
+    when: { flag: recovered-the-ring-from-the-nest }
   - id: returned-healers-ring
     label: Returned the healer’s ring
     when: { flag: returned-healers-ring }
@@ -63,6 +98,12 @@ milestones:
   - id: obtained-dispel-potion
     label: Received the Potion of Dispel
     when: { flag: obtained-dispel-potion }
+  - id: caught-the-flying-seed
+    label: Caught the flying seed
+    when: { flag: caught-the-flying-seed }
+  - id: retrieved-the-mandrake-root
+    label: Retrieved the mandrake root
+    when: { flag: retrieved-the-mandrake-root }
   - id: returned-dryads-seed
     label: Returned the seed to the dryad
     when: { flag: returned-dryads-seed }

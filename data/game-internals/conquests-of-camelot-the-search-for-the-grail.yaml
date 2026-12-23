@@ -19,6 +19,32 @@ variables:
   gawaine-rescue: { bank: globals, index: 200 } # rm15 marks 2 only after sending Gawaine home.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # SetScore awards by script flag number and source.
+  asked-the-hunter-about-the-black-knight: { bank: globals, index: 265, mask: 0x0080 } # 248, Rm11
+  asked-about-the-old-ones: { bank: globals, index: 266, mask: 0x8000 } # 256, glastonburyTor
+  examined-the-stone-altar: { bank: globals, index: 266, mask: 0x4000 } # 257, Rm22
+  asked-the-harbor-master-about-galahad: { bank: globals, index: 267, mask: 0x0002 } # 286, Rm33
+  learned-where-the-boat-was-bound: { bank: globals, index: 267, mask: 0x0001 } # 287, Rm33
+  asked-the-scholar-about-the-grail: { bank: globals, index: 266, mask: 0x0100 } # 263, Rm82
+  asked-the-scholar-about-galahad: { bank: globals, index: 266, mask: 0x0002 } # 270, Rm82
+  asked-the-scholar-about-the-guardian: { bank: globals, index: 266, mask: 0x0001 } # 271, Rm82
+  asked-the-scholar-about-jerusalem: { bank: globals, index: 267, mask: 0x8000 } # 272, Rm82
+  asked-tamra-about-the-grail: { bank: globals, index: 267, mask: 0x4000 } # 273, Rm59
+  asked-tamra-about-galahad: { bank: globals, index: 267, mask: 0x2000 } # 274, Rm59
+  fed-the-urchin: { bank: globals, index: 267, mask: 0x1000 } # 275, urchinSaids
+  gave-money-to-the-beggar: { bank: globals, index: 267, mask: 0x0400 } # 277, Rm66
+  asked-the-beggar-about-the-grail: { bank: globals, index: 267, mask: 0x0200 } # 278, Rm66
+  asked-the-beggar-about-galahad: { bank: globals, index: 267, mask: 0x0100 } # 279, Rm66
+  asked-merlin-about-the-aqueduct: { bank: globals, index: 268, mask: 0x2000 } # 290, aqueduct
+  asked-about-the-gnostics: { bank: globals, index: 268, mask: 0x0002 } # 302, Catacombs
+  asked-about-sophia: { bank: globals, index: 268, mask: 0x0001 } # 303, Catacombs
+  inspected-the-spiral-threshold: { bank: globals, index: 267, mask: 0x0004 } # 285, Rm78
+  acquired-skins: { bank: globals, index: 251, mask: 0x0200 } # 22, Rm11
+  # Only these room scripts set the following saved flags.
+  temple-212: { bank: globals, index: 263, mask: 0x0800 } # Rm76
+  grail-chamber-201: { bank: globals, index: 262, mask: 0x0040 } # Rm80
+  grail-chamber-200: { bank: globals, index: 262, mask: 0x0080 } # Rm80
+  grail-chamber-316: { bank: globals, index: 269, mask: 0x0008 } # Rm80
   # SetFlag in Main.sc uses MSB-first words starting at global 250.
   broke-gawaine-shackles: { bank: globals, index: 252, mask: 0x1000 } # 35, rm15
   solved-ice-riddles: { bank: globals, index: 254, mask: 0x1000 } # 67, Rm32
@@ -26,12 +52,24 @@ flags:
   rescued-galahad: { bank: globals, index: 262, mask: 0x0002 } # 206, Rm70
   exposed-temple-stairs: { bank: globals, index: 260, mask: 0x0002 } # 174, Rm72
 milestones:
+  - id: asked-the-hunter-about-the-black-knight
+    label: Asked the hunter about the Black Knight
+    when: { flag: asked-the-hunter-about-the-black-knight }
+  - id: acquired-skins
+    label: Acquired the hunter's skins
+    when: { flag: acquired-skins }
   - id: broke-gawaine-shackles
     label: Broke Gawaine’s shackles
     when: { flag: broke-gawaine-shackles }
   - id: rescued-gawaine
     label: Sent Gawaine safely back to Camelot
     when: { variable: gawaine-rescue, equals: 2 }
+  - id: asked-about-the-old-ones
+    label: Asked about the Old Ones
+    when: { flag: asked-about-the-old-ones }
+  - id: examined-the-stone-altar
+    label: Examined the stone altar
+    when: { flag: examined-the-stone-altar }
   - id: flower-room
     label: "Reached the Ice Palace’s flower room"
     when: { room: flower-room }
@@ -43,22 +81,71 @@ milestones:
     label: Freed Launcelot from the Ice Palace
     implies: [flower-room]
     when: { flag: rescued-launcelot }
-  - id: sea-voyage
-    label: "Set sail on the Grail quest"
-    when: { room: sea-voyage }
+  - id: asked-the-harbor-master-about-galahad
+    label: Asked the harbor master about Galahad
+    when: { flag: asked-the-harbor-master-about-galahad }
+  - id: learned-where-the-boat-was-bound
+    label: Learned where the boat was bound
+    when: { flag: learned-where-the-boat-was-bound }
+  - id: asked-the-scholar-about-the-grail
+    label: Asked the scholar about the Grail
+    when: { flag: asked-the-scholar-about-the-grail }
+  - id: asked-the-scholar-about-galahad
+    label: Asked the scholar about Galahad
+    when: { flag: asked-the-scholar-about-galahad }
+  - id: asked-the-scholar-about-the-guardian
+    label: Asked the scholar about the guardian
+    when: { flag: asked-the-scholar-about-the-guardian }
+  - id: asked-the-scholar-about-jerusalem
+    label: Asked the scholar about Jerusalem
+    when: { flag: asked-the-scholar-about-jerusalem }
+  - id: asked-tamra-about-the-grail
+    label: Asked Tamra about the Grail
+    when: { flag: asked-tamra-about-the-grail }
+  - id: asked-tamra-about-galahad
+    label: Asked Tamra about Galahad
+    when: { flag: asked-tamra-about-galahad }
+  - id: fed-the-urchin
+    label: Fed the urchin
+    when: { flag: fed-the-urchin }
+  - id: gave-money-to-the-beggar
+    label: Gave money to the beggar
+    when: { flag: gave-money-to-the-beggar }
+  - id: asked-the-beggar-about-the-grail
+    label: Asked the beggar about the Grail
+    when: { flag: asked-the-beggar-about-the-grail }
+  - id: asked-the-beggar-about-galahad
+    label: Asked the beggar about Galahad
+    when: { flag: asked-the-beggar-about-galahad }
+  - id: asked-merlin-about-the-aqueduct
+    label: Asked Merlin about the aqueduct
+    when: { flag: asked-merlin-about-the-aqueduct }
   - id: rescued-galahad
     label: Gave the healing elixir to Galahad
     when: { flag: rescued-galahad }
   - id: exposed-temple-stairs
     label: Uncovered the stairs to the temple
     when: { flag: exposed-temple-stairs }
+  - id: asked-about-the-gnostics
+    label: Asked about the Gnostics
+    when: { flag: asked-about-the-gnostics }
+  - id: asked-about-sophia
+    label: Asked about Sophia
+    when: { flag: asked-about-sophia }
+  - id: inspected-the-spiral-threshold
+    label: Inspected the spiral threshold
+    when: { flag: inspected-the-spiral-threshold }
   - id: temple
     label: "Reached the temple passage"
-    when: { any: [{ room: temple }, { variable: previous-room, equals: 76 }] }
+    when: { any: [{ room: temple }, { variable: previous-room, equals: 76 }, { flag: temple-212 }] }
   - id: grail-chamber
     label: "Reached the Grail chamber"
-    when: { room: grail-chamber }
+    when: { any: [{ room: grail-chamber }, { flag: grail-chamber-201 }, { flag: grail-chamber-200 }, { flag: grail-chamber-316 }] }
   - id: winning-ending
     label: "Returned with the Grail"
     implies: [grail-chamber, rescued-gawaine, rescued-launcelot, rescued-galahad]
     when: { all: [{ room: ending }, { variable: previous-room, equals: 80 }] }
+observations:
+  - id: sea-voyage
+    label: "Set sail on the Grail quest"
+    when: { room: sea-voyage }

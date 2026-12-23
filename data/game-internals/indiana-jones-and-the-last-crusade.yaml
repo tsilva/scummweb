@@ -2,6 +2,7 @@
 schema_version: 1
 game: indiana-jones-and-the-last-crusade
 engine_id: scumm
+telemetry: snapshot
 edition:
   game_id: indy3
   # English Amiga/EGA index.
@@ -21,6 +22,14 @@ variables:
 flags:
   diary-read: { bank: scumm_vars, index: 94, mask: 0x1000 } # Room 2 object 68.
   diary-unwrapped: { bank: scumm_vars, index: 93, mask: 0x8000 }
+  # Room 17 sets these bits on the two library shelf conversations.
+  library-shelf-a: { bank: scumm_vars, index: 93, mask: 0x0001 }
+  library-shelf-b: { bank: scumm_vars, index: 93, mask: 0x0002 }
+  # Room 12 entry sets 0x85f5/0x85f6 in the two arrival scenes.
+  castle-arrival-a: { bank: scumm_vars, index: 95, mask: 0x0020 }
+  castle-arrival-b: { bank: scumm_vars, index: 95, mask: 0x0040 }
+  # Room 13 entry sets 0x85e8 before calling script 125.
+  entered-castle: { bank: scumm_vars, index: 94, mask: 0x0100 }
   catacombs-entered: { bank: scumm_vars, index: 94, mask: 0x0040 }
   catacomb-wooden-door-opened: { bank: scumm_vars, index: 95, mask: 0x0200 }
   shield-clue-read: { bank: scumm_vars, index: 94, mask: 0x0080 }
@@ -35,8 +44,6 @@ flags:
   left-barnett: { bank: scumm_vars, index: 94, mask: 0x0020 }
   grail-knight-reached: { bank: scumm_vars, index: 95, mask: 0x0004 }
   henry-healing-started: { bank: scumm_vars, index: 95, mask: 0x0008 }
-objects:
-  castle-entrance: 156
 milestones:
   - id: opened-grail-diary
     label: Unwrapped Henry's Grail Diary
@@ -55,8 +62,13 @@ milestones:
         - { room: venice-library-entrance }
         - { room: venice-library-shelves }
         - { room: venice-library-floor }
+  - id: library-conversation
+    label: Talked by the library shelves in Venice
+    implies: [venice-library]
+    when: { any: [{ flag: library-shelf-a }, { flag: library-shelf-b }] }
   - id: venice-catacombs
     label: Entered the Venice catacombs
+    implies: [venice-library]
     when: { flag: catacombs-entered }
   - id: opened-catacomb-wooden-door
     label: Unlatched the wooden door in the catacombs
@@ -64,29 +76,33 @@ milestones:
     when: { flag: catacomb-wooden-door-opened }
   - id: read-venice-shield
     label: Read the Iskenderun clue on the shield
+    implies: [venice-catacombs]
     when: { flag: shield-clue-read }
   - id: castle-brunwald
     label: Reached Castle Brunwald
     when:
       any:
         - { room: castle-brunwald }
-        - { object: castle-entrance, equals: 1 }
+        - { flag: castle-arrival-a }
+        - { flag: castle-arrival-b }
   - id: inside-castle
     label: Got inside Castle Brunwald
-    when: { room: castle-interior }
+    implies: [castle-brunwald]
+    when: { any: [{ room: castle-interior }, { flag: entered-castle }] }
+  - id: opened-cell
+    label: Opened the door to Henry’s cell
+    when: { bank: scumm_vars, index: 94, mask: 0x0200, equals: 0x0200 } # r021 o311 or r033 o500, IQ award 33
+  - id: reached-paintings
+    label: Reached the room with the Grail painting
+    when: { bank: scumm_vars, index: 94, mask: 0x0400, equals: 0x0400 } # r030 entry, IQ award 72
   - id: found-henry
     label: Found Henry in the castle
+    implies: [inside-castle]
     when: { flag: found-henry }
   - id: henry-out-of-cell
     label: Got Henry out of his cell
     implies: [found-henry]
     when: { flag: henry-out-of-cell }
-  - id: reached-airport
-    label: Reached the airport after leaving the castle
-    when:
-      any:
-        - { room: airport-terminal }
-        - { room: airport-airfield }
   - id: resumed-overland-escape
     label: Reunited with Henry after the plane crash
     when: { flag: resumed-overland-escape }
@@ -105,6 +121,9 @@ milestones:
   - id: grail-knight
     label: Passed the trials and reached the Grail Knight
     when: { flag: grail-knight-reached }
+  - id: picked-up-grail
+    label: Picked up a Grail
+    when: { bank: scumm_vars, index: 94, mask: 0x8000, equals: 0x8000 } # r086 local 202
   - id: chose-grail
     label: Chose the true Grail
     when:
@@ -127,3 +146,11 @@ milestones:
         # Outcome 2 also enters the credits after Indy dies at the seal.
         - { variable: ending-outcome, one_of: [1, 3, 4] }
         - { milestone: true-grail }
+observations:
+  # Room 35 sets and clears 0x85cc in dialogue. It is not a visit flag.
+  - id: reached-airport
+    label: Reached the airport after leaving the castle
+    when:
+      any:
+        - { room: airport-terminal }
+        - { room: airport-airfield }

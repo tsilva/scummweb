@@ -17,10 +17,106 @@ rooms:
 variables:
   previous-room: { bank: vars, index: 1 }
   ship-route: { bank: vars, index: 90 }
+# The listed GET instructions have no matching DROP or PUT in this edition.
+# Each item's initial location is a room, distinct from carried (255).
+# cmdDrop changes the location to zero. Use it as proof only with a
+# matching nonzero initial room and a verified consumption path.
 milestones:
+  - id: got-dragon-note
+    label: Acquired the dragon note
+    when: { bank: object_locations, index: 1, equals: 255 } # Logic 112
+  - id: got-id-card
+    label: Acquired the ID card
+    when: { bank: object_locations, index: 2, equals: 255 } # Logic 124
+  - id: got-matchbook
+    label: Acquired the matchbook
+    when: { bank: object_locations, index: 19, equals: 255 } # Logic 138/180
+  - id: camera
+    label: Collected the camera
+    when: { bank: object_locations, index: 17, equals: 255 } # Logic 118.
+  - id: scroll
+    label: Recovered the scroll
+    when: { bank: object_locations, index: 4, equals: 255 } # Logic 122.
+  - id: cloth
+    label: Took the cloth
+    when: { bank: object_locations, index: 15, equals: 255 } # Logic 125.
+  - id: letter
+    label: Recovered the letter
+    when: { bank: object_locations, index: 20, equals: 255 } # Logic 142.
+  - id: empty-gun
+    label: Found the empty gun
+    when: { bank: object_locations, index: 21, equals: 255 } # Logic 144.
+  - id: walking-stick
+    label: Picked up the walking stick
+    when: { bank: object_locations, index: 8, equals: 255 } # Logic 163.
+  - id: orb-on-a-stick
+    label: Obtained the Orb-on-a-Stick
+    when: { bank: object_locations, index: 25, equals: 255 } # Logic 170.
+  - id: newspaper
+    label: Took the newspaper
+    when: { bank: object_locations, index: 3, equals: 255 } # Logic 112
+  - id: fang
+    label: Found the fang
+    when: { bank: object_locations, index: 7, equals: 255 } # Logic 111
+  - id: mallet
+    label: Picked up the mallet
+    when: { bank: object_locations, index: 11, equals: 255 } # Logic 109
+  - id: license
+    label: Recovered the driver’s license
+    when: { bank: object_locations, index: 12, equals: 255 } # Logic 115
+  - id: second-letter
+    label: Found the second letter
+    when: { bank: object_locations, index: 24, equals: 255 } # Logic 136
+  - id: flashlight
+    label: Won the flashlight
+    when: { bank: object_locations, index: 27, equals: 255 } # Logic 123
+  - id: lantern
+    label: Won the lantern
+    when: { bank: object_locations, index: 28, equals: 255 } # Logic 123
+  - id: second-mask
+    label: Won the second rat mask
+    when: { bank: object_locations, index: 29, equals: 255 } # Logic 123
+  - id: key
+    label: Won the key
+    when: { bank: object_locations, index: 30, equals: 255 } # Logic 123
+  - id: medallion
+    label: Won the medallion
+    when: { bank: object_locations, index: 31, equals: 255 } # Logic 123
+  - id: got-laundry-receipt
+    label: Took the laundry receipt
+    when: { bank: object_locations, index: 5, one_of: [255, 0] } # Logics 111 and 134
+  - id: used-laundry-receipt
+    label: Used the laundry receipt
+    when: { bank: object_locations, index: 5, equals: 0 }
+  - id: got-rats-paw
+    label: Took the rat’s paw
+    when: { bank: object_locations, index: 10, one_of: [255, 0] } # Logics 133 and 139
+  - id: used-rats-paw
+    label: Used the rat’s paw
+    when: { bank: object_locations, index: 10, equals: 0 }
+  - id: got-statue
+    label: Took the statue
+    when: { bank: object_locations, index: 16, one_of: [255, 0] } # Logics 128 and 176
+  - id: used-statue
+    label: Used the statue
+    when: { bank: object_locations, index: 16, equals: 0 }
   - id: underground-control
     label: "Reached the underground control station"
-    when: { room: underground-control }
+    # Logic 178 initializes the control layout at offsets 305–314.
+    # These four coordinates are untouched by the maze and pursuit scripts.
+    when:
+      any:
+        - { room: underground-control }
+        - all:
+            - { bank: vars, index: 149, equals: 91 }
+            - { bank: vars, index: 150, equals: 22 }
+            - { bank: vars, index: 151, equals: 22 }
+            - { bank: vars, index: 152, equals: 22 }
+  - id: winning-ending
+    label: "Caught up with Phil’s departing ship"
+    implies: [ferry-building]
+    when: { all: [{ room: ending }, { variable: previous-room, equals: 183 }, { variable: ship-route, equals: 4 }] }
+observations:
   - id: lava-maze
     label: "Entered the underground lava maze"
     when: { room: lava-maze }
@@ -31,7 +127,3 @@ milestones:
   - id: ferry-building
     label: "Reached the Ferry Building pursuit"
     when: { room: ferry-building }
-  - id: winning-ending
-    label: "Caught up with Phil’s departing ship"
-    implies: [ferry-building]
-    when: { all: [{ room: ending }, { variable: previous-room, equals: 183 }, { variable: ship-route, equals: 4 }] }

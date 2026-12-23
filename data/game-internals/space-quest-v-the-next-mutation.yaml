@@ -19,6 +19,31 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  put-spike-in-the-tank: { bank: globals, index: 193, mask: 0x0040 } # 169, upFromThrakus
+  used-the-antacids: { bank: globals, index: 193, mask: 0x0010 } # 171, upFromThrakus
+  put-on-the-mask: { bank: globals, index: 194, mask: 0x0100 } # 183, upFromThrakus
+  opened-the-chamber: { bank: globals, index: 194, mask: 0x0080 } # 184, upFromThrakus
+  activated-the-cloaking-device: { bank: globals, index: 195, mask: 0x2000 } # 194, sCommandCliffy
+  entered-the-pod: { bank: globals, index: 195, mask: 0x1000 } # 195, rm250
+  bounced-the-rock: { bank: globals, index: 196, mask: 0x8000 } # 208, rm315
+  used-spike-on-the-cell: { bank: globals, index: 196, mask: 0x0040 } # 217, rm530
+  took-the-paper: { bank: globals, index: 196, mask: 0x0008 } # 220, rm420
+  gave-away-the-frock: { bank: globals, index: 197, mask: 0x4000 } # 225, rm660
+  grabbed-the-rope: { bank: globals, index: 197, mask: 0x1000 } # 227, rm660
+  showed-the-communicator: { bank: globals, index: 197, mask: 0x0400 } # 229, rm760
+  checked-the-accounting-files: { bank: globals, index: 197, mask: 0x0080 } # 232, rm750
+  checked-the-project-files: { bank: globals, index: 197, mask: 0x0040 } # 233, rm750
+  spoke-to-cliffy: { bank: globals, index: 197, mask: 0x0010 } # 235, rm730
+  ordered-the-ship-abandoned: { bank: globals, index: 195, mask: 0x0080 } # 200, sCommandFlo
+  started-the-egg-timer: { bank: globals, index: 195, mask: 0x0040 } # 201, sStartEggTimer
+  saw-beatrice-climb-out: { bank: globals, index: 195, mask: 0x0008 } # 204, specialEntry
+  flipped-the-switch: { bank: globals, index: 198, mask: 0x0080 } # 248, rm1025
+  took-branch: { bank: globals, index: 195, mask: 0x0002 } # 206, rm300
+  got-fruit: { bank: globals, index: 195, mask: 0x0001 } # 207, rm305
+  placed-beatrice: { bank: globals, index: 194, mask: 0x0040 } # 185, upFromThrakus
+  # Only these room scripts set the following saved flags.
+  wd40-ship-20: { bank: globals, index: 184, mask: 0x0800 } # rm325
   # Saved MSB-first puzzle awards in Main.sc, starting at global 183.
   cleaned-academy-floor: { bank: globals, index: 193, mask: 0x0400 } # 165, rm119
   took-scrubber: { bank: globals, index: 193, mask: 0x0800 } # 164, rm122
@@ -48,9 +73,6 @@ milestones:
   - id: took-cones
     label: Picked up the safety cones
     when: { flag: took-cones }
-  - id: starcon-departure
-    label: "Departed StarCon"
-    when: { room: starcon-departure }
   - id: collected-garbage
     label: Finished the first garbage pickup
     when: { flag: collected-garbage-first }
@@ -66,9 +88,27 @@ milestones:
   - id: got-oxygen-tank
     label: Collected the oxygen tank
     when: { flag: got-oxygen-tank }
+  - id: put-spike-in-the-tank
+    label: Put Spike in the tank
+    when: { flag: put-spike-in-the-tank }
+  - id: used-the-antacids
+    label: Used the antacids
+    when: { flag: used-the-antacids }
+  - id: put-on-the-mask
+    label: Put on the mask
+    when: { flag: put-on-the-mask }
+  - id: opened-the-chamber
+    label: Opened the chamber
+    when: { flag: opened-the-chamber }
   - id: wd40-ship
     label: "Found WD-40’s ship"
-    when: { room: wd40-ship }
+    when: { any: [{ room: wd40-ship }, { flag: wd40-ship-20 }] }
+  - id: took-branch
+    label: Collected a branch on Kiz Urazgubi
+    when: { flag: took-branch }
+  - id: got-fruit
+    label: Collected fruit on Kiz Urazgubi
+    when: { flag: got-fruit }
   - id: disabled-wd40
     label: Disabled WD-40 with the fruit
     when: { flag: disabled-wd40 }
@@ -78,15 +118,48 @@ milestones:
   - id: removed-tracking-device
     label: Removed the tracking device
     when: { flag: removed-tracking-device }
+  - id: activated-the-cloaking-device
+    label: Activated the cloaking device
+    when: { flag: activated-the-cloaking-device }
+  - id: entered-the-pod
+    label: Entered the pod
+    when: { flag: entered-the-pod }
+  - id: bounced-the-rock
+    label: Bounced the rock
+    when: { flag: bounced-the-rock }
+  - id: used-spike-on-the-cell
+    label: Used Spike on the cell
+    when: { flag: used-spike-on-the-cell }
   - id: rescued-cliffy
     label: Rescued Cliffy
     when: { flag: rescued-cliffy }
   - id: returned-from-rescue
     label: Returned to the Eureka after rescuing Cliffy
     when: { flag: returned-from-rescue }
-  - id: greeble-security
-    label: "Reached the guarded area of the Goliath"
-    when: { room: greeble-security }
+  - id: took-the-paper
+    label: Took the paper
+    when: { flag: took-the-paper }
+  - id: gave-away-the-frock
+    label: Gave away the frock
+    when: { flag: gave-away-the-frock }
+  - id: grabbed-the-rope
+    label: Grabbed the rope
+    when: { flag: grabbed-the-rope }
+  - id: showed-the-communicator
+    label: Showed the communicator
+    when: { flag: showed-the-communicator }
+  - id: checked-the-accounting-files
+    label: Checked the accounting files
+    when: { flag: checked-the-accounting-files }
+  - id: checked-the-project-files
+    label: Checked the project files
+    when: { flag: checked-the-project-files }
+  - id: spoke-to-cliffy
+    label: Spoke to Cliffy
+    when: { flag: spoke-to-cliffy }
+  - id: placed-beatrice
+    label: Placed Beatrice in the chamber
+    when: { flag: placed-beatrice }
   - id: cured-beatrice
     label: Cured Beatrice
     when: { flag: cured-beatrice }
@@ -99,12 +172,21 @@ milestones:
   - id: entered-grate
     label: Entered the final access grate
     when: { flag: entered-grate }
+  - id: ordered-the-ship-abandoned
+    label: Ordered the ship abandoned
+    when: { flag: ordered-the-ship-abandoned }
+  - id: started-the-egg-timer
+    label: Started the egg timer
+    when: { flag: started-the-egg-timer }
+  - id: saw-beatrice-climb-out
+    label: Saw Beatrice climb out
+    when: { flag: saw-beatrice-climb-out }
+  - id: flipped-the-switch
+    label: Flipped the switch
+    when: { flag: flipped-the-switch }
   - id: restored-pukoids
     label: Transformed the Pukoids back
     when: { flag: restored-pukoids }
-  - id: reached-final-sequence
-    label: Reached the final sequence
-    when: { room: final-sequence }
   - id: winning-ending
     label: Reached the farewell ending
     implies: [reached-final-sequence]
@@ -112,3 +194,13 @@ milestones:
       all:
         - { room: farewell }
         - { variable: previous-room, equals: 1060 }
+observations:
+  - id: starcon-departure
+    label: "Departed StarCon"
+    when: { room: starcon-departure }
+  - id: greeble-security
+    label: "Reached the guarded area of the Goliath"
+    when: { room: greeble-security }
+  - id: reached-final-sequence
+    label: Reached the final sequence
+    when: { room: final-sequence }

@@ -1,7 +1,10 @@
 # English DOS CD 1.01.
 # Script reference: https://github.com/sluicebox/sci-scripts/tree/870a8015b689474484bf3d8b41416956d4315432/lsl7-dos-1.01/src
 # ro130 welcomes Larry aboard. ro240 introduces the competition.
-# ro222 starts the sail-away ending in room 150.
+# ro222 allows repeat visits and an ordinary goodbye. Flag 29 marks the
+# introduction. Only soWinThatGame sets 28 and leads to room 150.
+# ro242 and ro244 also set 33 on their way to the theater. The contest
+# activities are independent. Never infer a result from the score alone.
 # ro150 proceeds to 151 or 152 depending on the optional Easter egg requirements.
 schema_version: 1
 game: leisure-suit-larry-7-love-for-sail
@@ -20,23 +23,179 @@ rooms:
   bonus-credits: 152
 variables:
   previous-room: { bank: globals, index: 12 }
+flags:
+  found-the-vise-grips: { bank: puzzle_flags, index: 1, mask: 0x400 } # 21, ro110
+  climbed-the-ship: { bank: puzzle_flags, index: 1, mask: 0x20 } # 26, ro210
+  met-johnson: { bank: puzzle_flags, index: 2, mask: 0x20 } # 42, ro246
+  met-the-juggs: { bank: puzzle_flags, index: 2, mask: 0x02 } # 46, ro256
+  made-a-magnet: { bank: puzzle_flags, index: 5, mask: 0x400 } # 85, ro250/ro430/ro363
+  wiped-the-ball: { bank: puzzle_flags, index: 0, mask: 0x02 } # 14, ro390
+  entered-the-suite: { bank: puzzle_flags, index: 3, mask: 0x01 } # 63, ro311
+  found-the-screwdriver: { bank: puzzle_flags, index: 5, mask: 0x200 } # 86, ro363
+  attached-the-hose: { bank: puzzle_flags, index: 9, mask: 0x100 } # 151, ro550
+  saw-vicki-use-the-luvmaster: { bank: puzzle_flags, index: 10, mask: 0x400 } # 165, ro410
+  met-peggy: { bank: puzzle_flags, index: 11, mask: 0x4000 } # 177, ro261
+  made-lockpick: { bank: puzzle_flags, index: 0, mask: 0x0008 } # 12, oInvHandler
+  shaved-dice: { bank: puzzle_flags, index: 0, mask: 0x0040 } # 9, oInvHandler
+  unlocked-cuffs: { bank: puzzle_flags, index: 1, mask: 0x1000 } # 19, ro110 soUnlockCuffs
+  broke-window: { bank: puzzle_flags, index: 1, mask: 0x0200 } # 22, ro120 foWindow
+  competition: { bank: puzzle_flags, index: 2, mask: 0x4000 } # 33, ro240 soPlayTMTMovie
+  won-dice: { bank: puzzle_flags, index: 5, mask: 0x0040 } # 89, ro371 soWin
+  bowled-strike: { bank: puzzle_flags, index: 6, mask: 0x0100 } # 103, ro390 soLarryStrikes
+  prepared-quiche: { bank: puzzle_flags, index: 7, mask: 0x1000 } # 115, ro420 soQuichePlus
+  met-captain: { bank: puzzle_flags, index: 1, mask: 0x0004 } # 29, ro222 soThyghIntro
+  showed-certificate: { bank: puzzle_flags, index: 1, mask: 0x0008 } # 28, ro222 soWinThatGame
+  took-light: { bank: puzzle_flags, index: 2, mask: 0x0010 } # 43, ro246
+  found-horseshoe: { bank: puzzle_flags, index: 2, mask: 0x0008 } # 44, ro250
+  won-horseshoes: { bank: puzzle_flags, index: 2, mask: 0x0004 } # 45, ro250
+  took-book: { bank: puzzle_flags, index: 3, mask: 0x0008 } # 60, ro300,ro302
+  got-id: { bank: puzzle_flags, index: 5, mask: 0x4000 } # 81, ro341
+  took-dice: { bank: puzzle_flags, index: 5, mask: 0x0800 } # 84, ro360
+  opened-locker: { bank: puzzle_flags, index: 5, mask: 0x0008 } # 92, ro380
+  took-jumper-wire: { bank: puzzle_flags, index: 5, mask: 0x0004 } # 93, ro380
+  took-jelly: { bank: puzzle_flags, index: 5, mask: 0x0002 } # 94, ro380
+  made-cheese: { bank: puzzle_flags, index: 8, mask: 0x0008 } # 140, ro540
+  made-quiche: { bank: puzzle_flags, index: 8, mask: 0x0004 } # 141, ro540
+  took-fish: { bank: puzzle_flags, index: 8, mask: 0x0002 } # 142, ro540
+  took-lubricant: { bank: puzzle_flags, index: 9, mask: 0x0020 } # 154, ro550
+  spiked-quiche: { bank: puzzle_flags, index: 0, mask: 0x0100 } # 7, oInvHandler
 milestones:
+  - id: made-lockpick
+    label: Turned the needle into a lockpick
+    when: { flag: made-lockpick }
+  - id: unlocked-cuffs
+    label: Unlocked the handcuffs
+    when: { flag: unlocked-cuffs }
+  - id: broke-window
+    label: Broke the hotel window
+    when: { flag: broke-window }
   - id: boarded-ship
     label: Boarded the PMS Bouncy
     when: { room: ship-boarding }
+  - id: found-the-vise-grips
+    label: Found the vise grips
+    when: { flag: found-the-vise-grips }
+  - id: climbed-the-ship
+    label: Climbed the ship
+    when: { flag: climbed-the-ship }
+  - id: met-johnson
+    label: Met Johnson
+    when: { flag: met-johnson }
+  - id: met-the-juggs
+    label: Met the Juggs
+    when: { flag: met-the-juggs }
   - id: reached-competition
     label: Reached the competition theater
-    when: { room: competition-theater }
+    implies: [boarded-ship]
+    when: { any: [{ flag: competition }, { room: competition-theater }] }
+  - id: took-light
+    label: Took the old light
+    implies: [boarded-ship]
+    when: { flag: took-light }
+  - id: found-horseshoe
+    label: Obtained the horseshoe
+    implies: [boarded-ship]
+    when: { flag: found-horseshoe }
+  - id: made-a-magnet
+    label: Made a magnet
+    when: { flag: made-a-magnet }
+  - id: won-horseshoes
+    label: Won at horseshoes
+    implies: [boarded-ship]
+    when: { flag: won-horseshoes }
+  - id: took-book
+    label: Picked up the book
+    implies: [boarded-ship]
+    when: { flag: took-book }
+  - id: got-id
+    label: Obtained the ID
+    implies: [boarded-ship]
+    when: { flag: got-id }
+  - id: took-dice
+    label: Took the dice
+    implies: [boarded-ship]
+    when: { flag: took-dice }
+  - id: shaved-dice
+    label: Made shaved dice
+    when: { flag: shaved-dice }
+  - id: won-dice
+    label: Won the dice game
+    implies: [boarded-ship]
+    when: { flag: won-dice }
+  - id: wiped-the-ball
+    label: Wiped the ball
+    when: { flag: wiped-the-ball }
+  - id: bowled-strike
+    label: Bowled a strike
+    implies: [boarded-ship]
+    when: { flag: bowled-strike }
+  - id: opened-locker
+    label: Opened the locker
+    implies: [boarded-ship]
+    when: { flag: opened-locker }
+  - id: took-jumper-wire
+    label: Took the jumper wire
+    implies: [boarded-ship]
+    when: { flag: took-jumper-wire }
+  - id: took-jelly
+    label: Took the jelly
+    implies: [boarded-ship]
+    when: { flag: took-jelly }
+  - id: made-cheese
+    label: Made cheese
+    implies: [boarded-ship]
+    when: { flag: made-cheese }
+  - id: made-quiche
+    label: Made the quiche
+    implies: [boarded-ship]
+    when: { flag: made-quiche }
+  - id: took-fish
+    label: Took the fish
+    implies: [boarded-ship]
+    when: { flag: took-fish }
+  - id: took-lubricant
+    label: Took the lubricant
+    implies: [boarded-ship]
+    when: { flag: took-lubricant }
+  - id: spiked-quiche
+    label: Added the secret ingredient to the quiche
+    implies: [boarded-ship]
+    when: { flag: spiked-quiche }
+  - id: prepared-quiche
+    label: Entered the special quiche in the cook-off
+    implies: [boarded-ship]
+    when: { flag: prepared-quiche }
+  - id: entered-the-suite
+    label: Entered the suite
+    when: { flag: entered-the-suite }
+  - id: found-the-screwdriver
+    label: Found the screwdriver
+    when: { flag: found-the-screwdriver }
+  - id: attached-the-hose
+    label: Attached the hose
+    when: { flag: attached-the-hose }
+  - id: saw-vicki-use-the-luvmaster
+    label: Saw Vicki use the LuvMaster
+    when: { flag: saw-vicki-use-the-luvmaster }
+  - id: met-peggy
+    label: Met Peggy
+    when: { flag: met-peggy }
   - id: competition-finale
-    label: Reached the Captain’s competition finale
-    when: { room: competition-finale }
+    label: Met the Captain in her cabin
+    implies: [boarded-ship]
+    when: { any: [{ flag: met-captain }, { room: competition-finale }] }
+  - id: showed-certificate
+    label: Presented the stock certificate to the Captain
+    implies: [competition-finale]
+    when: { flag: showed-certificate }
+  - id: winning-ending
+    label: Completed the Captain’s competition
+    implies: [sailed-away]
+    when: { all: [{ any: [{ room: ordinary-credits }, { room: bonus-credits }] }, { variable: previous-room, equals: 150 }] }
+observations:
   - id: sailed-away
     label: Sailed away with Captain Thygh
     when: { room: sail-away }
   - id: unlocked-bonus-finale
     label: Unlocked the bonus finale
     when: { all: [{ room: bonus-credits }, { variable: previous-room, equals: 150 }] }
-  - id: winning-ending
-    label: Completed the Captain’s competition
-    implies: [sailed-away]
-    when: { all: [{ any: [{ room: ordinary-credits }, { room: bonus-credits }] }, { variable: previous-room, equals: 150 }] }

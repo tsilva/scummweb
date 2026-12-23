@@ -21,6 +21,9 @@ rooms:
 variables:
   ending-script: { bank: running_scripts, index: 439 }
 flags:
+  asked-maureen-about-replacement-forks: { bank: scumm_bit_bytes, index: 9, mask: 0x04 } # Bit 74, room 17 local script 2003.
+  learned-about-the-fuel-tower: { bank: scumm_bit_bytes, index: 9, mask: 0x08 } # Bit 75, room 17 local script 2003.
+  asked-about-the-missing-torch: { bank: scumm_bit_bytes, index: 9, mask: 0x10 } # Bit 76, room 17 local script 2003.
   delivered-gas: { bank: scumm_bit_bytes, index: 8, mask: 0x80 } # Bit 71, g086.
   delivered-forks: { bank: scumm_bit_bytes, index: 9, mask: 0x01 } # Bit 72, g086.
   delivered-welding-torch: { bank: scumm_bit_bytes, index: 9, mask: 0x02 } # Bit 73, g086.
@@ -28,6 +31,15 @@ flags:
   loaded-will: { bank: scumm_bit_bytes, index: 39, mask: 0x01 } # Bit 312, r065 local 2002.
   ripburger-defeated: { bank: scumm_bit_bytes, index: 34, mask: 0x80 } # Bit 279, r174 local 2001.
 milestones:
+  - id: asked-maureen-about-replacement-forks
+    label: Asked Maureen about replacement forks
+    when: { flag: asked-maureen-about-replacement-forks }
+  - id: learned-about-the-fuel-tower
+    label: Learned about the fuel tower
+    when: { flag: learned-about-the-fuel-tower }
+  - id: asked-about-the-missing-torch
+    label: Asked about the missing torch
+    when: { flag: asked-about-the-missing-torch }
   - id: delivered-gas
     label: Delivered gas to Maureen
     when: { flag: delivered-gas }
@@ -37,16 +49,25 @@ milestones:
   - id: delivered-welding-torch
     label: Delivered the welding torch to Maureen
     when: { flag: delivered-welding-torch }
+  # Both paths through g118 converge in room 43 and retire these two items.
+  # Their owners start at 255 and become 1 on pickup. Skipping g281 can bypass bit 143.
   - id: mink-ranch
     label: Reached the mink ranch
-    when: { room: mink-ranch }
+    when:
+      any:
+        - { room: mink-ranch }
+        - all:
+            - { bank: object_owners, index: 523, equals: 0 }
+            - { bank: object_owners, index: 119, equals: 0 }
   - id: corleys-will
     label: Reached Corley’s will
     when: { room: corleys-will }
   - id: loaded-photographs
+    implies: [corleys-will]
     label: Put the photographs into the presentation
     when: { flag: loaded-photographs }
   - id: loaded-will
+    implies: [corleys-will]
     label: Loaded Corley’s will into the presentation
     when: { flag: loaded-will }
   - id: truck-finale
@@ -54,9 +75,11 @@ milestones:
     when: { room: truck-finale }
   - id: turret-controls
     label: Reached the turret controls
+    implies: [truck-finale]
     when: { room: turret-controls }
   - id: defeated-ripburger
     label: Defeated Ripburger
+    implies: [turret-controls]
     when: { flag: ripburger-defeated }
   - id: winning-ending
     label: Reached the end credits

@@ -7,63 +7,174 @@ edition:
   game_id: mothergoosehires
   index_md5: 5159a1578c4306bfe070a3e4d8c2e1d3
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 rooms:
   final-rhyme-celebration: 92 # endScene.sc
 variables:
   rhymes-solved: { bank: globals, index: 15 }
 milestones:
+  # Script 600, Goals.init order. The pickup scripts set egoSeen even
+  # when egoHas later clears. Request scripts set egoTold independently.
+  # morning.cleanUp resets only indices 0–17, so exclude goPeter (18).
+  - id: heard-muffet
+    label: Heard the request about Miss Muffet
+    when: { bank: goal_told, index: 0, equals: 1 }
+  - id: found-muffet
+    label: Picked up Miss Muffet
+    when: { bank: goal_seen, index: 0, equals: 1 }
+  - id: heard-mouse
+    label: Heard the request about the mouse
+    when: { bank: goal_told, index: 1, equals: 1 }
+  - id: found-mouse
+    label: Picked up the mouse
+    when: { bank: goal_seen, index: 1, equals: 1 }
+  - id: heard-sheep
+    label: Heard the request about the sheep
+    when: { bank: goal_told, index: 2, equals: 1 }
+  - id: found-sheep
+    label: Picked up the sheep
+    when: { bank: goal_seen, index: 2, equals: 1 }
+  - id: heard-dog
+    label: Heard the request about the dog
+    when: { bank: goal_told, index: 3, equals: 1 }
+  - id: found-dog
+    label: Picked up the dog
+    when: { bank: goal_seen, index: 3, equals: 1 }
+  - id: heard-lamb
+    label: Heard the request about the lamb
+    when: { bank: goal_told, index: 4, equals: 1 }
+  - id: found-lamb
+    label: Picked up the lamb
+    when: { bank: goal_seen, index: 4, equals: 1 }
+  - id: heard-fiddle
+    label: Heard the request about the fiddle
+    when: { bank: goal_told, index: 5, equals: 1 }
+  - id: found-fiddle
+    label: Picked up the fiddle
+    when: { bank: goal_seen, index: 5, equals: 1 }
+  - id: heard-pie
+    label: Heard the request about the pie
+    when: { bank: goal_told, index: 6, equals: 1 }
+  - id: found-pie
+    label: Picked up the pie
+    when: { bank: goal_seen, index: 6, equals: 1 }
+  - id: heard-knife
+    label: Heard the request about the knife
+    when: { bank: goal_told, index: 7, equals: 1 }
+  - id: found-knife
+    label: Picked up the knife
+    when: { bank: goal_seen, index: 7, equals: 1 }
+  - id: heard-steak
+    label: Heard the request about the steak
+    when: { bank: goal_told, index: 8, equals: 1 }
+  - id: found-steak
+    label: Picked up the steak
+    when: { bank: goal_seen, index: 8, equals: 1 }
+  - id: heard-pipe
+    label: Heard the request about the pipe
+    when: { bank: goal_told, index: 9, equals: 1 }
+  - id: found-pipe
+    label: Picked up the pipe
+    when: { bank: goal_seen, index: 9, equals: 1 }
+  - id: heard-wife
+    label: Heard the request about Peter’s wife
+    when: { bank: goal_told, index: 10, equals: 1 }
+  - id: found-wife
+    label: Picked up Peter’s wife
+    when: { bank: goal_seen, index: 10, equals: 1 }
+  - id: heard-broth
+    label: Heard the request about the broth
+    when: { bank: goal_told, index: 11, equals: 1 }
+  - id: found-broth
+    label: Picked up the broth
+    when: { bank: goal_seen, index: 11, equals: 1 }
+  - id: heard-candlestick
+    label: Heard the request about the candlestick
+    when: { bank: goal_told, index: 12, equals: 1 }
+  - id: found-candlestick
+    label: Picked up the candlestick
+    when: { bank: goal_seen, index: 12, equals: 1 }
+  - id: heard-pail
+    label: Heard the request about the pail
+    when: { bank: goal_told, index: 13, equals: 1 }
+  - id: found-pail
+    label: Picked up the pail
+    when: { bank: goal_seen, index: 13, equals: 1 }
+  - id: heard-watering-can
+    label: Heard the request about the watering can
+    when: { bank: goal_told, index: 14, equals: 1 }
+  - id: found-watering-can
+    label: Picked up the watering can
+    when: { bank: goal_seen, index: 14, equals: 1 }
+  - id: heard-sixpence
+    label: Heard the request about the sixpence
+    when: { bank: goal_told, index: 15, equals: 1 }
+  - id: found-sixpence
+    label: Picked up the sixpence
+    when: { bank: goal_seen, index: 15, equals: 1 }
+  - id: heard-ladder
+    label: Heard the request about the ladder
+    when: { bank: goal_told, index: 16, equals: 1 }
+  - id: found-ladder
+    label: Picked up the ladder
+    when: { bank: goal_seen, index: 16, equals: 1 }
+  - id: heard-horse
+    label: Heard the request about the Banbury horse
+    when: { bank: goal_told, index: 17, equals: 1 }
+  - id: found-horse
+    label: Picked up the Banbury horse
+    when: { bank: goal_seen, index: 17, equals: 1 }
   - id: restored-1-rhymes
     label: Restored the first nursery rhyme
-    when: { variable: rhymes-solved, equals: 1 }
+    when: { variable: rhymes-solved, between: [1, 18] }
   - id: restored-2-rhymes
     label: Restored 2 nursery rhymes
-    when: { variable: rhymes-solved, equals: 2 }
+    when: { variable: rhymes-solved, between: [2, 18] }
   - id: restored-3-rhymes
     label: Restored 3 nursery rhymes
-    when: { variable: rhymes-solved, equals: 3 }
+    when: { variable: rhymes-solved, between: [3, 18] }
   - id: restored-4-rhymes
     label: Restored 4 nursery rhymes
-    when: { variable: rhymes-solved, equals: 4 }
+    when: { variable: rhymes-solved, between: [4, 18] }
   - id: restored-5-rhymes
     label: Restored 5 nursery rhymes
-    when: { variable: rhymes-solved, equals: 5 }
+    when: { variable: rhymes-solved, between: [5, 18] }
   - id: restored-six-rhymes
     label: Restored 6 nursery rhymes
-    when: { variable: rhymes-solved, equals: 6 }
+    when: { variable: rhymes-solved, between: [6, 18] }
   - id: restored-7-rhymes
     label: Restored 7 nursery rhymes
-    when: { variable: rhymes-solved, equals: 7 }
+    when: { variable: rhymes-solved, between: [7, 18] }
   - id: restored-8-rhymes
     label: Restored 8 nursery rhymes
-    when: { variable: rhymes-solved, equals: 8 }
+    when: { variable: rhymes-solved, between: [8, 18] }
   - id: restored-9-rhymes
     label: Restored 9 nursery rhymes
-    when: { variable: rhymes-solved, equals: 9 }
+    when: { variable: rhymes-solved, between: [9, 18] }
   - id: restored-10-rhymes
     label: Restored 10 nursery rhymes
-    when: { variable: rhymes-solved, equals: 10 }
+    when: { variable: rhymes-solved, between: [10, 18] }
   - id: restored-11-rhymes
     label: Restored 11 nursery rhymes
-    when: { variable: rhymes-solved, equals: 11 }
+    when: { variable: rhymes-solved, between: [11, 18] }
   - id: restored-twelve-rhymes
     label: Restored 12 nursery rhymes
-    when: { variable: rhymes-solved, equals: 12 }
+    when: { variable: rhymes-solved, between: [12, 18] }
   - id: restored-13-rhymes
     label: Restored 13 nursery rhymes
-    when: { variable: rhymes-solved, equals: 13 }
+    when: { variable: rhymes-solved, between: [13, 18] }
   - id: restored-14-rhymes
     label: Restored 14 nursery rhymes
-    when: { variable: rhymes-solved, equals: 14 }
+    when: { variable: rhymes-solved, between: [14, 18] }
   - id: restored-15-rhymes
     label: Restored 15 nursery rhymes
-    when: { variable: rhymes-solved, equals: 15 }
+    when: { variable: rhymes-solved, between: [15, 18] }
   - id: restored-16-rhymes
     label: Restored 16 nursery rhymes
-    when: { variable: rhymes-solved, equals: 16 }
+    when: { variable: rhymes-solved, between: [16, 18] }
   - id: restored-17-rhymes
     label: Restored 17 nursery rhymes
-    when: { variable: rhymes-solved, equals: 17 }
+    when: { variable: rhymes-solved, between: [17, 18] }
   - id: winning-ending
     label: Restored all eighteen nursery rhymes
     when: { variable: rhymes-solved, equals: 18 }

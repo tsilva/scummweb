@@ -5,41 +5,51 @@ schema_version: 1
 game: hi-res-adventure-1-mystery-house
 engine_id: adl
 telemetry: snapshot
+completion_milestone: winning-ending
 # GET WATER swaps 14 for 15 at either faucet. POUR WATER restores 14.
 # LIGHT CANDLE needs 13 and 19, replacing 19 with 18. Only 18 triggers
 # the fire in room 16. GET NOTE in 41 requires variable 11 to be set.
 # Key 22 opens the trunk. Key 30 unlocks the front door.
+variables:
+  message: { bank: story, key: message }
+# ADL keeps DROPPED (1) on an item after it leaves inventory. Scripted
+# pitcher swaps can discard water without setting that bit.
 milestones:
   - id: cabinet
     label: Moved the kitchen cabinet
     when: { bank: vars, index: 13, equals: 1 }
   - id: hammer
     label: Took the sledgehammer
-    when: { bank: item_rooms, index: 42, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 42, equals: 254 }, { bank: item_states, index: 42, equals: 1 }] }
   - id: passage
     implies: [hammer]
     label: Broke through the kitchen wall
     when: { bank: item_rooms, index: 12, equals: 4 }
   - id: water
+    temporary: true
     label: Filled the pitcher with water
     when: { bank: item_rooms, index: 15, equals: 254 }
   - id: matches
     label: Took the matches
-    when: { bank: item_rooms, index: 13, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 13, equals: 254 }, { bank: item_states, index: 13, equals: 1 }] }
   - id: candle
     label: Took the candle
-    when: { bank: item_rooms, index: 19, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 19, equals: 254 }, { bank: item_states, index: 19, equals: 1 }] }
   - id: lit-candle
     label: Lit the candle
     implies: [matches, candle]
-    when: { bank: item_rooms, index: 18, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 18, equals: 254 }, { bank: item_states, index: 18, equals: 1 }] }
+  - id: rug-fire
+    label: Triggered the rug fire with the lit candle
+    implies: [lit-candle]
+    when: { bank: vars, index: 5, equals: 1 } # ADVENTURE 0x40c0, set before placing the fire in room 16
   - id: fire
     implies: [water, lit-candle]
     label: Extinguished the fire
     when: { bank: item_rooms, index: 21, equals: 16 }
   - id: knife
     label: Took the butter knife
-    when: { bank: item_rooms, index: 16, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 16, equals: 254 }, { bank: item_states, index: 16, equals: 1 }] }
   - id: picture
     implies: [knife]
     label: Loosened the picture with the butter knife
@@ -53,25 +63,21 @@ milestones:
     when: { any: [{ bank: item_rooms, index: 40, equals: 39 }, { bank: item_rooms, index: 41, equals: 39 }] }
   - id: trunk-key
     label: Found the key to the trunk
-    when: { bank: item_rooms, index: 22, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 22, equals: 254 }, { bank: item_states, index: 22, equals: 1 }] }
   - id: trunk
     implies: [trunk-key]
     label: Unlocked the trunk
     when: { bank: vars, index: 10, equals: 1 }
   - id: gun
     label: Took the gun
-    when: { bank: item_rooms, index: 45, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 45, equals: 254 }, { bank: item_states, index: 45, equals: 1 }] }
   - id: attacker
     implies: [gun]
     label: Stopped the attacker in the attic
     when: { bank: vars, index: 11, equals: 1 }
-  - id: attic-note
-    label: Collected the note in the attic
-    implies: [attacker]
-    when: { bank: item_rooms, index: 49, equals: 254 }
   - id: towel
     label: Took the towel
-    when: { bank: item_rooms, index: 39, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 39, equals: 254 }, { bank: item_states, index: 39, equals: 1 }] }
   - id: algae
     implies: [towel]
     label: Wiped away the algae
@@ -80,9 +86,45 @@ milestones:
     implies: [algae]
     label: Revealed the jewels behind the bricks
     when: { bank: item_rooms, index: 32, one_of: [21, 254] }
+  - id: hall-note
+    label: Collected the note in the hall
+    when: { any: [{ bank: item_rooms, index: 9, equals: 254 }, { bank: item_states, index: 9, equals: 1 }] }
+  - id: pitcher
+    label: Took the empty pitcher
+    when: { any: [{ bank: item_rooms, index: 14, equals: 254 }, { bank: item_states, index: 14, equals: 1 }] }
+  - id: second-note
+    label: Collected the note in the library
+    when: { any: [{ bank: item_rooms, index: 17, equals: 254 }, { bank: item_states, index: 17, equals: 1 }] }
+  - id: dagger
+    label: Took the dagger
+    when: { any: [{ bank: item_rooms, index: 53, equals: 254 }, { bank: item_states, index: 53, equals: 1 }] }
+  - id: shovel
+    label: Took the shovel
+    when: { any: [{ bank: item_rooms, index: 28, equals: 254 }, { bank: item_states, index: 28, equals: 1 }] }
+  - id: third-note
+    label: Collected the note in the boy’s bedroom
+    when: { any: [{ bank: item_rooms, index: 35, equals: 254 }, { bank: item_states, index: 35, equals: 1 }] }
+  - id: stopped-joe
+    label: Stopped Joe in the cemetery
+    when: { bank: vars, index: 7, equals: 1 }
+  - id: attic-note
+    label: Collected the note in the attic
+    implies: [attacker]
+    when: { any: [{ bank: item_rooms, index: 49, equals: 254 }, { bank: item_states, index: 49, equals: 1 }] }
   - id: jewels
+    implies: [exposed-jewels]
     label: Recovered the jewels
-    when: { bank: item_rooms, index: 32, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 32, equals: 254 }, { bank: item_states, index: 32, equals: 1 }] }
   - id: front-key
     label: Found the key to the front door
-    when: { bank: item_rooms, index: 30, equals: 254 }
+    when: { any: [{ bank: item_rooms, index: 30, equals: 254 }, { bank: item_states, index: 30, equals: 1 }] }
+# ADVENTURE global command 0x3c65 checks room 1, the jewels and variable 11,
+# prints victory message 164 and immediately enters the replay prompt.
+  - id: winning-ending
+    label: Escaped with the jewels after stopping the attacker
+    when:
+      all:
+        - { room_id: 1 }
+        - { bank: item_rooms, index: 32, equals: 254 }
+        - { milestone: attacker }
+        - { variable: message, equals: 164 }

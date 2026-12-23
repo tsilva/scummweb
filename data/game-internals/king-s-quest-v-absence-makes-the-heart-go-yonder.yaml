@@ -19,6 +19,10 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  entered-the-town: { bank: globals, index: 130, mask: 0x2000 } # 29, rm003
+  moved-stone: { bank: globals, index: 135, mask: 0x0001 } # 96, rm067
+  took-wand: { bank: globals, index: 133, mask: 0x0004 } # 66, rm063
   # Main.sc stores these flags LSB first in globals starting at 129.
   saved-hive: { bank: globals, index: 131, mask: 0x0010 } # 36, rm011
   distracted-dog: { bank: globals, index: 135, mask: 0x0400 } # 106, rm012
@@ -28,7 +32,27 @@ flags:
   sailed-in-boat: { bank: globals, index: 132, mask: 0x0040 } # 54, rm049
   broke-rusty-lock: { bank: globals, index: 134, mask: 0x0001 } # 80, rm086
   used-peas: { bank: globals, index: 132, mask: 0x8000 } # 63, castle
+  spoke-to-willow: { bank: globals, index: 129, mask: 0x0002 } # 1, rm009
+  tried-for-harp: { bank: globals, index: 129, mask: 0x0080 } # 7, rm009
+  climbed-rope: { bank: globals, index: 134, mask: 0x0100 } # 88, rm030
+  spotted-boat: { bank: globals, index: 134, mask: 0x0200 } # 89, rm045
+  lifted-grate: { bank: globals, index: 131, mask: 0x0200 } # 41, rm054
+  opened-cell: { bank: globals, index: 133, mask: 0x0010 } # 68, rm055
+  distracted-cat: { bank: globals, index: 132, mask: 0x4000 } # 62, castle
+  examined-book: { bank: globals, index: 130, mask: 0x0020 } # 21, rm064
+  placed-crispins-wand: { bank: globals, index: 134, mask: 0x0002 } # 81, rm066
+  placed-mordacks-wand: { bank: globals, index: 134, mask: 0x0004 } # 82, rm066
+  charged-wand: { bank: globals, index: 132, mask: 0x1000 } # 60, rm066
 milestones:
+  - id: entered-the-town
+    label: Entered the town
+    when: { flag: entered-the-town }
+  - id: spoke-to-willow
+    label: Spoke to the weeping willow
+    when: { flag: spoke-to-willow }
+  - id: tried-for-harp
+    label: Tried to take the willow’s harp
+    when: { flag: tried-for-harp }
   - id: saved-hive
     label: Saved the beehive from the bear
     when: { flag: saved-hive }
@@ -41,18 +65,59 @@ milestones:
   - id: unlocked-kitchen-door
     label: Unlocked the kitchen door
     when: { flag: unlocked-kitchen-door }
+  - id: climbed-rope
+    label: Climbed the rope to the mountain path
+    when: { flag: climbed-rope }
   - id: crossed-frozen-waterfall
     label: Jumped the washed-out path by the frozen waterfall
     when: { flag: crossed-frozen-waterfall }
+  - id: spotted-boat
+    label: Discovered the boat
+    when: { flag: spotted-boat }
   - id: sailed-in-boat
     label: Set off in the boat
     when: { flag: sailed-in-boat }
   - id: broke-rusty-lock
     label: Broke the rusty lock with the cobbler’s hammer
     when: { flag: broke-rusty-lock }
+  - id: lifted-grate
+    label: Used the iron bar to lift the grate
+    when: { flag: lifted-grate }
+  - id: opened-cell
+    label: Opened the cell door
+    when: { flag: opened-cell }
+  - id: distracted-cat
+    label: Threw the fish to the cat
+    when: { flag: distracted-cat }
   - id: used-peas
     label: Used the peas against Mordack’s henchman
     when: { flag: used-peas }
+  - id: moved-stone
+    label: Moved the stone
+    when: { flag: moved-stone }
+  - id: took-wand
+    label: Took the wand
+    when: { flag: took-wand }
+  - id: examined-book
+    label: Examined the spell book
+    when: { flag: examined-book }
+  - id: placed-crispins-wand
+    label: Placed Crispin’s wand in the machine
+    when: { flag: placed-crispins-wand }
+  - id: placed-mordacks-wand
+    label: Placed Mordack’s wand in the machine
+    when: { flag: placed-mordacks-wand }
+  - id: charged-wand
+    label: Transferred the power to Crispin’s wand
+    when: { flag: charged-wand }
+  - id: winning-ending
+    label: Reached the story credits
+    implies: [started-ending]
+    when:
+      all:
+        - { room: credits }
+        - { variable: previous-room, equals: 120 }
+observations:
   - id: escaped-harpies
     label: "Escaped the harpies"
     when: { room: escaped-harpies }
@@ -66,10 +131,3 @@ milestones:
     label: Reached the story finale
     implies: [magic-battle]
     when: { room: finale }
-  - id: winning-ending
-    label: Reached the story credits
-    implies: [started-ending]
-    when:
-      all:
-        - { room: credits }
-        - { variable: previous-room, equals: 120 }

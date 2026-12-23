@@ -16,6 +16,21 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  moved-the-rock: { bank: globals, index: 155, mask: 0x0040 } # 89, rm3
+  picked-up-the-pebbles: { bank: globals, index: 155, mask: 0x0010 } # 91, rm4
+  threw-water-at-the-dragon: { bank: globals, index: 155, mask: 0x2000 } # 82, rm51
+  got-the-slingshot: { bank: globals, index: 155, mask: 0x0400 } # 85, rm62
+  used-the-slingshot: { bank: globals, index: 155, mask: 0x0200 } # 86, rm58
+  retrieved-the-golden-egg: { bank: globals, index: 155, mask: 0x0002 } # 94, rm63
+  climbed-the-tree: { bank: globals, index: 156, mask: 0x0400 } # 101, rm14
+  opened-the-cabinet: { bank: globals, index: 154, mask: 0x0010 } # 75, rm65
+  took-the-cheese: { bank: globals, index: 154, mask: 0x0008 } # 76, rm65
+  took-the-note: { bank: globals, index: 154, mask: 0x0004 } # 77, rm65
+  rode-the-bird: { bank: globals, index: 156, mask: 0x0800 } # 100, rm22
+  took-the-mushroom: { bank: globals, index: 154, mask: 0x0400 } # 69, rm47
+  shrank-down: { bank: globals, index: 156, mask: 0x0080 } # 104, shrinkEgo
+  emerged-from-the-hole: { bank: globals, index: 156, mask: 0x0040 } # 105, rm36
   # Main.SetScore sets each saved puzzle flag before awarding points.
   found-dagger: { bank: globals, index: 155, mask: 0x0020 } # Flag 90, rm3.
   found-diamond-pouch: { bank: globals, index: 153, mask: 0x0004 } # Flag 61, rm6.
@@ -40,6 +55,9 @@ flags:
   found-magic-shield: { bank: globals, index: 154, mask: 0x0100 } # Flag 71, rm77.
   returned-to-castle: { bank: globals, index: 156, mask: 0x0001 } # Flag 111, rm1.
 milestones:
+  - id: moved-the-rock
+    label: Moved the rock
+    when: { flag: moved-the-rock }
   - id: found-dagger
     label: Recovered the dagger
     when: { flag: found-dagger }
@@ -70,6 +88,12 @@ milestones:
   - id: dived-under-well
     label: Dived beneath the well
     when: { flag: dived-under-well }
+  - id: picked-up-the-pebbles
+    label: Picked up the pebbles
+    when: { flag: picked-up-the-pebbles }
+  - id: threw-water-at-the-dragon
+    label: Threw water at the dragon
+    when: { flag: threw-water-at-the-dragon }
   - id: found-magic-mirror
     label: Recovered the magic mirror
     when: { flag: found-magic-mirror }
@@ -79,6 +103,18 @@ milestones:
   - id: planted-magic-beans
     label: Planted the magic beans
     when: { flag: planted-magic-beans }
+  - id: got-the-slingshot
+    label: Got the slingshot
+    when: { flag: got-the-slingshot }
+  - id: used-the-slingshot
+    label: Used the slingshot
+    when: { flag: used-the-slingshot }
+  - id: retrieved-the-golden-egg
+    label: Retrieved the golden egg
+    when: { flag: retrieved-the-golden-egg }
+  - id: climbed-the-tree
+    label: Climbed the tree
+    when: { flag: climbed-the-tree }
   - id: put-giant-to-sleep
     label: Waited until the giant fell asleep
     when: { flag: put-giant-to-sleep }
@@ -97,12 +133,33 @@ milestones:
   - id: defeated-witch
     label: Defeated the witch in her cottage
     when: { flag: defeated-witch }
+  - id: opened-the-cabinet
+    label: Opened the cabinet
+    when: { flag: opened-the-cabinet }
+  - id: took-the-cheese
+    label: Took the cheese
+    when: { flag: took-the-cheese }
+  - id: took-the-note
+    label: Took the note
+    when: { flag: took-the-note }
+  - id: rode-the-bird
+    label: Rode the bird
+    when: { flag: rode-the-bird }
+  - id: took-the-mushroom
+    label: Took the mushroom
+    when: { flag: took-the-mushroom }
   - id: fed-rat
     label: Gave cheese to the rat
     when: { flag: fed-rat }
   - id: found-magic-shield
     label: Recovered the magic shield
     when: { flag: found-magic-shield }
+  - id: shrank-down
+    label: Shrank down
+    when: { flag: shrank-down }
+  - id: emerged-from-the-hole
+    label: Emerged from the hole
+    when: { flag: emerged-from-the-hole }
   - id: returned-to-castle
     label: Returned to the castle with the three treasures
     implies: [found-magic-mirror, found-magic-chest, found-magic-shield]

@@ -17,6 +17,16 @@ rooms:
   finale: 78
   end-credits: 110
 flags:
+  examined-the-tunnel-projections: { bank: scumm_bit_bytes, index: 3, mask: 0x40 } # Bit 30, room 10 object.
+  inspected-the-metal-plate: { bank: scumm_bit_bytes, index: 3, mask: 0x80 } # Bit 31, room 10 object.
+  identified-the-command-center: { bank: scumm_bit_bytes, index: 5, mask: 0x10 } # Bit 44, room 26 entry.
+  discovered-the-plants-share-roots: { bank: scumm_bit_bytes, index: 16, mask: 0x80 } # Bit 135, room 23 local script 2007.
+  inspected-the-rods-over-the-shaft: { bank: scumm_bit_bytes, index: 9, mask: 0x20 } # Bit 77, room 43 object.
+  used-the-map-system: { bank: scumm_bit_bytes, index: 10, mask: 0x01 } # Bit 80, room 40 script resource.
+  discovered-the-passage-beneath-the-crypt: { bank: scumm_bit_bytes, index: 9, mask: 0x40 } # Bit 78, room 40 script resource.
+  opened-the-planetarium-door: { bank: scumm_bit_bytes, index: 26, mask: 0x08 } # Bit 211, room 68 local script 2011.
+  recognized-the-control-plate: { bank: scumm_bit_bytes, index: 28, mask: 0x01 } # Bit 224, room 65 script resource.
+  activated-eye: { bank: scumm_bit_bytes, index: 15, mask: 0x01 } # Bit 120, g231 after Maggie operates the generator in the lab.
   wreck-examined: { bank: scumm_bit_bytes, index: 5, mask: 0x20 } # Bit 45, r019 local 2001.
   excavated-grave: { bank: scumm_bit_bytes, index: 6, mask: 0x20 } # Bit 53, r020 local 2002.
   reached-museum-spire: { bank: scumm_bit_bytes, index: 20, mask: 0x10 } # Bit 164, r023 object 175.
@@ -28,12 +38,24 @@ flags:
   lab: { bank: scumm_bit_bytes, index: 14, mask: 0x08 } # Bit 115, r073 entry.
   inventor-confronted: { bank: scumm_bit_bytes, index: 29, mask: 0x10 } # Bit 236, global 235.
 milestones:
+  - id: examined-the-tunnel-projections
+    label: Examined the tunnel projections
+    when: { flag: examined-the-tunnel-projections }
+  - id: inspected-the-metal-plate
+    label: Inspected the metal plate
+    when: { flag: inspected-the-metal-plate }
   - id: wreck-examined
     label: Investigated the alien wreck
     when: { flag: wreck-examined }
   - id: excavated-grave
     label: Excavated the alien grave
     when: { flag: excavated-grave }
+  - id: identified-the-command-center
+    label: Identified the command center
+    when: { flag: identified-the-command-center }
+  - id: discovered-the-plants-share-roots
+    label: Discovered the plants share roots
+    when: { flag: discovered-the-plants-share-roots }
   - id: reached-museum-spire
     label: Reached the tram to the museum spire
     when: { flag: reached-museum-spire }
@@ -49,19 +71,38 @@ milestones:
   - id: reached-planetarium-spire
     label: Reached the tram to the planetarium spire
     when: { flag: reached-planetarium-spire }
+  - id: inspected-the-rods-over-the-shaft
+    label: Inspected the rods over the shaft
+    when: { flag: inspected-the-rods-over-the-shaft }
+  - id: used-the-map-system
+    label: Used the map system
+    when: { flag: used-the-map-system }
+  - id: discovered-the-passage-beneath-the-crypt
+    label: Discovered the passage beneath the crypt
+    when: { flag: discovered-the-passage-beneath-the-crypt }
   - id: lit-tomb
     label: Lit the tomb with the blue crystal
     when: { flag: lit-tomb }
   - id: lab
     label: Reached the life crystal laboratory
     when: { any: [{ room: lab }, { flag: lab }] }
+  - id: opened-the-planetarium-door
+    label: Opened the planetarium door
+    when: { flag: opened-the-planetarium-door }
+  - id: recognized-the-control-plate
+    label: Recognized the control plate
+    when: { flag: recognized-the-control-plate }
+  - id: activated-eye
+    label: Activated the Eye with Maggie
+    when: { flag: activated-eye }
   - id: cathedral-bridge
     label: Reached the cathedral bridge
     when: { any: [{ room: cathedral-bridge }, { flag: inventor-confronted }] }
-  - id: finale
-    label: Reached the final crossing
-    when: { room: finale }
   - id: end-credits
     label: Reached the end credits
     implies: [finale]
     when: { room: end-credits }
+observations:
+  - id: finale
+    label: Reached the final crossing
+    when: { room: finale }

@@ -5,7 +5,9 @@ schema_version: 1
 game: broken-sword-2-5-the-return-of-the-templars
 engine_id: sword25
 telemetry: snapshot
+completion_milestone: winning-ending
 variables:
+  outro: { bank: story, key: outro }
   flower-seller: { bank: room_flags, key: "Str.TalkedToFlowerseller" }
   newspaper-office: { bank: room_flags, key: "Frn.FirstEnter" }
   irvine: { bank: room_flags, key: "Apt.KnowsIrvine" }
@@ -28,6 +30,35 @@ variables:
   dog: { bank: room_flags, key: "Uba.MirandaHasDog" }
   bomb: { bank: room_flags, key: "Uba.DiscoveredBomb" }
   brick: { bank: room_flags, key: "Bru.SmashedBrick" }
+  entered-the-apartment: { bank: room_flags, key: "Apt.FirstEnter" }
+  examined-the-answering-machine: { bank: room_flags, key: "Apt.LookedAnswerphone" }
+  looked-inside-the-handbag: { bank: room_flags, key: "Apt.LookedHandbag" }
+  took-the-underwear: { bank: room_flags, key: "Apt.TookPanties" }
+  spoke-to-the-waitress: { bank: room_flags, key: "Caf.TalkedToWaitress" }
+  met-andre-at-the-cafe: { bank: room_flags, key: "Caf.AndreEntered" }
+  covered-all-of-andres-conversation-topics: { bank: room_flags, key: "Caf.VisitedAllAndreTopics" }
+  saw-andre-leave-the-cafe: { bank: room_flags, key: "Caf.AndreLeft" }
+  entered-the-newspaper-basement: { bank: room_flags, key: "Fnk.FirstEnter" }
+  used-the-fire-extinguisher-in-the-basement: { bank: room_flags, key: "Fnk.Extinguisher" }
+  got-the-ice-cream: { bank: room_flags, key: "Rou.HasIcecream" }
+  tasted-the-ice-cream: { bank: room_flags, key: "Rou.NibbledIcecream" }
+  outwitted-the-watchman: { bank: room_flags, key: "Nag.Outwit" }
+  entered-the-library: { bank: room_flags, key: "Lib.FirstEnter" }
+  reached-the-fuse-box-room: { bank: room_flags, key: "Lie.FirstEnter" }
+  discussed-the-flashlight: { bank: room_flags, key: "Ses.TalkedAboutFlashlight" }
+  spoke-to-the-policeman: { bank: room_flags, key: "Fly.TalkedToPoliceman" }
+  sent-the-policeman-to-look-for-the-handbag: { bank: room_flags, key: "Fly.Policeman1LookedForHandbag" }
+  distracted-the-policeman: { bank: room_flags, key: "Fly.Policeman1Diverted" }
+  served-braun-juice: { bank: room_flags, key: "Flu.BraunHadJuice" }
+  served-braun-alcohol: { bank: room_flags, key: "Flu.BraunHadAlcohol" }
+  mixed-the-poison: { bank: room_flags, key: "Flu.BraiMixedPoison" }
+  reached-the-excavation: { bank: room_flags, key: "Por.FirstEnter" }
+  got-the-vendor-reading-the-magazine: { bank: room_flags, key: "Por.VendorReadsMagazine" }
+  found-george: { bank: room_flags, key: "Mlh.DiscoveredGeorge" }
+  discovered-the-poster: { bank: room_flags, key: "Cfo.DiscoveredPoster" }
+  got-arruda-to-turn-around: { bank: room_flags, key: "Chh.ArrudaTurned" }
+  entered-the-underground-station: { bank: room_flags, key: "Uba.FirstEnter" }
+  agreed-to-find-the-dog: { bank: room_flags, key: "Uba.AcceptedDogQuest" }
 milestones:
   - id: flower-seller
     label: Spoke to the flower seller
@@ -38,54 +69,141 @@ milestones:
   - id: irvine
     label: Learned about Irvine
     when: { variable: irvine, equals: 1 }
+  - id: entered-the-apartment
+    label: Entered the apartment
+    when: { variable: entered-the-apartment, equals: 0 }
+  - id: examined-the-answering-machine
+    label: Examined the answering machine
+    when: { variable: examined-the-answering-machine, equals: 1 }
   - id: answerphone
     label: Used the answering machine
     when: { variable: answerphone, equals: 1 }
+  - id: looked-inside-the-handbag
+    label: Looked inside the handbag
+    when: { variable: looked-inside-the-handbag, equals: 1 }
   - id: scissors
     label: Picked up the scissors
     when: { variable: scissors, equals: 1 }
   - id: hairpin
     label: Picked up the hairpin
     when: { variable: hairpin, equals: 1 }
+  - id: took-the-underwear
+    label: Took the underwear
+    when: { variable: took-the-underwear, equals: 1 }
+  - id: spoke-to-the-waitress
+    label: Spoke to the waitress
+    when: { variable: spoke-to-the-waitress, equals: 1 }
+  - id: met-andre-at-the-cafe
+    label: Met Andre at the cafe
+    when: { variable: met-andre-at-the-cafe, equals: 1 }
+  - id: covered-all-of-andres-conversation-topics
+    label: Covered all of Andre's conversation topics
+    when: { variable: covered-all-of-andres-conversation-topics, equals: 1 }
+  - id: saw-andre-leave-the-cafe
+    label: Saw Andre leave the cafe
+    when: { variable: saw-andre-leave-the-cafe, equals: 1 }
+  - id: entered-the-newspaper-basement
+    label: Entered the newspaper basement
+    when: { variable: entered-the-newspaper-basement, equals: 0 }
+  - id: used-the-fire-extinguisher-in-the-basement
+    label: Used the fire extinguisher in the basement
+    when: { variable: used-the-fire-extinguisher-in-the-basement, equals: 1 }
   - id: park
     label: Visited Parc Rouge
     when: { variable: park, equals: 0 }
+  - id: got-the-ice-cream
+    label: Got the ice cream
+    when: { variable: got-the-ice-cream, equals: 1 }
+  - id: tasted-the-ice-cream
+    label: Tasted the ice cream
+    when: { variable: tasted-the-ice-cream, equals: 1 }
   - id: cashier
     label: Spoke to the museum cashier
     when: { variable: cashier, equals: 1 }
+  - id: outwitted-the-watchman
+    label: Outwitted the watchman
+    when: { variable: outwitted-the-watchman, equals: 1 }
   - id: watchman
     label: Got the watchman out of the corridor
     when: { variable: watchman, equals: 1 }
+  - id: entered-the-library
+    label: Entered the library
+    when: { variable: entered-the-library, equals: 0 }
   - id: leroy
     label: Saw Leroy leave the library
     when: { variable: leroy, equals: 1 }
+  - id: reached-the-fuse-box-room
+    label: Reached the fuse box room
+    when: { variable: reached-the-fuse-box-room, equals: 0 }
   - id: power
     label: Cut power at the fuse box
     when: { variable: power, equals: 1 }
+  - id: discussed-the-flashlight
+    label: Discussed the flashlight
+    when: { variable: discussed-the-flashlight, equals: 1 }
   - id: hotel
     label: Entered the Hotel Ubu lobby
     when: { variable: hotel, equals: 0 }
+  - id: spoke-to-the-policeman
+    label: Spoke to the policeman
+    when: { variable: spoke-to-the-policeman, equals: 1 }
+  - id: sent-the-policeman-to-look-for-the-handbag
+    label: Sent the policeman to look for the handbag
+    when: { variable: sent-the-policeman-to-look-for-the-handbag, equals: 1 }
   - id: phone
     label: Called McLaugh
     when: { variable: phone, equals: 1 }
+  - id: distracted-the-policeman
+    label: Distracted the policeman
+    when: { variable: distracted-the-policeman, equals: 1 }
+  - id: served-braun-juice
+    label: Served Braun juice
+    when: { variable: served-braun-juice, equals: 1 }
+  - id: served-braun-alcohol
+    label: Served Braun alcohol
+    when: { variable: served-braun-alcohol, equals: 1 }
+  - id: mixed-the-poison
+    label: Mixed the poison
+    when: { variable: mixed-the-poison, equals: 1 }
   - id: york
     label: Reached the York map
     when: { variable: york, equals: 0 }
+  - id: reached-the-excavation
+    label: Reached the excavation
+    when: { variable: reached-the-excavation, equals: 0 }
   - id: key-tag
     label: Found the key tag
     when: { variable: key-tag, equals: 1 }
   - id: excavation
     label: Saw Arruda leave the excavation
     when: { variable: excavation, equals: 1 }
+  - id: got-the-vendor-reading-the-magazine
+    label: Got the vendor reading the magazine
+    when: { variable: got-the-vendor-reading-the-magazine, equals: 1 }
+  - id: found-george
+    label: Found George
+    when: { variable: found-george, equals: 1 }
   - id: corridor
     label: Entered the McLaugh hallway
     when: { variable: corridor, equals: 0 }
+  - id: discovered-the-poster
+    label: Discovered the poster
+    when: { variable: discovered-the-poster, equals: 1 }
   - id: baphomet
     label: Learned about the French Baphomet
     when: { variable: baphomet, equals: 1 }
+  - id: got-arruda-to-turn-around
+    label: Got Arruda to turn around
+    when: { variable: got-arruda-to-turn-around, equals: 1 }
   - id: asylum
     label: Entered the asylum
     when: { variable: asylum, equals: 0 }
+  - id: entered-the-underground-station
+    label: Entered the underground station
+    when: { variable: entered-the-underground-station, equals: 0 }
+  - id: agreed-to-find-the-dog
+    label: Agreed to find the dog
+    when: { variable: agreed-to-find-the-dog, equals: 1 }
   - id: dog
     label: Reunited Miranda with the dog
     when: { variable: dog, equals: 1 }
@@ -95,3 +213,8 @@ milestones:
   - id: brick
     label: Broke the brick in the well
     when: { variable: brick, equals: 1 }
+# rooms/chh/scripts/default.lua loads outro1 and outro2 only on success.
+# Failure changes to Tod. The credits menu can also be opened separately.
+  - id: winning-ending
+    label: Reached the closing cinematic
+    when: { variable: outro, equals: 1 }

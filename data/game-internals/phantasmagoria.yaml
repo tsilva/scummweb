@@ -17,6 +17,26 @@ variables:
   chapter: { bank: globals, index: 106 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  petted-the-cat-in-chapter-one: { bank: globals, index: 251, mask: 0x4000 } # 17, rm3760
+  heard-the-woman-in-the-cellar: { bank: globals, index: 251, mask: 0x0040 } # 25, rm20200
+  heard-the-rat-in-the-cellar: { bank: globals, index: 251, mask: 0x0020 } # 26, rm20200
+  tasted-the-wine: { bank: globals, index: 251, mask: 0x0004 } # 29, rm20200
+  examined-the-escape-machine: { bank: globals, index: 252, mask: 0x1000 } # 35, rm8100
+  used-the-flip-card-machine: { bank: globals, index: 254, mask: 0x0400 } # 69, rm8100
+  examined-the-urn: { bank: globals, index: 254, mask: 0x0800 } # 68, rm16100
+  heard-the-party: { bank: globals, index: 252, mask: 0x0008 } # 44, rm4200/rm3200
+  watched-the-television: { bank: globals, index: 254, mask: 0x0020 } # 74, rm17000
+  used-the-computer: { bank: globals, index: 254, mask: 0x0010 } # 75, rm17100
+  saw-the-vision-in-the-gazebo: { bank: globals, index: 252, mask: 0x0400 } # 37, rm28865/rm28863
+  inspected-necklace: { bank: globals, index: 268, mask: 0x0200 } # 294, rm10100
+  inspected-case-260: { bank: globals, index: 266, mask: 0x0800 } # 260, rm10100
+  inspected-case-261: { bank: globals, index: 266, mask: 0x0400 } # 261, rm10100
+  examined-vanity: { bank: globals, index: 273, mask: 0x0010 } # 379, rm10100
+  examined-poster: { bank: globals, index: 269, mask: 0x1000 } # 307, rm27100
+  mirror-vision: { bank: globals, index: 269, mask: 0x0800 } # 308, rm27100
+  used-trowel: { bank: globals, index: 261, mask: 0x0001 } # 191, rm21000
+  examined-cask: { bank: globals, index: 263, mask: 0x0080 } # 216, rm20200
   # Saved MSB-first Main flags. The nameGameRoom chapter selector seeds other flags via n1112.
   read-diary: { bank: globals, index: 268, mask: 0x0004 } # 301, rm19100
   read-carnos-text: { bank: globals, index: 270, mask: 0x0020 } # 330, rm22200
@@ -24,6 +44,81 @@ flags:
   completed-rescue: { bank: globals, index: 269, mask: 0x0400 } # 309, rm24000
   collected-fork: { bank: globals, index: 264, mask: 0x0020 } # 234, rm24100
 milestones:
+  - id: petted-the-cat-in-chapter-one
+    label: Petted the cat in chapter one
+    when: { flag: petted-the-cat-in-chapter-one }
+  - id: heard-the-woman-in-the-cellar
+    label: Heard the woman in the cellar
+    when: { flag: heard-the-woman-in-the-cellar }
+  - id: heard-the-rat-in-the-cellar
+    label: Heard the rat in the cellar
+    when: { flag: heard-the-rat-in-the-cellar }
+  - id: tasted-the-wine
+    label: Tasted the wine
+    when: { flag: tasted-the-wine }
+  - id: inspected-necklace
+    label: Examined the necklace
+    when: { flag: inspected-necklace }
+  - id: inspected-case
+    label: Examined the cigarette case
+    when: { any: [{ flag: inspected-case-260 }, { flag: inspected-case-261 }] }
+  - id: examined-vanity
+    label: Examined the vanity
+    when: { flag: examined-vanity }
+  - id: examined-poster
+    label: Examined the poster
+    when: { flag: examined-poster }
+  - id: mirror-vision
+    label: Saw a vision in the mirror
+    when: { flag: mirror-vision }
+  - id: examined-the-escape-machine
+    label: Examined the escape machine
+    when: { flag: examined-the-escape-machine }
+  - id: used-the-flip-card-machine
+    label: Used the flip-card machine
+    when: { flag: used-the-flip-card-machine }
+  - id: examined-the-urn
+    label: Examined the urn
+    when: { flag: examined-the-urn }
+  - id: heard-the-party
+    label: Heard the party
+    when: { flag: heard-the-party }
+  - id: watched-the-television
+    label: Watched the television
+    when: { flag: watched-the-television }
+  - id: used-the-computer
+    label: Used the computer
+    when: { flag: used-the-computer }
+  - id: read-diary
+    label: Read the diary
+    when: { flag: read-diary }
+  - id: read-carnos-text
+    label: Read Carno’s text
+    when: { flag: read-carnos-text }
+  - id: saw-the-vision-in-the-gazebo
+    label: Saw the vision in the gazebo
+    when: { flag: saw-the-vision-in-the-gazebo }
+  - id: opened-maries-coffin
+    label: Opened Marie’s coffin
+    when: { flag: opened-maries-coffin }
+  - id: used-trowel
+    label: Used the trowel
+    when: { flag: used-trowel }
+  - id: examined-cask
+    label: Examined the cask
+    when: { flag: examined-cask }
+  - id: completed-rescue
+    label: Completed the rescue scene
+    when: { flag: completed-rescue }
+  - id: collected-fork
+    label: Collected the fork
+    when: { flag: collected-fork }
+  - id: winning-ending
+    label: Escaped the final chase
+    when: { all: [{ room: ending }, { variable: previous-room, equals: -18056 }] } # Room 47480 as a signed SCI global.
+observations:
+  # The current chapter number is replaced on advancement. It cannot
+  # distinguish played chapters from a later starting point.
   - id: reached-chapter-2
     label: Reached chapter 2
     when: { variable: chapter, equals: 2 }
@@ -45,21 +140,3 @@ milestones:
   - id: final-chase
     label: Reached the final chase
     when: { room: final-chase }
-  - id: read-diary
-    label: Read the diary
-    when: { flag: read-diary }
-  - id: read-carnos-text
-    label: Read Carno’s text
-    when: { flag: read-carnos-text }
-  - id: opened-maries-coffin
-    label: Opened Marie’s coffin
-    when: { flag: opened-maries-coffin }
-  - id: completed-rescue
-    label: Completed the rescue scene
-    when: { flag: completed-rescue }
-  - id: collected-fork
-    label: Collected the fork
-    when: { flag: collected-fork }
-  - id: winning-ending
-    label: Escaped the final chase
-    when: { all: [{ room: ending }, { variable: previous-room, equals: -18056 }] } # Room 47480 as a signed SCI global.

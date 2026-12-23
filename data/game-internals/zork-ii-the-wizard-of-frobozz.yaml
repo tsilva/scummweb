@@ -5,72 +5,222 @@ schema_version: 1
 game: zork-ii-the-wizard-of-frobozz
 engine_id: glk
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 variables:
   score: { bank: zcode_status, key: "score" }
+  checksum: { bank: zcode_status, key: checksum }
+  pc: { bank: zcode_status, key: pc }
+  caller: { bank: zcode_status, key: caller_pc }
 # Numeric checkpoints subdivide longer rank bands. They make no claim about
 # which puzzle was solved, since different actions can yield the same score.
 milestones:
+# ITAKE, V-PUT and RANDOM-BOOK set TOUCHBIT. The four books share one
+# discovery. Exclude treasures that RIPOFF can move and mark, and rooms
+# where I-FUSE can clear discovery. INVISIBLE clears on puzzle reveals.
+  - id: picked-up-the-lamp
+    label: Picked up the lamp
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 77, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-elvish-sword
+    label: Picked up the elvish sword
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 23, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-china-teapot
+    label: Handled the china teapot
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 32, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-place-mat
+    label: Picked up the place mat
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 33, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-newspaper
+    label: Picked up the newspaper
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 34, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-letter-opener
+    label: Picked up the letter opener
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 37, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-matchbook
+    label: Picked up the matchbook
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 106, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-rusty-key
+    label: Picked up the rusty key
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 36, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-bank-brochure
+    label: Picked up the bank brochure
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 48, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-library-books
+    label: Handled the library books
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 61, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-brick
+    label: Handled the brick
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 95, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-candy
+    label: Picked up the candy
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 56, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-grue-repellent
+    label: Picked up the grue repellent
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 22, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-blue-crystal-sphere
+    label: Handled the blue crystal sphere
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 35, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-red-crystal-sphere
+    label: Handled the red crystal sphere
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 86, mask: 0x0010, equals: 0x0010 }
+  - id: handled-the-clear-crystal-sphere
+    label: Handled the clear crystal sphere
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 144, mask: 0x0010, equals: 0x0010 }
+  - id: picked-up-the-gold-key
+    label: Picked up the gold key
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 29, mask: 0x0010, equals: 0x0010 }
+  - id: triggered-the-steel-cage
+    label: Triggered the steel cage
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 57, mask: 0x0004, equals: 0x0000 }
+  - id: discovered-the-hidden-crypt-door
+    label: Discovered the hidden crypt door
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { bank: zcode_attributes, index: 172, mask: 0x0004, equals: 0x0000 }
   - id: first-points
     label: Earned the first points
     when: { variable: score, between: [1, 20] }
   - id: score-21
+    implies: [first-points]
     label: Reached 21 points
     when: { variable: score, between: [21, 40] }
   - id: score-41
+    implies: [score-21]
     label: Reached the rank of Amateur Adventurer
     when: { variable: score, between: [41, 60] }
   - id: score-61
+    implies: [score-41]
     label: Reached 61 points
     when: { variable: score, between: [61, 80] }
   - id: score-81
+    implies: [score-61]
     label: Reached the rank of Novice Adventurer
     when: { variable: score, between: [81, 100] }
   - id: score-101
+    implies: [score-81]
     label: Reached 101 points
     when: { variable: score, between: [101, 120] }
   - id: score-121
+    implies: [score-101]
     label: Reached 121 points
     when: { variable: score, between: [121, 140] }
   - id: score-141
+    implies: [score-121]
     label: Reached 141 points
     when: { variable: score, between: [141, 160] }
   - id: score-161
+    implies: [score-141]
     label: Reached the rank of Junior Adventurer
     when: { variable: score, between: [161, 180] }
   - id: score-181
+    implies: [score-161]
     label: Reached 181 points
     when: { variable: score, between: [181, 200] }
   - id: score-201
+    implies: [score-181]
     label: Reached 201 points
     when: { variable: score, between: [201, 220] }
   - id: score-221
+    implies: [score-201]
     label: Reached 221 points
     when: { variable: score, between: [221, 240] }
   - id: score-241
+    implies: [score-221]
     label: Reached the rank of Adventurer
     when: { variable: score, between: [241, 260] }
   - id: score-261
+    implies: [score-241]
     label: Reached 261 points
     when: { variable: score, between: [261, 280] }
   - id: score-281
+    implies: [score-261]
     label: Reached 281 points
     when: { variable: score, between: [281, 300] }
   - id: score-301
+    implies: [score-281]
     label: Reached 301 points
     when: { variable: score, between: [301, 320] }
   - id: score-321
+    implies: [score-301]
     label: Reached the rank of Master
     when: { variable: score, between: [321, 340] }
   - id: score-341
+    implies: [score-321]
     label: Reached 341 points
     when: { variable: score, between: [341, 360] }
   - id: score-361
+    implies: [score-341]
     label: Reached the rank of Wizard
     when: { variable: score, between: [361, 380] }
   - id: score-381
+    implies: [score-361]
     label: Reached 381 points
     when: { variable: score, between: [381, 399] }
   - id: score-400
+    implies: [score-381]
     label: Reached the rank of Master Adventurer
     when: { variable: score, equals: 400 }
+# Bundled V3 image. The Wizard of Frobozz victory text leads to CALL at
+# 0xb690. The shared restart prompt waits at READ (PC after operands).
+# A death reaches that same prompt from a different caller.
+  - id: winning-ending
+    label: Conquered the Wizard of Frobozz
+    when:
+      all:
+        - { variable: checksum, equals: 0x0ac1 }
+        - { variable: pc, equals: 0x753e }
+        - { variable: caller, equals: 0xb694 }

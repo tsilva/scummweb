@@ -16,6 +16,8 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  received-keycard: { bank: globals, index: 115, mask: 0x0200 } # 70, rm455
+  entered-penthouse: { bank: globals, index: 115, mask: 0x2000 } # 66, rm480
   # Saved MSB-first Main flag array.
   picked-orchids: { bank: globals, index: 114, mask: 0x0200 } # 54, rm235
   made-lei: { bank: globals, index: 114, mask: 0x0100 } # 55, LeiingScript
@@ -37,13 +39,11 @@ flags:
   picked-garden-plants: { bank: globals, index: 114, mask: 0x0020 } # 58, rm530
   loaded-slingshot: { bank: globals, index: 115, mask: 0x0008 } # 76, rm540
   stopped-porky: { bank: globals, index: 115, mask: 0x0800 } # 68, rm540
+# SetFlag uses the high bit first, starting at global 111.
 milestones:
-  - id: patti-departure
-    label: "Reached the scene where Larry and Patti part"
-    when: { room: patti-departure }
-  - id: studio
-    label: "Reached the Sierra film set"
-    when: { room: studio }
+  - id: checked-mirror
+    label: Looked in the casino mirror
+    when: { bank: globals, index: 111, mask: 0x0008, equals: 0x0008 } # regCasino
   - id: picked-orchids
     label: Picked the orchids
     when: { flag: picked-orchids }
@@ -59,15 +59,33 @@ milestones:
   - id: wore-grass-skirt
     label: Put on the grass skirt
     when: { flag: wore-grass-skirt }
+  - id: greeted-tawni
+    label: Said hello to Tawni
+    when: { bank: globals, index: 114, mask: 0x0004, equals: 0x0004 } # rm260
   - id: got-tan
     label: Got a tan
     when: { flag: got-tan }
+  - id: saw-jodi
+    label: Saw Jodi’s performance
+    when: { bank: globals, index: 115, mask: 0x8000, equals: 0x8000 } # rm253
   - id: met-suzi
     label: Completed Suzi’s sequence
     when: { flag: met-suzi }
+  - id: received-keycard
+    label: Received the spa keycard
+    when: { flag: received-keycard }
+  - id: met-dale
+    label: Met Dale
+    when: { bank: globals, index: 114, mask: 0x0080, equals: 0x0080 } # rm330
+  - id: duck-routine
+    label: Heard the duck routine
+    when: { bank: globals, index: 113, mask: 0x0010, equals: 0x0010 } # rm340
   - id: opened-spa-door
     label: Opened the spa door with Suzi’s card
     when: { flag: opened-spa-door }
+  - id: learned-combination
+    label: Learned the locker combination
+    when: { bank: globals, index: 113, mask: 0x0008, equals: 0x0008 } # LockerScript
   - id: opened-locker
     label: Opened locker 69
     when: { flag: opened-locker }
@@ -80,6 +98,9 @@ milestones:
   - id: dried-off
     label: Dried off with the towel
     when: { flag: dried-off }
+  - id: met-bambi
+    label: Met Bambi
+    when: { bank: globals, index: 115, mask: 0x0100, equals: 0x0100 } # rm390
   - id: tipped-maitre-d
     label: Tipped the maître d’
     when: { flag: tipped-maitre-d }
@@ -92,12 +113,18 @@ milestones:
   - id: used-penthouse-key
     label: Used Patti’s penthouse key
     when: { flag: used-penthouse-key }
+  - id: entered-penthouse
+    label: Entered Patti's penthouse
+    when: { flag: entered-penthouse }
   - id: drank-river-water
     label: Drank river water
     when: { flag: drank-river-water }
   - id: picked-garden-plants
     label: Picked plants from Dr. Nonookee’s garden
     when: { flag: picked-garden-plants }
+  - id: prepared-slingshot
+    label: Removed the bra
+    when: { bank: globals, index: 115, mask: 0x0010, equals: 0x0010 } # rm540
   - id: loaded-slingshot
     label: Loaded the improvised slingshot
     when: { flag: loaded-slingshot }
@@ -107,3 +134,10 @@ milestones:
   - id: winning-ending
     label: "Reached the victory scene"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 640 }] }
+observations:
+  - id: patti-departure
+    label: "Reached the scene where Larry and Patti part"
+    when: { room: patti-departure }
+  - id: studio
+    label: "Reached the Sierra film set"
+    when: { room: studio }

@@ -1,0 +1,133 @@
+diff --git a/engines/agi/preagi/mickey.cpp b/engines/agi/preagi/mickey.cpp
+--- a/engines/agi/preagi/mickey.cpp
++++ b/engines/agi/preagi/mickey.cpp
+@@ -826,6 +826,12 @@
+ 	ScummWebTelemetry::Sample sample(_gameStateMickey.iRoom, nullptr, -1, true);
+ 	sample.variable("preagi", "crystals", _gameStateMickey.nXtals);
+ 	sample.variable("preagi", "planet", _gameStateMickey.iPlanet);
++	sample.variable("preagi", "story_shown", _gameStateMickey.fStoryShown);
++	sample.variable("preagi", "temple_open", _gameStateMickey.fTempleDoorOpen);
++	sample.variable("preagi", "rocks_thrown", _gameStateMickey.nRocks);
++	sample.bank("room_objects", _gameStateMickey.iRmObj, ARRAYSIZE(_gameStateMickey.iRmObj));
++	sample.bank("room_pictures", _gameStateMickey.iRmPic, ARRAYSIZE(_gameStateMickey.iRmPic));
++	sample.bank("room_menus", _gameStateMickey.iRmMenu, ARRAYSIZE(_gameStateMickey.iRmMenu));
+ 	sample.bank("items", _gameStateMickey.fItem, ARRAYSIZE(_gameStateMickey.fItem));
+ 	sample.bank("used_items", _gameStateMickey.fItemUsed, ARRAYSIZE(_gameStateMickey.fItemUsed));
+ 	sample.variable("preagi", "completed", completed);
+diff --git a/engines/grim/grim.cpp b/engines/grim/grim.cpp
+--- a/engines/grim/grim.cpp
++++ b/engines/grim/grim.cpp
+@@ -173,7 +173,16 @@
+ 		sample.variable("story_state", "curr_act", storyValue(storyField(globals, "curr_act")));
+ 		static const char *const fields[] = {
+ 			"broke_catapult", "guybrush_read_marley_letter", "caught_pegnose",
+-			"been_in_lua_bar", "rock_beach", "rock_canyon", "rock_lava"
++			"been_in_lua_bar", "rock_beach", "rock_canyon", "rock_lava",
++			"met_charles", "fed_pretzels", "found_cushy", "bank_robbed",
++			"vau_looked_at_safe", "vau_pried_hinge", "vau_pried_crack",
++			"vau_got_grog", "vau_grogged_sponges", "vau_door_open",
++			"pegnose_gotmap", "know_mysts", "mat_greased",
++			"guybrush_knows_ozzie_framed", "recovered_loot",
++			"lua_jam_boats", "lua_pig", "showed_cymbals",
++			"saw_balloon", "hm_painting_seen", "looked_at_banana_picker", "lua_satdown",
++			"scu_dart_fish", "scu_dart_kit", "scu_dart_skull",
++			"scu_dart_right", "scu_dart_front"
+ 		};
+ 		for (const char *key : fields)
+ 			sample.variable("story_state", key, storyValue(storyField(globals, key)) != 0);
+diff --git a/engines/sci/engine/kevent.cpp b/engines/sci/engine/kevent.cpp
+--- a/engines/sci/engine/kevent.cpp
++++ b/engines/sci/engine/kevent.cpp
+@@ -222,6 +222,30 @@
+ 					samplePuzzleFlags(sample, *s->_segMan, *flags, larry6 ? 19 : 8, 10, 10);
+ 			}
+ #endif
++			// Iceman's InvI.moveTo clears value on the first award. Follow
++			// the current list after a load or a chapter inventory swap.
++			if (g_sci->getGameId() == GID_ICEMAN && count > 9 && s->_segMan->isObject(globals[9])) {
++				SegManager *manager = s->_segMan;
++				const reg_t elements = readSelector(manager, globals[9], SELECTOR(elements));
++				const List *list = elements.isPointer() ? manager->lookupList(elements) : nullptr;
++				if (list) {
++					// Three permanent items plus up to fifteen chapter items.
++					// An absent slot must never look like an earned zero.
++					int16 awards[18];
++					Common::fill(awards, awards + ARRAYSIZE(awards), (int16)-1);
++					reg_t next = list->first;
++					for (uint i = 0; i < ARRAYSIZE(awards) && !next.isNull(); ++i) {
++						const Node *node = manager->lookupNode(next, false);
++						if (!node || !manager->isObject(node->value))
++							break;
++						const reg_t value = readSelector(manager, node->value, SELECTOR(value));
++						if (value.isNumber())
++							awards[i] = value.toSint16();
++						next = node->succ;
++					}
++					sample.bank("inventory_values", awards, ARRAYSIZE(awards));
++				}
++			}
+ 			sampleScriptState(sample, *s->_segMan);
+ 		}
+ 	}
+diff --git a/engines/cge/cge_main.cpp b/engines/cge/cge_main.cpp
+--- a/engines/cge/cge_main.cpp
++++ b/engines/cge/cge_main.cpp
+@@ -1433,8 +1433,10 @@
+ 			sample.bank("flags", _flag, ARRAYSIZE(_flag));
+ 			if (sample) {
+ 				// CGE.INI object references. SEND moves used items to scene -1.
+-				const int refs[] = {1105, 1120, 3003, 3004, 3007, 4007, 5009, 6012, 9005,
+-					9009, 10007, 11105, 12109, 13012, 14008, 14016, 18003, 19003, 20004, 23011, 23012};
++				const int refs[] = {1105, 1106, 1120, 2011, 3003, 3004, 3007, 4007,
++					5009, 6001, 6012, 9005, 9009, 10007, 11105, 12109,
++					13001, 13012, 14008, 14016, 15001, 18003, 18004, 19003,
++					20004, 20007, 23011, 23012};
+ 				for (int ref : refs) {
+ 					const Sprite *sprite = locate(ref);
+ 					if (sprite) {
+diff --git a/engines/cge2/cge2_main.cpp b/engines/cge2/cge2_main.cpp
+--- a/engines/cge2/cge2_main.cpp
++++ b/engines/cge2/cge2_main.cpp
+@@ -536,9 +536,10 @@
+ 		ScummWebTelemetry::Sample sample(_now);
+ 		if (sample) {
+ 			// References in CGE.INI use scene:object. Engine locate() mutates _taken.
+-			const int refs[] = {0x0116, 0x0304, 0x030b, 0x0310, 0x0314, 0x0315, 0x040d,
+-				0x0601, 0x0711, 0x0719, 0x0b09, 0x0c16, 0x0c1a, 0x0e13, 0x1028, 0x1210,
+-				0x130c, 0x170c, 0x17d6, 0x1811, 0x1813};
++			const int refs[] = {0x0116, 0x020b, 0x0304, 0x030b, 0x0310, 0x0311, 0x0314, 0x0315,
++				0x040d, 0x0505, 0x0601, 0x06e2, 0x0711, 0x0719, 0x0811, 0x0b09,
++				0x0b42, 0x0c16, 0x0c1a, 0x0e13, 0x1028, 0x1102, 0x1107, 0x1207,
++				0x1210, 0x130c, 0x140a, 0x170c, 0x17d6, 0x1811, 0x1813};
+ 			auto findSprite = [this](int ref) -> const Sprite * {
+ 				const Sprite *sprite = _vga->_showQ->locate(ref);
+ 				return sprite ? sprite : _spare->locate(ref);
+diff --git a/engines/parallaction/parallaction.cpp b/engines/parallaction/parallaction.cpp
+--- a/engines/parallaction/parallaction.cpp
++++ b/engines/parallaction/parallaction.cpp
+@@ -377,14 +377,18 @@
+ 			const char *name = _char.getBaseName();
+ 			const int part = !scumm_stricmp(name, "dino") ? 1 : !scumm_stricmp(name, "donna") ? 2 :
+ 				!scumm_stricmp(name, "dough") ? 3 : 0;
+-			// Save slots are allocated in visit order. An unvisited cave has no flags.
+-			uint32 caveFlags = 0;
+-			for (uint i = 0; i < _numLocations && i < ARRAYSIZE(_locationNames); ++i) {
+-				if (!scumm_stricmp(_locationNames[i], "intgrotta")) {
+-					caveFlags = _localFlags[i];
+-					break;
++			// Slot numbers depend on visit order. Unvisited locations have no awards.
++			auto locationFlags = [&](const char *location) -> uint32 {
++				for (uint i = 0; i < _numLocations && i < ARRAYSIZE(_locationNames); ++i) {
++					if (!scumm_stricmp(_locationNames[i], location))
++						return _localFlags[i];
+ 				}
+-			}
++				return 0;
++			};
++			uint32 caveFlags = locationFlags("intgrotta");
++			const char *const locations[] = {"fognecelle", "cella1", "cella2", "cella4", "piazzale1", "piazzale2"};
++			for (const char *location : locations)
++				sample.variable("location_flags", location, locationFlags(location));
+ 			sample.bank("intgrotta_flags", &caveFlags, 1);
+ 			sample.variable("story", "character", part);
+ 			sample.variable("story", "parts", static_cast<SaveLoad_ns *>(_saveLoad)->storyParts());

@@ -391,14 +391,14 @@
     {
       "path": "patches/scummvm/zzzz-bundled-story-snapshots.patch",
       "status": "active",
-      "sha256": "853adcf89efd5557c9b3aedea8a360aa2c5f3ff27079541d03079d988a0438f6",
+      "sha256": "81586f24f864f22efd77cb3925719087f80d30489124f557b4bb773c698278ae",
       "purpose": "Expose saved puzzle, chapter and status-line state for bundled full game progress.",
       "invariants": [
         "Keep all banks opt-in. Sample signed V3 scores only for score-based Z-code, alongside the shared Glk timing bank.",
-        "Preserve Lua stack and use raw room reads. Inspect both CGE queues without changing CGE2 selection state. Preserve native item, chapter and hotspot identifiers."
+        "Read only initialized Sword25 room booleans with balanced raw Lua lookups. Preserve FirstEnter polarity and one-way puzzle, dialogue and discovery flags. Inspect both CGE queues without changing CGE2 selection state. Preserve native item, chapter and hotspot identifiers."
       ],
       "verification": [
-        "Run the bundled milestone tests and verify initial, changed and restored snapshots in each affected engine. Check that timed and non-Z-code Glk games do not report scores."
+        "Run the bundled milestone tests and verify initial, changed and restored snapshots in each affected engine. Match the Sword25 field list to the map and exercise both boolean polarities. Check that timed and non-Z-code Glk games do not report scores."
       ],
       "retire_when": "Upstream exposes equivalent opt-in story data for all affected engines and restore checks pass."
     },
@@ -1930,7 +1930,7 @@
       "sha256": "f9e4c96e167462ec98d058e9fecf1cd1368c3cac60da5349a43b71cbe61d86ed",
       "purpose": "Expose Personal Nightmare and the save-capable Simon the Sorcerer Puzzle Pack games in the hosted player menu.",
       "invariants": [
-        "Personal Nightmare uses the native numbered files and eight-byte captions. Resume through the parser’s LOAD command so the game redraws its scene.",
+        "Personal Nightmare uses the native numbered files and eight-byte captions. Resume through the parser\u2019s LOAD command so the game redraws its scene.",
         "Demon in my Pocket and Swampy Adventures each use a single captionless native file. Jumble and NoPatience do not offer saved progress.",
         "Preserve native save commands and the scoped AgentSCUMM save behavior."
       ],
@@ -1953,7 +1953,7 @@
       ],
       "retire_when": "Upstream restores the interactive Simon II demo through its native startup save slot."
     },
-{
+    {
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzz-living-books-page-saves.patch",
       "status": "active",
       "sha256": "eb1a885e0d566fa26f3610f9c82eec62f0d41677db4fc1c400c5ba75f74e899e",
@@ -1967,7 +1967,7 @@
       ],
       "retire_when": "Upstream provides equivalent page checkpoints in the bundled Living Books demos."
     },
-{
+    {
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzzz-tony-demo-saves.patch",
       "status": "active",
       "sha256": "2b8f37c2290f50a4116f35604816ba28b1a817301d685e0185e5b37e3754b5d9",
@@ -1981,7 +1981,7 @@
       ],
       "retire_when": "Upstream exposes compatible MPAL save and load support in the extracted demo."
     },
-{
+    {
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzzzz-demo-deferred-continue.patch",
       "status": "active",
       "sha256": "4130c567e70eba932bd8942e4deb4c97e6f08e7c96608373842e634596ba0c7a",
@@ -1995,7 +1995,7 @@
       ],
       "retire_when": "Upstream restores the covered demo slots at startup with the same state as a runtime load."
     },
-{
+    {
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzzzzz-shivers-demo-saves.patch",
       "status": "active",
       "sha256": "ef6a8d51c47852f5513686e58ec4cebab2e10406cb55a3ad5c2a055ec080051b",
@@ -2069,7 +2069,7 @@
       "sha256": "36046dbd90e3fb59c67987ee9731a0d2673f1c3b264c62b3e81bff01ba6e4eb7",
       "purpose": "Preserve script-painted room buffers in hosted saves from the pinned interactive Humongous Entertainment demos.",
       "invariants": [
-        "Keep the native SCUMM state and add bounded graphics buffers. Preserve the saved room’s front, background and depth buffers across the first redraw."
+        "Keep the native SCUMM state and add bounded graphics buffers. Preserve the saved room\u2019s front, background and depth buffers across the first redraw."
       ],
       "verification": [
         "Save after changing an interactive object. Compare the saved scene after a manual load and a fresh Continue, then interact with the same objects and move to a different room."
@@ -2160,14 +2160,14 @@
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-bear-stormin-flight-saves.patch",
       "status": "active",
       "sha256": "1d75b3ae6f3a1362c8d1e7e5e337cd2559ab02efb94a8322d84437b9db879cdc",
-      "purpose": "Expose the original SCUMM snapshot during Bear Stormin’ mouse-driven flight despite the hidden cursor.",
+      "purpose": "Expose the original SCUMM snapshot during Bear Stormin\u2019 mouse-driven flight despite the hidden cursor.",
       "invariants": [
         "Match the exact DOS HE62 index before bypassing the cursor check. Preserve the native input boundary and the saved flight graphics."
       ],
       "verification": [
         "Save during flight and change the altitude and fuel. Verify Load and fresh Continue restore flight without reselecting a stage."
       ],
-      "retire_when": "Upstream provides equivalent save support during Bear Stormin’ flight."
+      "retire_when": "Upstream provides equivalent save support during Bear Stormin\u2019 flight."
     },
     {
       "path": "patches/scummvm/99zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz-gobliins2-demo-saves.patch",
@@ -2215,7 +2215,7 @@
       "sha256": "ca4735a80388f1615de4bab6de6169a141e9e84e2531fef657b822f5853fe0bb",
       "purpose": "Expose the original Pegasus Prime Macintosh preview checkpoint stream in numbered browser slots.",
       "invariants": [
-        "Match the catalog Macintosh demo resource size and preserve the full editions’ named native saves.",
+        "Match the catalog Macintosh demo resource size and preserve the full editions\u2019 named native saves.",
         "Use the native state stream and retain the original demo interface and launch menus."
       ],
       "verification": [
@@ -2418,6 +2418,113 @@
         "Compare browser input polls, state checkpoints and headless replays. Test empty polls, mouse buttons, keys, mapped actions and rejected traces."
       ],
       "retire_when": "Upstream exposes equivalent opt-in post-mapping event capture and substitution with stable poll ordering."
+    },
+    {
+      "path": "patches/scummvm/zzzz-story-endings.patch",
+      "status": "active",
+      "sha256": "fab678de606b75d5acaebae526020943adc868e082c867ced427fbc6ca7c1feb",
+      "purpose": "Publish the native outcome of bundled adventures that end inside a blocking script or share their terminal prompt with a loss.",
+      "invariants": [
+        "Keep complete opt-in snapshots on the ADL win message, Lure endgame script, Drascula final animation and CGE FINIS transition. Preserve all existing banks.",
+        "Follow the CGE2 rat and alien SETREF changes and read the reunion sprite without side effects and clear the Sword25 outro marker on movie unload.",
+        "Report V3 score, story checksum, current PC and bounded caller return PC without changing interpreter execution. Keep edition-specific offsets in the maps."
+      ],
+      "verification": [
+        "Run the bundled ending and restore cases in test/game-progress.test.mjs. Compare winning and death prompt frames on the bundled Zork images.",
+        "Exercise final scripts, ordinary quits, menu credits and earlier saves. Confirm full banks remain available on the last frame."
+      ],
+      "retire_when": "Upstream supplies equivalent per-edition outcome state through the final script and restart prompt, including complete restore-safe snapshots."
+    },
+    {
+      "path": "patches/scummvm/zzzz-story-milestones.patch",
+      "status": "active",
+      "sha256": "a297b41a03b9f351d51a28aa0ef5d5632d6094745a078ad0b5af3f300c631b9a",
+      "purpose": "Expose saved intermediate puzzle and exploration state for the four bundled adventures with short checklists.",
+      "invariants": [
+        "Read bounded V3 object records for Zork III. The telemetry expansion also enables the same checks for Zork I and II. Keep the native object numbers and high attribute word. Do not invoke interpreter actions.",
+        "Read Nippon cave flags by saved location name, with zero before discovery. Preserve character and completed-part checks.",
+        "Keep DreamWeb travel flags distinct from visits and use the Lure axe owner independently of the combat room."
+      ],
+      "verification": [
+        "Run test/game-progress.test.mjs and compare clean starts, changed snapshots and restores in all four games. Check Zork III lamp pickup and drop, and retain winning and losing prompt tests.",
+        "Check Nippon item placements with and without completed parts, the Lure axe award and DreamWeb replacement destinations."
+      ],
+      "retire_when": "Upstream publishes equivalent saved object, travel, inventory and named location state in the same snapshots."
+    },
+    {
+      "path": "patches/scummvm/zzzz-telemetry-expansion.patch",
+      "status": "active",
+      "sha256": "4a0846bb786fb01c874a060811ec76a680b8abcfa52b7871a111bba851dcd6a6",
+      "purpose": "Expose additional native game state across the catalog, including inventory, object state, visits, puzzle flags and interpreter context.",
+      "invariants": [
+        "Keep snapshots opt-in, atomic and bounded. Read typed gameplay values at existing update boundaries without save writes, allocation of game records, script callbacks, or additions to the evaluator event queues.",
+        "Preserve native indices, signed values and meaningful zeroes. Keep null or absent entries distinct from zero. Skip unloaded SCI scripts, freed objects and nonnumeric registers. Use script numbers, resource offsets and slots, never heap addresses.",
+        "Check table bounds, including Zork I, II and III dynamic memory and Personal Nightmare object records. Preserve Elvira II item semantics, Lua stack balance, AGS unvisited rooms and the separate pre-AGI and Eye of the Beholder paths."
+      ],
+      "verification": [
+        "Run test/native-telemetry.test.mjs and test/game-progress.test.mjs against the rebuilt plugins. Check all registered engines and edition-specific branches against docs/native-telemetry.md.",
+        "Check new games, changed inventory and earlier saves in the actual runtime. Compare Zork object parents, Sky compact status, SCUMM ownership and SCI scalar keys. Check disabled queries and the existing Queen and SCUMM event baselines."
+      ],
+      "retire_when": "Upstream supplies equivalent read-only, bounded numeric state at the same update boundaries for every supported provider."
+    },
+    {
+      "path": "patches/scummvm/zzzz-telemetry-puzzle-flags.patch",
+      "status": "active",
+      "sha256": "f95693adb6bd292cb1f2545151084e21809066b8a68598b830caa815f04e226a",
+      "purpose": "Expose the saved SCI32 puzzle flag words in Torin\u2019s Passage, Larry 7, Larry 6 hires and Police Quest IV.",
+      "invariants": [
+        "Read the existing script 64017 flag object or resolve Larry 6 hires global 137 or Police Quest IV global 115 on each sample. Read only checked IntArray slots, independent of the named property limit. Never call a game method or resize a VM array.",
+        "Keep the edition gates, even slot stride and MSB-first numbering. Omit absent or invalid arrays."
+      ],
+      "verification": [
+        "Run the game progress and native telemetry tests and check Torin, Larry 7 and Larry 6 hires for 15, 20 and 19 flag words respectively, chapter picker bypass and restored flags. Verify Larry 6 flower award 239 survives leaving room 620. Check the eight PQ4 award words separately from its 256 general flags."
+      ],
+      "retire_when": "Upstream exports equivalent validated puzzle flag words in the same snapshot."
+    },
+    {
+      "path": "patches/scummvm/zzzzz-telemetry-story-details.patch",
+      "status": "active",
+      "sha256": "6f02b4af476f1c176502e83fb4b0a48b3dfac53fd292f402f4740d5c407ff55f",
+      "purpose": "Expose named Nippon Safes location flags, saved sprite scenes in Sołtys and Sfinx, room objects, throw counts, Lua discoveries and inventory awards in Mickey\u2019s Space Adventure, Escape from Monkey Island and Code-Name: Iceman.",
+      "invariants": [
+        "Look up saved Nippon Safes locations by name regardless of visit order. Unvisited locations read zero. Preserve the cave bank.",
+        "Sample both on-screen and spare CGE sprites by stable reference. Preserve initial positive scenes, carried zero and retired -1. Never call the mutating CGE2 locate method.",
+        "Keep signed Mickey room object IDs, saved room tables and the native nRocks counter. Read numeric EMI glob fields within the existing Lua block, including individual Scumm Bar dart targets. Keep credits separate.",
+        "Follow Iceman global 9 on every sample. Preserve inventory order and numeric value zero, use -1 for absent slots and bound traversal to 18 entries. Never invoke game methods or persist tracker state."
+      ],
+      "verification": [
+        "Rebuild Parallaction, CGE, CGE2, AGI, Grim and SCI. Verify the Doug ingredients independently and after part completion. Verify the bowl, sieve and gas station from fresh and restored snapshots. Run native telemetry and game progress tests. Check a fresh Iceman inventory, a restored award, chapter swaps and absent slots. Check Mickey\u2019s temple, tools, trades and two rock throws. Check the EMI vault, independent dart outcomes and menu credits rules."
+      ],
+      "retire_when": "Equivalent read-only named location, sprite, saved room, Lua story and inventory award fields are available upstream at the same sampling points."
+    },
+    {
+      "path": "patches/scummvm/zzzzzz-elvira2-item-classes.patch",
+      "status": "active",
+      "sha256": "bb79484156997c0f3a6fa494ef291f372952f3d525be7c13b2a01f0442c787ef",
+      "purpose": "Expose Elvira II saved AGOS item class flags, including room discovery awards, on the identified Amiga edition.",
+      "invariants": [
+        "Keep the original item IDs. Bound reads by initialized capacity, preserve zero and mark missing slots unavailable. Read only the identified edition at the normal sample boundary.",
+        "Keep the ritual outcome and item states separate. Room class bit 8 is a first-visit award, not the current room or a cell within a super-room."
+      ],
+      "verification": [
+        "Rebuild AGOS and run native telemetry and game progress tests. Check a fresh Amiga Start, leaving a discovered room, a native save/load and rollback to an earlier slot. Confirm other AGOS editions omit item_classes."
+      ],
+      "retire_when": "The upstream snapshot provides equivalent saved AGOS class flags for the same edition and item IDs."
+    },
+    {
+      "path": "patches/scummvm/zzzzzzz-telemetry-saved-progress.patch",
+      "status": "active",
+      "sha256": "ab6af9d0b5db88d43ae16b6f00178cb5ae0727273402f37717fda9227ec01539",
+      "purpose": "Expose ADL item movement, Winnie dialogue flags, Troll treasure identities, Iceman dive state and Mother Goose Deluxe requests and discoveries from current native state.",
+      "invariants": [
+        "Keep Iceman suit room and numeric dive air distinct from missing script 314 and the intro sound pointer. Read only loaded objects.",
+        "Keep ADL item IDs and the absent sentinel. Preserve Winnie\u2019s saved fGame indices and normalize only the occupied one-based Troll inventory IDs.",
+        "Read the complete 19-entry SCI32 script 600 goal list from global 249 on each sample. Use egoTold and egoSeen, never temporary possession or replay flags. Keep the existing banks and save formats."
+      ],
+      "verification": [
+        "Rebuild ADL, AGI and SCI. Run the native telemetry and progress suites and check fresh snapshots, dropped items, independent dialogue flags, unordered treasure pickups, Iceman dive and chapter transitions, and goal state after swaps and restores."
+      ],
+      "retire_when": "Upstream exposes equivalent current item, flag, treasure and goal fields on the same engines and editions."
     }
   ]
 }

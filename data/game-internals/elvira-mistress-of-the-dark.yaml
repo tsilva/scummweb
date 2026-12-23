@@ -28,9 +28,30 @@ objects:
   recovered-rune-stone: 67
   recovered-ceremonial-scroll: 57
   recovered-ceremonial-dagger: 56
+  recovered-shop-shield: 550
+  recovered-armour: 553
+  recovered-long-sword: 864
+  recovered-small-shield: 556
+  recovered-large-shield: 555
+  recovered-bible: 49
+  recovered-crucifix: 625
+  recovered-sledgehammer: 630
+  recovered-stake: 64
 variables:
-  # Subroutine 136 increments this once for each correctly inserted key.
+  # The knife starts offstage (101). Both the dialogue and skip (10/100)
+  # put it into play. Dropping it changes its parent to the room. Variable
+  # 105 is unreliable because Escape sets it and the drawbridge resets it.
+  knife-parent: { bank: item_parents, index: 46 }
+  # Subroutine 23 records the position of the knight's key. It starts at 1000.
+  fallen-key-position: { bank: vars, index: 97 }
+  # Subroutine 136 counts every insertion. Wrong order sets 418 separately.
   chest-keys-inserted: { bank: vars, index: 139 }
+  # Subroutines 225 and 263 cap the two magic score counters at 20.
+  mixtures: { bank: vars, index: 447 }
+  magic-used-up: { bank: vars, index: 448 }
+  torture-chamber: { bank: item_states, index: 158 }
+  # 172 sets bit 1. Entering the chamber replaces the whole word with 4.
+  passage: { bank: vars, index: 435 }
   # True only on the successful branch of dagger subroutine 231.
   emelda-defeated: { bank: elvira1_outcome, key: emelda_defeated }
 flags:
@@ -51,9 +72,161 @@ flags:
   recovered-rune-stone: { bank: vars, index: 449, mask: 512 }
   recovered-ceremonial-scroll: { bank: vars, index: 449, mask: 64 }
   recovered-ceremonial-dagger: { bank: vars, index: 449, mask: 128 }
-  passage-unsealed: { bank: vars, index: 435, mask: 2 } # Subroutine 172.
-  scroll-cast: { bank: vars, index: 436, mask: 4 } # Successful branch of 230 sets 31.
+  recovered-shop-shield: { bank: vars, index: 450, mask: 32 }
+  recovered-armour: { bank: vars, index: 449, mask: 256 }
+  recovered-long-sword: { bank: vars, index: 450, mask: 16 }
+  recovered-small-shield: { bank: vars, index: 450, mask: 64 }
+  recovered-large-shield: { bank: vars, index: 450, mask: 128 }
+  recovered-bible: { bank: vars, index: 449, mask: 4096 }
+  recovered-crucifix: { bank: vars, index: 450, mask: 1 }
+  recovered-sledgehammer: { bank: vars, index: 449, mask: 16384 }
+  recovered-stake: { bank: vars, index: 449, mask: 32768 }
+  maze-pond: { bank: vars, index: 450, mask: 16384 } # 1008, room 779.
+  found-chest: { bank: vars, index: 450, mask: 32768 } # 1118, before opening.
+  master-bowman: { bank: vars, index: 439, mask: 8 } # 239, final bullseye.
+  used-sword: { bank: vars, index: 436, mask: 2 } # 172, sword consumed.
+  # Video 63 adds 4 before the scroll and 8 during the animation. Only
+  # subroutine 230 sets 31, then video 63 can advance it to 63.
+  scroll-cast: { bank: vars, index: 436, mask: 16 }
 milestones:
+  - id: recovered-shop-shield
+    label: Recovered the souvenir shop shield
+    when: { flag: recovered-shop-shield }
+  - id: received-elviras-help
+    label: Received Elvira’s knife and spells
+    when: { variable: knife-parent, at_least: 1 }
+  - id: recovered-armour
+    label: Recovered the suit of armour
+    when: { flag: recovered-armour }
+  - id: recovered-long-sword
+    label: Recovered the long sword
+    when: { flag: recovered-long-sword }
+  - id: recovered-small-shield
+    label: Recovered the small shield from the armoury
+    when: { flag: recovered-small-shield }
+  - id: recovered-large-shield
+    label: Recovered the large shield
+    when: { flag: recovered-large-shield }
+  - id: recovered-bible
+    label: Recovered the Bible
+    when: { flag: recovered-bible }
+  - id: recovered-crucifix
+    label: Recovered the crucifix
+    when: { flag: recovered-crucifix }
+  - id: recovered-sledgehammer
+    label: Recovered the sledgehammer
+    when: { flag: recovered-sledgehammer }
+  - id: recovered-stake
+    label: Recovered the stake
+    when: { flag: recovered-stake }
+  # 150 and 0 change these objects permanently, even after the key is used.
+  - id: lifted-iron-ring
+    label: Lifted the iron ring in the torture chamber
+    when: { bank: item_states, index: 154, equals: 1 }
+  - id: laid-bones-to-rest
+    label: Returned the bones to the coffin
+    when: { bank: item_states, index: 155, equals: 1 }
+  - id: recovered-fire-tongs
+    label: Recovered the fire tongs
+    when: { flag: recovered-fire-tongs }
+  - id: returned-hot-tongs
+    label: Placed the hot tongs in the torture chamber
+    when: { variable: torture-chamber, at_least: 1 } # 172, also checked by 1113.
+  - id: fired-cannon
+    label: Fired the tower cannon
+    when: { bank: vars, index: 109, equals: 255 } # 172 and 175.
+  - id: picked-ivy
+    label: Picked the ivy
+    when: { bank: vars, index: 112, equals: 255 } # 150 hides it from later views.
+  - id: recovered-spellbook
+    label: Recovered the spell recipe book
+    when: { flag: recovered-spellbook }
+  - id: mixed-first-recipe
+    label: Mixed a recipe with Elvira
+    when: { variable: mixtures, between: [1, 20] }
+  - id: used-up-magic
+    label: Used up a spell or potion
+    when: { variable: magic-used-up, between: [1, 20] }
+  - id: grew-herb-garden
+    label: Used herbal honey to grow the herb garden
+    when: { bank: vars, index: 124, equals: 255 } # 258 guards the one-time growth.
+  - id: learned-runes
+    label: Learned to read the runes with alphabet soup
+    when: { bank: vars, index: 104, equals: 255 } # 0, soup and rune branches.
+  - id: cook-returned
+    label: Discovered the cook had taken over the kitchen
+    when: { bank: vars, index: 432, equals: 255 } # 238.
+  - id: recovered-salt
+    label: Recovered the salt for the kitchen
+    when: { flag: recovered-salt }
+  - id: threw-salt
+    label: Threw salt at the cook
+    when: { bank: vars, index: 401, equals: 255 } # 0, only during attack 402 = 2.
+  - id: defeated-cook
+    label: Cleared the kitchen for Elvira
+    # The cook starts offstage. Require her arrival before removal by 119.
+    when:
+      all:
+        - { milestone: cook-returned }
+        - { bank: item_parents, index: 89, equals: 0 }
+  - id: recovered-crossbow
+    label: Recovered the crossbow
+    when: { flag: recovered-crossbow }
+  # 239 advances practice shots. Subroutine 150 independently marks
+  # retrieved bolts 41–43 in variable 440, even if they are fired again.
+  - id: practice-shot-1
+    label: Fired the first practice shot
+    when: { bank: vars, index: 439, mask: 1, equals: 1 }
+  - id: practice-shot-2
+    label: Hit the target with the second shot
+    when: { bank: vars, index: 439, mask: 2, equals: 2 }
+  - id: practice-shot-3
+    label: Hit the target with the third shot
+    when: { bank: vars, index: 439, mask: 4, equals: 4 }
+  - id: recovered-bolt-1
+    label: Retrieved the bolt from the second shot
+    when: { bank: vars, index: 440, mask: 1, equals: 1 }
+  - id: recovered-bolt-2
+    label: Retrieved the bolt from the third shot
+    when: { bank: vars, index: 440, mask: 2, equals: 2 }
+  - id: recovered-bolt-3
+    label: Retrieved the bolt from the bullseye
+    when: { bank: vars, index: 440, mask: 4, equals: 4 }
+  - id: mastered-crossbow
+    label: Hit the bullseye and mastered the crossbow
+    when: { flag: master-bowman }
+  - id: defeated-falconer
+    label: Shot the falconer
+    # Only the successful shot in 125 removes him from the lawn.
+    when:
+      all:
+        - { flag: master-bowman }
+        - { bank: item_parents, index: 222, equals: 0 }
+  - id: defeated-vampire
+    label: Destroyed the vampire
+    # 128 requires the hammer and removes the vampire even if the dust is used.
+    when:
+      all:
+        - { flag: recovered-sledgehammer }
+        - { bank: item_parents, index: 65, equals: 0 }
+  - id: shot-knight
+    label: Shot the knight on the battlements
+    when: { variable: fallen-key-position, one_of: [21, 23, 26, 28, 31, 33] }
+  - id: found-maze-pond
+    label: Found the pond in the maze
+    when: { flag: maze-pond }
+  - id: cleared-ring-path
+    label: Cleared the way to Elvira’s ring in the maze
+    when: { bank: vars, index: 404, equals: 255 } # 1008, safe access to room 769.
+  - id: recovered-elviras-ring
+    label: Recovered Elvira’s ring
+    when: { flag: recovered-elviras-ring }
+  - id: placed-elviras-ring
+    label: Placed Elvira’s ring on the chapel cross
+    when: { bank: vars, index: 147, equals: 255 } # 0, unlocks the route in 1029.
+  - id: read-prayer
+    label: Read the prayer scroll in the hidden room
+    when: { bank: vars, index: 146, equals: 255 } # 0, reveals the sword in 1030.
   - id: primus-key
     label: Recovered the Primus key
     when: { flag: primus-key }
@@ -67,32 +240,42 @@ milestones:
     label: Recovered the Quartus key
     when: { flag: quartus-key }
   - id: quintus-key
-    label: Recovered the Quintus key
-    when: { flag: quintus-key }
+    label: Retrieved the Quintus key from the tunnel
+    # 119 removes the cook and sets 220 to 1. Both the direct handoff (173)
+    # and the thrown key (123) return it to 0. Only a normal pickup runs 262.
+    when:
+      any:
+        - { flag: quintus-key }
+        - all:
+            - { milestone: defeated-cook }
+            - { bank: item_states, index: 220, equals: 0 }
   - id: sextus-key
     label: Recovered the Sextus key
     when: { flag: sextus-key }
-  - id: recovered-spellbook
-    label: Recovered the spell recipe book
-    when: { flag: recovered-spellbook }
-  - id: recovered-crossbow
-    label: Recovered the crossbow
-    when: { flag: recovered-crossbow }
-  - id: recovered-salt
-    label: Recovered the salt for the kitchen
-    when: { flag: recovered-salt }
-  - id: recovered-elviras-ring
-    label: Recovered Elvira’s ring
-    when: { flag: recovered-elviras-ring }
   - id: recovered-crusader-sword
     label: Recovered the crusader’s sword
     when: { flag: recovered-crusader-sword }
-  - id: recovered-fire-tongs
-    label: Recovered the fire tongs
-    when: { flag: recovered-fire-tongs }
   - id: recovered-rune-stone
     label: Recovered the rune stone
     when: { flag: recovered-rune-stone }
+  - id: found-chest
+    label: Found the locked chest
+    when: { flag: found-chest }
+  - id: inserted-key-1
+    label: Inserted the first key into the chest
+    when: { variable: chest-keys-inserted, between: [1, 6] }
+  - id: inserted-key-2
+    label: Inserted the second key into the chest
+    when: { variable: chest-keys-inserted, between: [2, 6] }
+  - id: inserted-key-3
+    label: Inserted the third key into the chest
+    when: { variable: chest-keys-inserted, between: [3, 6] }
+  - id: inserted-key-4
+    label: Inserted the fourth key into the chest
+    when: { variable: chest-keys-inserted, between: [4, 6] }
+  - id: inserted-key-5
+    label: Inserted the fifth key into the chest
+    when: { variable: chest-keys-inserted, between: [5, 6] }
   - id: unlocked-chest
     label: Unlocked the chest with all six keys
     when: { variable: chest-keys-inserted, equals: 6 }
@@ -104,7 +287,13 @@ milestones:
     when: { flag: recovered-ceremonial-dagger }
   - id: unsealed-emeldas-passage
     label: Unsealed the passage to Emelda
-    when: { flag: passage-unsealed }
+    when: { variable: passage, one_of: [2, 3, 4] }
+  - id: entered-emeldas-chamber
+    label: Entered Emelda’s chamber
+    when: { variable: passage, equals: 4 }
+  - id: used-crusader-sword
+    label: Used the crusader’s sword against Emelda
+    when: { flag: used-sword }
   - id: cast-ceremonial-scroll
     label: Cast the ceremonial scroll against Emelda
     when: { flag: scroll-cast }

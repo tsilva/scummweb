@@ -5,53 +5,133 @@ schema_version: 1
 game: lure-of-the-temptress
 engine_id: lure
 telemetry: snapshot
+completion_milestone: winning-ending
 variables:
+  endgame: { bank: story, key: endgame }
   bottle-owner: { bank: hotspot_rooms, key: "10000" }
   knife-owner: { bank: hotspot_rooms, key: "10003" }
   book-owner: { bank: hotspot_rooms, key: "10019" }
+  axe-owner: { bank: hotspot_rooms, key: "10040" }
 # The starting hotspot table places the knife and bottle together in room 3.
 # FightsManager::enemyKilled identifies the axe fight in 6. The town hall
 # door script identifies 14. Visiting either room proves no combat outcome.
+# The four items start with FOUND clear in English lure.dat (0x3f07).
+# Room::checkRoomHotspots, enableHotspot and enemyKilled can mark a discovery.
+# HotspotData saves that bit separately from the mutable inventory owner.
 milestones:
+# English 0x3f0c writes TORCH_HIDE at 0x403, 0x1d18 and 0x1d77.
+# Both nonzero states suppress the original torch in room 1.
+  - id: moved-torch
+    label: Moved the torch in the cell
+    when: { bank: value_fields, index: 10, one_of: [1, 2] }
   - id: outer-cell
     label: Reached the outer cell
     when: { bank: room_flags, index: 2, mask: 0x80, equals: 0x80 }
   - id: supplies
-    label: Reached the room with the bottle and knife
+    label: Reached the guard room
     when: { bank: room_flags, index: 3, mask: 0x80, equals: 0x80 }
+  - id: discovered-bottle
+    label: Discovered the bottle
+    when: { bank: hotspot_flags, key: "10000", mask: 0x80, equals: 0x80 }
   - id: bottle
+    temporary: true
     label: Took the bottle
     when: { variable: bottle-owner, equals: 1000 }
-  - id: knife
-    label: Acquired the knife
-    when: { variable: knife-owner, equals: 1000 }
+  - id: discovered-knife
+    label: Discovered the knife
+    when: { bank: hotspot_flags, key: "10003", mask: 0x80, equals: 0x80 }
   - id: rack
     label: Entered the rack room
     when: { bank: room_flags, index: 4, mask: 0x80, equals: 0x80 }
   - id: filled
+    implies: [bottle]
     label: Filled the bottle
     when: { bank: value_fields, index: 18, equals: 1 }
   - id: sack
     label: Cut the sack
-    when: { bank: value_fields, index: 20, equals: 1 }
-  - id: book
-    label: Acquired the book
-    when: { variable: book-owner, equals: 1000 }
+    when: { bank: value_fields, index: 20, one_of: [1, 2] }
+  # The second script checks SACK_CUT == 1, awards one groat via method
+  # 34 and writes 2 at 0x8c6. Spending the groat leaves that state intact.
+  - id: sack-groat
+    label: Recovered a groat from the cut sack
+    when: { bank: value_fields, index: 20, equals: 2 }
+  # 0x1fe5 enables BRICKS_ID (0x2714) before changing PRISONER_DEAD
+  # to 3 at 0x2001. State 1 alone does not establish this discovery.
+  - id: discovered-bricks
+    label: Discovered the loose bricks
+    when: { bank: value_fields, index: 15, equals: 3 }
   - id: arena
     label: Reached the axe fight location
     when: { bank: room_flags, index: 6, mask: 0x80, equals: 0x80 }
+  - id: discovered-axe
+    label: Discovered the axe
+    when: { bank: hotspot_flags, key: "10040", mask: 0x80, equals: 0x80 }
+  - id: sewer
+    label: Reached the sewer outlet
+    when: { bank: room_flags, index: 7, mask: 0x80, equals: 0x80 }
+  - id: market
+    label: Reached the market place
+    when: { bank: room_flags, index: 19, mask: 0x80, equals: 0x80 }
+  - id: forge
+    label: Entered the forge
+    when: { bank: room_flags, index: 28, mask: 0x80, equals: 0x80 }
+  - id: severed-arms
+    label: Entered the Severed Arms
+    when: { bank: room_flags, index: 29, mask: 0x80, equals: 0x80 }
+  - id: taidgh
+    label: Entered Taidgh’s house
+    when: { bank: room_flags, index: 30, mask: 0x80, equals: 0x80 }
   - id: town-hall-door
-    label: Reached the town hall entrance
+    label: Reached Middle Street by the town hall
     when: { bank: room_flags, index: 14, mask: 0x80, equals: 0x80 }
+  - id: discovered-book
+    label: Discovered the book
+    when: { bank: hotspot_flags, key: "10019", mask: 0x80, equals: 0x80 }
+  - id: town-hall
+    label: Entered the town hall
+    when: { bank: room_flags, index: 31, mask: 0x80, equals: 0x80 }
+  - id: magpie
+    label: Entered the Magpie Tavern
+    when: { bank: room_flags, index: 32, mask: 0x80, equals: 0x80 }
+  - id: apothecary
+    label: Entered the apothecary shop
+    when: { bank: room_flags, index: 34, mask: 0x80, equals: 0x80 }
   - id: shop
     label: Entered the village shop
     when: { bank: room_flags, index: 35, mask: 0x80, equals: 0x80 }
+  - id: lodge
+    label: Entered Monk’s Lodge
+    when: { bank: room_flags, index: 36, mask: 0x80, equals: 0x80 }
   - id: cave
     label: Reached the cave
     when: { bank: room_flags, index: 38, mask: 0x80, equals: 0x80 }
+  - id: dragon-cave
+    label: Entered the dragon cave
+    when: { bank: room_flags, index: 41, mask: 0x80, equals: 0x80 }
   - id: cellar
     label: Reached the cellar
     when: { bank: room_flags, index: 42, mask: 0x80, equals: 0x80 }
+  - id: kitchen
+    label: Entered the kitchen
+    when: { bank: room_flags, index: 43, mask: 0x80, equals: 0x80 }
   - id: hall
     label: Entered the dining hall
     when: { bank: room_flags, index: 45, mask: 0x80, equals: 0x80 }
+# Lure script method 14 starts the final animation sequence. The caught
+# animation and ordinary quit paths do not run this method.
+  - id: winning-ending
+    label: Reached the victory sequence
+    when: { variable: endgame, equals: 1 }
+observations:
+  - id: knife
+    label: Acquired the knife
+    when: { variable: knife-owner, equals: 1000 }
+  - id: book
+    label: Acquired the book
+    when: { variable: book-owner, equals: 1000 }
+# enemyKilled transfers hotspot 0x2738 to PLAYER_ID in room 6.
+# English VGA room names use StringData::getString(roomNumber) as in
+# Debugger::cmd_room. Ignore menu visibility and remote views.
+  - id: axe
+    label: Acquired the axe
+    when: { variable: axe-owner, equals: 1000 }

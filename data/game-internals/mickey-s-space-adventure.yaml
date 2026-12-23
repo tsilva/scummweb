@@ -9,35 +9,130 @@ edition:
   game_id: mickey
   index_md5: b6ec04c91a05df374792872c4d4ce66d
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
+# Tools can be collected in different orders. Keep the cumulative crystal
+# count independent of the saved room changes and item-use flags.
+# The two rocks on Io use different room menus. Both throws reset
+# the lava menu, but nRocks advances. The trades leave objects in
+# room 64 (scarf), 72 (sunglasses) and 100 (bone) after inventory clears.
 variables:
+  rocks: { bank: preagi, key: rocks_thrown }
   crystals: { bank: preagi, key: crystals }
   completed: { bank: preagi, key: completed }
+  story-shown: { bank: preagi, key: story_shown }
+  temple-open: { bank: preagi, key: temple_open }
 milestones:
+  - id: untied-rope
+    label: Untied the rope from the tire swing
+    when: { bank: room_pictures, index: 1, equals: 200 }
+  - id: took-rope
+    label: Collected the rope
+    when: { bank: room_menus, index: 1, equals: 3 }
+  - id: took-bone
+    label: Collected the bone at the doghouse
+    when: { bank: room_menus, index: 154, equals: 1 }
+  - id: wrote-letter
+    label: Wrote the letter
+    when: { any: [{ bank: items, index: 3, equals: 1 }, { bank: used_items, index: 3, equals: 1 }] }
+  - id: mailed-letter
+    label: Mailed the letter
+    when: { bank: used_items, index: 3, equals: 1 }
+  - id: opened-cupboard
+    label: Opened the kitchen cupboard
+    when: { bank: room_pictures, index: 20, equals: 159 }
+  - id: got-flashlight
+    label: Found the flashlight
+    when: { bank: items, index: 0, equals: 1 }
+  - id: opened-cabinet
+    label: Opened the garage cabinet
+    when: { bank: room_pictures, index: 21, equals: 160 }
+  - id: got-crowbar
+    label: Collected the crowbar
+    when: { bank: items, index: 4, equals: 1 }
+  - id: got-wrench
+    label: Collected the wrench
+    when: { bank: items, index: 5, equals: 1 }
+  - id: opened-closet
+    label: Opened the bedroom closet
+    when: { bank: room_pictures, index: 22, equals: 161 }
+  - id: got-mattress
+    label: Collected the mattress
+    when: { bank: items, index: 6, equals: 1 }
+  - id: got-scarf
+    label: Picked up the scarf
+    when: { any: [{ bank: items, index: 7, equals: 1 }, { bank: room_objects, index: 64, equals: 18 }] }
+  - id: got-sunglasses
+    label: Collected the sunglasses
+    when: { any: [{ bank: items, index: 8, equals: 1 }, { bank: room_objects, index: 72, equals: 17 }] }
+  - id: got-scale
+    label: Collected the scale
+    when: { bank: items, index: 9, equals: 1 }
   - id: crystals-1
     label: Collected the first crystal
-    when: { variable: crystals, equals: 1 }
+    when: { variable: crystals, between: [1, 9] }
+  - id: read-story
+    label: Learned the story of the crystals
+    when: { variable: story-shown, equals: 1 }
+  - id: used-rope
+    label: Used the rope at the chasm on Venus
+    when: { bank: used_items, index: 1, equals: 1 }
+  - id: opened-probe
+    label: Opened the hatch of the Venus probe
+    when: { bank: room_pictures, index: 39, equals: 184 }
+  - id: used-wrench
+    label: Used the wrench on the probe
+    when: { bank: used_items, index: 5, equals: 1 }
+  - id: opened-entrance
+    label: Pried open the entrance on Triton
+    when: { bank: used_items, index: 4, equals: 1 }
+  - id: gave-scarf
+    label: Gave the scarf to the leader on Triton
+    when: { bank: room_objects, index: 64, equals: 18 }
+  - id: gave-sunglasses
+    label: Gave the sunglasses to the alien on Mercury
+    when: { bank: room_objects, index: 72, equals: 17 }
+  - id: gave-bone
+    label: Gave the bone to the aliens on Pluto
+    when: { bank: room_objects, index: 100, equals: 16 }
+  - id: picked-first-rock
+    label: Picked up a rock on Io
+    when: { any: [{ bank: room_menus, index: 112, equals: 1 }, { bank: room_menus, index: 119, equals: 1 }] }
+  - id: picked-second-rock
+    label: Collected both rocks on Io
+    when: { all: [{ bank: room_menus, index: 112, equals: 1 }, { bank: room_menus, index: 119, equals: 1 }] }
+  - id: threw-first-rock
+    label: Threw the first rock into the lava
+    when: { variable: rocks, between: [1, 2] }
+  - id: threw-second-rock
+    label: Threw the second rock into the lava
+    when: { variable: rocks, equals: 2 }
+  - id: used-temple-crystal
+    label: Used the crystal inside the temple
+    when: { bank: room_menus, index: 143, equals: 1 }
+  - id: opened-temple
+    label: Opened the temple door on Uranus
+    when: { variable: temple-open, equals: 1 }
   - id: crystals-2
     label: Collected 2 crystals
-    when: { variable: crystals, equals: 2 }
+    when: { variable: crystals, between: [2, 9] }
   - id: crystals-3
     label: Collected 3 crystals
-    when: { variable: crystals, equals: 3 }
+    when: { variable: crystals, between: [3, 9] }
   - id: crystals-4
     label: Collected 4 crystals
-    when: { variable: crystals, equals: 4 }
+    when: { variable: crystals, between: [4, 9] }
   - id: crystals-5
     label: Collected 5 crystals
-    when: { variable: crystals, equals: 5 }
+    when: { variable: crystals, between: [5, 9] }
   - id: crystals-6
     label: Collected 6 crystals
-    when: { variable: crystals, equals: 6 }
+    when: { variable: crystals, between: [6, 9] }
   - id: crystals-7
     label: Collected 7 crystals
-    when: { variable: crystals, equals: 7 }
+    when: { variable: crystals, between: [7, 9] }
   - id: crystals-8
     label: Collected 8 crystals
-    when: { variable: crystals, equals: 8 }
+    when: { variable: crystals, between: [8, 9] }
   - id: crystals-9
     label: Collected 9 crystals
     when: { variable: crystals, equals: 9 }

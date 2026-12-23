@@ -19,13 +19,161 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  checked-the-shooting-schedule: { bank: globals, index: 257, mask: 0x0010 } # 123, rm4
+  found-the-passwords-on-captain-halls-desk: { bank: globals, index: 257, mask: 0x0008 } # 124, rm4
+  learned-about-the-pawn-shop-burglary: { bank: globals, index: 255, mask: 0x0008 } # 92, rm6
+  confirmed-the-prints-on-the-shotgun: { bank: globals, index: 255, mask: 0x0004 } # 93, rm6
+  arranged-a-jail-interview: { bank: globals, index: 254, mask: 0x0400 } # 69, rm23
+  heard-the-witness-describe-the-escape: { bank: globals, index: 254, mask: 0x0200 } # 70, rm23
+  asked-about-pates-car: { bank: globals, index: 256, mask: 0x0002 } # 110, rm23
+  read-the-car-identification-details: { bank: globals, index: 254, mask: 0x0004 } # 77, rm14/rm104
+  identified-woody-roberts: { bank: globals, index: 258, mask: 0x0004 } # 141, rm28
+  calmed-marie: { bank: globals, index: 260, mask: 0x4000 } # 161, rm133
+  untied-marie: { bank: globals, index: 260, mask: 0x8000 } # 160, rm133
+  # Main.SetScore(points, flag) sets a saved bit on the first award.
+  found-certificate: { bank: globals, index: 252, mask: 0x4000 } # 33, Main
+  read-pratt-record: { bank: globals, index: 253, mask: 0x0080 } # 56, rm8
   # Saved MSB-first SetScore awards in Main.sc.
   called-steelton-pd: { bank: globals, index: 255, mask: 0x0002 } # 94, phone
   called-colby: { bank: globals, index: 255, mask: 0x0001 } # 95, phone
   collected-towel: { bank: globals, index: 256, mask: 0x1000 } # 99, rm42
   located-marie: { bank: globals, index: 257, mask: 0x0020 } # 122, rm133
   buckled-seat-belt: { bank: globals, index: 260, mask: 0x1000 } # 163, rm40
+  took-wallet: { bank: globals, index: 256, mask: 0x0040 } # 105, rm4
+  took-letter: { bank: globals, index: 256, mask: 0x0020 } # 106, rm4
+  took-keys: { bank: globals, index: 256, mask: 0x0080 } # 104, rm4
+  read-subpoena: { bank: globals, index: 254, mask: 0x8000 } # 64, rm4
+  opened-locker: { bank: globals, index: 253, mask: 0x0010 } # 59, rm5
+  took-handgun: { bank: globals, index: 253, mask: 0x0008 } # 60, rm5
+  took-cuffs: { bank: globals, index: 253, mask: 0x0004 } # 61, rm5
+  took-ammo: { bank: globals, index: 253, mask: 0x0002 } # 62, rm5
+  took-field-kit: { bank: globals, index: 253, mask: 0x0001 } # 63, rm2
+  got-ear-protection: { bank: globals, index: 254, mask: 0x2000 } # 66, rm10
+  replaced-target: { bank: globals, index: 254, mask: 0x1000 } # 67, rm10
+  found-blood: { bank: globals, index: 254, mask: 0x0100 } # 71, rm62
+  photographed-scene: { bank: globals, index: 254, mask: 0x0080 } # 72, rm62
+  read-name: { bank: globals, index: 254, mask: 0x0040 } # 73, rm62
+  uncovered-hand: { bank: globals, index: 256, mask: 0x0008 } # 108, rm65
+  examined-body: { bank: globals, index: 256, mask: 0x0004 } # 109, rm65
+  located-car: { bank: globals, index: 257, mask: 0x0100 } # 119, rm14
+  checked-passengers: { bank: globals, index: 255, mask: 0x2000 } # 82, rm16
+  showed-mug-shot: { bank: globals, index: 255, mask: 0x1000 } # 83, rm17
+  checked-rental: { bank: globals, index: 255, mask: 0x0800 } # 84, rm17
+  took-motel-key: { bank: globals, index: 260, mask: 0x2000 } # 162, rm25
+  swat-arrived: { bank: globals, index: 250, mask: 0x0002 } # 14, rm25
+  read-letter: { bank: globals, index: 255, mask: 0x0040 } # 89, rm26
+  collected-lab-envelope: { bank: globals, index: 254, mask: 0x4000 } # 65, rm4
+  got-ticket: { bank: globals, index: 259, mask: 0x0010 } # 155, rm16
 milestones:
+  - id: took-wallet
+    label: Took the wallet from the drawer
+    when: { flag: took-wallet }
+  - id: took-letter
+    label: Took the thank-you letter from the drawer
+    when: { flag: took-letter }
+  - id: took-keys
+    label: Took the unmarked car keys from the board
+    when: { flag: took-keys }
+  - id: found-certificate
+    label: Found the scuba certificate in the wallet
+    when: { flag: found-certificate }
+  - id: read-subpoena
+    label: Read the subpoena
+    when: { flag: read-subpoena }
+  - id: checked-the-shooting-schedule
+    label: Checked the shooting schedule
+    when: { flag: checked-the-shooting-schedule }
+  - id: found-the-passwords-on-captain-halls-desk
+    label: Found the passwords on Captain Hall's desk
+    when: { flag: found-the-passwords-on-captain-halls-desk }
+  - id: opened-locker
+    label: Opened the locker with the combination
+    when: { flag: opened-locker }
+  - id: took-handgun
+    label: Took the handgun from the locker
+    when: { flag: took-handgun }
+  - id: took-cuffs
+    label: Took the handcuffs from the locker
+    when: { flag: took-cuffs }
+  - id: took-ammo
+    label: Took the spare ammunition clips
+    when: { flag: took-ammo }
+  - id: took-field-kit
+    label: Collected the field kit
+    when: { flag: took-field-kit }
+  - id: got-ear-protection
+    label: Obtained ear protection
+    when: { flag: got-ear-protection }
+  - id: replaced-target
+    label: Replaced the firing range target
+    when: { flag: replaced-target }
+  - id: read-pratt-record
+    label: Looked up Pratt's personnel record
+    when: { flag: read-pratt-record }
+  - id: learned-about-the-pawn-shop-burglary
+    label: Learned about the pawn shop burglary
+    when: { flag: learned-about-the-pawn-shop-burglary }
+  - id: confirmed-the-prints-on-the-shotgun
+    label: Confirmed the prints on the shotgun
+    when: { flag: confirmed-the-prints-on-the-shotgun }
+  - id: arranged-a-jail-interview
+    label: Arranged a jail interview
+    when: { flag: arranged-a-jail-interview }
+  - id: heard-the-witness-describe-the-escape
+    label: Heard the witness describe the escape
+    when: { flag: heard-the-witness-describe-the-escape }
+  - id: asked-about-pates-car
+    label: Asked about Pate's car
+    when: { flag: asked-about-pates-car }
+  - id: found-blood
+    label: Found blood and footprints by the river
+    when: { flag: found-blood }
+  - id: photographed-scene
+    label: Photographed the crime scene
+    when: { flag: photographed-scene }
+  - id: read-name
+    label: Identified Bains’s jail clothes
+    when: { flag: read-name }
+  - id: uncovered-hand
+    label: Moved the rocks and uncovered a hand
+    when: { flag: uncovered-hand }
+  - id: examined-body
+    label: Examined the body under the rocks
+    when: { flag: examined-body }
+  - id: read-the-car-identification-details
+    label: Read the car identification details
+    when: { flag: read-the-car-identification-details }
+  - id: located-car
+    label: Located the missing car
+    when: { flag: located-car }
+  - id: checked-passengers
+    label: Found Luis Pate on the passenger list
+    when: { flag: checked-passengers }
+  - id: showed-mug-shot
+    label: Got a positive identification from the rental agent
+    when: { flag: showed-mug-shot }
+  - id: checked-rental
+    label: Found the rental agreement in Pate’s name
+    when: { flag: checked-rental }
+  - id: identified-woody-roberts
+    label: Identified Woody Roberts
+    when: { flag: identified-woody-roberts }
+  - id: took-motel-key
+    label: Received the motel key
+    when: { flag: took-motel-key }
+  - id: swat-arrived
+    label: Called in the SWAT team
+    when: { flag: swat-arrived }
+  - id: read-letter
+    label: Read the letter about Roberts
+    when: { flag: read-letter }
+  - id: collected-lab-envelope
+    label: Collected the crime lab envelope
+    when: { flag: collected-lab-envelope }
+  - id: got-ticket
+    label: Obtained the plane ticket
+    when: { flag: got-ticket }
   - id: flight
     label: "Boarded the flight"
     when: { room: flight }
@@ -33,12 +181,6 @@ milestones:
     label: Buckled the seat belt on the flight
     implies: [flight]
     when: { flag: buckled-seat-belt }
-  - id: next-investigation
-    label: "Reached the next day of the investigation"
-    when: { room: next-investigation }
-  - id: sewer-entrance
-    label: "Entered the sewer"
-    when: { room: sewer-entrance }
   - id: reached-rescue
     label: Reached the rescue confrontation
     when: { room: rescue-confrontation }
@@ -55,6 +197,12 @@ milestones:
     label: Located Marie
     implies: [reached-rescue]
     when: { flag: located-marie }
+  - id: calmed-marie
+    label: Calmed Marie
+    when: { flag: calmed-marie }
+  - id: untied-marie
+    label: Untied Marie
+    when: { flag: untied-marie }
   - id: winning-ending
     label: Rescued Marie and reached the finale
     implies: [reached-rescue]
@@ -62,3 +210,10 @@ milestones:
       all:
         - { room: finale }
         - { variable: previous-room, equals: 133 }
+observations:
+  - id: next-investigation
+    label: "Reached the next day of the investigation"
+    when: { room: next-investigation }
+  - id: sewer-entrance
+    label: "Entered the sewer"
+    when: { room: sewer-entrance }

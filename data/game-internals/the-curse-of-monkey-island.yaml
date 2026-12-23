@@ -16,6 +16,27 @@ rooms:
   part-5: 8
   part-6: 88
 flags:
+  recognized-wally: { bank: scumm_bit_bytes, index: 22, mask: 0x40 } # Bit 182, local script 2004.
+  learned-of-the-secret-weapon: { bank: scumm_bit_bytes, index: 23, mask: 0x10 } # Bit 188, local script 2004.
+  met-murray: { bank: scumm_bit_bytes, index: 27, mask: 0x20 } # Bit 221, local script 2008.
+  discovered-puerto-pollo: { bank: scumm_bit_bytes, index: 59, mask: 0x04 } # Bit 474, local script 2002.
+  found-the-beach-cabana: { bank: scumm_bit_bytes, index: 59, mask: 0x08 } # Bit 475, local script 2002.
+  met-kenny: { bank: scumm_bit_bytes, index: 32, mask: 0x10 } # Bit 260, global script.
+  identified-slappy-cromwell: { bank: scumm_bit_bytes, index: 33, mask: 0x10 } # Bit 268, local script 2010.
+  met-palido: { bank: scumm_bit_bytes, index: 33, mask: 0x40 } # Bit 270, local script 2005.
+  discovered-the-lice: { bank: scumm_bit_bytes, index: 3, mask: 0x20 } # Bit 29, local script 2001.
+  met-edward-vanhelgen: { bank: scumm_bit_bytes, index: 25, mask: 0x01 } # Bit 200, local script 2021.
+  met-cutthroat-bill: { bank: scumm_bit_bytes, index: 25, mask: 0x40 } # Bit 206, local script 2019.
+  made-a-bottomless-mug: { bank: scumm_bit_bytes, index: 52, mask: 0x02 } # Bit 417, global script.
+  weighted-the-pie-pan: { bank: scumm_bit_bytes, index: 21, mask: 0x40 } # Bit 174, object.
+  located-the-hotel: { bank: scumm_bit_bytes, index: 59, mask: 0x10 } # Bit 476, local script 2002.
+  met-goodsoup: { bank: scumm_bit_bytes, index: 47, mask: 0x08 } # Bit 379, local script 2003.
+  met-madame-xima: { bank: scumm_bit_bytes, index: 15, mask: 0x01 } # Bit 120, local script 2024.
+  identified-the-goodsoup-family-history: { bank: scumm_bit_bytes, index: 11, mask: 0x80 } # Bit 95, object.
+  found-the-village: { bank: scumm_bit_bytes, index: 59, mask: 0x40 } # Bit 478, local script 2003.
+  met-lemonhead: { bank: scumm_bit_bytes, index: 48, mask: 0x40 } # Bit 390, local script 2011.
+  met-minnie: { bank: scumm_bit_bytes, index: 48, mask: 0x01 } # Bit 384, local script 2003.
+  met-the-flying-welshman: { bank: scumm_bit_bytes, index: 13, mask: 0x08 } # Bit 107, local script 2003.
   recruited-crew: { bank: scumm_bit_bytes, index: 5, mask: 0x20 } # Bit 45, g180.
   secured-elaine-aboard: { bank: scumm_bit_bytes, index: 3, mask: 0x10 } # Bit 28, g116.
   reached-elaine-on-blood-island: { bank: scumm_bit_bytes, index: 59, mask: 0x20 } # Bit 477, r058 local 2005.
@@ -26,42 +47,136 @@ flags:
 objects:
   # Room 82 objects 1297 and 1299 bring the keg to state 2 with the fuse.
   rum-keg: 1299
+# The numbered parts are sequential. Saved crew, island and showdown
+# puzzle states prove the corresponding part after its title card is gone.
 milestones:
+  - id: recognized-wally
+    label: Recognized Wally
+    when: { flag: recognized-wally }
+  - id: learned-of-the-secret-weapon
+    label: Learned of the secret weapon
+    when: { flag: learned-of-the-secret-weapon }
   - id: part-2
     label: Reached Plunder Island
     when: { room: part-2 }
+  - id: met-murray
+    label: Met Murray
+    when: { flag: met-murray }
+  - id: discovered-puerto-pollo
+    label: Discovered Puerto Pollo
+    implies: [part-2]
+    when: { flag: discovered-puerto-pollo }
+  - id: found-the-beach-cabana
+    label: Found the beach cabana
+    implies: [part-2]
+    when: { flag: found-the-beach-cabana }
+  - id: met-kenny
+    label: Met Kenny
+    implies: [part-2]
+    when: { flag: met-kenny }
+  - id: identified-slappy-cromwell
+    label: Identified Slappy Cromwell
+    implies: [part-2]
+    when: { flag: identified-slappy-cromwell }
+  - id: met-palido
+    label: Met Palido
+    implies: [part-2]
+    when: { flag: met-palido }
+  - id: discovered-the-lice
+    label: Discovered the lice
+    implies: [part-2]
+    when: { flag: discovered-the-lice }
+  - id: met-edward-vanhelgen
+    label: Met Edward VanHelgen
+    implies: [part-2]
+    when: { flag: met-edward-vanhelgen }
+  - id: met-cutthroat-bill
+    label: Met Cutthroat Bill
+    implies: [part-2]
+    when: { flag: met-cutthroat-bill }
+  - id: made-a-bottomless-mug
+    label: Made a bottomless mug
+    implies: [part-2]
+    when: { flag: made-a-bottomless-mug }
+  - id: weighted-the-pie-pan
+    label: Weighted the pie pan
+    implies: [part-2]
+    when: { flag: weighted-the-pie-pan }
   - id: recruited-crew
     label: Recruited all three barbers
+    implies: [part-2]
     when: { flag: recruited-crew }
   - id: secured-elaine-aboard
     label: Moved Elaine’s statue to the crow’s nest
+    implies: [part-2]
     when: { flag: secured-elaine-aboard }
   - id: part-3
     label: Sailed into the pirate blockade
+    implies: [part-2]
     when: { room: part-3 }
   - id: part-4
     label: Reached Blood Island
+    implies: [part-3]
     when: { room: part-4 }
+  - id: located-the-hotel
+    label: Located the hotel
+    implies: [part-4]
+    when: { flag: located-the-hotel }
+  - id: met-goodsoup
+    label: Met Goodsoup
+    implies: [part-4]
+    when: { flag: met-goodsoup }
+  - id: met-madame-xima
+    label: Met Madame Xima
+    implies: [part-4]
+    when: { flag: met-madame-xima }
+  - id: identified-the-goodsoup-family-history
+    label: Identified the Goodsoup family history
+    implies: [part-4]
+    when: { flag: identified-the-goodsoup-family-history }
+  - id: found-the-village
+    label: Found the village
+    implies: [part-4]
+    when: { flag: found-the-village }
+  - id: met-lemonhead
+    label: Met Lemonhead
+    implies: [part-4]
+    when: { flag: met-lemonhead }
+  - id: met-minnie
+    label: Met Minnie
+    implies: [part-4]
+    when: { flag: met-minnie }
   - id: reached-elaine-on-blood-island
     label: Found Elaine’s statue on Blood Island
+    implies: [part-4]
     when: { flag: reached-elaine-on-blood-island }
   - id: removed-cursed-ring
     label: Removed the cursed ring from Elaine
+    implies: [part-4]
     when: { flag: removed-cursed-ring }
+  - id: met-the-flying-welshman
+    label: Met the Flying Welshman
+    implies: [part-4]
+    when: { flag: met-the-flying-welshman }
   - id: helped-ferryman-navigate
     label: Helped the ferryman navigate with a compass
+    implies: [part-4]
     when: { flag: helped-ferryman-navigate }
   - id: reached-skull-island
     label: Reached Skull Island
+    implies: [part-4]
     when: { flag: reached-skull-island }
   - id: part-5
     label: Reached the Carnival of the Damned
+    implies: [part-4]
     when: { room: part-5 }
   - id: part-6
     label: Reached the final showdown
+    implies: [part-5]
     when: { room: part-6 }
   - id: prepared-rum-keg
     label: Prepared the rum keg to trap LeChuck
+    implies: [part-6]
     when: { object: rum-keg, equals: 2 }
   - id: winning-ending
     label: Defeated LeChuck and lifted the curse

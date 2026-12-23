@@ -1,7 +1,9 @@
 # English Windows CD 1.0.
 # Script reference: https://github.com/sluicebox/sci-scripts/tree/870a8015b689474484bf3d8b41416956d4315432/torin-win-1.0/src
 # roPickAChapter can open the credits directly. Only roEnd advances there after the family reunion.
-# The chapter picker opens the same chapter introductions. Use the previous room to distinguish each puzzle exit.
+# Only the puzzle exits set these oFlags bits. roPickAChapter supplies items
+# and a chapter number without setting them. Never infer a skipped chapter.
+# Keep transition checks for the frames before each script sets its flag.
 schema_version: 1
 game: torin-s-passage
 engine_id: sci
@@ -20,25 +22,301 @@ rooms:
   credits: 51500
 variables:
   previous-room: { bank: globals, index: 12 }
+flags:
+  peeled-inchie-off: { bank: puzzle_flags, index: 0, mask: 0x10 } # 11, roLeaves
+  picked-up-boogle: { bank: puzzle_flags, index: 0, mask: 0x02 } # 14, roForestScroll
+  climbed-to-the-root: { bank: puzzle_flags, index: 1, mask: 0x80 } # 24, roBog
+  opened-the-door-to-the-outhouse: { bank: puzzle_flags, index: 3, mask: 0x4000 } # 49, roDragonCave
+  took-the-tabletop: { bank: puzzle_flags, index: 3, mask: 0x2000 } # 50, roSeraglio
+  took-the-sign: { bank: puzzle_flags, index: 3, mask: 0x1000 } # 51, roSeraglio
+  picked-up-the-floor-tile: { bank: puzzle_flags, index: 3, mask: 0x200 } # 54, roThroneRoom
+  took-the-clothespin: { bank: puzzle_flags, index: 3, mask: 0x100 } # 55, roCliffScroller
+  spoke-to-the-king: { bank: puzzle_flags, index: 4, mask: 0x400 } # 69, roThroneRoom
+  got-boogle-washed: { bank: puzzle_flags, index: 4, mask: 0x01 } # 79, roCliffScroller
+  climbed-to-the-seraglio: { bank: puzzle_flags, index: 5, mask: 0x2000 } # 82, roCliffScroller
+  put-on-the-clothespin: { bank: puzzle_flags, index: 5, mask: 0x08 } # 92, roSkunkCave
+  dropped-the-smelly-carpet: { bank: puzzle_flags, index: 5, mask: 0x01 } # 95, roSeraglio
+  fanned-the-smell: { bank: puzzle_flags, index: 6, mask: 0x8000 } # 96, roSeraglio
+  opened-the-left-door: { bank: puzzle_flags, index: 7, mask: 0x10 } # 123, roMusicPuzzle
+  opened-the-right-door: { bank: puzzle_flags, index: 7, mask: 0x08 } # 124, roMusicPuzzle
+  cleaned-the-console: { bank: puzzle_flags, index: 8, mask: 0x4000 } # 129, roAstheniaEntrance
+  sent-the-cannonball-down: { bank: puzzle_flags, index: 8, mask: 0x1000 } # 131, roCannonBall
+  jumped-into-the-basket: { bank: puzzle_flags, index: 8, mask: 0x400 } # 133, roCaretakers
+  cut-the-rope: { bank: puzzle_flags, index: 8, mask: 0x04 } # 141, roCatapult
+  pushed-the-lever: { bank: puzzle_flags, index: 9, mask: 0x800 } # 148, roSteppingStones
+  took-the-poster: { bank: puzzle_flags, index: 10, mask: 0x4000 } # 161, roBackstageAmp
+  got-the-rabbit-into-the-hat: { bank: puzzle_flags, index: 10, mask: 0x800 } # 164, roBackstageAmp
+  picked-up-the-bow: { bank: puzzle_flags, index: 10, mask: 0x08 } # 172, roBackstageAmp
+  collected-the-rosin: { bank: puzzle_flags, index: 10, mask: 0x04 } # 173, roBackstageAmp
+  applied-rosin-to-the-bow: { bank: puzzle_flags, index: 11, mask: 0x8000 } # 176, oInvHandler
+  picked-up-the-dawburr: { bank: puzzle_flags, index: 11, mask: 0x4000 } # 177, roInPlanter
+  coated-the-dawburr-in-sap: { bank: puzzle_flags, index: 11, mask: 0x2000 } # 178, roSlipperySlope
+  reached-chapter-2: { bank: puzzle_flags, index: 2, mask: 0x0004 } # 45, roPortalChamber
+  reached-chapter-3: { bank: puzzle_flags, index: 7, mask: 0x8000 } # 112, roCliffTransporter
+  reached-chapter-4: { bank: puzzle_flags, index: 7, mask: 0x0004 } # 125, roMusicPuzzle
+  reached-chapter-5: { bank: puzzle_flags, index: 9, mask: 0x0001 } # 159, roAsthExit
+  reached-lycentia: { bank: puzzle_flags, index: 14, mask: 0x2000 } # 226, roLycentiasHorrors
+  reunited-family: { bank: puzzle_flags, index: 14, mask: 0x1000 } # 227, roEnd
+  picked-up-axe: { bank: puzzle_flags, index: 0, mask: 0x8000 } # 0, roFahrmHouseExt
+  picked-up-rope: { bank: puzzle_flags, index: 0, mask: 0x4000 } # 1, roFahrmHouseExt
+  picked-berries: { bank: puzzle_flags, index: 0, mask: 0x0800 } # 4, roForestScroll
+  picked-root: { bank: puzzle_flags, index: 0, mask: 0x0400 } # 5, roForestScroll
+  collected-snails: { bank: puzzle_flags, index: 0, mask: 0x0200 } # 6, roSnails
+  dropped-snails: { bank: puzzle_flags, index: 0, mask: 0x0100 } # 7, roCrystalCityMoat
+  bungeed-into-bog: { bank: puzzle_flags, index: 0, mask: 0x0020 } # 10, roBog
+  caught-slugs: { bank: puzzle_flags, index: 1, mask: 0x2000 } # 18, roForestScroll
+  solved-crystal-console: { bank: puzzle_flags, index: 2, mask: 0x0008 } # 44, roCrystalConsole
+  picked-up-trivet: { bank: puzzle_flags, index: 3, mask: 0x8000 } # 48, roBitternuts
+  received-invitation: { bank: puzzle_flags, index: 3, mask: 0x0080 } # 56, roThroneRoom
+  took-beest-leg: { bank: puzzle_flags, index: 3, mask: 0x0040 } # 57, roThroneRoom
+  took-pillow: { bank: puzzle_flags, index: 3, mask: 0x0010 } # 59, roSeraglio
+  took-carpet: { bank: puzzle_flags, index: 3, mask: 0x0008 } # 60, roSeraglio
+  took-fan: { bank: puzzle_flags, index: 3, mask: 0x0002 } # 62, roSeraglio
+  got-locket: { bank: puzzle_flags, index: 3, mask: 0x0001 } # 63, roThroneRoom
+  delivered-invitation: { bank: puzzle_flags, index: 4, mask: 0x1000 } # 67, roBitternuts
+  gave-pillow: { bank: puzzle_flags, index: 3, mask: 0x0400 } # 53, roVedarCu
+  took-gong: { bank: puzzle_flags, index: 5, mask: 0x0002 } # 94, roSeraglio
+  got-knife: { bank: puzzle_flags, index: 7, mask: 0x4000 } # 113, roPergolaCity
+  showed-locket: { bank: puzzle_flags, index: 7, mask: 0x0100 } # 119, roPergolaCity
+  solved-star-puzzle: { bank: puzzle_flags, index: 7, mask: 0x0040 } # 121, roStarPuzzle
+  first-music-stage: { bank: puzzle_flags, index: 7, mask: 0x0020 } # 122, roMusicPuzzle
+  took-ammonia: { bank: puzzle_flags, index: 7, mask: 0x0002 } # 126, roAstheniaEntrance
+  opened-console: { bank: puzzle_flags, index: 8, mask: 0x8000 } # 128, roAstheniaEntrance
+  basket-ball: { bank: puzzle_flags, index: 8, mask: 0x0200 } # 134, roCaretakers
+  took-wrench: { bank: puzzle_flags, index: 9, mask: 0x0080 } # 152, roSpitsOfLand
+  fired-cannon: { bank: puzzle_flags, index: 9, mask: 0x0010 } # 155, roLavaCrossing
+  solved-exit-puzzle: { bank: puzzle_flags, index: 9, mask: 0x0008 } # 156, roAsthExitPuzzle
+  took-bagpipes: { bank: puzzle_flags, index: 10, mask: 0x2000 } # 162, roBackstageAmp
+  took-hat: { bank: puzzle_flags, index: 10, mask: 0x1000 } # 163, roBackstageAmp
+  took-cane: { bank: puzzle_flags, index: 10, mask: 0x0400 } # 165, roBackstageAmp
+  made-wand: { bank: puzzle_flags, index: 10, mask: 0x0200 } # 166, oInvHandler
+  took-saw: { bank: puzzle_flags, index: 10, mask: 0x0010 } # 171, roBackstageAmp
+  made-hanky: { bank: puzzle_flags, index: 10, mask: 0x0002 } # 174, oInvHandler
+  delivered-rabbit: { bank: puzzle_flags, index: 12, mask: 0x0080 } # 200, roBackstageAmp
+  delivered-wand: { bank: puzzle_flags, index: 12, mask: 0x0040 } # 201, roBackstageAmp
+  delivered-kerchief: { bank: puzzle_flags, index: 12, mask: 0x0020 } # 202, roBackstageAmp
+  received-book: { bank: puzzle_flags, index: 10, mask: 0x0100 } # 167, roBackstageAmp
 milestones:
+  - id: picked-up-axe
+    label: Picked up the axe
+    when: { flag: picked-up-axe }
+  - id: picked-up-rope
+    label: Picked up the rope
+    when: { flag: picked-up-rope }
+  - id: picked-berries
+    label: Picked the berries
+    when: { flag: picked-berries }
+  - id: picked-root
+    label: Collected the root
+    when: { flag: picked-root }
+  - id: collected-snails
+    label: Collected the snails
+    when: { flag: collected-snails }
+  - id: dropped-snails
+    label: Dropped the snails at the moat
+    when: { flag: dropped-snails }
+  - id: bungeed-into-bog
+    label: Bungeed into the bog
+    when: { flag: bungeed-into-bog }
+  - id: caught-slugs
+    label: Caught the slugs
+    when: { flag: caught-slugs }
+  - id: solved-crystal-console
+    label: Solved the crystal console
+    when: { flag: solved-crystal-console }
+  - id: peeled-inchie-off
+    label: Peeled Inchie off
+    when: { flag: peeled-inchie-off }
+  - id: picked-up-boogle
+    label: Picked up Boogle
+    when: { flag: picked-up-boogle }
+  - id: climbed-to-the-root
+    label: Climbed to the root
+    when: { flag: climbed-to-the-root }
   - id: reached-chapter-2
     label: Opened the portal to chapter 2
-    when: { all: [{ room: chapter-two }, { variable: previous-room, equals: 15200 }] }
+    when: { any: [{ flag: reached-chapter-2 }, { all: [{ room: chapter-two }, { variable: previous-room, equals: 15200 }] }] }
+  - id: picked-up-trivet
+    label: Picked up the trivet
+    when: { flag: picked-up-trivet }
+  - id: received-invitation
+    label: Received the invitation
+    when: { flag: received-invitation }
+  - id: took-beest-leg
+    label: Took the beest leg
+    when: { flag: took-beest-leg }
+  - id: took-pillow
+    label: Took the pillow
+    when: { flag: took-pillow }
+  - id: took-carpet
+    label: Took the carpet
+    when: { flag: took-carpet }
+  - id: took-fan
+    label: Took the fan
+    when: { flag: took-fan }
+  - id: got-locket
+    label: Obtained the locket
+    when: { flag: got-locket }
+  - id: delivered-invitation
+    label: Delivered the invitation
+    when: { flag: delivered-invitation }
+  - id: gave-pillow
+    label: Gave away the pillow
+    when: { flag: gave-pillow }
+  - id: took-gong
+    label: Took the gong
+    when: { flag: took-gong }
+  - id: opened-the-door-to-the-outhouse
+    label: Opened the door to the outhouse
+    when: { flag: opened-the-door-to-the-outhouse }
+  - id: took-the-tabletop
+    label: Took the tabletop
+    when: { flag: took-the-tabletop }
+  - id: took-the-sign
+    label: Took the sign
+    when: { flag: took-the-sign }
+  - id: picked-up-the-floor-tile
+    label: Picked up the floor tile
+    when: { flag: picked-up-the-floor-tile }
+  - id: took-the-clothespin
+    label: Took the clothespin
+    when: { flag: took-the-clothespin }
+  - id: spoke-to-the-king
+    label: Spoke to the king
+    when: { flag: spoke-to-the-king }
+  - id: got-boogle-washed
+    label: Got Boogle washed
+    when: { flag: got-boogle-washed }
+  - id: climbed-to-the-seraglio
+    label: Climbed to the seraglio
+    when: { flag: climbed-to-the-seraglio }
+  - id: put-on-the-clothespin
+    label: Put on the clothespin
+    when: { flag: put-on-the-clothespin }
+  - id: dropped-the-smelly-carpet
+    label: Dropped the smelly carpet
+    when: { flag: dropped-the-smelly-carpet }
+  - id: fanned-the-smell
+    label: Fanned the smell
+    when: { flag: fanned-the-smell }
   - id: reached-chapter-3
     label: Activated the transporter to chapter 3
-    when: { all: [{ room: chapter-three }, { variable: previous-room, equals: 20800 }] }
+    when: { any: [{ flag: reached-chapter-3 }, { all: [{ room: chapter-three }, { variable: previous-room, equals: 20800 }] }] }
+  - id: got-knife
+    label: Obtained the knife in Pergola
+    when: { flag: got-knife }
+  - id: showed-locket
+    label: Showed the open locket
+    when: { flag: showed-locket }
+  - id: solved-star-puzzle
+    label: Solved the star puzzle
+    when: { flag: solved-star-puzzle }
+  - id: first-music-stage
+    label: Completed the first stage of the music puzzle
+    when: { flag: first-music-stage }
+  - id: opened-the-left-door
+    label: Opened the left door
+    when: { flag: opened-the-left-door }
+  - id: opened-the-right-door
+    label: Opened the right door
+    when: { flag: opened-the-right-door }
   - id: reached-chapter-4
     label: Solved the music puzzle to reach chapter 4
-    when: { all: [{ room: chapter-four }, { variable: previous-room, equals: 30500 }] }
+    when: { any: [{ flag: reached-chapter-4 }, { all: [{ room: chapter-four }, { variable: previous-room, equals: 30500 }] }] }
+  - id: took-ammonia
+    label: Took the ammonia
+    when: { flag: took-ammonia }
+  - id: opened-console
+    label: Opened the console door
+    when: { flag: opened-console }
+  - id: basket-ball
+    label: Put the ball in the basket
+    when: { flag: basket-ball }
+  - id: took-wrench
+    label: Took the wrench
+    when: { flag: took-wrench }
+  - id: fired-cannon
+    label: Fired the cannon at the lava crossing
+    when: { flag: fired-cannon }
+  - id: solved-exit-puzzle
+    label: Solved the Asthenia exit puzzle
+    when: { flag: solved-exit-puzzle }
+  - id: cleaned-the-console
+    label: Cleaned the console
+    when: { flag: cleaned-the-console }
+  - id: sent-the-cannonball-down
+    label: Sent the cannonball down
+    when: { flag: sent-the-cannonball-down }
+  - id: jumped-into-the-basket
+    label: Jumped into the basket
+    when: { flag: jumped-into-the-basket }
+  - id: cut-the-rope
+    label: Cut the rope
+    when: { flag: cut-the-rope }
+  - id: pushed-the-lever
+    label: Pushed the lever
+    when: { flag: pushed-the-lever }
   - id: reached-chapter-5
     label: Exited Asthenia into chapter 5
-    when: { all: [{ room: chapter-five }, { variable: previous-room, equals: -24636 }] }
+    when: { any: [{ flag: reached-chapter-5 }, { all: [{ room: chapter-five }, { variable: previous-room, equals: -24636 }] }] }
+  - id: took-bagpipes
+    label: Took the bagpipes
+    when: { flag: took-bagpipes }
+  - id: took-hat
+    label: Took the top hat
+    when: { flag: took-hat }
+  - id: took-cane
+    label: Took the cane
+    when: { flag: took-cane }
+  - id: made-wand
+    label: Made the magic wand
+    when: { flag: made-wand }
+  - id: took-saw
+    label: Took the saw
+    when: { flag: took-saw }
+  - id: made-hanky
+    label: Made the handkerchief
+    when: { flag: made-hanky }
+  - id: delivered-rabbit
+    label: Gave Zippy the rabbit
+    when: { flag: delivered-rabbit }
+  - id: delivered-wand
+    label: Gave Zippy the wand
+    when: { flag: delivered-wand }
+  - id: delivered-kerchief
+    label: Gave Zippy the handkerchief
+    when: { flag: delivered-kerchief }
+  - id: received-book
+    label: Received the magician’s book
+    when: { flag: received-book }
+  - id: took-the-poster
+    label: Took the poster
+    when: { flag: took-the-poster }
+  - id: got-the-rabbit-into-the-hat
+    label: Got the rabbit into the hat
+    when: { flag: got-the-rabbit-into-the-hat }
+  - id: picked-up-the-bow
+    label: Picked up the bow
+    when: { flag: picked-up-the-bow }
+  - id: collected-the-rosin
+    label: Collected the rosin
+    when: { flag: collected-the-rosin }
+  - id: applied-rosin-to-the-bow
+    label: Applied rosin to the bow
+    when: { flag: applied-rosin-to-the-bow }
+  - id: picked-up-the-dawburr
+    label: Picked up the dawburr
+    when: { flag: picked-up-the-dawburr }
+  - id: coated-the-dawburr-in-sap
+    label: Coated the dawburr in sap
+    when: { flag: coated-the-dawburr-in-sap }
   - id: reached-lycentia
     label: Reached Lycentia’s final trials
-    when: { room: lycentias-horrors }
+    when: { any: [{ flag: reached-lycentia }, { room: lycentias-horrors }] }
   - id: reunited-family
     label: Reached the family reunion
-    when: { room: reunion }
+    implies: [reached-lycentia]
+    when: { any: [{ flag: reunited-family }, { room: reunion }] }
   - id: winning-ending
     label: Reunited Torin’s family
     implies: [reunited-family, reached-lycentia]

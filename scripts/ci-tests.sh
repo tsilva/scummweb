@@ -12,7 +12,7 @@ files=()
 for file in test/*.test.mjs; do
   case "${file##*/}" in
     # Tests that read the managed runtime, generated metadata or public cards.
-    continue-saves.*|game-exit.*|keyboard-runtime.*|runtime-*|scummvm-filesystem.*|\
+    continue-saves.*|game-exit.*|keyboard-runtime.*|native-telemetry.*|runtime-*|scummvm-filesystem.*|\
     scummvm-shell-*|seo.*|skip-intro-config.*|social-cards.*) group=built ;;
     # Balance the longer source tests across both runners on main. Review
     # builds still compile here, so leave those tests on their source runner.

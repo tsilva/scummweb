@@ -19,6 +19,14 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  examined-the-door-jamb: { bank: globals, index: 143, mask: 0x8000 } # 159, rm043
+  examined-the-dashboard: { bank: globals, index: 144, mask: 0x0001 } # 160, lookDashScript
+  answered-the-phone: { bank: globals, index: 144, mask: 0x0004 } # 162, rm031
+  spoke-to-marie: { bank: globals, index: 144, mask: 0x0020 } # 165, rm033
+  went-into-hiding: { bank: globals, index: 146, mask: 0x0004 } # 194, rm46
+  # Only these room scripts set the following saved flags.
+  hotel-delphoria-28: { bank: globals, index: 135, mask: 0x1000 } # rm50
   # Saved LSB-first SetScore awards in Main.sc.
   got-memo: { bank: globals, index: 140, mask: 0x4000 } # 110, rm015
   completed-memo: { bank: globals, index: 141, mask: 0x0008 } # 115, rm012/rm016
@@ -42,7 +50,7 @@ milestones:
     when: { room: felony-stop }
   - id: hotel-delphoria
     label: "Reached the Hotel Delphoria"
-    when: { room: hotel-delphoria }
+    when: { any: [{ room: hotel-delphoria }, { flag: hotel-delphoria-28 }] }
   - id: confronted-bains
     label: Reached the confrontation with Bains
     when: { room: bains-confrontation }
@@ -90,6 +98,21 @@ milestones:
   - id: interrogated-suspect
     label: Interrogated the suspect
     when: { flag: interrogated-suspect }
+  - id: examined-the-door-jamb
+    label: Examined the door jamb
+    when: { flag: examined-the-door-jamb }
+  - id: examined-the-dashboard
+    label: Examined the dashboard
+    when: { flag: examined-the-dashboard }
+  - id: answered-the-phone
+    label: Answered the phone
+    when: { flag: answered-the-phone }
+  - id: spoke-to-marie
+    label: Spoke to Marie
+    when: { flag: spoke-to-marie }
+  - id: went-into-hiding
+    label: Went into hiding
+    when: { flag: went-into-hiding }
   - id: made-hotel-call
     label: Made the hotel phone call
     when: { flag: made-hotel-call }

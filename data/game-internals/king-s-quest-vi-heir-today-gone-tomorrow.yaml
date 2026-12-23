@@ -21,6 +21,15 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  talked-to-the-ferryman: { bank: globals, index: 138, mask: 0x0004 } # 29, rm290
+  spoke-with-the-chess-queens: { bank: globals, index: 139, mask: 0x0100 } # 39, rm490
+  examined-the-parchment: { bank: globals, index: 140, mask: 0x0040 } # 57, rm460
+  met-the-druids: { bank: globals, index: 137, mask: 0x0002 } # 14, rm580
+  made-it-rain: { bank: globals, index: 141, mask: 0x0020 } # 74, rm580
+  collected-leaf: { bank: globals, index: 145, mask: 0x0020 } # 138, rm390
+  took-embers: { bank: globals, index: 145, mask: 0x0008 } # 140, rm580
+  pulled-nail: { bank: globals, index: 142, mask: 0x0080 } # 88, rm880
   # n913.sc stores numbered flags most-significant bit first.
   reached-winged-ones: { bank: globals, index: 137, mask: 0x2000 } # Flag 2, rm370.
   oracle-water: { bank: globals, index: 137, mask: 0x1000 } # Flag 3, rm380.
@@ -32,19 +41,92 @@ flags:
   collected-styx-water: { bank: globals, index: 140, mask: 0x0020 } # Flag 58, rm660.
   painted-castle-door: { bank: globals, index: 138, mask: 0x0100 } # Flag 23, rm230.
   solidified-castle-door: { bank: globals, index: 138, mask: 0x0080 } # Flag 24, rm230.
+  moved-plank: { bank: globals, index: 142, mask: 0x0008 } # 92, rm200
+  befriended-sing-sing: { bank: globals, index: 138, mask: 0x0400 } # 21, rm210
+  took-ribbon: { bank: globals, index: 142, mask: 0x0004 } # 93, rm210
+  found-ink: { bank: globals, index: 143, mask: 0x0001 } # 111, rm240
+  gave-rose: { bank: globals, index: 139, mask: 0x0400 } # 37, rm250
+  asked-about-spell-book: { bank: globals, index: 137, mask: 0x0100 } # 7, rm270
+  took-mint: { bank: globals, index: 142, mask: 0x0020 } # 90, rm280
+  traded-lamps: { bank: globals, index: 137, mask: 0x0008 } # 12, lampTradeScr
+  used-hole: { bank: globals, index: 144, mask: 0x2000 } # 114, rm407
+  took-milk: { bank: globals, index: 145, mask: 0x2000 } # 130, rm470
+  gathered-ooze: { bank: globals, index: 141, mask: 0x0800 } # 68, rm470
+  picked-lettuce: { bank: globals, index: 144, mask: 0x0100 } # 119, n483
+  threw-lettuce: { bank: globals, index: 137, mask: 0x0004 } # 13, rm520
+  unraveled-web: { bank: globals, index: 147, mask: 0x8000 } # 160, blackWidowInset
+  mixed-paint: { bank: globals, index: 138, mask: 0x0200 } # 22, mixPaintScr
+  removed-picture: { bank: globals, index: 142, mask: 0x0100 } # 87, rm880
 milestones:
+  - id: moved-plank
+    label: Moved the plank on the beach
+    when: { flag: moved-plank }
+  - id: befriended-sing-sing
+    label: Befriended Sing Sing
+    when: { flag: befriended-sing-sing }
+  - id: took-ribbon
+    label: Took the ribbon
+    when: { flag: took-ribbon }
+  - id: found-ink
+    label: Found the ink in the urn
+    when: { flag: found-ink }
+  - id: gave-rose
+    label: Gave away the rose
+    when: { flag: gave-rose }
+  - id: asked-about-spell-book
+    label: Asked about the spell book
+    when: { flag: asked-about-spell-book }
+  - id: talked-to-the-ferryman
+    label: Talked to the ferryman
+    when: { flag: talked-to-the-ferryman }
+  - id: took-mint
+    label: Took a mint
+    when: { flag: took-mint }
+  - id: traded-lamps
+    label: Traded lamps
+    when: { flag: traded-lamps }
+  - id: collected-leaf
+    label: Collected a leaf
+    when: { flag: collected-leaf }
   - id: winged-ones
     label: Reached the Winged Ones
     when: { any: [{ room: winged-ones }, { flag: reached-winged-ones }] }
-  - id: oracle
-    label: Met the Oracle
-    when: { any: [{ room: oracle }, { flag: oracle-water }] }
   - id: oracle-water
     label: Received sacred water from the Oracle
     when: { flag: oracle-water }
+  - id: used-hole
+    label: Placed the hole in the wall
+    when: { flag: used-hole }
+  - id: took-milk
+    label: Took a bottle of milk from the milkweed bush
+    when: { flag: took-milk }
+  - id: spoke-with-the-chess-queens
+    label: Spoke with the chess queens
+    when: { flag: spoke-with-the-chess-queens }
+  - id: examined-the-parchment
+    label: Examined the parchment
+    when: { flag: examined-the-parchment }
+  - id: gathered-ooze
+    label: Filled the teacup with swamp ooze
+    when: { flag: gathered-ooze }
+  - id: picked-lettuce
+    label: Picked the lettuce
+    when: { flag: picked-lettuce }
+  - id: threw-lettuce
+    label: Threw the lettuce into the pond
+    when: { flag: threw-lettuce }
+  - id: unraveled-web
+    label: Unraveled the spider web
+    when: { flag: unraveled-web }
   - id: picked-white-rose
     label: Picked a white rose
     when: { flag: picked-white-rose }
+  - id: met-the-druids
+    label: Met the druids
+    when: { flag: met-the-druids }
+  - id: made-it-rain
+    label: Made it rain
+    when: { flag: made-it-rain }
   - id: advanced-to-castle
     label: Reached the Beast’s garden
     when: { any: [{ room: beast-castle }, { flag: freed-beast }, { flag: received-beasts-ring }] }
@@ -63,9 +145,12 @@ milestones:
   - id: collected-styx-water
     label: Collected water from the River Styx
     when: { flag: collected-styx-water }
-  - id: crossed-with-charon
-    label: Paid Charon to cross into the Underworld
-    when: { room: underworld-crossing }
+  - id: took-embers
+    label: Collected the embers
+    when: { flag: took-embers }
+  - id: mixed-paint
+    label: Mixed the magic paint
+    when: { flag: mixed-paint }
   - id: painted-castle-door
     label: Painted a door on the castle wall
     when: { flag: painted-castle-door }
@@ -73,13 +158,26 @@ milestones:
     label: Cast the spell to make the painted door real
     implies: [painted-castle-door]
     when: { flag: solidified-castle-door }
+  - id: removed-picture
+    label: Took down the picture
+    when: { flag: removed-picture }
+  - id: pulled-nail
+    label: Pulled out the nail
+    when: { flag: pulled-nail }
+  - id: winning-ending
+    label: Reached Alexander and Cassima’s wedding
+    implies: [reached-duel]
+    when: { all: [{ room: castle-throne-room }, { variable: previous-room, equals: 180 }] }
+observations:
+  - id: oracle
+    label: Met the Oracle
+    when: { room: oracle }
+  - id: crossed-with-charon
+    label: Paid Charon to cross into the Underworld
+    when: { room: underworld-crossing }
   - id: castle-dungeon
     label: Reached the castle dungeon
     when: { room: castle-dungeon }
   - id: reached-duel
     label: Defeated Alhazred in the duel
     when: { room: duel }
-  - id: winning-ending
-    label: Reached Alexander and Cassima’s wedding
-    implies: [reached-duel]
-    when: { all: [{ room: castle-throne-room }, { variable: previous-room, equals: 180 }] }

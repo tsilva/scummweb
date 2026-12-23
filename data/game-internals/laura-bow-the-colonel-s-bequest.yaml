@@ -16,6 +16,7 @@ variables:
   investigation-act: { bank: globals, index: 165 } # Main.sc advances gAct between acts.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  examined-fingerprint: { bank: globals, index: 440, mask: 0x0400 } # 10, Room38
   # Main.sc stores inquiry flags LSB first in globals starting at 440.
   pried-loose-board: { bank: globals, index: 440, mask: 0x0002 } # Room58
   opened-vault: { bank: globals, index: 440, mask: 0x0004 } # Room57
@@ -30,7 +31,38 @@ flags:
   found-jeeves-and-fifi: { bank: globals, index: 123, mask: 0x10 }
   found-clarence: { bank: globals, index: 123, mask: 0x20 }
   found-lillian: { bank: globals, index: 123, mask: 0x40 }
+# Main.localproc_1 clears the spying, parrot and attic lock flags each act.
+# These separate globals survive that reset.
+# SlthOMtr reads the inquiry bits in globals 440 onward. Test the
+# individual observations before the end-of-case comparison runs.
 milestones:
+  - id: fifis-room
+    label: Discovered Fifi’s room
+    when: { bank: globals, index: 100, equals: 1 } # Room74
+  - id: noticed-perfume
+    label: Noticed the scent of perfume
+    when: { bank: globals, index: 107, equals: 1 } # Room49 or Room50, act 4
+  - id: broken-record
+    label: Found the broken record and pink feathers
+    when: { bank: globals, index: 217, equals: 1 } # Room36
+  - id: gave-necklace
+    label: Gave Celie the necklace
+    when: { bank: globals, index: 135, equals: 1 } # celiBrea, celirock or Room6
+  - id: visited-celie
+    label: Visited Celie’s shack
+    when: { bank: globals, index: 108, equals: 1 } # Room59 dispose
+  - id: tried-swing
+    label: Sat on the swing
+    when: { bank: globals, index: 206, equals: 1 } # Room14
+  - id: oiled-bell
+    label: Oiled the bell
+    when: { bank: globals, index: 184, equals: 1 } # Room3
+  - id: slapped-rudy
+    label: Slapped Rudy
+    when: { bank: globals, index: 126, equals: 1 } # rudyslap
+  - id: examined-fingerprint
+    label: Examined the fingerprint on the glass with the monocle
+    when: { flag: examined-fingerprint }
   - id: pried-loose-board
     label: Pried up the loose floorboard
     when: { flag: pried-loose-board }
@@ -47,6 +79,63 @@ milestones:
     label: Found the Bible beneath the floorboard
     implies: [pried-loose-board]
     when: { flag: found-hidden-bible }
+  - id: spotted-figure
+    label: Spotted a shadowy figure on the veranda
+    when: { bank: globals, index: 440, mask: 0x0001, equals: 0x0001 } # 0, ShdwyFig
+  - id: checked-bottle
+    label: Examined the sleeping powder label with the monocle
+    when: { bank: globals, index: 440, mask: 0x0020, equals: 0x0020 } # 5, Room73
+  - id: checked-handkerchief
+    label: Examined the white handkerchief with the monocle
+    when: { bank: globals, index: 440, mask: 0x0040, equals: 0x0040 } # 6, InvSaids
+  - id: checked-rolling-pin
+    label: Inspected the rolling pin with the monocle
+    when: { bank: globals, index: 440, mask: 0x0080, equals: 0x0080 } # 7, InvSaids
+  - id: checked-poker
+    label: Inspected the fireplace poker with the monocle
+    when: { bank: globals, index: 440, mask: 0x0100, equals: 0x0100 } # 8, InvSaids
+  - id: checked-record
+    label: Examined the broken record with the monocle
+    when: { bank: globals, index: 440, mask: 0x0200, equals: 0x0200 } # 9, InvSaids or MMSaids
+  - id: checked-decanter
+    label: Checked the decanter for fingerprints with the monocle
+    when: { bank: globals, index: 440, mask: 0x0800, equals: 0x0800 } # 11, Room74
+  - id: checked-diary
+    label: Examined the inky fingerprint inside the diary
+    when: { bank: globals, index: 440, mask: 0x1000, equals: 0x1000 } # 12, InvSaids or MMSaids
+  - id: cigar-clue
+    label: Investigated the Colonel’s cigar habit
+    when: { bank: globals, index: 440, mask: 0x2000, equals: 0x2000 } # 13, ClarSit and related conversations
+  - id: saw-derringer
+    label: Investigated the derringer before its disappearance
+    when: { bank: globals, index: 441, mask: 0x0200, equals: 0x0200 } # 25, Room31
+  - id: missing-derringer
+    label: Investigated the missing derringer
+    when: { bank: globals, index: 441, mask: 0x0400, equals: 0x0400 } # 26, Room31 or Dlill
+  - id: saw-dagger
+    label: Investigated the dagger before its disappearance
+    when: { bank: globals, index: 441, mask: 0x0800, equals: 0x0800 } # 27, Room31
+  - id: missing-dagger
+    label: Discovered the dagger was gone
+    when: { bank: globals, index: 441, mask: 0x1000, equals: 0x1000 } # 28, Room31
+  - id: bar-decanter
+    label: Investigated the decanter in the bar
+    when: { bank: globals, index: 441, mask: 0x2000, equals: 0x2000 } # 29, Room38
+  - id: fifi-decanter
+    label: Investigated the decanter in Fifi’s room
+    when: { bank: globals, index: 441, mask: 0x4000, equals: 0x4000 } # 30, Room74
+  - id: doctors-bag
+    label: Investigated the doctor’s bag in his room
+    when: { bank: globals, index: 441, mask: 0x8000, equals: 0x8000 } # 31, Room41
+  - id: moved-bag
+    label: Investigated the doctor’s bag in the other room
+    when: { bank: globals, index: 442, mask: 0x0001, equals: 0x0001 } # 32, Room42
+  - id: witnessed-fight
+    label: Witnessed the fight between Clarence and Rudy
+    when: { bank: globals, index: 442, mask: 0x2000, equals: 0x2000 } # 45, Room22
+  - id: examined-beauregard
+    label: Examined Beauregard in the kitchen
+    when: { bank: globals, index: 443, mask: 0x0002, equals: 0x0002 } # 49, celiWash
   - id: found-gertie
     label: Discovered what happened to Gertie
     when: { flag: found-gertie }
@@ -86,10 +175,11 @@ milestones:
   - id: reached-act-8
     label: Reached act 8
     when: { variable: investigation-act, equals: 7 }
-  - id: departure-after-case
-    label: "Reached the resolved-case epilogue"
-    when: { room: departure-after-case }
   - id: winning-ending
     label: "Reached the Sleuth-O-Meter after resolving the case"
     implies: [departure-after-case]
     when: { all: [{ room: ending }, { variable: previous-room, equals: 784 }] }
+observations:
+  - id: departure-after-case
+    label: "Reached the resolved-case epilogue"
+    when: { room: departure-after-case }

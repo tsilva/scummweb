@@ -5,28 +5,285 @@ schema_version: 1
 game: zork-iii-the-dungeon-master
 engine_id: glk
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 variables:
   score: { bank: zcode_status, key: "score" }
+  checksum: { bank: zcode_status, key: checksum }
+  pc: { bank: zcode_status, key: pc }
+  caller: { bank: zcode_status, key: caller_pc }
+# V3 room numbers from the bundled object table. V-LOOK records TOUCHBIT
+# for these rooms. The puzzle and cell scripts clear it in other rooms.
 milestones:
   - id: score-1
     label: Reached 1 of 7 potential
     when: { variable: score, equals: 1 }
   - id: score-2
+    implies: [score-1]
     label: Reached 2 of 7 potential
     when: { variable: score, equals: 2 }
   - id: score-3
+    implies: [score-2]
     label: Reached 3 of 7 potential
     when: { variable: score, equals: 3 }
   - id: score-4
+    implies: [score-3]
     label: Reached 4 of 7 potential
     when: { variable: score, equals: 4 }
   - id: score-5
+    implies: [score-4]
     label: Reached 5 of 7 potential
     when: { variable: score, equals: 5 }
   - id: score-6
+    implies: [score-5]
     label: Reached 6 of 7 potential
     when: { variable: score, equals: 6 }
   - id: score-7
+    implies: [score-6]
     label: Reached 7 of 7 potential
     when: { variable: score, equals: 7 }
+# Object numbers come from the bundled V3 property lists. Attribute 4
+# (TOUCHBIT) is set by ITAKE and the room description routine in gverbs.zil.
+# Attribute 11 is OPENBIT and 13 is INVISIBLE in the high word.
+# V-LOOK uses TOUCHBIT. Skip the starting room, puzzle, cells and
+# other rooms where the script resets discovery.
+  - id: discovered-junction
+    label: Discovered Junction
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 62, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-hairpin-loop
+    label: Discovered Hairpin Loop
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 60, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-cliff-base
+    label: Discovered Cliff Base
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 59, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-cliff
+    label: Discovered Cliff
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 57, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-lake-shore
+    label: Discovered Lake Shore
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 51, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-on-the-lake
+    label: Reached the open lake
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 47, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-underwater
+    label: Dived underwater
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 45, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-southern-shore
+    label: Discovered Southern Shore
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 14, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-western-shore
+    label: Discovered Western Shore
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 44, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-aqueduct-view
+    label: Discovered Aqueduct View
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 49, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-scenic-vista
+    label: Discovered Scenic Vista
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 42, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-flathead-ocean
+    label: Discovered Flathead Ocean
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 67, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-dark-place
+    label: Discovered Dark Place
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 13, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-sacrificial-altar
+    label: Discovered Sacrificial Altar
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 15, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-tight-squeeze
+    label: Discovered Tight Squeeze
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 113, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-crystal-grotto
+    label: Discovered Crystal Grotto
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 112, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-royal-hall
+    label: Discovered Royal Hall
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 110, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-great-door
+    label: Discovered Great Door
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 108, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-royal-puzzle-entrance
+    label: Discovered Royal Puzzle Entrance
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 100, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-engravings-room
+    label: Discovered Engravings Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 169, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-beam-room
+    label: Discovered Beam Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 170, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-damp-passage
+    label: Discovered Damp Passage
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 167, mask: 0x0800, equals: 0x0800 }
+  - id: discovered-dungeon-entrance
+    label: Discovered Dungeon Entrance
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { bank: zcode_attributes, index: 158, mask: 0x0800, equals: 0x0800 }
+  - id: lamp
+    label: Picked up the brass lamp
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 215, mask: 0x0800, equals: 0x0800 }] }
+  - id: cliff-ledge
+    label: Reached the cliff ledge
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 54, mask: 0x0800, equals: 0x0800 }] }
+# ITAKE sets TOUCHBIT, which survives dropping or storing the object.
+# Some gifts bypass ITAKE. Direct possession by ADVENTURER (118) alone
+# is temporary. LOOK-LIKE-DM? checks all seven before GOTO BEHIND-DOOR.
+  - id: staff
+    label: Acquired the wooden staff
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 30, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 30, equals: 118, temporary: true }
+  - id: amulet
+    label: Acquired the golden amulet
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 38, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 38, equals: 118, temporary: true }
+  - id: key
+    label: Acquired the strange key
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 6, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 6, equals: 118, temporary: true }
+  - id: cloak
+    label: Acquired the cloak
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 64, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 64, equals: 118, temporary: true }
+  - id: hood
+    label: Acquired the hood
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 65, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 65, equals: 118, temporary: true }
+  - id: ring
+    label: Acquired the golden ring
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 81, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 81, equals: 118, temporary: true }
+  - id: book
+    label: Acquired the very ancient book
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - any:
+            - { bank: zcode_attributes, index: 199, mask: 0x0800, equals: 0x0800 }
+            - { bank: zcode_parents, index: 199, equals: 118, temporary: true }
+# Giving waybread to the old man clears INVISIBLE (0xd2ee). Opening
+# the now visible door sets OPENBIT (0xd0db) in a separate action.
+  - id: secret-door
+    label: Discovered the secret door
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 171, mask: 0x0004, equals: 0x0000 }] }
+  - id: button-room
+    label: Entered the Button Room
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 172, mask: 0x0800, equals: 0x0800 }] }
+  - id: mirror
+    label: Entered the mirror
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 173, mask: 0x0800, equals: 0x0800 }] }
+  - id: dungeon
+    implies: [staff, amulet, key, cloak, hood, ring, book]
+    label: Reached the narrow corridor beyond the Dungeon Master
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 193, mask: 0x0800, equals: 0x0800 }] }
+  - id: parapet
+    label: Reached the parapet
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 153, mask: 0x0800, equals: 0x0800 }] }
+# Bundled V3 image. The Dungeon Master victory text leads to CALL at
+# 0xd088. The shared restart prompt waits at READ (PC after operands).
+# A death reaches that same prompt from a different caller.
+  - id: winning-ending
+    label: Became the Dungeon Master
+    when:
+      all:
+        - { variable: checksum, equals: 0x97c5 }
+        - { variable: pc, equals: 0x7564 }
+        - { variable: caller, equals: 0xd08c }
+observations:
+  - id: chest
+    label: Opened the chest on the cliff route
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 28, mask: 0x0010, equals: 0x0010 }] }
+  - id: opened-secret-door
+    label: Opened the secret door
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 171, mask: 0x0014, equals: 0x0010 }] }
+  - id: bronze-door
+    label: Opened the bronze door
+    when: { all: [{ variable: checksum, equals: 0x97c5 }, { bank: zcode_attributes, index: 161, mask: 0x0010, equals: 0x0010 }] }

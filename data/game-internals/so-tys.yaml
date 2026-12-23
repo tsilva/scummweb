@@ -4,6 +4,7 @@ schema_version: 1
 game: so-tys
 engine_id: cge
 telemetry: snapshot
+completion_milestone: winning-ending
 variables:
   bottle: { bank: sprite_scenes, key: "1105" }
   periscope: { bank: sprite_scenes, key: "1120" }
@@ -28,6 +29,15 @@ variables:
   rake: { bank: sprite_scenes, key: "23012" }
 # Count KEEP separately only where it leaves a usable inventory item before
 # a later action sends that sprite away. The retired sprite retains both steps.
+  bone: { bank: sprite_scenes, key: "1106" }
+  crank: { bank: sprite_scenes, key: "2011" }
+  bulb: { bank: sprite_scenes, key: "6001" }
+  envelope: { bank: sprite_scenes, key: "13001" }
+  emblem: { bank: sprite_scenes, key: "15001" }
+  cat: { bank: sprite_scenes, key: "18004" }
+  coins: { bank: sprite_scenes, key: "20007" }
+# Each SEND target starts in a positive scene in CGE.INI. For actions
+# that retire several sprites together, test one persistent result.
 milestones:
   - id: bottle
     label: Put the empty bottle in place
@@ -35,6 +45,12 @@ milestones:
   - id: periscope
     label: Knocked down the periscope with the stone
     when: { variable: periscope, equals: -1 }
+  - id: bone
+    label: Placed the bone in the bowl
+    when: { variable: bone, equals: -1 } # 01KOSC
+  - id: crank
+    label: Used the crank to move the road
+    when: { variable: crank, equals: -1 } # 02KORBA
   - id: dentures
     label: Handed over the false teeth
     when: { variable: dentures, equals: -1 }
@@ -56,6 +72,9 @@ milestones:
   - id: wine
     label: Gave the caretaker the wine
     when: { variable: wine, equals: -1 }
+  - id: bulb
+    label: Used the 60-watt bulb
+    when: { variable: bulb, equals: -1 } # 04ZAROW3 removes the table
   - id: bucket
     label: Used the bucket to get poultry feed
     when: { variable: bucket, equals: -1 }
@@ -77,6 +96,9 @@ milestones:
   - id: ladder
     label: Set up the ladder
     when: { variable: ladder, equals: -1 }
+  - id: envelope
+    label: Delivered the envelope to the vicar
+    when: { variable: envelope, equals: -1 } # 11KOPER1
   - id: take-key
     label: Took the little key
     when: { variable: key, one_of: [0, -1] }
@@ -92,6 +114,12 @@ milestones:
   - id: tranquillizer
     label: Used the tranquillizer
     when: { variable: tranquillizer, equals: -1 }
+  - id: emblem
+    label: Moved the national emblem
+    when: { variable: emblem, equals: -1 } # 15ORZEL
+  - id: cat
+    label: Used a clothespin on the cat
+    when: { variable: cat, equals: -1 } # 18SPINA1 or 18SPINA2
   - id: take-axe
     label: Took the axe
     when: { variable: axe, one_of: [0, -1] }
@@ -104,6 +132,9 @@ milestones:
   - id: handle
     label: Repaired the tool with the handle
     when: { variable: handle, equals: -1 }
+  - id: coins
+    label: Used the coins at the dice game
+    when: { variable: coins, equals: -1 } # 20BILON
   - id: toothpaste
     label: Used the toothpaste
     when: { variable: toothpaste, equals: -1 }
@@ -119,3 +150,8 @@ milestones:
   - id: rake
     label: Used the rake
     when: { variable: rake, equals: -1 }
+# 22WYWAR.SPR sets FINIS. CGEEngine::run tests the same flag before
+# displaying the congratulatory message. qGame alone also runs on quit.
+  - id: winning-ending
+    label: Reached the congratulations screen
+    when: { bank: flags, index: 3, equals: 1 }

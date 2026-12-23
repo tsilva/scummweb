@@ -23,6 +23,19 @@ variables:
   cavern-opening: { bank: vars, index: 129 } # Logic 162: four pick strikes open the passage.
   closing-stage: { bank: vars, index: 225 } # Logic 193 increments to 34 before the final message.
 flags:
+  read-the-clippings-about-jake: { bank: flag_bytes, index: 10, mask: 0x10 } # 84, logic 27
+  found-the-gold-flake-under-the-stamp: { bank: flag_bytes, index: 5, mask: 0x40 } # 46, logic 0
+  examined-the-family-portrait: { bank: flag_bytes, index: 11, mask: 0x02 } # 89, logic 25
+  left-flowers-at-the-grave: { bank: flag_bytes, index: 10, mask: 0x02 } # 81, logic 19
+  turned-the-cannon-wheel: { bank: flag_bytes, index: 11, mask: 0x20 } # 93, logic 11/12
+  sold-the-house: { bank: flag_bytes, index: 18, mask: 0x01 } # 144, logic 4
+  quit-the-newspaper-job: { bank: flag_bytes, index: 20, mask: 0x10 } # 164, logic 27
+  took-a-piece-of-pork: { bank: flag_bytes, index: 15, mask: 0x02 } # 121, logic 43
+  found-a-fishing-spot-with-the-required-gear: { bank: flag_bytes, index: 15, mask: 0x04 } # 122, logic 42
+  took-hold-of-the-mule: { bank: flag_bytes, index: 12, mask: 0x01 } # 96, logic 81
+  branded-the-mule: { bank: flag_bytes, index: 9, mask: 0x04 } # 74, logic 79
+  got-coin: { bank: flag_bytes, index: 20, mask: 0x0040 } # 166, logic 5/12
+  got-flowers: { bank: flag_bytes, index: 5, mask: 0x0010 } # 44, logic 5/6
   read-letter: { bank: flag_bytes, index: 18, mask: 0x80 } # 151, logic 0
   read-postmark: { bank: flag_bytes, index: 10, mask: 0x40 } # 86, logic 0
   locked-wagon-wheels: { bank: flag_bytes, index: 9, mask: 0x80 } # 79, logics 118 and 119
@@ -30,12 +43,39 @@ flags:
   opened-mine-locks: { bank: flag_bytes, index: 17, mask: 0x08 } # 139, logic 148
   reunion-started: { bank: flag_bytes, index: 15, mask: 0x80 } # 127, logic 162
 milestones:
+  - id: read-the-clippings-about-jake
+    label: Read the clippings about Jake
+    when: { flag: read-the-clippings-about-jake }
   - id: read-letter
     label: Read Jake’s letter
     when: { flag: read-letter }
   - id: read-postmark
     label: Identified Sutter’s Fort from the postmark
     when: { flag: read-postmark }
+  - id: found-the-gold-flake-under-the-stamp
+    label: Found the gold flake under the stamp
+    when: { flag: found-the-gold-flake-under-the-stamp }
+  - id: got-coin
+    label: Picked up the gold coin
+    when: { flag: got-coin }
+  - id: got-flowers
+    label: Picked the flowers
+    when: { flag: got-flowers }
+  - id: examined-the-family-portrait
+    label: Examined the family portrait
+    when: { flag: examined-the-family-portrait }
+  - id: left-flowers-at-the-grave
+    label: Left flowers at the grave
+    when: { flag: left-flowers-at-the-grave }
+  - id: turned-the-cannon-wheel
+    label: Turned the cannon wheel
+    when: { flag: turned-the-cannon-wheel }
+  - id: sold-the-house
+    label: Sold the house
+    when: { flag: sold-the-house }
+  - id: quit-the-newspaper-job
+    label: Quit the newspaper job
+    when: { flag: quit-the-newspaper-job }
   - id: booked-passage
     label: Booked passage west
     when: { variable: passage, one_of: [1, 2, 3] }
@@ -46,13 +86,21 @@ milestones:
     label: Chained the wagon wheels for the Green River descent
     implies: [green-river]
     when: { flag: locked-wagon-wheels }
-  - id: crossed-green-river
-    label: Survived the Green River crossing
-    implies: [green-river]
-    when: { all: [{ room: green-river }, { variable: green-river-stage, equals: 33 }] }
+  - id: took-a-piece-of-pork
+    label: Took a piece of pork
+    when: { flag: took-a-piece-of-pork }
+  - id: found-a-fishing-spot-with-the-required-gear
+    label: Found a fishing spot with the required gear
+    when: { flag: found-a-fishing-spot-with-the-required-gear }
   - id: sacramento
     label: Reached the Sacramento Valley
     when: { any: [{ room: sacramento }, { flag: arrived-california }] }
+  - id: took-hold-of-the-mule
+    label: Took hold of the mule
+    when: { flag: took-hold-of-the-mule }
+  - id: branded-the-mule
+    label: Branded the mule
+    when: { flag: branded-the-mule }
   - id: mine
     label: Reached the mine’s locked door
     when: { room: mine }
@@ -63,10 +111,15 @@ milestones:
   - id: found-jake
     label: Found Jake in the mine
     when: { flag: reunion-started }
-  - id: opened-cavern-passage
-    label: Opened a passage to the underground cavern
-    when: { all: [{ room: jakes-mine }, { variable: cavern-opening, equals: 4 }] }
   - id: winning-ending
     label: Discovered the gold cavern with Jake
     implies: [found-jake, opened-cavern-passage]
     when: { all: [{ room: gold-cavern }, { variable: closing-stage, equals: 34 }] }
+observations:
+  - id: crossed-green-river
+    label: Survived the Green River crossing
+    implies: [green-river]
+    when: { all: [{ room: green-river }, { variable: green-river-stage, equals: 33 }] }
+  - id: opened-cavern-passage
+    label: Opened a passage to the underground cavern
+    when: { all: [{ room: jakes-mine }, { variable: cavern-opening, equals: 4 }] }

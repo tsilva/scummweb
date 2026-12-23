@@ -1,0 +1,1409 @@
+diff --git a/engines/access/room.cpp b/engines/access/room.cpp
+index 6018fbc9..87f2088b 100644
+--- a/engines/access/room.cpp
++++ b/engines/access/room.cpp
+@@ -235,6 +235,8 @@ void Room::doRoom() {
+ 				{
+ 					ScummWebTelemetry::Sample sample(_vm->_player->_roomNumber);
+ 					sample.bank("flags", _vm->_flags, ARRAYSIZE(_vm->_flags));
++					if (sample && _vm->_inventory)
++						sample.indexed("inventory", _vm->_inventory->_inv.size(), [&](uint i) { return _vm->_inventory->_inv[i]._value; });
+ 				}
+ #endif
+ 
+diff --git a/engines/adl/adl.cpp b/engines/adl/adl.cpp
+index fb191edd..7f8639d9 100644
+--- a/engines/adl/adl.cpp
++++ b/engines/adl/adl.cpp
+@@ -819,6 +819,7 @@ void AdlEngine::sampleStory(uint message) {
+ 		for (const auto &item : _state.items)
+ 			rooms[item.id] = item.room;
+ 		sample.bank("item_rooms", rooms, ARRAYSIZE(rooms));
++		sample.indexed("room_visited", _state.rooms.size(), [&](uint i) { return !_state.rooms[i].isFirstTime; });
+ 	}
+ }
+ #endif
+diff --git a/engines/agi/cycle.cpp b/engines/agi/cycle.cpp
+index 89e37e34..a79c2c3d 100644
+--- a/engines/agi/cycle.cpp
++++ b/engines/agi/cycle.cpp
+@@ -453,6 +453,7 @@ void AgiEngine::playGame() {
+ 			ScummWebTelemetry::Sample sample(getVar(VM_VAR_CURRENT_ROOM));
+ 			sample.bank("vars", _game.vars, sizeof(_game.vars));
+ 			sample.bank("flag_bytes", _game.flags, sizeof(_game.flags));
++			sample.indexed("object_locations", _objects.size(), [&](uint i) { return _objects[i].location; });
+ #endif
+ 		}
+ 
+diff --git a/engines/agi/preagi/mickey.cpp b/engines/agi/preagi/mickey.cpp
+index 0eea35bf..491cb23e 100644
+--- a/engines/agi/preagi/mickey.cpp
++++ b/engines/agi/preagi/mickey.cpp
+@@ -826,6 +826,8 @@ void MickeyEngine::reportStoryState(bool completed) const {
+ 	ScummWebTelemetry::Sample sample(_gameStateMickey.iRoom, nullptr, -1, true);
+ 	sample.variable("preagi", "crystals", _gameStateMickey.nXtals);
+ 	sample.variable("preagi", "planet", _gameStateMickey.iPlanet);
++	sample.bank("items", _gameStateMickey.fItem, ARRAYSIZE(_gameStateMickey.fItem));
++	sample.bank("used_items", _gameStateMickey.fItemUsed, ARRAYSIZE(_gameStateMickey.fItemUsed));
+ 	sample.variable("preagi", "completed", completed);
+ }
+ #endif
+diff --git a/engines/agi/preagi/troll.cpp b/engines/agi/preagi/troll.cpp
+index 48eb4ef1..d129aba1 100644
+--- a/engines/agi/preagi/troll.cpp
++++ b/engines/agi/preagi/troll.cpp
+@@ -390,6 +390,7 @@ void TrollEngine::intro() {
+ void TrollEngine::reportStoryState(bool completed) const {
+ 	ScummWebTelemetry::Sample sample(_currentRoom, nullptr, -1, true);
+ 	sample.variable("preagi", "treasures", IDI_TRO_MAX_TREASURE - _treasuresLeft);
++	sample.bank("inventory", _inventory, IDI_TRO_MAX_TREASURE - _treasuresLeft);
+ 	sample.variable("preagi", "completed", completed);
+ }
+ #endif
+diff --git a/engines/agi/preagi/winnie.cpp b/engines/agi/preagi/winnie.cpp
+index df657977..2af1e72c 100644
+--- a/engines/agi/preagi/winnie.cpp
++++ b/engines/agi/preagi/winnie.cpp
+@@ -1282,6 +1282,8 @@ void WinnieEngine::drawRoomPic() {
+ 		ScummWebTelemetry::Sample sample(_room, nullptr, -1, true);
+ 		sample.variable("preagi", "returned_objects", _gameStateWinnie.nObjRet);
+ 		sample.variable("preagi", "missing_objects", _gameStateWinnie.nObjMiss);
++		sample.bank("object_rooms", _gameStateWinnie.iObjRoom, ARRAYSIZE(_gameStateWinnie.iObjRoom));
++		sample.variable("preagi", "held_object", _gameStateWinnie.iObjHave);
+ 	}
+ #endif
+ 	free(buffer);
+diff --git a/engines/agos/agos.h b/engines/agos/agos.h
+index ad79a442..5fec6022 100644
+--- a/engines/agos/agos.h
++++ b/engines/agos/agos.h
+@@ -1498,8 +1498,9 @@ class AGOSEngine_PN : public AGOSEngine {
+ public:
+ 	AGOSEngine_PN(OSystem *system, const AGOSGameDescription *gd);
+ 	~AGOSEngine_PN() override;
+-
+ #ifdef __EMSCRIPTEN__
++	uint itemLocations(uint16 *locations, uint capacity) const;
++
+ 	static constexpr int kLastPlayerSaveSlot = 255;
+ 	bool canSaveGameStateCurrently(Common::U32String *msg = nullptr) override;
+ 	Common::Error saveGameState(int slot, const Common::String &desc, bool isAutosave = false) override;
+diff --git a/engines/agos/event.cpp b/engines/agos/event.cpp
+index db1f14a8..0562f6a7 100644
+--- a/engines/agos/event.cpp
++++ b/engines/agos/event.cpp
+@@ -629,12 +629,29 @@ void AGOSEngine::delay(uint amount) {
+ 			// Only Waxworks tracks its physical room in _currentRoom.
+ 			ScummWebTelemetry::Sample sample(getGameType() == GType_WW && _currentRoom ? _currentRoom : -1);
+ 			sample.bank("vars", _variableArray, _numVars);
++			sample.bank("flag_words", _bitArray, _numBitArray1);
++			sample.bank("flag_words_secondary", _bitArrayTwo, _numBitArray2);
++			sample.bank("flag_words_tertiary", _bitArrayThree, _numBitArray3);
++			if (sample && getGameType() == GType_PN) {
++				uint16 locations[ScummWebTelemetry::kMaxBankSize];
++				const uint count = static_cast<const AGOSEngine_PN *>(this)->itemLocations(locations, ARRAYSIZE(locations));
++				sample.bank("item_locations", locations, count);
++			}
++			if (sample && _itemArrayPtr) {
++				const uint count = MIN<uint>(_itemArrayInited, _itemArraySize);
++				if (!_scummWebElvira2Edition) {
++					sample.indexed("item_states", count, [&](uint i) {
++						return i && _itemArrayPtr[i] ? _itemArrayPtr[i]->state : ScummWebTelemetry::kMissingValue;
++					});
++				}
++				sample.indexed("item_parents", count, [&](uint i) {
++					return i && _itemArrayPtr[i] ? _itemArrayPtr[i]->parent : ScummWebTelemetry::kMissingValue;
++				});
++			}
+ 			if (_scummWebElvira1Edition)
+ 				sample.variable("elvira1_outcome", "emelda_defeated", _scummWebElvira1Won);
+ 			if (sample && _scummWebElvira2Edition) {
+ 				sample.variable("elvira2_outcome", "ritual", static_cast<byte>(_scummWebElvira2RitualOutcome));
+-				sample.bank("flag_words", _bitArray, _numBitArray1);
+-				sample.bank("flag_words_secondary", _bitArrayTwo, _numBitArray2);
+ 				int16 states[1024] = {};
+ 				const uint count = MIN<uint>(_itemArrayInited, ARRAYSIZE(states));
+ 				for (uint id = 1; id < count; ++id) {
+diff --git a/engines/agos/pn.cpp b/engines/agos/pn.cpp
+index 28a69df3..998646e9 100644
+--- a/engines/agos/pn.cpp
++++ b/engines/agos/pn.cpp
+@@ -21,6 +21,7 @@
+ 
+ #ifdef __EMSCRIPTEN__
+ #include "engines/scummweb-player.h"
++#include "common/endian.h"
+ #include "engines/scummweb-agent-loop.h"
+ 
+ extern "C" void scummweb_refresh_saves();
+@@ -34,6 +35,20 @@ extern "C" void scummweb_refresh_saves();
+ 
+ namespace AGOS {
+ 
++#ifdef __EMSCRIPTEN__
++// Personal Nightmare uses its own object database. The second word of
++// each record is the location tested by ifObjectAt() in vga_pn.cpp.
++uint AGOSEngine_PN::itemLocations(uint16 *locations, uint capacity) const {
++	const uint32 start = _quickptr[11], stride = _quickshort[4];
++	const uint count = MIN<uint>(_quickshort[6], capacity);
++	if (!_dataBase || stride < 4 || start > _dataBaseSize || count > (_dataBaseSize - start) / stride)
++		return 0;
++	for (uint i = 0; i < count; ++i)
++		locations[i] = READ_LE_UINT16(_dataBase + start + i * stride + 2);
++	return count;
++}
++#endif
++
+ AGOSEngine_PN::AGOSEngine_PN(OSystem *system, const AGOSGameDescription *gd)
+ 	: AGOSEngine(system, gd) {
+ 
+diff --git a/engines/ags/engine/main/game_run.cpp b/engines/ags/engine/main/game_run.cpp
+index fb1bb4c3..97087cca 100644
+--- a/engines/ags/engine/main/game_run.cpp
++++ b/engines/ags/engine/main/game_run.cpp
+@@ -936,6 +936,13 @@ void UpdateGameOnce(bool checkControls, IDriverDependantBitmap *extraBitmap, int
+ 		ScummWebTelemetry::Sample sample(_G(displayed_room));
+ 		sample.variable("game_state", "score", _GP(play).score);
+ 		sample.variable("game_state", "max_score", _GP(play).totalscore);
++		if (sample && _G(playerchar))
++			sample.bank("inventory", _G(playerchar)->inv, ARRAYSIZE(_G(playerchar)->inv));
++		// getRoomStatus() would allocate missing entries.
++		sample.indexed("room_visited", MAX_ROOMS, [&](uint i) {
++			const auto &room = _G(room_statuses)[i];
++			return room ? room->beenhere : 0;
++		});
+ 	}
+ #endif
+ 
+diff --git a/engines/bbvs/bbvs.cpp b/engines/bbvs/bbvs.cpp
+index e35275a1..b8020269 100644
+--- a/engines/bbvs/bbvs.cpp
++++ b/engines/bbvs/bbvs.cpp
+@@ -219,6 +219,7 @@ Common::Error BbvsEngine::run() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(_currSceneNum < kMainMenu ? _currSceneNum : -1);
+ 			sample.bank("game_vars", _gameVars, kGameVarsCount);
++			sample.bank("inventory", _inventoryItemStatus, ARRAYSIZE(_inventoryItemStatus));
+ 		}
+ #endif
+ 		if (_playVideoNumber > 0) {
+diff --git a/engines/bbvs/minigames/bbloogie.cpp b/engines/bbvs/minigames/bbloogie.cpp
+index 75e0ce48..fe030f68 100644
+--- a/engines/bbvs/minigames/bbloogie.cpp
++++ b/engines/bbvs/minigames/bbloogie.cpp
+@@ -22,6 +22,7 @@
+ #ifdef __EMSCRIPTEN__
+ #include "engines/scummweb-player.h"
+ #include "engines/scummweb-agent-loop.h"
++#include "engines/scummweb-telemetry.h"
+ #include "common/random.h"
+ #include "common/stream.h"
+ #endif
+@@ -1537,6 +1538,16 @@ void MinigameBbLoogie::update() {
+ 		_vm->_mouseButtons &= ~kRightButtonClicked;
+ 		_vm->_customAction = kActionNone;
+ 	} while (--inputTicks && _gameTicks > 0 && !done);
++#ifdef __EMSCRIPTEN__
++	// The standalone minigame never enters the adventure's update loop.
++	{
++		ScummWebTelemetry::Sample sample(-1, nullptr, -1, done);
++		sample.variable("loogie", "state", _gameState);
++		sample.variable("loogie", "level", _level);
++		sample.variable("loogie", "hits", _numberOfHits);
++		sample.variable("loogie", "score", _currScore);
++	}
++#endif
+ 
+ 	drawSprites();
+ 
+diff --git a/engines/cge/cge_main.cpp b/engines/cge/cge_main.cpp
+index 5210d48c..678c0f57 100644
+--- a/engines/cge/cge_main.cpp
++++ b/engines/cge/cge_main.cpp
+@@ -1437,8 +1437,11 @@ void CGEEngine::runGame() {
+ 					9009, 10007, 11105, 12109, 13012, 14008, 14016, 18003, 19003, 20004, 23011, 23012};
+ 				for (int ref : refs) {
+ 					const Sprite *sprite = locate(ref);
+-					if (sprite)
+-						sample.variable("sprite_scenes", Common::String::format("%d", ref).c_str(), sprite->_scene);
++					if (sprite) {
++						const Common::String key = Common::String::format("%d", ref);
++						sample.variable("sprite_scenes", key.c_str(), sprite->_scene);
++						sample.variable("sprite_kept", key.c_str(), sprite->_flags._kept);
++					}
+ 				}
+ 			}
+ 		}
+diff --git a/engines/cge2/cge2_main.cpp b/engines/cge2/cge2_main.cpp
+index 66d5bb12..cd808ee0 100644
+--- a/engines/cge2/cge2_main.cpp
++++ b/engines/cge2/cge2_main.cpp
+@@ -551,8 +551,11 @@ void CGE2Engine::mainLoop() {
+ 					sprite = findSprite(0x0c7a);
+ 				if (!sprite && ref == 0x17d6)
+ 					sprite = findSprite(0x170e);
+-				if (sprite)
+-					sample.variable("sprite_scenes", Common::String::format("%d:%d", ref >> 8, ref & 255).c_str(), sprite->_scene);
++				if (sprite) {
++					const Common::String key = Common::String::format("%d:%d", ref >> 8, ref & 255);
++					sample.variable("sprite_scenes", key.c_str(), sprite->_scene);
++					sample.variable("sprite_kept", key.c_str(), sprite->_flags._kept);
++				}
+ 			}
+ 		}
+ 	}
+diff --git a/engines/cine/main_loop.cpp b/engines/cine/main_loop.cpp
+index f15227b2..685429e4 100644
+--- a/engines/cine/main_loop.cpp
++++ b/engines/cine/main_loop.cpp
+@@ -546,6 +546,7 @@ void CineEngine::mainLoop(int bootScriptIdx) {
+ 				}
+ 				sample.bank("object_x", objectX, count);
+ 				sample.bank("object_y", objectY, count);
++				sample.indexed("object_costumes", count, [&](uint i) { return _objectTable[i].costume; });
+ 			}
+ 		}
+ #endif
+diff --git a/engines/composer/composer.cpp b/engines/composer/composer.cpp
+index 92063562..9f2a0347 100644
+--- a/engines/composer/composer.cpp
++++ b/engines/composer/composer.cpp
+@@ -188,6 +188,14 @@ Common::Error ComposerEngine::run() {
+ 			// Several active pages can be layered. A single loaded page has an unambiguous ID.
+ 			ScummWebTelemetry::Sample sample(_libraries.size() == 1 ? int(_libraries.front()._id) : -1);
+ 			sample.bank("vars", _vars.data(), _vars.size());
++			if (sample) {
++				uint i = 0;
++				for (const auto &library : _libraries) {
++					sample.variable("libraries", Common::String::format("%u", i++).c_str(), library._id);
++					if (i == ScummWebTelemetry::kMaxBankSize)
++						break;
++				}
++			}
+ 		}
+ #endif
+ 
+diff --git a/engines/cruise/cruise_main.cpp b/engines/cruise/cruise_main.cpp
+index 94dd330b..aa3e94ed 100644
+--- a/engines/cruise/cruise_main.cpp
++++ b/engines/cruise/cruise_main.cpp
+@@ -1976,6 +1976,18 @@ void CruiseEngine::mainLoop() {
+ 		{
+ 			ScummWebTelemetry::Sample sample;
+ 			sample.bank("global_vars", globalVars, ARRAYSIZE(globalVars));
++			sample.variable("scene", "state", stateID);
++			sample.variable("scene", "dialogue_object", dialogueObj);
++			if (sample) {
++				uint remaining = ScummWebTelemetry::kMaxBankSize;
++				for (int i = 1; remaining && i < numOfLoadedOverlay && i < int(ARRAYSIZE(overlayTable)); ++i) {
++					const auto *overlay = overlayTable[i].ovlData;
++					if (!overlayTable[i].alreadyLoaded || !overlay || !overlay->arrayObjVar)
++						continue;
++					for (uint j = 0; remaining && j < overlay->size9; ++j, --remaining)
++						sample.variable("object_states", Common::String::format("%d:%u", i, j).c_str(), overlay->arrayObjVar[j].state);
++				}
++			}
+ 		}
+ #endif
+ 
+diff --git a/engines/draci/game.cpp b/engines/draci/game.cpp
+index e0f418e0..6a323e99 100644
+--- a/engines/draci/game.cpp
++++ b/engines/draci/game.cpp
+@@ -654,6 +654,7 @@ void Game::loop(LoopSubstatus substatus, bool shouldExit) {
+ 		{
+ 			ScummWebTelemetry::Sample sample(getRoomNum());
+ 			sample.bank("vars", _variables, _info._numVariables);
++			sample.bank("item_status", _itemStatus, _info._numItems);
+ 		}
+ #endif
+ 
+diff --git a/engines/drascula/animation.cpp b/engines/drascula/animation.cpp
+index a9fb86c6..6582d623 100644
+--- a/engines/drascula/animation.cpp
++++ b/engines/drascula/animation.cpp
+@@ -1675,6 +1675,7 @@ void DrasculaEngine::animation_9_6() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_roomNumber, nullptr, -1, true);
+ 		sample.bank("flags", flags, NUM_FLAGS);
++		sample.bank("inventory", inventoryObjects, ARRAYSIZE(inventoryObjects));
+ 		sample.variable("story", "chapter", currentChapter);
+ 	}
+ #endif
+diff --git a/engines/drascula/drascula.cpp b/engines/drascula/drascula.cpp
+index b6ac6157..df3eac25 100644
+--- a/engines/drascula/drascula.cpp
++++ b/engines/drascula/drascula.cpp
+@@ -602,6 +602,7 @@ bool DrasculaEngine::runCurrentChapter() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(_roomNumber);
+ 			sample.bank("flags", flags, NUM_FLAGS);
++			sample.bank("inventory", inventoryObjects, ARRAYSIZE(inventoryObjects));
+ 			sample.variable("story", "chapter", currentChapter);
+ 		}
+ #endif
+diff --git a/engines/dreamweb/stubs.cpp b/engines/dreamweb/stubs.cpp
+index 3f0c4072..1026ad53 100644
+--- a/engines/dreamweb/stubs.cpp
++++ b/engines/dreamweb/stubs.cpp
+@@ -775,6 +775,9 @@ void DreamWebEngine::screenUpdate() {
+ 		if (sample) {
+ #define REPORT(name) sample.variable("game_vars", #name, _vars._##name)
+ 			sample.bank("travel", _roomsCanGo, ARRAYSIZE(_roomsCanGo));
++			sample.indexed("object_on", ARRAYSIZE(_exData), [&](uint i) { return _exData[i].turnedOn; });
++			sample.indexed("object_types", ARRAYSIZE(_exData), [&](uint i) { return _exData[i].mapad[0]; });
++			sample.indexed("object_locations", ARRAYSIZE(_exData), [&](uint i) { return _exData[i].currentLocation; });
+ 			REPORT(startVars); REPORT(progressPoints); REPORT(watchOn);
+ 			REPORT(shadesOn); REPORT(secondCount); REPORT(minuteCount);
+ 			REPORT(hourCount); REPORT(zoomOn); REPORT(location);
+diff --git a/engines/freescape/freescape.cpp b/engines/freescape/freescape.cpp
+index 811781cb..cae6f401 100644
+--- a/engines/freescape/freescape.cpp
++++ b/engines/freescape/freescape.cpp
+@@ -1271,6 +1271,7 @@ Common::Error FreescapeEngine::run() {
+ #ifdef __EMSCRIPTEN__
+ 		{
+ 			ScummWebTelemetry::Sample sample(_currentArea ? _currentArea->getAreaID() : -1);
++			sample.bank("game_bits", &_gameStateBits, 1);
+ 			if (sample) {
+ 				for (const auto &entry : _gameStateVars) {
+ 					const Common::String key = Common::String::format("%u", (uint)entry._key);
+diff --git a/engines/glk/events.cpp b/engines/glk/events.cpp
+index 827591f9..3d66a9fe 100644
+--- a/engines/glk/events.cpp
++++ b/engines/glk/events.cpp
+@@ -128,8 +128,10 @@ void Events::checkForNextFrameCounter() {
+ 					sample.variable("zcode_status", "checksum", story->storyChecksum());
+ 					sample.variable("zcode_status", "pc", story->storyPC());
+ 					sample.variable("zcode_status", "caller_pc", story->storyCallerPC());
+-					if (g_vm->getGameID() == "zork3") {
++					if (g_vm->getGameID() == "zork3" || g_vm->getGameID() == "zork2" || g_vm->getGameID() == "zork1") {
+ 						byte parents[256] = {};
++						int16 globals[240];
++						sample.bank("zcode_globals", globals, story->readStoryGlobals(globals));
+ 						uint16 attributes[256] = {};
+ 						const uint size = story->readStoryObjects(parents, attributes);
+ 						sample.bank("zcode_parents", parents, size);
+diff --git a/engines/glk/zcode/zcode.h b/engines/glk/zcode/zcode.h
+index 959e2132..27e185a3 100644
+--- a/engines/glk/zcode/zcode.h
++++ b/engines/glk/zcode/zcode.h
+@@ -68,6 +68,13 @@ public:
+ #ifdef __EMSCRIPTEN__
+ 	// V3's status line stores signed points in the second global, except in timed games.
+ 	uint storyChecksum() const { return h_checksum; }
++	uint readStoryGlobals(int16 (&values)[240]) const {
++		if (!zmp || h_version != V3 || h_globals < 64 || uint(h_globals) + sizeof(values) > h_dynamic_size || h_dynamic_size > story_size)
++			return 0;
++		for (uint i = 0; i < ARRAYSIZE(values); ++i)
++			values[i] = static_cast<int16>(READ_BE_UINT16(zmp + h_globals + 2 * i));
++		return ARRAYSIZE(values);
++	}
+ 	uint storyPC() const { return pcp ? getPC() : 0; }
+ 	// V3 has 31 default property words followed by 9-byte object records.
+ 	// The first object's property list immediately follows the bundled table.
+diff --git a/engines/gnap/gnap.cpp b/engines/gnap/gnap.cpp
+index 845eeb51..5fb3ee98 100644
+--- a/engines/gnap/gnap.cpp
++++ b/engines/gnap/gnap.cpp
+@@ -725,6 +725,7 @@ void GnapEngine::updateTimers() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_currentSceneNum);
+ 		sample.bank("flag_word", &_gameFlags, 1);
++		sample.bank("inventory_bits", &_inventory, 1);
+ 	}
+ #endif
+ 	for (int i = 0; i < kMaxTimers; ++i)
+diff --git a/engines/gob/game.h b/engines/gob/game.h
+index 04fcd79d..c9fc7fc1 100644
+--- a/engines/gob/game.h
++++ b/engines/gob/game.h
+@@ -172,6 +172,7 @@ public:
+ 	Hotspots  *_hotspots;
+ 
+ 	Common::String _curTotFile;
++	int8 currentEnvironment() const { return _curEnvironment; }
+ 	Common::String _totToLoad;
+ 
+ 	int32 _startTimeKey;
+diff --git a/engines/gob/inter.cpp b/engines/gob/inter.cpp
+index 2825c78b..b3d03e69 100644
+--- a/engines/gob/inter.cpp
++++ b/engines/gob/inter.cpp
+@@ -35,6 +35,7 @@
+ #include "gob/util.h"
+ #include "gob/draw.h"
+ #include "gob/game.h"
++#include "gob/goblin.h"
+ #include "gob/expression.h"
+ #include "gob/script.h"
+ #include "gob/hotspots.h"
+@@ -241,6 +242,11 @@ void Inter::funcBlock(int16 retFlag) {
+ 			for (uint i = 0; i < count; ++i)
+ 				vars[i] = _variables->readVar32(i);
+ 			sample.bank("vars", vars, count);
++			sample.variable("script", "environment", _vm->_game->currentEnvironment());
++			if (_vm->_goblin) {
++				const auto &items = _vm->_goblin->_itemToObject;
++				sample.bank("item_objects", items, ARRAYSIZE(items));
++			}
+ 		}
+ 	}
+ #endif
+diff --git a/engines/got/events.cpp b/engines/got/events.cpp
+index 257a6f2c..7b3161fc 100644
+--- a/engines/got/events.cpp
++++ b/engines/got/events.cpp
+@@ -144,6 +144,8 @@ void Events::nextFrame() {
+ 	if (focusedView() && focusedView()->getName() == "Game") {
+ 		ScummWebTelemetry::Sample sample(_G(currentLevel));
+ 		sample.bank("flags", _G(setup)._flags, ARRAYSIZE(_G(setup)._flags));
++		sample.variable("player", "inventory", _G(thorInfo)._inventory);
++		sample.variable("player", "score", _G(thorInfo)._score);
+ 	}
+ #endif
+ 
+diff --git a/engines/grim/grim.cpp b/engines/grim/grim.cpp
+index 8787dc87..cb8b6389 100644
+--- a/engines/grim/grim.cpp
++++ b/engines/grim/grim.cpp
+@@ -157,6 +157,15 @@ static void sampleStoryState(ScummWebTelemetry::Sample &sample, GrimGameType gam
+ 			sample.bank("puzzle_flags", values, ARRAYSIZE(values));
+ 		}
+ 		const lua_Object cutscenes = storyField(lua_rawgetglobal("cutscene_menu"), "cutscenes");
++		if (lua_istable(cutscenes)) {
++			byte enabled[40] = {};
++			for (uint i = 0; i < ARRAYSIZE(enabled); ++i) {
++				lua_beginblock();
++				enabled[i] = storyValue(storyField(storyIndex(cutscenes, i), "enabled")) != 0;
++				lua_endblock();
++			}
++			sample.bank("cutscenes_enabled", enabled, ARRAYSIZE(enabled));
++		}
+ 		sample.variable("story_state", "final_cutscene_unlocked",
+ 			storyValue(storyField(storyIndex(cutscenes, 39), "enabled")) != 0);
+ 	} else {
+@@ -1322,6 +1331,7 @@ void GrimEngine::mainLoop() {
+ 		if (_currSet) {
+ 			ScummWebTelemetry::Sample sample(-1, _currSet->getName().c_str());
+ 			sample.variable("scene_state", "camera_setup", _currSet->getSetup());
++			sample.variable("scene_state", "mode", _mode);
+ 			if (sample && !(getGameFlags() & ADGF_DEMO) && !isRemastered())
+ 				sampleStoryState(sample, getGameType());
+ 		}
+diff --git a/engines/groovie/script.cpp b/engines/groovie/script.cpp
+index a9259346..914b6ed4 100644
+--- a/engines/groovie/script.cpp
++++ b/engines/groovie/script.cpp
+@@ -418,6 +418,8 @@ void Script::step() {
+ #ifdef __EMSCRIPTEN__
+ 	ScummWebTelemetry::Sample sample;
+ 	sample.bank("script_vars", _variables, sizeof(_variables));
++	sample.variable("script", "instruction", _currentInstruction);
++	sample.bank("bit_flags", &_bitflags, 1);
+ #endif
+ }
+ 
+diff --git a/engines/hopkins/events.cpp b/engines/hopkins/events.cpp
+index 7e5e5ac9..3dd4abd8 100644
+--- a/engines/hopkins/events.cpp
++++ b/engines/hopkins/events.cpp
+@@ -367,6 +367,7 @@ void EventsManager::refreshScreenAndEvents() {
+ 		ScummWebTelemetry::Sample sample(_vm->_globals->_curRoomNum);
+ 		const auto &data = _vm->_globals->_saveData->_data;
+ 		sample.bank("state_bytes", data, ARRAYSIZE(data));
++		sample.bank("inventory", _vm->_globals->_saveData->_inventory, ARRAYSIZE(_vm->_globals->_saveData->_inventory));
+ 	}
+ #endif
+ 	int bottom = 0;
+diff --git a/engines/hugo/hugo.cpp b/engines/hugo/hugo.cpp
+index 07367919..1bfdca79 100644
+--- a/engines/hugo/hugo.cpp
++++ b/engines/hugo/hugo.cpp
+@@ -438,6 +438,12 @@ void HugoEngine::runMachine() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(*_screenPtr);
+ 			sample.bank("screen_states", _screenStates, _numStates);
++			sample.variable("player", "score", _score);
++			if (sample && _object && _object->_objects) {
++				sample.indexed("object_states", _object->_numObj, [&](uint i) { return _object->_objects[i]._state; });
++				sample.indexed("object_rooms", _object->_numObj, [&](uint i) { return _object->_objects[i]._screenIndex; });
++				sample.indexed("inventory", _object->_numObj, [&](uint i) { return _object->_objects[i]._carriedFl; });
++			}
+ 		}
+ #endif
+ 		if (useWindowsInterface()) {
+diff --git a/engines/kyra/engine/eobcommon.cpp b/engines/kyra/engine/eobcommon.cpp
+index a2eebe1a..2bb82beb 100644
+--- a/engines/kyra/engine/eobcommon.cpp
++++ b/engines/kyra/engine/eobcommon.cpp
+@@ -22,6 +22,7 @@
+ #ifdef ENABLE_EOB
+ 
+ #include "engines/scummweb-intro.h"
++#include "engines/scummweb-telemetry.h"
+ #include "kyra/engine/kyra_rpg.h"
+ #include "kyra/resource/resource.h"
+ #include "kyra/sound/sound_intern.h"
+@@ -788,6 +789,17 @@ void EoBCoreEngine::runLoop() {
+ 
+ 	while (!shouldQuit() && _runFlag) {
+ 		uint32 frameEnd = _system->getMillis() + 8;
++#ifdef __EMSCRIPTEN__
++		{
++			ScummWebTelemetry::Sample sample(_currentBlock);
++			sample.variable("location", "level", _currentLevel);
++			sample.variable("location", "direction", _currentDirection);
++			if (sample && _characters) {
++				const uint slots = ARRAYSIZE(_characters[0].inventory);
++				sample.indexed("inventory", 6 * slots, [&](uint i) { return _characters[i / slots].inventory[i % slots]; });
++			}
++		}
++#endif
+ 
+ 		checkPartyStatus(true);
+ 		checkInput(_activeButtons, true, 0);
+diff --git a/engines/kyra/engine/kyra_hof.cpp b/engines/kyra/engine/kyra_hof.cpp
+index 92fb5891..4575d31f 100644
+--- a/engines/kyra/engine/kyra_hof.cpp
++++ b/engines/kyra/engine/kyra_hof.cpp
+@@ -631,6 +631,7 @@ void KyraEngine_HoF::update() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_currentScene);
+ 		sample.bank("flag_bytes", _flagsTable, ARRAYSIZE(_flagsTable));
++		sample.bank("inventory", _mainCharacter.inventory, ARRAYSIZE(_mainCharacter.inventory));
+ 	}
+ #endif
+ 	updateInput();
+diff --git a/engines/kyra/engine/kyra_lok.cpp b/engines/kyra/engine/kyra_lok.cpp
+index 8db6a6fa..bb35515c 100644
+--- a/engines/kyra/engine/kyra_lok.cpp
++++ b/engines/kyra/engine/kyra_lok.cpp
+@@ -502,6 +502,8 @@ void KyraEngine_LoK::mainLoop() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(_currentRoom);
+ 			sample.bank("flag_bytes", _flagsTable, ARRAYSIZE(_flagsTable));
++			if (sample && _currentCharacter)
++				sample.bank("inventory", _currentCharacter->inventoryItems, ARRAYSIZE(_currentCharacter->inventoryItems));
+ 		}
+ #endif
+ 
+diff --git a/engines/kyra/engine/kyra_mr.cpp b/engines/kyra/engine/kyra_mr.cpp
+index ee015415..3d4c4d16 100644
+--- a/engines/kyra/engine/kyra_mr.cpp
++++ b/engines/kyra/engine/kyra_mr.cpp
+@@ -1083,6 +1083,7 @@ void KyraEngine_MR::update() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_currentScene);
+ 		sample.bank("flag_bytes", _flagsTable, ARRAYSIZE(_flagsTable));
++		sample.bank("inventory", _mainCharacter.inventory, ARRAYSIZE(_mainCharacter.inventory));
+ 	}
+ #endif
+ 	updateInput();
+diff --git a/engines/kyra/engine/lol.cpp b/engines/kyra/engine/lol.cpp
+index bb15260b..8f1a7dcf 100644
+--- a/engines/kyra/engine/lol.cpp
++++ b/engines/kyra/engine/lol.cpp
+@@ -1067,6 +1067,7 @@ void LoLEngine::update() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_currentBlock);
+ 		sample.bank("flag_bytes", _flagsTable, ARRAYSIZE(_flagsTable));
++		sample.bank("inventory", _inventory, ARRAYSIZE(_inventory));
+ 		sample.variable("location", "level", _currentLevel);
+ 	}
+ #endif
+diff --git a/engines/lab/lab.cpp b/engines/lab/lab.cpp
+index 32ca52a8..dc1bbcd0 100644
+--- a/engines/lab/lab.cpp
++++ b/engines/lab/lab.cpp
+@@ -205,6 +205,8 @@ void LabEngine::updateEvents() {
+ 	if (_conditions) {
+ 		ScummWebTelemetry::Sample sample(_roomNum);
+ 		sample.bank("condition_words", _conditions->_array, _conditions->_lastElement / 16);
++		if (sample && _roomsFound)
++			sample.bank("room_words", _roomsFound->_array, _roomsFound->_lastElement / 16);
+ 	}
+ #endif
+ 	_event->processInput();
+diff --git a/engines/lure/game.cpp b/engines/lure/game.cpp
+index 046a0b20..cc48408a 100644
+--- a/engines/lure/game.cpp
++++ b/engines/lure/game.cpp
+@@ -145,6 +145,11 @@ void Game::sampleStory(bool endgame) {
+ 			if (item)
+ 				sample.variable("hotspot_rooms", Common::String::format("%u", id).c_str(), item->roomNumber);
+ 		}
++		for (const auto &item : res.hotspotData()) {
++			const Common::String key = Common::String::format("%u", item->hotspotId);
++			sample.variable("hotspot_flags", key.c_str(), item->flags);
++			sample.variable("hotspot_rooms", key.c_str(), item->roomNumber);
++		}
+ 	}
+ }
+ #endif
+diff --git a/engines/made/script.cpp b/engines/made/script.cpp
+index 31687c3b..f2b52a1e 100644
+--- a/engines/made/script.cpp
++++ b/engines/made/script.cpp
+@@ -249,6 +249,11 @@ int16 ScriptInterpreter::runScript(int16 scriptObjectIndex, int16 argc, int16 *a
+ 					for (uint i = 0; i < count; ++i)
+ 						vars[i] = _vm->_dat->getVar(i);
+ 					sample.bank("vars", vars, count);
++					sample.variable("script", "object", _runningScriptObjectIndex);
++					sample.indexed("object_flags", _vm->_dat->getObjectCount() + 1, [&](uint i) {
++						Object *object = _vm->_dat->getObject(i);
++						return object ? object->getFlags() : ScummWebTelemetry::kMissingValue;
++					});
+ 				}
+ 			}
+ #endif
+diff --git a/engines/mads/core/game.cpp b/engines/mads/core/game.cpp
+index 285812bd..50d746d7 100644
+--- a/engines/mads/core/game.cpp
++++ b/engines/mads/core/game.cpp
+@@ -1902,6 +1902,9 @@ static void game_control_loop() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(room_id);
+ 			sample.bank("globals", global, GLOBAL_LIST_SIZE);
++			sample.variable("inventory_counts", "primary", inven_num_objects);
++			if (sample && inven_num_objects > 0)
++				sample.bank("inventory", inven, MIN<int>(inven_num_objects, INVEN_MAX_OBJECTS));
+ 		}
+ #endif
+ 
+diff --git a/engines/mohawk/livingbooks.cpp b/engines/mohawk/livingbooks.cpp
+index 94d04352..3604a003 100644
+--- a/engines/mohawk/livingbooks.cpp
++++ b/engines/mohawk/livingbooks.cpp
+@@ -493,6 +493,8 @@ void MohawkEngine_LivingBooks::updatePage() {
+ #ifdef __EMSCRIPTEN__
+ 	if (_page) {
+ 		ScummWebTelemetry::Sample sample(_curPage);
++		sample.variable("page", "subpage", _curSubPage);
++		sample.variable("page", "mode", _curMode);
+ 		if (sample)
+ 			for (const auto &var : _variables)
+ 				if (var._value.type == kLBValueInteger)
+diff --git a/engines/mohawk/myst.cpp b/engines/mohawk/myst.cpp
+index a23c41db..62b23547 100644
+--- a/engines/mohawk/myst.cpp
++++ b/engines/mohawk/myst.cpp
+@@ -621,6 +621,8 @@ void MohawkEngine_Myst::doFrame() {
+ #ifdef __EMSCRIPTEN__
+ 	if (_card && _gameState) {
+ 		ScummWebTelemetry::Sample sample(_card->getId());
++		if (sample && _stack)
++			sample.variable("location", "stack", _stack->getStackId());
+ 		const auto &vars = _gameState->_globals;
+ 		sample.variable("globals", "currentAge", vars.currentAge);
+ 		sample.variable("globals", "heldPage", vars.heldPage);
+diff --git a/engines/mohawk/riven.cpp b/engines/mohawk/riven.cpp
+index f403078e..21fca07a 100644
+--- a/engines/mohawk/riven.cpp
++++ b/engines/mohawk/riven.cpp
+@@ -209,6 +209,8 @@ void MohawkEngine_Riven::doFrame() {
+ #ifdef __EMSCRIPTEN__
+ 	if (_card) {
+ 		ScummWebTelemetry::Sample sample(_card->getId());
++		if (sample && _stack)
++			sample.variable("location", "stack", _stack->getId());
+ 		if (sample)
+ 			for (const auto &var : _vars)
+ 				sample.variable("vars", var._key.c_str(), var._value);
+diff --git a/engines/mortevielle/utils.cpp b/engines/mortevielle/utils.cpp
+index 3c8e1cc1..b8e653bc 100644
+--- a/engines/mortevielle/utils.cpp
++++ b/engines/mortevielle/utils.cpp
+@@ -279,6 +279,7 @@ void MortevielleEngine::handleAction() {
+ 				ScummWebTelemetry::Sample sample(_coreVar._currPlace);
+ 				sample.bank("available_questions", _coreVar._availableQuestion, ARRAYSIZE(_coreVar._availableQuestion));
+ 				sample.bank("hints_found", _coreVar._pctHintFound, ARRAYSIZE(_coreVar._pctHintFound));
++				sample.bank("inventory", _coreVar._inventory, ARRAYSIZE(_coreVar._inventory));
+ 				sample.variable("game_vars", "faithScore", _coreVar._faithScore);
+ 				sample.variable("game_vars", "fullHour", _coreVar._fullHour);
+ 			}
+diff --git a/engines/neverhood/neverhood.cpp b/engines/neverhood/neverhood.cpp
+index dde308a9..5b92c6ba 100644
+--- a/engines/neverhood/neverhood.cpp
++++ b/engines/neverhood/neverhood.cpp
+@@ -233,6 +233,7 @@ void NeverhoodEngine::mainLoop() {
+ #ifdef __EMSCRIPTEN__
+ 			{
+ 				ScummWebTelemetry::Sample sample(_gameState.sceneNum);
++				sample.variable("location", "entrance", _gameState.which);
+ 				if (sample) {
+ 					const auto &vars = _gameVars->telemetryVars();
+ 					for (uint i = 0; i < vars.size() && i < ScummWebTelemetry::kMaxBankSize; ++i) {
+diff --git a/engines/ngi/inventory.h b/engines/ngi/inventory.h
+index 7844b3d9..a2877d39 100644
+--- a/engines/ngi/inventory.h
++++ b/engines/ngi/inventory.h
+@@ -92,6 +92,7 @@ class Inventory2 : public Inventory {
+ 
+  public:
+ 	Inventory2();
++	const Common::Array<InventoryItem> &telemetryItems() const { return _inventoryItems; }
+ 	~Inventory2() override;
+ 
+ 	bool loadPartial(MfcArchive &file);
+diff --git a/engines/ngi/ngi.cpp b/engines/ngi/ngi.cpp
+index 9055743a..f901a272 100644
+--- a/engines/ngi/ngi.cpp
++++ b/engines/ngi/ngi.cpp
+@@ -45,6 +45,7 @@
+ #include "ngi/floaters.h"
+ #include "ngi/console.h"
+ #include "ngi/constants.h"
++#include "ngi/inventory.h"
+ namespace NGI {
+ 
+ NGIEngine *g_nmi = nullptr;
+@@ -515,6 +516,11 @@ void NGIEngine::updateScreen() {
+ #ifdef __EMSCRIPTEN__
+ 		{
+ 			ScummWebTelemetry::Sample sample(_currentScene->_sceneId);
++			if (sample && _inventory) {
++				const auto &items = _inventory->telemetryItems();
++				for (uint i = 0; i < ScummWebTelemetry::boundedCount(items.size()); ++i)
++					sample.variable("inventory", Common::String::format("%d", items[i].itemId).c_str(), items[i].count);
++			}
+ 			if (sample) {
+ 				const auto *root = getGameLoaderGameVar();
+ 				for (const auto *var = root ? root->_subVars : nullptr; var; var = var->_nextVarObj)
+diff --git a/engines/parallaction/parallaction.cpp b/engines/parallaction/parallaction.cpp
+index 847b9342..cd7cddfb 100644
+--- a/engines/parallaction/parallaction.cpp
++++ b/engines/parallaction/parallaction.cpp
+@@ -369,6 +369,10 @@ void Parallaction::runGame() {
+ 		ScummWebTelemetry::Sample sample(_currentLocationIndex);
+ 		sample.bank("global_flag_word", &g_globalFlags, 1);
+ 		sample.bank("location_flag_words", _localFlags, ARRAYSIZE(_localFlags));
++		if (sample && _inventory) {
++			sample.variable("inventory_counts", "primary", _inventory->getNumItems());
++			sample.indexed("inventory", _inventory->getNumItems(), [&](uint i) { return _inventory->getItemName(i); });
++		}
+ 		if (sample && getGameType() == GType_Nippon && _saveLoad) {
+ 			const char *name = _char.getBaseName();
+ 			const int part = !scumm_stricmp(name, "dino") ? 1 : !scumm_stricmp(name, "donna") ? 2 :
+diff --git a/engines/pegasus/pegasus.cpp b/engines/pegasus/pegasus.cpp
+index 8ad1c97f..f47ef91e 100644
+--- a/engines/pegasus/pegasus.cpp
++++ b/engines/pegasus/pegasus.cpp
+@@ -228,6 +228,8 @@ Common::Error PegasusEngine::run() {
+ 					scoring[i] = GameState.telemetryScoringFlag(i);
+ 				sample.bank("global_flags", globals, kNumGlobalFlags);
+ 				sample.bank("scoring_flags", scoring, kNumScoringFlags);
++				sample.variable("inventory_counts", "primary", _items.getNumItems());
++				sample.indexed("inventory", _items.getNumItems(), [&](uint i) { return _items.getItemIDAt(i); });
+ 				sample.variable("location", "neighborhood", GameState.getCurrentNeighborhood());
+ 			}
+ 		}
+diff --git a/engines/plumbers/plumbers.cpp b/engines/plumbers/plumbers.cpp
+index e93ad974..8e3b1116 100644
+--- a/engines/plumbers/plumbers.cpp
++++ b/engines/plumbers/plumbers.cpp
+@@ -194,6 +194,8 @@ Common::Error PlumbersGame::run() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(_curSceneIdx, _scenes[_curSceneIdx]._sceneName.c_str());
+ 			sample.variable("game_vars", "score", _totScore);
++			sample.variable("game_vars", "end_game", _endGameFl);
++			sample.variable("game_vars", "decision", _scummWebDecisionBoundary);
+ 		}
+ #endif
+ 
+diff --git a/engines/queen/logic.h b/engines/queen/logic.h
+index 40127c8e..426a6b53 100644
+--- a/engines/queen/logic.h
++++ b/engines/queen/logic.h
+@@ -87,6 +87,7 @@ public:
+ 	GraphicData *graphicData(int index) const { return &_graphicData[index]; }
+ 	ItemData *itemData(int index) const { return &_itemData[index]; }
+ 	uint16 itemDataCount() const { return _numItems; }
++	uint16 objectDataCount() const { return _numObjects; }
+ 
+ 	uint16 findBob(uint16 obj) const;
+ 	uint16 findFrame(uint16 obj) const;
+diff --git a/engines/queen/queen.cpp b/engines/queen/queen.cpp
+index 4066d91d..16a3801a 100644
+--- a/engines/queen/queen.cpp
++++ b/engines/queen/queen.cpp
+@@ -224,6 +224,15 @@ void QueenEngine::update(bool checkPlayerInput) {
+ 		const auto room = _logic->currentRoom();
+ 		ScummWebTelemetry::Sample sample(room, _logic->roomName(room), _logic->newRoom() == 0 && !_input->cutawayRunning());
+ 		sample.bank("game_state", _logic->telemetryState(), _logic->telemetryStateSize());
++		if (sample) {
++			// Queen tables start at one. Slot zero has no record.
++			const uint objects = _logic->objectDataCount() + 1;
++			const uint items = _logic->itemDataCount() + 1;
++			sample.indexed("object_names", objects, [&](uint i) { return i ? _logic->objectData(i)->name : ScummWebTelemetry::kMissingValue; });
++			sample.indexed("object_states", objects, [&](uint i) { return i ? _logic->objectData(i)->state : ScummWebTelemetry::kMissingValue; });
++			sample.indexed("item_names", items, [&](uint i) { return i ? _logic->itemData(i)->name : ScummWebTelemetry::kMissingValue; });
++			sample.indexed("item_states", items, [&](uint i) { return i ? _logic->itemData(i)->state : ScummWebTelemetry::kMissingValue; });
++		}
+ 	}
+ 
+ 	// Evaluation only: opt-in, read-only state after an engine presentation.
+diff --git a/engines/saga/interface.h b/engines/saga/interface.h
+index 8872a44d..429c374a 100644
+--- a/engines/saga/interface.h
++++ b/engines/saga/interface.h
+@@ -263,6 +263,8 @@ public:
+ 	void removeFromInventory(int objectId);
+ 	void clearInventory();
+ 	int inventoryItemPosition(int objectId);
++	const uint16 *inventoryData() const { return _inventory.data(); }
++	uint inventorySize() const { return _inventoryCount > 0 ? MIN<uint>(_inventoryCount, _inventory.size()) : 0; }
+ 	int getInventoryContentByPanelButton(PanelButton * panelButton) {
+ 		int cell = _inventoryStart + panelButton->id;
+ 		if (cell >= _inventoryCount) {
+diff --git a/engines/saga/saga.cpp b/engines/saga/saga.cpp
+index 2688fe58..5072dad4 100644
+--- a/engines/saga/saga.cpp
++++ b/engines/saga/saga.cpp
+@@ -553,6 +553,10 @@ Common::Error SagaEngine::run() {
+ 			const auto &vars = _script->_commonBuffer;
+ 			sample.bank("script_common_bytes", vars.data(), vars.size());
+ 			sample.bank("global_flag_word", &_globalFlags, 1);
++			if (sample && _interface) {
++				sample.variable("inventory_counts", "primary", _interface->inventorySize());
++				sample.bank("inventory", _interface->inventoryData(), _interface->inventorySize());
++			}
+ 		}
+ #endif
+ 		_system->delayMillis(10);
+diff --git a/engines/sci/engine/kevent.cpp b/engines/sci/engine/kevent.cpp
+index 3c760eb0..a25bfe44 100644
+--- a/engines/sci/engine/kevent.cpp
++++ b/engines/sci/engine/kevent.cpp
+@@ -20,6 +20,9 @@
+  */
+ 
+ #include "engines/scummweb-telemetry.h"
++#ifdef __EMSCRIPTEN__
++#include "common/algorithm.h"
++#endif
+ 
+ #include "common/system.h"
+ 
+@@ -92,6 +95,62 @@ static bool isBrowserOpeningRoom(SciGameId game, int room) {
+ }
+ #endif
+ 
++#ifdef __EMSCRIPTEN__
++// Use resource numbers and offsets, never heap segment numbers. Only
++// already-loaded script objects are stable enough to identify this way.
++static void sampleScriptState(ScummWebTelemetry::Sample &sample, const SegManager &manager) {
++	const auto &segments = manager.getSegments();
++	Common::Array<const Script *> scripts;
++	for (const auto *segment : segments) {
++		if (segment && segment->getType() == SEG_TYPE_SCRIPT) {
++			const Script *script = static_cast<const Script *>(segment);
++			if (!script->isMarkedAsDeleted())
++				scripts.push_back(script);
++		}
++	}
++	// Keep truncation independent of load order and hash iteration.
++	Common::sort(scripts.begin(), scripts.end(), [](const Script *a, const Script *b) {
++		return a->getScriptNumber() < b->getScriptNumber();
++	});
++	uint remaining = ScummWebTelemetry::kMaxBankSize;
++	for (const Script *script : scripts) {
++		const int id = script->getScriptNumber();
++		const uint locals = script->getLocalsSegment();
++		// Script zero's locals are already in globals.
++		if (id && locals < segments.size() && segments[locals] && segments[locals]->getType() == SEG_TYPE_LOCALS) {
++			const auto *block = static_cast<const LocalVariables *>(segments[locals]);
++			if (block->script_id == id) {
++				for (uint i = 0; i < block->_locals.size(); ++i) {
++					const reg_t value = block->_locals[i];
++					if (value.isNumber()) {
++						sample.variable("script_locals", Common::String::format("%d:%u", id, i).c_str(), value.toSint16());
++						if (!--remaining)
++							return;
++					}
++				}
++			}
++		}
++		const ObjMap &objects = script->getObjectMap();
++		Common::Array<uint32> offsets;
++		for (const auto &entry : objects)
++			if (!entry._value.isFreed())
++				offsets.push_back(entry._key);
++		Common::sort(offsets.begin(), offsets.end());
++		for (uint32 offset : offsets) {
++			const Object &object = objects.getVal(offset);
++			for (uint i = 0; i < object.getVarCount(); ++i) {
++				const reg_t value = object.getVariable(i);
++				if (value.isNumber()) {
++					sample.variable("object_properties", Common::String::format("%d:%u:%u", id, offset, i).c_str(), value.toSint16());
++					if (!--remaining)
++						return;
++				}
++			}
++		}
++	}
++}
++#endif
++
+ reg_t kGetEvent(EngineState *s, int argc, reg_t *argv) {
+ #ifdef __EMSCRIPTEN__
+ 	const auto *globals = s->variables[VAR_GLOBAL];
+@@ -104,6 +163,7 @@ reg_t kGetEvent(EngineState *s, int argc, reg_t *argv) {
+ 			for (uint i = 0; i < count; ++i)
+ 				values[i] = globals[i].isNumber() ? globals[i].toSint16() : ScummWebTelemetry::kMissingValue;
+ 			sample.bank("globals", values, count, true);
++			sampleScriptState(sample, *s->_segMan);
+ 		}
+ 	}
+ #endif
+diff --git a/engines/scumm/scumm.cpp b/engines/scumm/scumm.cpp
+index 585b8ded..f611f6a3 100644
+--- a/engines/scumm/scumm.cpp
++++ b/engines/scumm/scumm.cpp
+@@ -4306,6 +4306,13 @@ void ScummEngine::pauseGame() {
+ #ifdef __EMSCRIPTEN__
+ void ScummEngine::publishEvaluationState(bool reset) {
+ 	uint16 runningScripts[NUM_SCRIPT_SLOT];
++	// The Emscripten side-module loader binds at most 16 EM_ASM arguments.
++	// Pass the extra views as a stack-local descriptor consumed synchronously.
++	const uintptr_t tables[] = {
++		reinterpret_cast<uintptr_t>(_objectOwnerTable), reinterpret_cast<uintptr_t>(_objectRoomTable),
++		reinterpret_cast<uintptr_t>(_classData), reinterpret_cast<uintptr_t>(_inventory),
++		static_cast<uintptr_t>(MAX(0, _numInventory))
++	};
+ 	uint runningCount = 0;
+ 	if (EM_ASM_INT({ return Boolean(globalThis.__scummwebTelemetryQueryEnabled); })) {
+ 		for (const auto &slot : vm.slot) {
+@@ -4341,6 +4348,18 @@ void ScummEngine::publishEvaluationState(bool reset) {
+ 				if (id < runningScripts.length) runningScripts[id] = 1;
+ 			}
+ 			if (runningScripts.length) banks.running_scripts = runningScripts;
++			// Snapshot only. Keep the evaluator event stream unchanged.
++			const objects = Math.min($5, 4096);
++			const table = $15 >>> 2;
++			const owners = HEAPU32[table];
++			const rooms = HEAPU32[table + 1];
++			const classes = HEAPU32[table + 2] >>> 2;
++			const inventory = HEAPU32[table + 3] >>> 1;
++			const slots = Math.min(HEAPU32[table + 4], 4096);
++			if (owners && objects) banks.object_owners = Array.from(HEAPU8.subarray(owners, owners + objects));
++			if (rooms && objects) banks.object_rooms = Array.from(HEAPU8.subarray(rooms, rooms + objects));
++			if (classes && objects) banks.object_classes = Array.from(HEAPU32.subarray(classes, classes + objects));
++			if (inventory && slots) banks.inventory = Array.from(HEAPU16.subarray(inventory, inventory + slots));
+ 			globalThis.__scummwebGameTelemetry = ({
+ 				schema_version: 1, room_id: $0, room_ready: ready, sample_time_ms: native_time_ms, banks
+ 			});
+@@ -4380,7 +4399,7 @@ void ScummEngine::publishEvaluationState(bool reset) {
+ 		}
+ 	}, _roomResource, _roomResource != 0 && _userPut > 0, _scummVars, _numVariables,
+ 		_objectStateTable, _numGlobalObjects, _bitVars, _numBitVariables >> 3, _roomVars,
+-		_numRoomVariables, reset, _gameMD5, runningScripts, runningCount, _numScripts);
++		_numRoomVariables, reset, _gameMD5, runningScripts, runningCount, _numScripts, tables);
+ }
+ #endif
+ 
+diff --git a/engines/scummweb-telemetry.h b/engines/scummweb-telemetry.h
+index f283c3e2..8ded3eec 100644
+--- a/engines/scummweb-telemetry.h
++++ b/engines/scummweb-telemetry.h
+@@ -5,6 +5,7 @@
+ #ifdef __EMSCRIPTEN__
+ #include <emscripten/emscripten.h>
+ #include "common/scummsys.h"
++#include "common/array.h"
+ 
+ namespace ScummWebTelemetry {
+ 
+@@ -48,6 +49,19 @@ public:
+ 
+ 	explicit operator bool() const { return _enabled; }
+ 
++	// Project a single numeric field from typed records. Never copy the
++	// record itself (it may contain pointers, strings or padding).
++	template<class Read>
++	void indexed(const char *name, uint count, Read read) const {
++		if (!_enabled || !count)
++			return;
++		Common::Array<int32> values;
++		values.resize(boundedCount(count));
++		for (uint i = 0; i < values.size(); ++i)
++			values[i] = read(i);
++		bank(name, values.data(), values.size(), true);
++	}
++
+ 	~Sample() {
+ 		if (_enabled) {
+ 			EM_ASM({
+diff --git a/engines/sherlock/sherlock.cpp b/engines/sherlock/sherlock.cpp
+index f201a8bb..3f7fa0f4 100644
+--- a/engines/sherlock/sherlock.cpp
++++ b/engines/sherlock/sherlock.cpp
+@@ -20,6 +20,7 @@
+  */
+ 
+ #include "engines/scummweb-telemetry.h"
++#include "sherlock/inventory.h"
+ 
+ #include "engines/scummweb-intro.h"
+ #include "sherlock/sherlock.h"
+@@ -198,6 +199,10 @@ void SherlockEngine::sceneLoop() {
+ 				for (uint i = 0; i < count; ++i)
+ 					flags[i] = _flags[i];
+ 				sample.bank("flags", flags, count);
++				if (_inventory) {
++					sample.variable("player", "holdings", _inventory->_holdings);
++					sample.indexed("inventory_flags", _inventory->size(), [&](uint i) { return (*_inventory)[i]._requiredFlag; });
++				}
+ 			}
+ 		}
+ #endif
+diff --git a/engines/sky/sky.cpp b/engines/sky/sky.cpp
+index e0a4ba8b..39974c31 100644
+--- a/engines/sky/sky.cpp
++++ b/engines/sky/sky.cpp
+@@ -334,6 +334,21 @@ Common::Error SkyEngine::go() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(Logic::_scriptVariables[SCREEN]);
+ 			sample.bank("script_vars", Logic::_scriptVariables, NUM_SKY_SCRIPTVARS);
++			if (sample && _skyCompact) {
++				// Only typed compacts from the native save list. Other entries
++				// include animation sequences, route buffers and miscellaneous data.
++				const uint count = ScummWebTelemetry::boundedCount(_skyCompact->_numSaveIds);
++				for (uint i = 0; i < count; ++i) {
++					const uint16 id = _skyCompact->_saveIds[i];
++					uint16 words = 0, type = 0;
++					const Compact *object = _skyCompact->fetchCptInfo(id, &words, &type);
++					if (object && type == COMPACT && words >= 4) {
++						const Common::String key = Common::String::format("%u", id);
++						sample.variable("compact_status", key.c_str(), object->status);
++						sample.variable("compact_screens", key.c_str(), object->screen);
++					}
++				}
++			}
+ 		}
+ #endif
+ 		_skyScreen->processSequence();
+diff --git a/engines/sword1/sword1.cpp b/engines/sword1/sword1.cpp
+index f0a1e855..ddb7453d 100644
+--- a/engines/sword1/sword1.cpp
++++ b/engines/sword1/sword1.cpp
+@@ -1031,6 +1031,7 @@ uint8 SwordEngine::mainLoop() {
+ 			{
+ 				ScummWebTelemetry::Sample sample(Logic::_scriptVars[SCREEN]);
+ 				sample.bank("script_vars", Logic::_scriptVars, NUM_SCRIPT_VARS);
++				sample.bank("inventory", Logic::_scriptVars + POCKET_1, TOTAL_pockets);
+ 			}
+ #endif
+ 			_sound->setCrossFadeIncrement();
+diff --git a/engines/sword2/mouse.h b/engines/sword2/mouse.h
+index 26641586..51b1f4ba 100644
+--- a/engines/sword2/mouse.h
++++ b/engines/sword2/mouse.h
+@@ -252,6 +252,8 @@ public:
+ 	void closeMenuImmediately();
+ 
+ 	void refreshInventory();
++	uint inventorySize() const { return MIN<uint>(_totalMasters, ARRAYSIZE(_masterMenuList)); }
++	uint32 inventoryIcon(uint i) const { return _masterMenuList[i].icon_resource; }
+ 
+ 	void startConversation();
+ 	void endConversation();
+diff --git a/engines/sword2/sword2.cpp b/engines/sword2/sword2.cpp
+index 0f7a5d92..57f758fc 100644
+--- a/engines/sword2/sword2.cpp
++++ b/engines/sword2/sword2.cpp
+@@ -516,6 +516,10 @@ void Sword2Engine::gameCycle() {
+ 			for (uint i = 0; i < count; ++i)
+ 				vars[i] = _logic->readVar(i);
+ 			sample.bank("script_vars", vars, count);
++			if (_mouse) {
++				sample.variable("inventory_counts", "primary", _mouse->inventorySize());
++				sample.indexed("inventory", _mouse->inventorySize(), [&](uint i) { return _mouse->inventoryIcon(i); });
++			}
+ 		}
+ #endif
+ 	} else {
+diff --git a/engines/sword25/kernel/kernel_script.cpp b/engines/sword25/kernel/kernel_script.cpp
+index cd704805..48f9c2b4 100644
+--- a/engines/sword25/kernel/kernel_script.cpp
++++ b/engines/sword25/kernel/kernel_script.cpp
+@@ -319,6 +319,22 @@ static int processMessages(lua_State *L) {
+ 			};
+ 			lua_pushliteral(L, "Rooms");
+ 			lua_rawget(L, LUA_GLOBALSINDEX);
++			if (lua_istable(L, -1)) {
++				// FirstEnter is a room-specific flag. Preserve absent fields.
++				lua_pushnil(L);
++				for (uint i = 0; i < ScummWebTelemetry::kMaxBankSize && lua_next(L, -2); ++i) {
++					if (lua_type(L, -2) == LUA_TSTRING && lua_istable(L, -1)) {
++						lua_pushliteral(L, "FirstEnter");
++						lua_rawget(L, -2);
++						if (lua_isboolean(L, -1))
++							sample.variable("room_first_enter", lua_tostring(L, -3), lua_toboolean(L, -1));
++						lua_pop(L, 1);
++					}
++					lua_pop(L, 1);
++					if (i + 1 == ScummWebTelemetry::kMaxBankSize)
++						lua_pop(L, 1);
++				}
++			}
+ 			if (lua_istable(L, -1)) {
+ 				for (const auto &field : fields) {
+ 					lua_pushstring(L, field.room);
+diff --git a/engines/teenagent/teenagent.cpp b/engines/teenagent/teenagent.cpp
+index 97788754..f3e26bc9 100644
+--- a/engines/teenagent/teenagent.cpp
++++ b/engines/teenagent/teenagent.cpp
+@@ -762,6 +762,8 @@ Common::Error TeenAgentEngine::run() {
+ 			ScummWebTelemetry::Sample sample(scene->getId());
+ 			// The first 22 bytes are the save description, not script state.
+ 			sample.bank("save_state_bytes", res->dseg.ptr(dsAddr_saveState + 22), saveStateSize - 22);
++			if (sample)
++				sample.bank("inventory", res->dseg.ptr(dsAddr_inventory), kInventorySize);
+ 		}
+ #endif
+ 
+diff --git a/engines/tinsel/dialogs.h b/engines/tinsel/dialogs.h
+index f64c2b38..2d883aa6 100644
+--- a/engines/tinsel/dialogs.h
++++ b/engines/tinsel/dialogs.h
+@@ -278,6 +278,7 @@ public:
+ 	void eventToInventory(PLR_EVENT pEvent, const Common::Point &coOrds);
+ 
+ 	int whichItemHeld();
++	const INV_DEF &inventoryState(uint id) const { return _invD[id]; }
+ 
+ 	void holdItem(int item, bool bKeepFilm = false);
+ 	void dropItem(int item);
+diff --git a/engines/tinsel/tinsel.cpp b/engines/tinsel/tinsel.cpp
+index ea3a6e9d..bab1df39 100644
+--- a/engines/tinsel/tinsel.cpp
++++ b/engines/tinsel/tinsel.cpp
+@@ -1280,6 +1280,16 @@ void TinselEngine::NextGameCycle() {
+ 			for (uint i = 0; i < count; ++i)
+ 				vars[i] = GetGlobal(i);
+ 			sample.bank("globals", vars, count);
++			if (_vm->_dialogs) {
++				const auto &one = _vm->_dialogs->inventoryState(INV_1);
++				const auto &two = _vm->_dialogs->inventoryState(INV_2);
++				sample.variable("inventory_counts", "primary", one.NoofItems);
++				sample.variable("inventory_counts", "secondary", two.NoofItems);
++				if (one.NoofItems > 0)
++					sample.bank("inventory", one.contents, MIN<uint>(one.NoofItems, ARRAYSIZE(one.contents)));
++				if (two.NoofItems > 0)
++					sample.bank("inventory_secondary", two.contents, MIN<uint>(two.NoofItems, ARRAYSIZE(two.contents)));
++			}
+ 		}
+ 	}
+ #endif
+diff --git a/engines/titanic/main_game_window.cpp b/engines/titanic/main_game_window.cpp
+index 0bf4dd5d..afd4ccb2 100644
+--- a/engines/titanic/main_game_window.cpp
++++ b/engines/titanic/main_game_window.cpp
+@@ -267,6 +267,9 @@ void CMainGameWindow::onIdle() {
+ #ifdef __EMSCRIPTEN__
+ 	if (const auto *room = gameManager->getRoom()) {
+ 		ScummWebTelemetry::Sample sample(room->_roomNumber);
++		sample.variable("story", "passenger_class", gameManager->_gameState._passengerClass);
++		sample.variable("story", "season", gameManager->_gameState._seasonNum);
++		sample.variable("story", "pet_active", gameManager->_gameState._petActive);
+ 	}
+ #endif
+ 
+diff --git a/engines/toltecs/script.h b/engines/toltecs/script.h
+index ef5be101..875b4d05 100644
+--- a/engines/toltecs/script.h
++++ b/engines/toltecs/script.h
+@@ -48,6 +48,7 @@ public:
+ 	byte *getSlotData(int slotIndex) const { return _slots[slotIndex].data; }
+ 
+ 	int16 getGameVar(uint variable);
++	uint scriptResource(uint i) const { return _slots[i].data ? _slots[i].resIndex : 0; }
+ 	void setGameVar(uint variable, int16 value);
+ 
+ 	void saveState(Common::WriteStream *out);
+diff --git a/engines/toltecs/toltecs.cpp b/engines/toltecs/toltecs.cpp
+index 99dbf2c7..445de538 100644
+--- a/engines/toltecs/toltecs.cpp
++++ b/engines/toltecs/toltecs.cpp
+@@ -320,6 +320,7 @@ void ToltecsEngine::updateScreen() {
+ 			for (uint i = 0; i < ARRAYSIZE(vars); ++i)
+ 				vars[i] = _script->getGameVar(i);
+ 			sample.bank("engine_vars", vars, ARRAYSIZE(vars));
++			sample.indexed("script_resources", kMaxScriptSlots - 1, [&](uint i) { return _script->scriptResource(i); });
+ 		}
+ 	}
+ #endif
+diff --git a/engines/tony/gfxengine.h b/engines/tony/gfxengine.h
+index 51e4f495..154c1f8d 100644
+--- a/engines/tony/gfxengine.h
++++ b/engines/tony/gfxengine.h
+@@ -118,6 +118,7 @@ public:
+ 	uint32 loadLocation(int nLoc, RMPoint ptTonyStart, RMPoint start);
+ 	void unloadLocation(CORO_PARAM, bool bDoOnExit, uint32 *result);
+ 	int getCurrentLocation() const { return _nCurLoc; }
++	const RMInventory &inventory() const { return _inv; }
+ 
+ 	// State management
+ 	void saveState(const Common::String &fn, byte *curThumb, const Common::String &name);
+diff --git a/engines/tony/inventory.h b/engines/tony/inventory.h
+index 1d08c64f..0aebcb80 100644
+--- a/engines/tony/inventory.h
++++ b/engines/tony/inventory.h
+@@ -170,6 +170,8 @@ public:
+ 	 * Save methods
+ 	 */
+ 	int getSaveStateSize();
++	const int *inventoryData() const { return _inv; }
++	uint inventorySize() const { return _nInv > 0 ? MIN<uint>(_nInv, ARRAYSIZE(_inv)) : 0; }
+ 	void saveState(byte *state);
+ 	int loadState(byte *state);
+ };
+diff --git a/engines/tony/mpal/mpal.cpp b/engines/tony/mpal/mpal.cpp
+index 684402ef..304a99f3 100644
+--- a/engines/tony/mpal/mpal.cpp
++++ b/engines/tony/mpal/mpal.cpp
+@@ -39,8 +39,10 @@ namespace Tony {
+ 
+ namespace MPAL {
+ #ifdef __EMSCRIPTEN__
+-void publishTelemetry(int location) {
++void publishTelemetry(int location, const int *inventory, uint count) {
+ 	ScummWebTelemetry::Sample sample(location);
++	sample.variable("inventory_counts", "primary", count);
++	sample.bank("inventory", inventory, count);
+ 	if (!sample || !GLOBALS._hVars)
+ 		return;
+ 	lockVar();
+diff --git a/engines/tony/mpal/mpal.h b/engines/tony/mpal/mpal.h
+index d42f5d5e..ef0efd72 100644
+--- a/engines/tony/mpal/mpal.h
++++ b/engines/tony/mpal/mpal.h
+@@ -488,7 +488,7 @@ int mpalGetSaveStateSize();
+  */
+ void lockVar();
+ #ifdef __EMSCRIPTEN__
+-void publishTelemetry(int location);
++void publishTelemetry(int location, const int *inventory, uint count);
+ #endif
+ 
+ /**
+diff --git a/engines/tony/tony.cpp b/engines/tony/tony.cpp
+index 882098ee..34e937c4 100644
+--- a/engines/tony/tony.cpp
++++ b/engines/tony/tony.cpp
+@@ -719,7 +719,7 @@ void TonyEngine::play() {
+ 	// Loop through calling the scheduler until it's time for the game to quit
+ 	while (!shouldQuit() && !_bQuitNow) {
+ #ifdef __EMSCRIPTEN__
+-		MPAL::publishTelemetry(_theEngine.getCurrentLocation());
++		MPAL::publishTelemetry(_theEngine.getCurrentLocation(), _theEngine.inventory().inventoryData(), _theEngine.inventory().inventorySize());
+ #endif
+ 		// Delay for a brief amount
+ 		g_system->delayMillis(10);
+diff --git a/engines/toon/toon.cpp b/engines/toon/toon.cpp
+index d5c02789..0c7d0783 100644
+--- a/engines/toon/toon.cpp
++++ b/engines/toon/toon.cpp
+@@ -606,6 +606,7 @@ void ToonEngine::doFrame() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_gameState->_currentScene);
+ 		sample.bank("game_globals", _gameState->_gameGlobalData, ARRAYSIZE(_gameState->_gameGlobalData));
++		sample.bank("inventory", _gameState->_inventory, ARRAYSIZE(_gameState->_inventory));
+ 	}
+ #endif
+ 
+diff --git a/engines/touche/touche.cpp b/engines/touche/touche.cpp
+index ea98efa1..6c66b92b 100644
+--- a/engines/touche/touche.cpp
++++ b/engines/touche/touche.cpp
+@@ -542,6 +542,7 @@ void ToucheEngine::runCycle() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_currentRoomNum);
+ 		sample.bank("flags", _flagsTable, ARRAYSIZE(_flagsTable));
++		sample.bank("inventory", _inventoryItemsInfoTable, ARRAYSIZE(_inventoryItemsInfoTable));
+ 	}
+ #endif
+ 	++_flagsTable[296];
+diff --git a/engines/tsage/scenes.cpp b/engines/tsage/scenes.cpp
+index 20560352..b66b2b63 100644
+--- a/engines/tsage/scenes.cpp
++++ b/engines/tsage/scenes.cpp
+@@ -653,6 +653,15 @@ void Game::execute() {
+ 		{
+ 			ScummWebTelemetry::Sample sample(g_globals->_sceneManager._sceneNumber);
+ 			sample.bank("flags", g_globals->_flags, ARRAYSIZE(g_globals->_flags));
++			if (sample && g_globals->_inventory) {
++				uint index = 0;
++				for (const auto *item : g_globals->_inventory->_itemList) {
++					if (item)
++						sample.variable("object_rooms", Common::String::format("%u", index).c_str(), item->_sceneNumber);
++					if (++index == ScummWebTelemetry::kMaxBankSize)
++						break;
++				}
++			}
+ 		}
+ #endif
+ 		activeFlag = false;
+diff --git a/engines/tucker/tucker.cpp b/engines/tucker/tucker.cpp
+index 9e89bae8..2362bd49 100644
+--- a/engines/tucker/tucker.cpp
++++ b/engines/tucker/tucker.cpp
+@@ -652,6 +652,7 @@ void TuckerEngine::parseEvents() {
+ 	{
+ 		ScummWebTelemetry::Sample sample(_location);
+ 		sample.bank("flags", _flagsTable, ARRAYSIZE(_flagsTable));
++		sample.bank("inventory", _inventoryItemsState, ARRAYSIZE(_inventoryItemsState));
+ 	}
+ #endif
+ 	Common::Event ev;
+diff --git a/engines/voyeur/events.cpp b/engines/voyeur/events.cpp
+index 17b2e182..05e16673 100644
+--- a/engines/voyeur/events.cpp
++++ b/engines/voyeur/events.cpp
+@@ -249,6 +249,8 @@ void EventsManager::pollEvents() {
+ 		sample.variable("game_vars", "eventCount", _vm->_voy->_eventCount);
+ 		sample.variable("game_vars", "transitionId", _vm->_voy->_transitionId);
+ 		sample.variable("game_vars", "timeIndex", _vm->_voy->_RTVNum);
++		sample.bank("phone_calls", _vm->_voy->_phoneCallsReceived, ARRAYSIZE(_vm->_voy->_phoneCallsReceived));
++		sample.bank("room_hotspots", _vm->_voy->_roomHotspotsEnabled, ARRAYSIZE(_vm->_voy->_roomHotspotsEnabled));
+ 	}
+ #endif
+ 	checkForNextFrameCounter();
+diff --git a/engines/wintermute/wintermute.cpp b/engines/wintermute/wintermute.cpp
+index b7eef402..1b424b40 100644
+--- a/engines/wintermute/wintermute.cpp
++++ b/engines/wintermute/wintermute.cpp
+@@ -20,6 +20,7 @@
+  */
+ 
+ #include "engines/scummweb-telemetry.h"
++#include "wintermute/ad/ad_item.h"
+ 
+ #include "common/scummsys.h"
+ 
+@@ -300,6 +301,12 @@ int WintermuteEngine::messageLoop() {
+ 			{
+ 				const auto *scene = static_cast<AdGame *>(_game)->_scene;
+ 				ScummWebTelemetry::Sample sample(-1, scene ? scene->_filename : nullptr);
++				if (sample) {
++					const auto &items = static_cast<AdGame *>(_game)->_items;
++					sample.indexed("inventory", items.getSize(), [&](uint i) {
++						return items[i] ? int(items[i]->_inInventory) : ScummWebTelemetry::kMissingValue;
++					});
++				}
+ 				const auto *globals = _game->_scEngine->_globals;
+ 				if (sample && globals) {
+ 					for (const auto &var : globals->_valObject) {
+diff --git a/engines/zvision/scripting/script_manager.cpp b/engines/zvision/scripting/script_manager.cpp
+index fab62a79..db0aa5ae 100644
+--- a/engines/zvision/scripting/script_manager.cpp
++++ b/engines/zvision/scripting/script_manager.cpp
+@@ -125,6 +125,7 @@ void ScriptManager::process(uint deltaTimeMillis) {
+ 	{
+ 		const char name[] = {_currentLocation.world, _currentLocation.room, _currentLocation.node, _currentLocation.view, 0};
+ 		ScummWebTelemetry::Sample sample(-1, name);
++		sample.indexed("inventory", 49, [&](uint i) { return inventoryGetItem(i); });
+ 		if (sample) {
+ 			for (const auto &var : _globalState)
+ 				sample.variable("state", Common::String::format("%u", var._key).c_str(), var._value);

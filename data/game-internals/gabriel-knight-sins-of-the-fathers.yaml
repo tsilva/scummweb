@@ -18,6 +18,34 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # getPoints awards by script flag number and source.
+  read-the-first-newspaper: { bank: globals, index: 134, mask: 0x0100 } # 119, bookstore
+  retrieved-the-german-book: { bank: globals, index: 134, mask: 0x0080 } # 120, startOfDay5
+  retrieved-the-snake-book: { bank: globals, index: 134, mask: 0x0040 } # 121, startOfDay5
+  put-the-veve-in-the-box: { bank: globals, index: 134, mask: 0x0008 } # 124, rm230
+  operated-the-radio: { bank: globals, index: 134, mask: 0x0002 } # 126, seJackson
+  put-on-the-disguise: { bank: globals, index: 135, mask: 0x0080 } # 136, rm270
+  applied-hair-gel: { bank: globals, index: 135, mask: 0x0040 } # 137, rm270
+  examined-the-bracelet: { bank: globals, index: 135, mask: 0x0010 } # 139, rm280
+  examined-the-cage-marks: { bank: globals, index: 135, mask: 0x0004 } # 141, rm470
+  showed-the-badge: { bank: globals, index: 137, mask: 0x4000 } # 161, rm350
+  called-wolfgang: { bank: globals, index: 137, mask: 0x0008 } # 172, dialThePhone
+  entered-moselys-office: { bank: globals, index: 139, mask: 0x4000 } # 193, rm230
+  examined-the-snakeskin: { bank: globals, index: 139, mask: 0x1000 } # 195, GKInvItem/tile1
+  examined-the-scale-from-the-fort: { bank: globals, index: 139, mask: 0x0400 } # 197, GKInvItem/tile1
+  examined-the-journal: { bank: globals, index: 139, mask: 0x0100 } # 199, GKInvItem
+  placed-a-tile-on-the-wall: { bank: globals, index: 135, mask: 0x0200 } # 134, rm710
+  used-the-oil: { bank: globals, index: 138, mask: 0x1000 } # 179, napoleon
+  played-the-drums: { bank: globals, index: 138, mask: 0x0020 } # 186, sCeremonialRoom
+  grabbed-the-money: { bank: globals, index: 138, mask: 0x0010 } # 187, sHRoom1
+  traced-tattoo: { bank: globals, index: 146, mask: 0x1000 } # 307, rm450
+  # Only these room scripts set the following saved flags.
+  germany-329: { bank: globals, index: 147, mask: 0x0040 } # rm510
+  germany-412: { bank: globals, index: 152, mask: 0x0008 } # rm510
+  voodoo-ceremony-436: { bank: globals, index: 154, mask: 0x0800 } # rm720
+  voodoo-ceremony-432: { bank: globals, index: 154, mask: 0x8000 } # rm720
+  voodoo-ceremony-428: { bank: globals, index: 153, mask: 0x0008 } # rm720
+  hounfour-finale-407: { bank: globals, index: 152, mask: 0x0100 } # EndGame
   # Saved MSB-first n013 story flags and GKEgo.getPoints awards.
   read-malias-note: { bank: globals, index: 151, mask: 0x0400 } # 389, bookstore
   took-harts-notes: { bank: globals, index: 153, mask: 0x0200 } # 422, rm340
@@ -31,18 +59,75 @@ flags:
   examined-initiation-panels: { bank: globals, index: 154, mask: 0x0020 } # 442, rm540
   read-ceremonial-table: { bank: globals, index: 154, mask: 0x0002 } # 446, sCeremonialRoom
 milestones:
-  - id: lecture
-    label: "Attended the Tulane lecture"
-    when: { room: lecture }
+  - id: traced-tattoo
+    label: Traced the tattoo
+    when: { flag: traced-tattoo }
+  - id: read-the-first-newspaper
+    label: Read the first newspaper
+    when: { flag: read-the-first-newspaper }
+  - id: retrieved-the-german-book
+    label: Retrieved the German book
+    when: { flag: retrieved-the-german-book }
+  - id: retrieved-the-snake-book
+    label: Retrieved the snake book
+    when: { flag: retrieved-the-snake-book }
+  - id: put-the-veve-in-the-box
+    label: Put the veve in the box
+    when: { flag: put-the-veve-in-the-box }
+  - id: operated-the-radio
+    label: Operated the radio
+    when: { flag: operated-the-radio }
+  - id: put-on-the-disguise
+    label: Put on the disguise
+    when: { flag: put-on-the-disguise }
+  - id: applied-hair-gel
+    label: Applied hair gel
+    when: { flag: applied-hair-gel }
+  - id: examined-the-bracelet
+    label: Examined the bracelet
+    when: { flag: examined-the-bracelet }
+  - id: examined-the-cage-marks
+    label: Examined the cage marks
+    when: { flag: examined-the-cage-marks }
+  - id: showed-the-badge
+    label: Showed the badge
+    when: { flag: showed-the-badge }
+  - id: called-wolfgang
+    label: Called Wolfgang
+    when: { flag: called-wolfgang }
+  - id: entered-moselys-office
+    label: Entered Mosely's office
+    when: { flag: entered-moselys-office }
+  - id: examined-the-snakeskin
+    label: Examined the snakeskin
+    when: { flag: examined-the-snakeskin }
+  - id: examined-the-scale-from-the-fort
+    label: Examined the scale from the fort
+    when: { flag: examined-the-scale-from-the-fort }
+  - id: examined-the-journal
+    label: Examined the journal
+    when: { flag: examined-the-journal }
   - id: germany
     label: "Arrived in Germany"
-    when: { room: germany }
+    when: { any: [{ room: germany }, { flag: germany-329 }, { flag: germany-412 }] }
   - id: voodoo-ceremony
     label: "Reached the ceremony"
-    when: { room: voodoo-ceremony }
+    when: { any: [{ room: voodoo-ceremony }, { flag: voodoo-ceremony-436 }, { flag: voodoo-ceremony-432 }, { flag: voodoo-ceremony-428 }] }
+  - id: placed-a-tile-on-the-wall
+    label: Placed a tile on the wall
+    when: { flag: placed-a-tile-on-the-wall }
+  - id: used-the-oil
+    label: Used the oil
+    when: { flag: used-the-oil }
+  - id: played-the-drums
+    label: Played the drums
+    when: { flag: played-the-drums }
+  - id: grabbed-the-money
+    label: Grabbed the money
+    when: { flag: grabbed-the-money }
   - id: hounfour-finale
     label: "Reached the Hounfour finale"
-    when: { room: hounfour-finale }
+    when: { any: [{ room: hounfour-finale }, { flag: hounfour-finale-407 }] }
   - id: read-malias-note
     label: Read Malia’s note
     when: { flag: read-malias-note }
@@ -60,18 +145,23 @@ milestones:
     when: { flag: collected-clay }
   - id: collected-scissors
     label: Collected the scissors
+    implies: [germany]
     when: { flag: collected-scissors }
   - id: collected-pot
     label: Collected the pot
+    implies: [germany]
     when: { flag: collected-pot }
   - id: collected-scroll
     label: Collected the scroll
+    implies: [germany]
     when: { flag: collected-scroll }
   - id: opened-initiation-door
     label: Opened the initiation room door
+    implies: [germany]
     when: { flag: opened-initiation-door }
   - id: examined-initiation-panels
     label: Examined the initiation panels
+    implies: [germany]
     when: { flag: examined-initiation-panels }
   - id: read-ceremonial-table
     label: Read the ceremonial table inscription
@@ -79,3 +169,7 @@ milestones:
   - id: winning-ending
     label: "Reached the ending credits"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 670 }] }
+observations:
+  - id: lecture
+    label: "Attended the Tulane lecture"
+    when: { room: lecture }

@@ -1,6 +1,6 @@
 # English Amiga floppy, ScummVM detector target agos:elvira2.
 # ScummWEB hashes the entire gameamiga database for telemetry identity.
-# AGOS item IDs include two reserved database entries. Flags and item states
+# AGOS item IDs include two reserved database entries. Flags, item classes and states
 # are serialized by AGOSEngine_Elvira2::saveGame and restored by loadGame.
 schema_version: 1
 game: elvira-ii-the-jaws-of-cerberus
@@ -26,6 +26,108 @@ objects:
   golden-cross: 771
   spellbook: 833
 flags:
+  # On a room change, 100 calls 103 to set class bit 8 and award experience.
+  # The room keeps it after leaving. For maze containers it proves only entry.
+  reached-gatehouse: { bank: item_classes, index: 851, mask: 256 }
+  found-janitor: { bank: item_classes, index: 824, mask: 256 } # 1054, dialogue 1852 and 1853.
+  found-boiler-room: { bank: item_classes, index: 823, mask: 256 }
+  entered-costume-room: { bank: item_classes, index: 691, mask: 256 }
+  entered-directors-office: { bank: item_classes, index: 689, mask: 256 }
+  entered-computer-room: { bank: item_classes, index: 690, mask: 256 }
+  entered-makeup-room: { bank: item_classes, index: 270, mask: 256 }
+  entered-spider-maze: { bank: item_classes, index: 744, mask: 256 }
+  entered-library: { bank: item_classes, index: 533, mask: 256 }
+  entered-nursery: { bank: item_classes, index: 428, mask: 256 }
+  entered-attic: { bank: item_classes, index: 367, mask: 256 }
+  entered-study: { bank: item_classes, index: 534, mask: 256 }
+  reached-roof: { bank: item_classes, index: 366, mask: 256 }
+  entered-monster-lab: { bank: item_classes, index: 88, mask: 256 }
+  entered-church: { bank: item_classes, index: 774, mask: 256 }
+  entered-crypt: { bank: item_classes, index: 769, mask: 256 }
+  entered-tunnels: { bank: item_classes, index: 760, mask: 256 }
+  entered-gatehouse: { bank: flag_words_secondary, index: 0, mask: 1 } # 1005, first entry into room 842.
+  inspected-lift-controls: { bank: flag_words_secondary, index: 0, mask: 16 } # 1049, first close-up of the buttons.
+  cut-spider-thread: { bank: flag_words, index: 5, mask: 1024 } # 1312, thread 687. The crossing uses 686.
+  defeated-ant-colony: { bank: flag_words, index: 12, mask: 1024 } # 1375, last ant at cell 1718.
+  found-poison-formula: { bank: flag_words, index: 13, mask: 32768 } # 1600, book 782. The paper remains in state 0 after use.
+  opened-bedroom-passage: { bank: flag_words_secondary, index: 4, mask: 1024 } # 1122 awards the opening even if switch 117 is later reversed.
+  spotted-vampires: { bank: flag_words, index: 13, mask: 128 } # 40, examining the altar in room 458.
+  found-prayer-book: { bank: flag_words, index: 13, mask: 4096 } # 43, item 12 appears before the pulpit moves.
+  # 1481 consumes the correct key and sets the bit selected by variable 176.
+  # Each room script below selects its own key and award. Chest lids can close again.
+  unlocked-chest-268: { bank: flag_words_secondary, index: 3, mask: 128 } # 1452, key 268.
+  unlocked-chest-265: { bank: flag_words_secondary, index: 3, mask: 256 } # 1455, key 265.
+  unlocked-chest-260: { bank: flag_words_secondary, index: 3, mask: 512 } # 1460, key 260.
+  unlocked-chest-261: { bank: flag_words_secondary, index: 3, mask: 1024 } # 1461, key 261.
+  unlocked-chest-258: { bank: flag_words_secondary, index: 3, mask: 2048 } # 1462, key 258.
+  unlocked-chest-257: { bank: flag_words_secondary, index: 3, mask: 4096 } # 1463, key 257.
+  unlocked-chest-255: { bank: flag_words_secondary, index: 3, mask: 8192 } # 1465, key 255.
+  unlocked-chest-250: { bank: flag_words_secondary, index: 3, mask: 16384 } # 1466, key 250.
+  unlocked-chest-246: { bank: flag_words_secondary, index: 3, mask: 32768 } # 1470, key 246.
+  reopened-level-two-exit: { bank: flag_words_secondary, index: 2, mask: 32 } # 1455, opening the door after chest 232 shuts it.
+  reopened-level-six-exit: { bank: flag_words_secondary, index: 3, mask: 16 } # 1470, opening the door after chest 216 shuts it.
+  learned-ritual: { bank: flag_words, index: 13, mask: 1024 } # 1853, dialogue choice 64.
+  reached-keypad: { bank: item_classes, index: 840, mask: 256 }
+  entered-car-park: { bank: item_classes, index: 844, mask: 256 }
+  entered-dressing-room: { bank: item_classes, index: 692, mask: 256 }
+  entered-typing-pool: { bank: item_classes, index: 688, mask: 256 }
+  entered-canteen: { bank: item_classes, index: 440, mask: 256 }
+  entered-meat-locker: { bank: item_classes, index: 436, mask: 256 }
+  reached-cellar-stairs: { bank: item_classes, index: 435, mask: 256 }
+  entered-cell: { bank: item_classes, index: 433, mask: 256 }
+  found-chemist: { bank: item_classes, index: 432, mask: 256 }
+  entered-lab-back-room: { bank: item_classes, index: 57, mask: 256 }
+  # Verbs 208 and 212 and subroutines 15, 16 and 18 set class bit 0.
+  # It proves discovery, including examination without pickup. Omit objects
+  # already marked in Start and the bedroom props that 38 can clear.
+  found-security-key: { bank: item_classes, index: 802, mask: 1 }
+  found-wire-cutters: { bank: item_classes, index: 86, mask: 1 }
+  found-wrench: { bank: item_classes, index: 631, mask: 1 }
+  found-boiler-key: { bank: item_classes, index: 400, mask: 1 }
+  found-copper-rod: { bank: item_classes, index: 87, mask: 1 }
+  found-makeup-box: { bank: item_classes, index: 58, mask: 1 }
+  found-spider-rope: { bank: item_classes, index: 594, mask: 1 }
+  found-binding-scroll: { bank: item_classes, index: 583, mask: 1 }
+  found-lift-key: { bank: item_classes, index: 531, mask: 1 }
+  found-gauntlet: { bank: item_classes, index: 53, mask: 1 }
+  found-cast-photos: { bank: item_classes, index: 7, mask: 1 }
+  found-tuning-fork: { bank: item_classes, index: 35, mask: 1 }
+  found-gold-chalice: { bank: item_classes, index: 584, mask: 1 }
+  found-ritual-candles: { bank: item_classes, index: 582, mask: 1 }
+  found-golden-cross: { bank: item_classes, index: 771, mask: 1 }
+  # 1250–1255 select recess 1–23 in variable 134. Subroutine 1401
+  # dispatches to 1410–1432, each with a distinct object in store 266.
+  # 1409 marks the object before resolving the trap. No disarm is implied.
+  found-recess-269: { bank: item_classes, index: 269, mask: 1 }
+  found-recess-268: { bank: item_classes, index: 268, mask: 1 }
+  found-recess-267: { bank: item_classes, index: 267, mask: 1 }
+  found-recess-262: { bank: item_classes, index: 262, mask: 1 }
+  found-recess-263: { bank: item_classes, index: 263, mask: 1 }
+  found-recess-264: { bank: item_classes, index: 264, mask: 1 }
+  found-recess-265: { bank: item_classes, index: 265, mask: 1 }
+  found-recess-260: { bank: item_classes, index: 260, mask: 1 }
+  found-recess-261: { bank: item_classes, index: 261, mask: 1 }
+  found-recess-259: { bank: item_classes, index: 259, mask: 1 }
+  found-recess-258: { bank: item_classes, index: 258, mask: 1 }
+  found-recess-256: { bank: item_classes, index: 256, mask: 1 }
+  found-recess-257: { bank: item_classes, index: 257, mask: 1 }
+  found-recess-250: { bank: item_classes, index: 250, mask: 1 }
+  found-recess-252: { bank: item_classes, index: 252, mask: 1 }
+  found-recess-254: { bank: item_classes, index: 254, mask: 1 }
+  found-recess-251: { bank: item_classes, index: 251, mask: 1 }
+  found-recess-253: { bank: item_classes, index: 253, mask: 1 }
+  found-recess-249: { bank: item_classes, index: 249, mask: 1 }
+  found-recess-248: { bank: item_classes, index: 248, mask: 1 }
+  found-recess-247: { bank: item_classes, index: 247, mask: 1 }
+  found-recess-246: { bank: item_classes, index: 246, mask: 1 }
+  found-recess-213: { bank: item_classes, index: 213, mask: 1 }
+  # Subroutines 1455 and 1470 close the exits on opening. 1484 moves
+  # three weapon traps and 1456, 1468 and 1469 award the resulting change.
+  opened-door-trap-chest-2: { bank: flag_words_secondary, index: 2, mask: 2 }
+  opened-door-trap-chest-6: { bank: flag_words_secondary, index: 2, mask: 8 }
+  moved-sword-trap: { bank: flag_words_secondary, index: 2, mask: 64 }
+  moved-dagger-trap: { bank: flag_words_secondary, index: 3, mask: 4 }
+  moved-axe-trap: { bank: flag_words_secondary, index: 3, mask: 8 }
   # Each set has the same marker on its false-Elvira and rescue branches.
   spider-studio-resolved: { bank: flag_words, index: 7, mask: 2 } # Bit 113; 1329, 1380.
   haunted-studio-resolved: { bank: flag_words, index: 13, mask: 16384 } # Bit 222; 1859, 1150.
@@ -60,7 +162,7 @@ flags:
   opened-crypt-slab: { bank: flag_words_secondary, index: 0, mask: 512 } # 1221, first successful opening of the descent.
   passed-catacomb-sorcerer: { bank: flag_words, index: 5, mask: 64 } # 1293 or 1850, combat or disguise.
   defeated-death-angel: { bank: flag_words, index: 3, mask: 16 } # 1197.
-  lit-ritual-candles: { bank: flag_words, index: 14, mask: 4 } # 1863 sets, 1864 clears on summoning.
+  lit-ritual-candles: { bank: flag_words, index: 14, mask: 4 } # 1863 sets, 1057 clears on turning away, 1864 clears on summoning.
   # Both sides of each tripwire select the same bit in 1250–1255.
   # Verb 314 sets that bit and 1288 bypasses the corresponding trap.
   cut-catacomb-wire-37-57: { bank: flag_words, index: 8, mask: 2048 } # Level 1.
@@ -105,78 +207,282 @@ variables:
   # The result survives the scripted Start load and resets on a new attempt.
   ritual-outcome: { bank: elvira2_outcome, key: ritual }
 milestones:
+  - id: reached-gatehouse
+    label: Reached the gatehouse door
+    when: { flag: reached-gatehouse }
   - id: broke-gatehouse-window
     label: Broke the gatehouse window
     when: { variable: gatehouse-window, one_of: [1, 2] }
+  - id: entered-gatehouse
+    label: Got inside the gatehouse
+    when: { flag: entered-gatehouse }
   - id: found-dead-guard
     label: Found the guard and revealed the security key
     when: { variable: gatehouse-guard, equals: 1 }
+  - id: checked-notice-board
+    label: Checked a document on the gatehouse notice board
+    when:
+      any:
+        - { bank: item_classes, start: 804, length: 3, mask: 1, includes: 1 }
+        - { bank: item_classes, index: 809, mask: 1, equals: 1 }
+  - id: found-security-key
+    label: Handled the guard’s security key
+    when: { flag: found-security-key }
+  - id: reached-keypad
+    label: Reached the gatehouse keypad
+    when: { flag: reached-keypad }
   - id: inserted-security-key
     label: Inserted the gatehouse security key
     when: { variable: gatehouse-security-key, one_of: [1, 2] }
   - id: opened-main-gate
     label: Opened the main studio gate
     when: { variable: gatehouse-security-key, equals: 2 }
+  - id: entered-car-park
+    label: Reached the studio car park
+    when: { flag: entered-car-park }
   - id: opened-car-trunk
     label: Opened the car trunk to access the tools
     when: { flag: opened-car-trunk }
+  - id: found-wire-cutters
+    label: Found the wire cutters
+    when: { flag: found-wire-cutters }
+  - id: found-wrench
+    label: Found the wrench in the car trunk
+    when: { flag: found-wrench }
+  - id: entered-foyer
+    label: Entered the studio foyer
+    when: { bank: item_classes, start: 835, length: 5, mask: 256, includes: 256 }
+  - id: found-foyer-extinguisher
+    label: Found the foyer fire extinguisher
+    when: { bank: item_classes, index: 814, mask: 1, equals: 1 }
+  - id: inspected-lift-controls
+    label: Examined the lift controls
+    when: { flag: inspected-lift-controls }
+  - id: entered-basement
+    label: Reached the basement passage
+    when: { bank: item_classes, start: 693, length: 2, mask: 256, includes: 256 }
+  - id: found-basement-extinguisher
+    label: Found the basement fire extinguisher
+    when: { bank: item_classes, index: 401, mask: 1, equals: 1 }
+  - id: found-plunger
+    label: Found the plunger
+    when: { bank: item_classes, index: 395, mask: 1, equals: 1 }
+  - id: found-janitor
+    label: Found the janitor in the basement
+    when: { flag: found-janitor }
+  - id: found-boiler-room
+    label: Found the boiler room
+    when: { flag: found-boiler-room }
   - id: thawed-boiler-room
     label: Thawed the boiler room
     when: { variable: boiler-room, equals: 1 }
+  - id: found-boiler-key
+    label: Found the key in the boiler room
+    when: { flag: found-boiler-key }
+  - id: found-copper-rod
+    label: Found the copper rod
+    when: { flag: found-copper-rod }
+  - id: entered-office-corridor
+    label: Reached the office corridor
+    when: { bank: item_classes, start: 695, length: 5, mask: 256, includes: 256 }
+  - id: entered-dressing-room
+    label: Entered the dressing room
+    when: { flag: entered-dressing-room }
+  - id: entered-costume-room
+    label: Entered the costume room
+    when: { flag: entered-costume-room }
   - id: defeated-costume-room-witch
     label: Defeated the witch in the costume room
     when: { flag: defeated-costume-room-witch }
+  - id: entered-typing-pool
+    label: Found the typing pool
+    when: { flag: entered-typing-pool }
+  - id: entered-canteen
+    label: Found the studio canteen
+    when: { flag: entered-canteen }
+  - id: entered-directors-office
+    label: Entered the director’s office
+    when: { flag: entered-directors-office }
+  - id: entered-computer-room
+    label: Entered the computer room
+    when: { flag: entered-computer-room }
+  - id: entered-outhouse
+    label: Entered the outhouse
+    when: { any: [{ bank: item_classes, index: 681, mask: 256, equals: 256 }, { bank: item_classes, index: 685, mask: 256, equals: 256 }] }
+  - id: entered-makeup-room
+    label: Entered the makeup room
+    when: { flag: entered-makeup-room }
+  - id: found-makeup-box
+    label: Found the makeup box
+    when: { flag: found-makeup-box }
   - id: entered-spider-studio
     label: Entered the spider caves studio
     when: { flag: entered-spider-studio }
+  - id: found-makeup-helmet
+    label: Found the helmet in the makeup room
+    when: { bank: item_classes, index: 60, mask: 1, equals: 1 }
+  - id: entered-spider-maze
+    label: Entered the spider maze
+    when: { flag: entered-spider-maze }
   - id: reached-spider-lift
     label: Reached the spider-cave lift
     when: { flag: reached-spider-lift }
+  - id: entered-spider-chamber
+    label: Entered the vertical chamber in the spider caves
+    when: { bank: item_classes, start: 449, length: 4, mask: 256, includes: 256 }
+  - id: found-spider-rope
+    label: Found the rope in the spider caves
+    when: { flag: found-spider-rope }
   - id: cleared-underwater-chamber
     label: Defeated the creature in the underwater chamber
     when: { flag: cleared-underwater-chamber }
   - id: defeated-scroll-guardian
     label: Defeated the scorpion guarding the Scroll of Binding
     when: { flag: defeated-scroll-guardian }
+  - id: found-binding-scroll
+    label: Found the Scroll of Binding
+    when: { flag: found-binding-scroll }
+  - id: cut-spider-thread
+    label: Cut the hanging thread in the spider caves
+    when: { flag: cut-spider-thread }
   - id: crossed-spider-chasm
     label: Swung across the spider-cave chasm
     when: { flag: crossed-spider-chasm }
   - id: drew-wallet-from-web
     label: Retrieved the wallet from the spider web
     when: { flag: drew-wallet-from-web }
+  - id: found-lift-key
+    label: Found the lift key from the wallet
+    when: { flag: found-lift-key }
+  - id: defeated-ant-colony
+    label: Defeated the ants guarding the mushroom
+    when: { flag: defeated-ant-colony }
   - id: entered-haunted-studio
     label: Entered the haunted house studio
     when: { flag: entered-haunted-studio }
+  - id: entered-dining-room
+    label: Entered the dining room
+    when: { bank: item_classes, start: 609, length: 3, mask: 256, includes: 256 }
+  - id: entered-sitting-room
+    label: Entered the sitting room
+    when: { bank: item_classes, start: 547, length: 4, mask: 256, includes: 256 }
+  - id: found-gauntlet
+    label: Found the gauntlet in the sitting room
+    when: { flag: found-gauntlet }
   - id: cleared-kitchen-passage
     label: Cleared the undead blocking the kitchen passage
     when: { flag: cleared-kitchen-passage }
+  - id: found-sitting-room-helmet
+    label: Found the helmet in the sitting room
+    when: { bank: item_classes, index: 54, mask: 1, equals: 1 }
+  - id: entered-library
+    label: Entered the haunted house library
+    when: { flag: entered-library }
   - id: researched-demonology
     label: Read the demonology book
     when: { flag: researched-demonology }
+  - id: found-poison-formula
+    label: Discovered the chemical formula in the poison handbook
+    when:
+      all:
+        - { flag: found-poison-formula }
+        - { bank: item_states, index: 25, equals: 0 }
+  - id: entered-kitchen
+    label: Entered the kitchen
+    when: { bank: item_classes, index: 506, mask: 256, equals: 256 }
+  - id: found-steak-hammer
+    label: Found the steak hammer
+    when: { bank: item_classes, index: 489, mask: 1, equals: 1 }
+  - id: found-cleaver
+    label: Found the meat cleaver
+    when: { bank: item_classes, index: 491, mask: 1, equals: 1 }
+  - id: found-kitchen-knife
+    label: Found a kitchen knife
+    when: { bank: item_classes, start: 492, length: 4, mask: 1, includes: 1 }
+  - id: found-mop
+    label: Found the mop
+    when: { bank: item_classes, index: 499, mask: 1, equals: 1 }
+  - id: entered-meat-locker
+    label: Reached the meat locker
+    when: { flag: entered-meat-locker }
   - id: rang-locker-bell
     label: Rang the meat locker bell
     when: { flag: rang-locker-bell }
+  - id: found-boots
+    label: Found the boots in the meat locker
+    when: { bank: item_classes, index: 36, mask: 1, equals: 1 }
   - id: opened-locker-exit
     label: Opened the meat locker exit
     when: { variable: meat-locker, one_of: [1, 2] }
   - id: defeated-locker-ghoul
     label: Defeated the meat locker ghoul
     when: { variable: meat-locker, equals: 1 }
+  - id: entered-nursery
+    label: Found the nursery
+    when: { flag: entered-nursery }
+  - id: entered-bathroom
+    label: Entered the bathroom
+    when: { bank: item_classes, index: 448, mask: 256, equals: 256 }
+  - id: entered-storage-bedroom
+    label: Reached the bedroom with the tea chests
+    when: { bank: item_classes, index: 431, mask: 256, equals: 256 }
+  - id: found-step-ladders
+    label: Found the step ladders
+    when: { bank: item_classes, index: 417, mask: 1, equals: 1 }
+  - id: entered-fork-bedroom
+    label: Reached the bedroom with the tuning fork
+    when: { bank: item_classes, index: 430, mask: 256, equals: 256 }
+  - id: entered-fire-bedroom
+    label: Entered the bedroom with the fire trap
+    when: { bank: item_classes, index: 456, mask: 256, equals: 256 }
+  - id: entered-main-bedroom
+    label: Entered the main bedroom
+    when: { bank: item_classes, start: 463, length: 2, mask: 256, includes: 256 }
   - id: uncovered-bedroom-script
     label: Pulled aside the haunted bedroom sheet
     when: { flag: uncovered-bedroom-script }
   - id: defeated-bedroom-ghost
     label: Defeated the ghost in the haunted bedroom
     when: { variable: lavender-bedroom, equals: 1 }
+  - id: found-cast-photos
+    label: Found the photographs hidden in the scripts
+    when: { flag: found-cast-photos }
+  - id: opened-bedroom-passage
+    label: Opened the hidden bedroom passage
+    when: { flag: opened-bedroom-passage }
   - id: survived-succubus
     label: Survived the succubus encounter
     when: { flag: survived-succubus }
+  - id: entered-force-field
+    label: Reached the force field behind the bedroom
+    when: { bank: item_classes, start: 459, length: 4, mask: 256, includes: 256 }
+  - id: entered-altar-room
+    label: Reached the hidden altar room
+    when: { bank: item_classes, start: 457, length: 2, mask: 256, includes: 256 }
+  - id: found-tuning-fork
+    label: Found the tuning fork
+    when: { flag: found-tuning-fork }
+  - id: spotted-vampires
+    label: Discovered the sleeping vampires in the altar room
+    when: { flag: spotted-vampires }
+  - id: found-gold-chalice
+    label: Found the gold chalice in the altar room
+    when: { flag: found-gold-chalice }
+  - id: found-ritual-candles
+    label: Found the candles in the altar room
+    when: { flag: found-ritual-candles }
+  - id: entered-attic
+    label: Reached the attic
+    when: { flag: entered-attic }
   - id: opened-attic-skylight
     label: Opened the attic skylight with the tuning fork
     when: { variable: attic-skylight, equals: 1 }
   - id: defeated-attic-vampire
     label: Defeated the attic vampire with sunlight
     when: { flag: defeated-attic-vampire }
+  - id: entered-study
+    label: Entered the study
+    when: { flag: entered-study }
   - id: poisoned-tank-fish
     label: Poisoned the fish in the study
     when: { flag: poisoned-tank-fish }
@@ -186,9 +492,27 @@ milestones:
   - id: opened-study-safe
     label: Opened the study safe
     when: { flag: opened-study-safe }
+  - id: reached-roof
+    label: Climbed onto the roof
+    when: { flag: reached-roof }
   - id: installed-lightning-rod
     label: Set the copper rod on the roof
     when: { flag: installed-lightning-rod }
+  - id: reached-cellar-stairs
+    label: Found the cellar stairs
+    when: { flag: reached-cellar-stairs }
+  - id: entered-cellar-junction
+    label: Reached the cellar junction
+    when: { bank: item_classes, index: 434, mask: 256, equals: 256 }
+  - id: entered-cell
+    label: Entered the prison cell in the cellar
+    when: { flag: entered-cell }
+  - id: found-chemist
+    label: Entered the scientist’s laboratory in the cellar
+    when: { flag: found-chemist }
+  - id: entered-monster-lab
+    label: Found the monster’s laboratory
+    when: { flag: entered-monster-lab }
   - id: charged-lab
     label: Sent lightning to the laboratory
     when: { flag: charged-lab }
@@ -202,12 +526,30 @@ milestones:
         - { flag: monster-was-powered }
         - { flag: cut-monster-wires }
         - { variable: lab-monster-position, one_of: [6, 7, 8] }
+  - id: found-steel-headband
+    label: Found the steel headband
+    when: { bank: item_classes, index: 37, mask: 1, equals: 1 }
+  - id: entered-lab-back-room
+    label: Entered the room beyond the laboratory monster
+    when: { flag: entered-lab-back-room }
   - id: entered-catacombs-studio
     label: Entered the catacombs studio
     when: { flag: entered-catacombs-studio }
+  - id: entered-church
+    label: Entered the church
+    when: { flag: entered-church }
+  - id: found-golden-cross
+    label: Found the golden cross in the church
+    when: { flag: found-golden-cross }
+  - id: found-prayer-book
+    label: Found the prayer book inside the pulpit
+    when: { flag: found-prayer-book }
   - id: exposed-church-trapdoor
     label: Moved the church pulpit to expose the trapdoor
     when: { variable: church-pulpit, equals: 1 }
+  - id: entered-crypt
+    label: Descended into the crypt
+    when: { flag: entered-crypt }
   - id: defeated-first-banshee
     label: Defeated the banshee on the left in the crypt
     when: { flag: defeated-first-banshee }
@@ -217,6 +559,81 @@ milestones:
   - id: opened-crypt-slab
     label: Opened the slab leading into the catacombs
     when: { flag: opened-crypt-slab }
+  - id: entered-crypt-shaft
+    label: Entered the shaft beneath the crypt
+    when: { bank: item_classes, start: 761, length: 8, mask: 256, includes: 256 }
+  - id: entered-tunnels
+    label: Reached the catacomb tunnels
+    when: { flag: entered-tunnels }
+  # 100 and 103 mark each side chamber on entry. These are separate
+  # room objects with their own first-visit awards, unlike the cells
+  # inside super-room 760. Number by room subroutine (1451–1472).
+  - id: entered-catacomb-chamber-1
+    label: Entered catacomb chamber 1
+    when: { bank: item_classes, index: 455, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-2
+    label: Entered catacomb chamber 2
+    when: { bank: item_classes, index: 364, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-3
+    label: Entered catacomb chamber 3
+    when: { bank: item_classes, index: 363, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-4
+    label: Entered catacomb chamber 4
+    when: { bank: item_classes, index: 362, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-5
+    label: Entered catacomb chamber 5
+    when: { bank: item_classes, index: 361, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-6
+    label: Entered catacomb chamber 6
+    when: { bank: item_classes, index: 360, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-7
+    label: Entered catacomb chamber 7
+    when: { bank: item_classes, index: 359, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-8
+    label: Entered catacomb chamber 8
+    when: { bank: item_classes, index: 358, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-9
+    label: Entered catacomb chamber 9
+    when: { bank: item_classes, index: 357, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-10
+    label: Entered catacomb chamber 10
+    when: { bank: item_classes, index: 356, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-11
+    label: Entered catacomb chamber 11
+    when: { bank: item_classes, index: 355, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-12
+    label: Entered catacomb chamber 12
+    when: { bank: item_classes, index: 354, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-13
+    label: Entered catacomb chamber 13
+    when: { bank: item_classes, index: 353, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-14
+    label: Entered catacomb chamber 14
+    when: { bank: item_classes, index: 352, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-15
+    label: Entered catacomb chamber 15
+    when: { bank: item_classes, index: 351, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-16
+    label: Entered catacomb chamber 16
+    when: { bank: item_classes, index: 350, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-17
+    label: Entered catacomb chamber 17
+    when: { bank: item_classes, index: 349, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-18
+    label: Entered catacomb chamber 18
+    when: { bank: item_classes, index: 348, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-19
+    label: Entered catacomb chamber 19
+    when: { bank: item_classes, index: 347, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-20
+    label: Entered catacomb chamber 20
+    when: { bank: item_classes, index: 346, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-21
+    label: Entered catacomb chamber 21
+    when: { bank: item_classes, index: 345, mask: 256, equals: 256 }
+  - id: entered-catacomb-chamber-22
+    label: Entered catacomb chamber 22
+    when: { bank: item_classes, index: 344, mask: 256, equals: 256 }
   - id: cut-catacomb-wire-37-57
     label: Disarmed tripwire 1 on catacombs level 1
     when: { flag: cut-catacomb-wire-37-57 }
@@ -256,6 +673,167 @@ milestones:
   - id: cut-catacomb-wire-2174-2175
     label: Disarmed tripwire 2 on catacombs level 6
     when: { flag: cut-catacomb-wire-2174-2175 }
+  # Recess numbers follow the game’s selector, not the order of collection.
+  - id: found-recess-269
+    label: Found the potion in recess 1 on catacombs level 1
+    when: { flag: found-recess-269 }
+  - id: found-recess-268
+    label: Found the key in recess 2 on catacombs level 1
+    when: { flag: found-recess-268 }
+  - id: found-recess-267
+    label: Found the chalice in recess 3 on catacombs level 1
+    when: { flag: found-recess-267 }
+  - id: found-recess-262
+    label: Found the dagger in recess 4 on catacombs level 2
+    when: { flag: found-recess-262 }
+  - id: found-recess-263
+    label: Found the hand axe in recess 5 on catacombs level 2
+    when: { flag: found-recess-263 }
+  - id: found-recess-264
+    label: Found the potion in recess 6 on catacombs level 2
+    when: { flag: found-recess-264 }
+  - id: found-recess-265
+    label: Found the key in recess 7 on catacombs level 2
+    when: { flag: found-recess-265 }
+  - id: found-recess-260
+    label: Found the key in recess 8 on catacombs level 3
+    when: { flag: found-recess-260 }
+  - id: found-recess-261
+    label: Found the key in recess 9 on catacombs level 3
+    when: { flag: found-recess-261 }
+  - id: found-recess-259
+    label: Found the potion in recess 10 on catacombs level 3
+    when: { flag: found-recess-259 }
+  - id: found-recess-258
+    label: Found the key in recess 11 on catacombs level 4
+    when: { flag: found-recess-258 }
+  - id: found-recess-256
+    label: Found the mallet in recess 12 on catacombs level 4
+    when: { flag: found-recess-256 }
+  - id: found-recess-257
+    label: Found the key in recess 13 on catacombs level 4
+    when: { flag: found-recess-257 }
+  - id: found-recess-250
+    label: Found the key in recess 14 on catacombs level 5
+    when: { flag: found-recess-250 }
+  - id: found-recess-252
+    label: Found the drill in recess 15 on catacombs level 5
+    when: { flag: found-recess-252 }
+  - id: found-recess-254
+    label: Found the potion in recess 16 on catacombs level 5
+    when: { flag: found-recess-254 }
+  - id: found-recess-251
+    label: Found the stake in recess 17 on catacombs level 5
+    when: { flag: found-recess-251 }
+  - id: found-recess-253
+    label: Found the potion in recess 18 on catacombs level 5
+    when: { flag: found-recess-253 }
+  - id: found-recess-249
+    label: Found the dagger in recess 19 on catacombs level 6
+    when: { flag: found-recess-249 }
+  - id: found-recess-248
+    label: Found the potion in recess 20 on catacombs level 6
+    when: { flag: found-recess-248 }
+  - id: found-recess-247
+    label: Found the potion in recess 21 on catacombs level 6
+    when: { flag: found-recess-247 }
+  - id: found-recess-246
+    label: Found the key in recess 22 on catacombs level 6
+    when: { flag: found-recess-246 }
+  - id: found-recess-213
+    label: Found the chainsaw in recess 23 on catacombs level 3
+    when: { flag: found-recess-213 }
+  - id: unlocked-chest-268
+    label: Unlocked chest 1 on catacombs level 1
+    when: { flag: unlocked-chest-268 }
+  - id: unlocked-chest-265
+    label: Unlocked chest 1 on catacombs level 2
+    when: { flag: unlocked-chest-265 }
+  - id: unlocked-chest-260
+    label: Unlocked chest 1 on catacombs level 3
+    when: { flag: unlocked-chest-260 }
+  - id: unlocked-chest-261
+    label: Unlocked chest 2 on catacombs level 3
+    when: { flag: unlocked-chest-261 }
+  - id: unlocked-chest-258
+    label: Unlocked chest 1 on catacombs level 4
+    when: { flag: unlocked-chest-258 }
+  - id: unlocked-chest-257
+    label: Unlocked chest 2 on catacombs level 4
+    when: { flag: unlocked-chest-257 }
+  - id: unlocked-chest-255
+    label: Unlocked chest 3 on catacombs level 4
+    when: { flag: unlocked-chest-255 }
+  - id: unlocked-chest-250
+    label: Unlocked chest 1 on catacombs level 5
+    when: { flag: unlocked-chest-250 }
+  - id: unlocked-chest-246
+    label: Unlocked chest 1 on catacombs level 6
+    when: { flag: unlocked-chest-246 }
+  # Chamber numbers follow room subroutines 1451–1472.
+  # Opening adds 10 to the room state before the trap resolves. Moving
+  # the chest (1480) changes only the units. Spike traps can add 10 again.
+  # Exclude room 351, where the tens digit represents a second chest.
+  - id: opened-trapped-chest-236
+    label: Opened the ambush chest in chamber 1 on catacombs level 1
+    when: { bank: item_states, index: 455, one_of: [12, 13] } # 1451
+  - id: opened-trapped-chest-235
+    label: Opened the spike chest in chamber 2 on catacombs level 1
+    when: { bank: item_states, index: 364, one_of: [11, 12, 21, 22] } # 1452
+  - id: opened-trapped-chest-233
+    label: Opened the fire chest in chamber 4 on catacombs level 1
+    when: { bank: item_states, index: 362, one_of: [12, 13] } # 1454
+  - id: opened-trapped-chest-230
+    label: Opened the ambush chest in chamber 7 on catacombs level 2
+    when: { bank: item_states, index: 359, one_of: [12, 13] } # 1457
+  - id: opened-trapped-chest-228
+    label: Opened the ambush chest in chamber 9 on catacombs level 3
+    when: { bank: item_states, index: 357, one_of: [11, 12] } # 1459
+  - id: opened-trapped-chest-227
+    label: Opened the spike chest in chamber 10 on catacombs level 3
+    when: { bank: item_states, index: 356, one_of: [11, 12, 21, 22] } # 1460
+  - id: opened-trapped-chest-226
+    label: Opened the magically trapped chest in chamber 11 on catacombs level 3
+    when: { bank: item_states, index: 355, one_of: [12, 13] } # 1461
+  - id: opened-trapped-chest-225
+    label: Opened the fire chest in chamber 12 on catacombs level 4
+    when: { bank: item_states, index: 354, one_of: [12, 13] } # 1462
+  - id: opened-trapped-chest-224
+    label: Opened the ambush chest in chamber 13 on catacombs level 4
+    when: { bank: item_states, index: 353, one_of: [12, 13] } # 1463
+  - id: opened-trapped-chest-220
+    label: Opened the spike chest in chamber 16 on catacombs level 5
+    when: { bank: item_states, index: 350, one_of: [11, 12, 21, 22] } # 1466
+  - id: opened-trapped-chest-219
+    label: Opened the ambush chest in chamber 17 on catacombs level 5
+    when: { bank: item_states, index: 349, one_of: [12, 13] } # 1467
+  - id: opened-trapped-chest-215
+    label: Opened the spike chest in chamber 21 on catacombs level 6
+    when: { bank: item_states, index: 345, one_of: [11, 12, 21, 22] } # 1471
+  - id: opened-trapped-chest-214
+    label: Opened the ambush chest in chamber 22 on catacombs level 6
+    when: { bank: item_states, index: 344, one_of: [12, 13] } # 1472
+  - id: opened-door-trap-chest-2
+    label: Opened the chest that shuts the exit on level 2
+    when: { flag: opened-door-trap-chest-2 }
+  - id: opened-door-trap-chest-6
+    label: Opened the chest that shuts the exit on level 6
+    when: { flag: opened-door-trap-chest-6 }
+  - id: moved-sword-trap
+    label: Moved the sword trap on catacombs level 2
+    when: { flag: moved-sword-trap }
+  - id: moved-dagger-trap
+    label: Moved the dagger trap on catacombs level 5
+    when: { flag: moved-dagger-trap }
+  - id: moved-axe-trap
+    label: Moved the axe trap on catacombs level 6
+    when: { flag: moved-axe-trap }
+  - id: reopened-level-two-exit
+    label: Reopened the trapped chest room exit on level 2
+    when: { flag: reopened-level-two-exit }
+  - id: reopened-level-six-exit
+    label: Reopened the trapped chest room exit on level 6
+    when: { flag: reopened-level-six-exit }
   - id: passed-catacomb-sorcerer
     label: Got past the catacomb sorcerer
     when: { flag: passed-catacomb-sorcerer }
@@ -280,18 +858,14 @@ milestones:
   - id: prepared-pentacle
     label: Had the priest prepare the pentacle
     when: { variable: church-priest, equals: 2 }
+  - id: learned-ritual
+    label: Learned how to defeat Cerberus from the janitor
+    when: { flag: learned-ritual }
   - id: blessed-implements
     label: Had the janitor enchant the ritual implements
     when: { flag: blessed-implements }
-  - id: lit-ritual-candles
-    label: Lit the candles on the pentacle
-    when:
-      all:
-        - { milestone: prepared-pentacle }
-        - { flag: lit-ritual-candles }
   - id: summoned-cerberus
     label: Summoned Cerberus at the car park
-    implies: [lit-ritual-candles]
     when:
       all:
         - { milestone: rescued-elvira }
@@ -312,3 +886,14 @@ milestones:
     label: Triggered the winning ending
     # 1882 reloads Start. The outcome remains valid after vars are reset.
     when: { variable: ritual-outcome, equals: 1 }
+observations:
+  # Summoning also proves the candles were lit. Missing matches alone
+  # are ambiguous because the spell book can consume them (263, 179, 190).
+  - id: lit-ritual-candles
+    label: Lit the candles on the pentacle
+    when:
+      any:
+        - all:
+            - { milestone: prepared-pentacle }
+            - { flag: lit-ritual-candles }
+        - { milestone: summoned-cerberus }

@@ -5,9 +5,13 @@ schema_version: 1
 game: dragon-history
 engine_id: draci
 telemetry: snapshot
+completion_milestone: winning-ending
 # objekty increments the hollow-tree counter even after both items are found.
 # agata.txt and mist track the password. lenoch.txt and objekty track repairs.
 # kronika.txt opens the recipe search. Only varime counts ingredients.
+# init and mist use 1 for a new map location, 2 during its highlight and
+# 3 once revealed. The starting house and hollow tree are already on the map.
+# objekty removes the window handle once and gives the brick on search three.
 variables:
   searches: { bank: vars, index: 3 }
 milestones:
@@ -26,15 +30,39 @@ milestones:
   - id: book
     label: Took the fairy tale book
     when: { bank: vars, index: 6, equals: 2 }
+  - id: mapped-the-mountains
+    label: Mapped the mountains
+    when: { bank: vars, index: 25, one_of: [1, 2, 3] }
+  - id: mapped-the-comedian
+    label: Mapped the comedian
+    when: { bank: vars, index: 27, one_of: [1, 2, 3] }
+  - id: mapped-the-clearing
+    label: Mapped the clearing
+    when: { bank: vars, index: 28, one_of: [1, 2, 3] }
   - id: clouds
     label: Cleared the clouds
     when: { bank: vars, index: 7, equals: 1 }
+  - id: mapped-the-pub
+    label: Mapped the pub
+    when: { bank: vars, index: 26, one_of: [1, 2, 3] }
+  - id: asked-about-the-poster
+    label: Asked about the poster
+    when: { bank: vars, index: 8, equals: 1 }
   - id: mirror
     label: Cleaned the mirror
     when: { bank: vars, index: 9, one_of: [1, 2] }
   - id: cards
     label: Received the cards
     when: { bank: vars, index: 9, equals: 2 }
+  - id: mapped-the-meadow-with-chairs
+    label: Mapped the meadow with chairs
+    when: { bank: vars, index: 29, one_of: [1, 2, 3] }
+  - id: mapped-the-castle
+    label: Mapped the castle
+    when: { bank: vars, index: 31, one_of: [1, 2, 3] }
+  - id: spoke-to-eulanie
+    label: Spoke to Eulanie
+    when: { bank: vars, index: 55, equals: 1 }
   - id: door-clue
     label: Heard the chair’s clue about the floor
     when: { bank: vars, index: 10, one_of: [2, 3, 4] }
@@ -53,12 +81,18 @@ milestones:
   - id: knight
     label: Glued the knight’s feet together
     when: { bank: vars, index: 15, equals: 1 }
+  - id: retrieved-the-window-handle
+    label: Retrieved the window handle
+    when: { bank: vars, index: 12, equals: 0 }
   - id: trumpet
     label: Heard Father blow the trumpet
     when: { bank: vars, index: 16, equals: 1 }
   - id: chest
     label: Searched the chest
     when: { bank: vars, index: 18, equals: 1 }
+  - id: learned-about-the-chronicle
+    label: Learned about the chronicle
+    when: { bank: vars, index: 19, equals: 1 }
   - id: challenge
     label: Faced a challenge to prove magical qualifications
     when: { bank: vars, index: 20, one_of: [1, 2] }
@@ -68,9 +102,15 @@ milestones:
   - id: yeast
     label: Took the yeast
     when: { bank: vars, index: 21, equals: 1 }
+  - id: mapped-the-idlers-house
+    label: Mapped the idler's house
+    when: { bank: vars, index: 32, one_of: [1, 2, 3] }
   - id: repair-deal
     label: Agreed to repair the machine
     when: { bank: vars, index: 22, equals: 2 }
+  - id: found-the-old-brick
+    label: Found the old brick
+    when: { bank: vars, index: 24, one_of: [3, 4] }
   - id: first-repair
     label: Supplied the first of two machine parts
     when: { bank: vars, index: 23, one_of: [1, 2, 3] }
@@ -80,27 +120,54 @@ milestones:
   - id: bottle-permission
     label: Got permission to take the bottle
     when: { bank: vars, index: 23, equals: 3 }
+  - id: mapped-the-darttree
+    label: Mapped the Darttree
+    when: { bank: vars, index: 35, one_of: [1, 2, 3] }
   - id: darts
     label: Handed over the darts
     when: { bank: vars, index: 40, equals: 1 }
+  - id: mapped-the-bridge
+    label: Mapped the bridge
+    when: { bank: vars, index: 34, one_of: [1, 2, 3] }
+  - id: witnessed-the-incident-at-the-bridge
+    label: Witnessed the incident at the bridge
+    when: { bank: vars, index: 41, equals: 1 }
   - id: troll
     label: Used the gadget on the bridge troll
     when: { bank: vars, index: 43, one_of: [2, 3] }
+  - id: learned-about-the-knight
+    label: Learned about the knight
+    when: { bank: vars, index: 42, equals: 1 }
   - id: shirt
     label: Acquired the troll’s shirt
     when: { bank: vars, index: 43, equals: 3 }
+  - id: mapped-the-old-stumps
+    label: Mapped the old stumps
+    when: { bank: vars, index: 30, one_of: [1, 2, 3] }
   - id: stumps
     label: Learned that the stumps need scratching
     when: { bank: vars, index: 49, equals: 1 }
   - id: needle
     label: Found a hedgehog spine
     when: { bank: vars, index: 48, equals: 1 }
+  - id: mapped-the-goblins-in-the-forest
+    label: Mapped the goblins in the forest
+    when: { bank: vars, index: 36, one_of: [1, 2, 3] }
+  - id: mapped-the-cave
+    label: Mapped the cave
+    when: { bank: vars, index: 37, one_of: [1, 2, 3] }
+  - id: identified-where-the-tracks-lead
+    label: Identified where the tracks lead
+    when: { bank: vars, index: 50, equals: 4 }
   - id: story
     label: Put the goblins to sleep
     when: { bank: vars, index: 52, equals: 1 }
   - id: chronicle
     label: Cured the chronicle
     when: { bank: vars, index: 53, equals: 1 }
+  - id: mapped-the-giants-house
+    label: Mapped the giant's house
+    when: { bank: vars, index: 33, one_of: [1, 2, 3] }
   - id: recipe
     label: Asked the chronicle how to dispose of the wand
     when: { bank: vars, index: 51, equals: 1 }
@@ -116,3 +183,13 @@ milestones:
   - id: aroma
     label: Sent the aroma in both directions
     when: { bank: vars, index: 58, equals: 1 }
+# mist: chauvn gate 6 goes to outro0 gate 4 (credits). The earlier gates
+# of the same room are effects. Draci exposes a zero-based room but
+# one-based gate and actroom in vars[0] and vars[1].
+  - id: winning-ending
+    label: Reached the closing credits
+    when:
+      all:
+        - { room_id: 37 }
+        - { bank: vars, index: 0, equals: 4 }
+        - { bank: vars, index: 1, equals: 38 }

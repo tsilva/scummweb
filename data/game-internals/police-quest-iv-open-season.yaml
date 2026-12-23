@@ -19,19 +19,175 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
   day: { bank: globals, index: 120 } # Main.gDay and day transitions.
+# Global 115 holds the single-award bits. Main.points sets them, except
+# for bit zero which grafWall sets explicitly after calling points.
+flags:
+  # points awards by script flag number and source.
+  examined-the-graffiti-close-up: { bank: puzzle_flags, index: 2, mask: 0x4000 } # 33, rm150
+  showed-the-shoe: { bank: puzzle_flags, index: 3, mask: 0x0200 } # 54, rm315
+  inspected-the-license-plate: { bank: puzzle_flags, index: 3, mask: 0x0020 } # 58, rm360
+  ran-the-license-check: { bank: puzzle_flags, index: 4, mask: 0x0200 } # 70, compute
+  checked-the-hate-records: { bank: puzzle_flags, index: 4, mask: 0x0100 } # 71, compute
+  received-the-call-from-emmo: { bank: puzzle_flags, index: 7, mask: 0x0400 } # 117, pad
+  noted-graffiti: { bank: puzzle_flags, index: 0, mask: 0x8000 } # 0, rm100
+  noted-dumpster: { bank: puzzle_flags, index: 0, mask: 0x0100 } # 7, rm100
+  took-evidence-case: { bank: puzzle_flags, index: 6, mask: 0x0008 } # 108, trunkInset
+  obtained-glue: { bank: puzzle_flags, index: 6, mask: 0x0002 } # 110, rm115
+  got-apple: { bank: puzzle_flags, index: 6, mask: 0x0001 } # 111, rm115
+  showed-badge: { bank: puzzle_flags, index: 0, mask: 0x0002 } # 14, rm180
+  gave-apple: { bank: puzzle_flags, index: 0, mask: 0x0004 } # 13, rm180
+  read-qualification-memo: { bank: puzzle_flags, index: 4, mask: 0x4000 } # 65, pqInv
+  read-funeral-memo: { bank: puzzle_flags, index: 4, mask: 0x1000 } # 67, pqInv
+  took-pretzels: { bank: puzzle_flags, index: 6, mask: 0x0080 } # 104, rm910
+  fed-dog: { bank: puzzle_flags, index: 1, mask: 0x2000 } # 18, rm420
+  drove-dog-away: { bank: puzzle_flags, index: 1, mask: 0x1000 } # 19, rm420
+  took-photo: { bank: puzzle_flags, index: 4, mask: 0x8000 } # 64, rm560
+  examined-photo: { bank: puzzle_flags, index: 4, mask: 0x2000 } # 66, pqInv
+  collected-cigarette: { bank: puzzle_flags, index: 5, mask: 0x0004 } # 93, rm840,rm850
+  ordered-hands-up: { bank: puzzle_flags, index: 6, mask: 0x0200 } # 102, rm885
+  ordered-knife-dropped: { bank: puzzle_flags, index: 6, mask: 0x0100 } # 103, rm885
+  opened-refrigerator: { bank: puzzle_flags, index: 5, mask: 0x0800 } # 84, rm725
+  examined-rug: { bank: puzzle_flags, index: 5, mask: 0x0100 } # 87, rm775,rm776
+  found-ball: { bank: puzzle_flags, index: 5, mask: 0x0400 } # 85, rm745
+  checked-under-bed: { bank: puzzle_flags, index: 5, mask: 0x0200 } # 86, rm755
+  noted-body: { bank: puzzle_flags, index: 0, mask: 0x4000 } # 1, initCode_101
+  noted-cigarette: { bank: puzzle_flags, index: 0, mask: 0x2000 } # 2, initCode_101
+  chalked-body: { bank: puzzle_flags, index: 0, mask: 0x1000 } # 3, initCode_101
+  chalked-cigarette: { bank: puzzle_flags, index: 0, mask: 0x0800 } # 4, initCode_101
+  opened-trunk: { bank: puzzle_flags, index: 6, mask: 0x0010 } # 107, rm100
+  interviewed-kim: { bank: puzzle_flags, index: 6, mask: 0x0004 } # 109, rm115
+  paid-for-apple: { bank: puzzle_flags, index: 7, mask: 0x8000 } # 112, rm115
+  paid-for-glue: { bank: puzzle_flags, index: 7, mask: 0x4000 } # 113, rm115
+  assembled-mirror: { bank: puzzle_flags, index: 5, mask: 0x8000 } # 80, pqInv
 milestones:
+  - id: noted-graffiti
+    label: Recorded the graffiti at the crime scene
+    when: { flag: noted-graffiti }
+  - id: noted-dumpster
+    label: Recorded the evidence at the dumpster
+    when: { flag: noted-dumpster }
+  - id: noted-body
+    label: Recorded the condition of the body
+    when: { flag: noted-body }
+  - id: noted-cigarette
+    label: Recorded the cigarette by the body
+    when: { flag: noted-cigarette }
+  - id: chalked-body
+    label: Marked the outline of the body
+    when: { flag: chalked-body }
+  - id: chalked-cigarette
+    label: Marked the location of the cigarette
+    when: { flag: chalked-cigarette }
+  - id: opened-trunk
+    label: Unlocked the car trunk
+    when: { flag: opened-trunk }
+  - id: took-evidence-case
+    label: Collected the evidence case from the trunk
+    when: { flag: took-evidence-case }
+  - id: interviewed-kim
+    label: Asked Kim for details for the report
+    when: { flag: interviewed-kim }
+  - id: obtained-glue
+    label: Obtained the glue
+    when: { flag: obtained-glue }
+  - id: got-apple
+    label: Acquired an apple
+    when: { flag: got-apple }
+  - id: paid-for-apple
+    label: Paid for the apple
+    when: { flag: paid-for-apple }
+  - id: paid-for-glue
+    label: Paid for the glue
+    when: { flag: paid-for-glue }
+  - id: showed-badge
+    label: Showed the badge
+    when: { flag: showed-badge }
+  - id: gave-apple
+    label: Gave LaSondra the apple
+    when: { flag: gave-apple }
+  - id: read-qualification-memo
+    label: Read the qualification memo
+    when: { flag: read-qualification-memo }
+  - id: read-funeral-memo
+    label: Read the funeral memo
+    when: { flag: read-funeral-memo }
   - id: began-day-2
     label: Reached day two of the investigation
     when: { variable: day, one_of: [2, 3, 4, 5, 6] }
+  - id: examined-the-graffiti-close-up
+    label: Examined the graffiti close up
+    when: { flag: examined-the-graffiti-close-up }
+  - id: showed-the-shoe
+    label: Showed the shoe
+    when: { flag: showed-the-shoe }
+  - id: inspected-the-license-plate
+    label: Inspected the license plate
+    when: { flag: inspected-the-license-plate }
   - id: began-day-3
     label: Reached day three of the investigation
     when: { variable: day, one_of: [3, 4, 5, 6] }
+  - id: took-pretzels
+    label: Picked up pretzels
+    when: { flag: took-pretzels }
+  - id: assembled-mirror
+    label: Attached the mirror to the stick
+    when: { flag: assembled-mirror }
+  - id: fed-dog
+    label: Gave the dog a pretzel
+    when: { flag: fed-dog }
+  - id: drove-dog-away
+    label: Drove the dog away with reflected sunlight
+    when: { flag: drove-dog-away }
+  - id: took-photo
+    label: Collected the photograph
+    when: { flag: took-photo }
+  - id: examined-photo
+    label: Examined the photograph
+    when: { flag: examined-photo }
+  - id: began-day-4
+    label: Reached day four of the investigation
+    when: { variable: day, one_of: [4, 5, 6] }
+  - id: ran-the-license-check
+    label: Ran the license check
+    when: { flag: ran-the-license-check }
+  - id: checked-the-hate-records
+    label: Checked the hate records
+    when: { flag: checked-the-hate-records }
   - id: began-day-5
     label: Reached day five of the investigation
     when: { variable: day, one_of: [5, 6] }
   - id: began-day-6
     label: Reached day six of the investigation
     when: { variable: day, equals: 6 }
+  - id: collected-cigarette
+    label: Collected the cigarette
+    when: { flag: collected-cigarette }
+  - id: ordered-hands-up
+    label: Ordered the suspect to put his hands up
+    when: { flag: ordered-hands-up }
+  - id: ordered-knife-dropped
+    label: Ordered the suspect to drop the knife
+    when: { flag: ordered-knife-dropped }
+  - id: opened-refrigerator
+    label: Opened the refrigerator
+    when: { flag: opened-refrigerator }
+  - id: examined-rug
+    label: Investigated the rug
+    when: { flag: examined-rug }
+  - id: found-ball
+    label: Found the ball
+    when: { flag: found-ball }
+  - id: checked-under-bed
+    label: Checked under the bed
+    when: { flag: checked-under-bed }
+  - id: received-the-call-from-emmo
+    label: Received the call from Emmo
+    when: { flag: received-the-call-from-emmo }
+  - id: winning-ending
+    label: Neutralized the assailant and reached the ending
+    implies: [reached-confrontation]
+    when: { any: [{ all: [{ room: final-score }, { variable: previous-room, equals: 755 }] }, { all: [{ room: ending-credits }, { variable: previous-room, equals: 778 }] }] }
+observations:
   - id: day-four-montage
     label: "Reached the day-four investigation sequence"
     when: { room: day-four-montage }
@@ -41,7 +197,3 @@ milestones:
   - id: reached-confrontation
     label: Reached the final confrontation
     when: { room: final-confrontation }
-  - id: winning-ending
-    label: Neutralized the assailant and reached the ending
-    implies: [reached-confrontation]
-    when: { any: [{ all: [{ room: final-score }, { variable: previous-room, equals: 755 }] }, { all: [{ room: ending-credits }, { variable: previous-room, equals: 778 }] }] }

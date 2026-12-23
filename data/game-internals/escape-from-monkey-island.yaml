@@ -1,6 +1,6 @@
 # English Windows CD with the official update. The fingerprint matches the ScummVM retail detector.
 # Native evidence: https://downloads.scummvm.org/frs/extras/patches/MonkeyUpdate.exe
-# The updated gme, _props1, pph, lua and pac scripts expose these story flags and act checks.
+# The updated gme, _props1, _props3, vau, pph, scu, lua and pac scripts expose these story flags and act checks.
 # The normal menu starts credits with no end-game argument. Story credits pass 1 or 2.
 schema_version: 1
 game: escape-from-monkey-island
@@ -10,7 +10,18 @@ edition:
   index_md5: 61959da91d864bf5f4588daa4a5a3019
 telemetry: snapshot
 completion_milestone: winning-ending
+# Only use numeric glob fields set by story scripts. The reversible pretzel,
+# sponge and boulder setup states do not establish puzzle completion.
 variables:
+  looked-at-banana-picker: { bank: story_state, key: looked_at_banana_picker }
+  lua-satdown: { bank: story_state, key: lua_satdown }
+  scu-dart-front: { bank: story_state, key: scu_dart_front }
+  scu-dart-right: { bank: story_state, key: scu_dart_right }
+  scu-dart-skull: { bank: story_state, key: scu_dart_skull }
+  scu-dart-kit: { bank: story_state, key: scu_dart_kit }
+  scu-dart-fish: { bank: story_state, key: scu_dart_fish }
+  hm-painting-seen: { bank: story_state, key: hm_painting_seen }
+  saw-balloon: { bank: story_state, key: saw_balloon }
   catapult: { bank: story_state, key: broke_catapult }
   marley-letter: { bank: story_state, key: guybrush_read_marley_letter }
   pegnose: { bank: story_state, key: caught_pegnose }
@@ -20,25 +31,124 @@ variables:
   rock-canyon: { bank: story_state, key: rock_canyon }
   rock-lava: { bank: story_state, key: rock_lava }
   story-credits: { bank: story_state, key: credits_end_game }
+  met-charles: { bank: story_state, key: met_charles }
+  fed-pretzels: { bank: story_state, key: fed_pretzels }
+  found-cushy: { bank: story_state, key: found_cushy }
+  bank-robbed: { bank: story_state, key: bank_robbed }
+  vau-looked-at-safe: { bank: story_state, key: vau_looked_at_safe }
+  vau-got-grog: { bank: story_state, key: vau_got_grog }
+  vau-pried-hinge: { bank: story_state, key: vau_pried_hinge }
+  vau-pried-crack: { bank: story_state, key: vau_pried_crack }
+  vau-grogged-sponges: { bank: story_state, key: vau_grogged_sponges }
+  vau-door-open: { bank: story_state, key: vau_door_open }
+  pegnose-gotmap: { bank: story_state, key: pegnose_gotmap }
+  know-mysts: { bank: story_state, key: know_mysts }
+  guybrush-knows-ozzie-framed: { bank: story_state, key: guybrush_knows_ozzie_framed }
+  mat-greased: { bank: story_state, key: mat_greased }
+  recovered-loot: { bank: story_state, key: recovered_loot }
+  lua-pig: { bank: story_state, key: lua_pig }
+  lua-jam-boats: { bank: story_state, key: lua_jam_boats }
+  showed-cymbals: { bank: story_state, key: showed_cymbals }
 milestones:
+  - id: met-charles
+    label: Met Charles L. Charles
+    when: { variable: met-charles, equals: 1 }
+  - id: fed-pretzels
+    label: Fed pretzels to the catapult operator
+    when: { variable: fed-pretzels, equals: 1 }
   - id: stopped-catapult
     label: Stopped the governor’s mansion catapult
     when: { variable: catapult, equals: 1 }
   - id: read-marley-letter
     label: Read Marley’s letter
     when: { variable: marley-letter, equals: 1 }
+  - id: found-cushy
+    label: Read the cushy employment contract
+    when: { variable: found-cushy, equals: 1 }
+  - id: saw-balloon
+    label: Examined the balloon at the Scumm Bar
+    when: { variable: saw-balloon, equals: 1 }
+  - id: hm-painting-seen
+    label: Examined the painting at the Scumm Bar
+    when: { variable: hm-painting-seen, equals: 1 }
+  - id: scu-dart-fish
+    label: Landed a dart in the marlin
+    when: { variable: scu-dart-fish, equals: 1 }
+  - id: scu-dart-kit
+    label: Landed a dart in the kitchen door
+    when: { variable: scu-dart-kit, equals: 1 }
+  - id: scu-dart-skull
+    label: Landed a dart in the skull
+    when: { variable: scu-dart-skull, equals: 1 }
+  - id: scu-dart-right
+    label: Landed a dart on the right side of the screen
+    when: { variable: scu-dart-right, equals: 1 }
+  - id: scu-dart-front
+    label: Cracked the screen with a dart
+    when: { variable: scu-dart-front, equals: 1 }
+  - id: bank-robbed
+    label: Witnessed the bank robbery
+    when: { variable: bank-robbed, equals: 1 }
+  - id: vau-looked-at-safe
+    label: Inspected the safe inside the vault
+    when: { variable: vau-looked-at-safe, equals: 1 }
+  - id: vau-got-grog
+    label: Retrieved the grog from the safe
+    when: { variable: vau-got-grog, equals: 1 }
+  - id: vau-pried-hinge
+    label: Pried the vault door hinge
+    when: { variable: vau-pried-hinge, equals: 1 }
+  - id: vau-pried-crack
+    label: Widened the crack in the vault door
+    when: { variable: vau-pried-crack, equals: 1 }
+  - id: vau-grogged-sponges
+    label: Soaked the sponges in grog
+    when: { variable: vau-grogged-sponges, equals: 1 }
+  - id: vau-door-open
+    label: Opened the vault door
+    when: { variable: vau-door-open, equals: 1 }
+  - id: pegnose-gotmap
+    label: Obtained the map to Pegnose Pete
+    when: { variable: pegnose-gotmap, equals: 1 }
+  - id: know-mysts
+    label: Studied the directions through the Mystes o’ Tyme Marsh
+    when: { variable: know-mysts, equals: 1 }
+  - id: guybrush-knows-ozzie-framed
+    label: Learned that Ozzie framed Guybrush
+    when: { variable: guybrush-knows-ozzie-framed, equals: 1 }
+  - id: mat-greased
+    label: Greased the mat at Pegnose Pete’s house
+    when: { variable: mat-greased, equals: 1 }
   - id: caught-pegnose
     label: Caught Pegnose Pete
     when: { variable: pegnose, equals: 1 }
+  - id: recovered-loot
+    label: Recovered the stolen loot
+    when: { variable: recovered-loot, equals: 1 }
   - id: reached-act-2
     label: Reached act 2
     when: { variable: act, one_of: [2, 3] }
   - id: entered-lua-bar
     label: Entered the Lua Bar
     when: { variable: lua-bar, equals: 1 }
+  - id: lua-satdown
+    label: Sat at the Lua Bar
+    when: { variable: lua-satdown, equals: 1 }
+  - id: lua-pig
+    label: Discovered the undercooked pig at the Lua Bar
+    when: { variable: lua-pig, equals: 1 }
+  - id: lua-jam-boats
+    label: Jammed the boats at the Lua Bar
+    when: { variable: lua-jam-boats, equals: 1 }
   - id: reached-act-3
     label: Reached act 3
     when: { variable: act, equals: 3 }
+  - id: looked-at-banana-picker
+    label: Examined the banana picker
+    when: { variable: looked-at-banana-picker, equals: 1 }
+  - id: showed-cymbals
+    label: Made the monkey drop the accordion
+    when: { variable: showed-cymbals, equals: 1 }
   - id: reached-beach
     label: Sent a boulder to the beach
     when: { variable: rock-beach, equals: 1 }

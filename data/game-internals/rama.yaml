@@ -21,6 +21,18 @@ rooms:
 variables:
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  stopped-the-sparks-on-the-power-line: { bank: globals, index: 303, mask: 0x0002 } # 62, ruinCU
+  ate-the-melon: { bank: globals, index: 309, mask: 0x0100 } # 151, eatMelonScr
+  lost-the-crunchie-to-the-octospider: { bank: globals, index: 311, mask: 0x0004 } # 189, octoMorph
+  released-the-prism-clamps: { bank: globals, index: 314, mask: 0x0004 } # 237, NY_Octospider_Plaza_20
+  opened-locker-two: { bank: globals, index: 305, mask: 0x0100 } # 87, hubCampLocker2
+  played-recording: { bank: globals, index: 305, mask: 0x1000 } # 83, hubCampLocker3
+  started-cable-car: { bank: globals, index: 305, mask: 0x8000 } # 80, hubCableCar
+  opened-octospider-lair: { bank: globals, index: 315, mask: 0x8000 } # 240, NY_Octospider_Plaza_31
+  # Only these room scripts set the following saved flags.
+  reached-hub-camp-81: { bank: globals, index: 305, mask: 0x4000 } # hubCamp0
+  found-bomb-175: { bank: globals, index: 310, mask: 0x0001 } # HumanBombCloseUp
   # Saved MSB-first n1111 flags. Debug starts in whereTo seed some other state.
   opened-first-locker: { bank: globals, index: 305, mask: 0x0200 } # 86, hubCampLocker1
   opened-fourth-locker: { bank: globals, index: 305, mask: 0x0080 } # 88, hubCampLocker4
@@ -33,31 +45,34 @@ flags:
 milestones:
   - id: reached-hub-camp
     label: Reached the hub camp
-    when: { room: hub-camp }
-  - id: reached-museum-entry
-    label: Reached the museum entry
-    when: { room: museum-entry }
-  - id: entered-museum
-    label: Entered the museum
-    when: { room: museum }
-  - id: entered-octospider-plaza
-    label: Reached the Octospider plaza
-    when: { room: octospider-plaza }
-  - id: entered-human-lair
-    label: Entered the human lair
-    when: { room: human-lair }
+    when: { any: [{ room: hub-camp }, { flag: reached-hub-camp-81 }] }
   - id: found-bomb
     label: Reached the bomb controls
-    when: { room: bomb }
+    when: { any: [{ room: bomb }, { flag: found-bomb-175 }, { flag: defused-bomb }] }
   - id: opened-first-locker
     label: Opened the first hub locker
+    implies: [reached-hub-camp]
     when: { flag: opened-first-locker }
+  - id: opened-locker-two
+    label: Opened the second locker at the hub camp
+    when: { flag: opened-locker-two }
+  - id: played-recording
+    label: Started the recording in the third locker
+    when: { flag: played-recording }
   - id: opened-fourth-locker
     label: Opened the fourth hub locker
+    implies: [reached-hub-camp]
     when: { flag: opened-fourth-locker }
   - id: collected-knife
     label: Collected the knife
+    implies: [reached-hub-camp]
     when: { flag: collected-knife }
+  - id: stopped-the-sparks-on-the-power-line
+    label: Stopped the sparks on the power line
+    when: { flag: stopped-the-sparks-on-the-power-line }
+  - id: started-cable-car
+    label: Pressed the cable car start button
+    when: { flag: started-cable-car }
   - id: activated-london-elevator
     label: Activated the London elevator
     when: { flag: activated-london-elevator }
@@ -70,9 +85,34 @@ milestones:
   - id: searched-uniform
     label: Searched the Octospider uniform
     when: { flag: searched-uniform }
+  - id: ate-the-melon
+    label: Ate the melon
+    when: { flag: ate-the-melon }
+  - id: lost-the-crunchie-to-the-octospider
+    label: Lost the Crunchie to the octospider
+    when: { flag: lost-the-crunchie-to-the-octospider }
+  - id: released-the-prism-clamps
+    label: Released the prism clamps
+    when: { flag: released-the-prism-clamps }
   - id: defused-bomb
     label: Defused the bomb
     when: { flag: defused-bomb }
+  - id: opened-octospider-lair
+    label: Solved the monitor puzzle to open the Octospider lair
+    when: { flag: opened-octospider-lair }
   - id: winning-ending
     label: Defused the bomb and reached the finale
     when: { all: [{ room: credits }, { variable: previous-room, equals: 5209 }, { flag: defused-bomb }] }
+observations:
+  - id: reached-museum-entry
+    label: Reached the museum entry
+    when: { room: museum-entry }
+  - id: entered-museum
+    label: Entered the museum
+    when: { room: museum }
+  - id: entered-octospider-plaza
+    label: Reached the Octospider plaza
+    when: { room: octospider-plaza }
+  - id: entered-human-lair
+    label: Entered the human lair
+    when: { room: human-lair }

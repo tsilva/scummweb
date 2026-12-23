@@ -21,6 +21,50 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # points awards by script flag number and source.
+  picked-up-the-tray: { bank: globals, index: 275, mask: 0x4000 } # 401, rm300
+  made-the-connection: { bank: globals, index: 275, mask: 0x2000 } # 402, rm300
+  put-down-the-tray: { bank: globals, index: 275, mask: 0x0400 } # 405, rm300
+  picked-up-the-moddie: { bank: globals, index: 276, mask: 0x8000 } # 416, rm260
+  got-the-fish: { bank: globals, index: 276, mask: 0x0800 } # 420, rm470
+  hung-up-the-sign: { bank: globals, index: 276, mask: 0x0400 } # 421, rm470
+  got-the-recall-notice: { bank: globals, index: 277, mask: 0x0008 } # 444, rm480
+  picked-up-the-pipe: { bank: globals, index: 277, mask: 0x0004 } # 445, rm290
+  picked-up-the-money: { bank: globals, index: 278, mask: 0x8000 } # 448, rm310
+  flashed-the-id: { bank: globals, index: 278, mask: 0x4000 } # 449, rm310
+  picked-up-the-keg: { bank: globals, index: 278, mask: 0x1000 } # 451, rm310
+  dragged-the-keg: { bank: globals, index: 278, mask: 0x0800 } # 452, rm310
+  got-the-cd-rom: { bank: globals, index: 276, mask: 0x4000 } # 417, rm260
+  inserted-the-cd-rom: { bank: globals, index: 275, mask: 0x0040 } # 409, rm260
+  received-the-message-from-kielbasa: { bank: globals, index: 276, mask: 0x0040 } # 425, rm460
+  got-the-screwdriver: { bank: globals, index: 280, mask: 0x0002 } # 494, rm560
+  got-the-plank: { bank: globals, index: 280, mask: 0x0001 } # 495, rm560
+  rang-the-bell: { bank: globals, index: 281, mask: 0x8000 } # 496, rm570
+  climbed-into-the-file-room: { bank: globals, index: 281, mask: 0x0200 } # 502, rm570
+  turned-the-valve: { bank: globals, index: 281, mask: 0x0100 } # 503, rm300
+  jacked-out: { bank: globals, index: 281, mask: 0x0080 } # 504, rm510
+  received-the-message-from-santiago: { bank: globals, index: 281, mask: 0x0010 } # 507, rm460
+  opened-the-hood: { bank: globals, index: 281, mask: 0x0001 } # 511, rm490
+  opened-the-trunk: { bank: globals, index: 282, mask: 0x8000 } # 512, rm490
+  got-the-morphine: { bank: globals, index: 275, mask: 0x0010 } # 411, rm380
+  retrieved-the-filling: { bank: globals, index: 276, mask: 0x0020 } # 426, rm735
+  got-the-clip: { bank: globals, index: 276, mask: 0x0010 } # 427, rm735
+  got-the-nail: { bank: globals, index: 276, mask: 0x0008 } # 428, rm735
+  collected-celery: { bank: globals, index: 279, mask: 0x0010 } # 475, rm620
+  collected-the-candy: { bank: globals, index: 279, mask: 0x0008 } # 476, rm620
+  got-the-feather: { bank: globals, index: 279, mask: 0x0004 } # 477, rm620
+  pulled-the-staple: { bank: globals, index: 279, mask: 0x0002 } # 478, rm620
+  put-the-candy-in-acid: { bank: globals, index: 279, mask: 0x0001 } # 479, rm620
+  got-the-time-pills: { bank: globals, index: 280, mask: 0x2000 } # 482, rm620
+  removed-label: { bank: globals, index: 277, mask: 0x0200 } # 438, SQInventory
+  relabeled-moddie: { bank: globals, index: 277, mask: 0x0100 } # 439, SQInventory
+  # Only these room scripts set the following saved flags.
+  funeral-41: { bank: globals, index: 252, mask: 0x0040 } # rm410
+  body-shuttle-199: { bank: globals, index: 262, mask: 0x0100 } # rm610
+  body-shuttle-126: { bank: globals, index: 257, mask: 0x0002 } # rm610
+  body-shuttle-203: { bank: globals, index: 262, mask: 0x0010 } # rm610
+  body-shuttle-128: { bank: globals, index: 258, mask: 0x8000 } # rm610
+  body-shuttle-499: { bank: globals, index: 281, mask: 0x1000 } # rm610
   # Saved MSB-first puzzle awards in Main.sc, starting at global 250.
   won-arcade-game: { bank: globals, index: 281, mask: 0x0008 } # 508, rm210
   paid-hotel-manager: { bank: globals, index: 279, mask: 0x0080 } # 472, rm240
@@ -50,6 +94,12 @@ milestones:
   - id: escaped-room
     label: Escaped the room after freeing Roger
     when: { flag: escaped-room }
+  - id: removed-label
+    label: Removed the Churlish Moddie label
+    when: { flag: removed-label }
+  - id: relabeled-moddie
+    label: Relabeled the Burlesque Moddie
+    when: { flag: relabeled-moddie }
   - id: deactivated-forcefield
     label: Deactivated the force field
     when: { flag: deactivated-forcefield }
@@ -58,10 +108,46 @@ milestones:
     when: { flag: took-forcefield-belt }
   - id: poly-escape
     label: "Reached the rescue scene on Polysorbate LX"
-    when: { room: poly-escape }
+    when: { any: [{ room: poly-escape }, { flag: took-forcefield-belt }, { flag: deactivated-forcefield }] }
+  - id: picked-up-the-tray
+    label: Picked up the tray
+    when: { flag: picked-up-the-tray }
+  - id: made-the-connection
+    label: Made the connection
+    when: { flag: made-the-connection }
+  - id: put-down-the-tray
+    label: Put down the tray
+    when: { flag: put-down-the-tray }
+  - id: picked-up-the-moddie
+    label: Picked up the moddie
+    when: { flag: picked-up-the-moddie }
+  - id: got-the-fish
+    label: Got the fish
+    when: { flag: got-the-fish }
+  - id: hung-up-the-sign
+    label: Hung up the sign
+    when: { flag: hung-up-the-sign }
+  - id: got-the-recall-notice
+    label: Got the recall notice
+    when: { flag: got-the-recall-notice }
+  - id: picked-up-the-pipe
+    label: Picked up the pipe
+    when: { flag: picked-up-the-pipe }
+  - id: picked-up-the-money
+    label: Picked up the money
+    when: { flag: picked-up-the-money }
+  - id: flashed-the-id
+    label: Flashed the ID
+    when: { flag: flashed-the-id }
+  - id: picked-up-the-keg
+    label: Picked up the keg
+    when: { flag: picked-up-the-keg }
+  - id: dragged-the-keg
+    label: Dragged the keg
+    when: { flag: dragged-the-keg }
   - id: funeral
     label: "Reached the funeral"
-    when: { room: funeral }
+    when: { any: [{ room: funeral }, { flag: funeral-41 }] }
   - id: knocked-out-endroid
     label: Broke the endroid apart
     when: { flag: knocked-out-endroid }
@@ -80,15 +166,48 @@ milestones:
   - id: set-up-manual
     label: Set up the shuttle manual
     when: { flag: set-up-manual }
+  - id: got-the-cd-rom
+    label: Got the CD-ROM
+    when: { flag: got-the-cd-rom }
+  - id: inserted-the-cd-rom
+    label: Inserted the CD-ROM
+    when: { flag: inserted-the-cd-rom }
+  - id: received-the-message-from-kielbasa
+    label: Received the message from Kielbasa
+    when: { flag: received-the-message-from-kielbasa }
+  - id: got-the-screwdriver
+    label: Got the screwdriver
+    when: { flag: got-the-screwdriver }
+  - id: got-the-plank
+    label: Got the plank
+    when: { flag: got-the-plank }
+  - id: rang-the-bell
+    label: Rang the bell
+    when: { flag: rang-the-bell }
+  - id: climbed-into-the-file-room
+    label: Climbed into the file room
+    when: { flag: climbed-into-the-file-room }
+  - id: turned-the-valve
+    label: Turned the valve
+    when: { flag: turned-the-valve }
+  - id: jacked-out
+    label: Jacked out
+    when: { flag: jacked-out }
+  - id: received-the-message-from-santiago
+    label: Received the message from Santiago
+    when: { flag: received-the-message-from-santiago }
+  - id: opened-the-hood
+    label: Opened the hood
+    when: { flag: opened-the-hood }
+  - id: opened-the-trunk
+    label: Opened the trunk
+    when: { flag: opened-the-trunk }
   - id: prepared-shuttle
     label: Prepared the shuttle for launch
     when: { flag: prepared-shuttle }
-  - id: shuttle-launch
-    label: "Reached the shuttle launch sequence"
-    when: { room: shuttle-launch }
   - id: body-shuttle
     label: "Reached the body’s interior"
-    when: { room: body-shuttle }
+    when: { any: [{ room: body-shuttle }, { flag: body-shuttle-199 }, { flag: body-shuttle-126 }, { flag: body-shuttle-203 }, { flag: body-shuttle-128 }, { flag: body-shuttle-499 }] }
   - id: fed-worm
     label: Fed the worm
     when: { flag: fed-worm }
@@ -104,12 +223,39 @@ milestones:
   - id: fought-nanites
     label: Won the nanite fight
     when: { flag: fought-nanites }
+  - id: got-the-morphine
+    label: Got the morphine
+    when: { flag: got-the-morphine }
+  - id: retrieved-the-filling
+    label: Retrieved the filling
+    when: { flag: retrieved-the-filling }
+  - id: got-the-clip
+    label: Got the clip
+    when: { flag: got-the-clip }
+  - id: got-the-nail
+    label: Got the nail
+    when: { flag: got-the-nail }
+  - id: collected-celery
+    label: Collected celery
+    when: { flag: collected-celery }
+  - id: collected-the-candy
+    label: Collected the candy
+    when: { flag: collected-the-candy }
+  - id: got-the-feather
+    label: Got the feather
+    when: { flag: got-the-feather }
+  - id: pulled-the-staple
+    label: Pulled the staple
+    when: { flag: pulled-the-staple }
+  - id: put-the-candy-in-acid
+    label: Put the candy in acid
+    when: { flag: put-the-candy-in-acid }
+  - id: got-the-time-pills
+    label: Got the time pills
+    when: { flag: got-the-time-pills }
   - id: offered-fish
     label: Offered the fish
     when: { flag: offered-fish }
-  - id: reached-epilogue
-    label: Reached the epilogue
-    when: { room: epilogue }
   - id: winning-ending
     label: Reached the ending credits
     implies: [reached-epilogue]
@@ -117,3 +263,10 @@ milestones:
       all:
         - { room: ending-credits }
         - { variable: previous-room, equals: 540 }
+observations:
+  - id: shuttle-launch
+    label: "Reached the shuttle launch sequence"
+    when: { room: shuttle-launch }
+  - id: reached-epilogue
+    label: Reached the epilogue
+    when: { room: epilogue }

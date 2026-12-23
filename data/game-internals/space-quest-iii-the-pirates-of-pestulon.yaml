@@ -25,33 +25,84 @@ variables:
   left-scumsoft-fortifications: { bank: globals, index: 597 } # Room86.
   decoded-message: { bank: globals, index: 170 } # rm290 after winning Astro Chicken.
 milestones:
+  - id: opened-scrap-passage
+    label: Discovered a passage through the scrap
+    when: { bank: globals, index: 133, equals: 1 } # rm003
+  - id: rode-bucket
+    label: Climbed into the conveyor bucket
+    when: { bank: globals, index: 239, equals: 1 } # rm004
+  - id: jumped-to-rail
+    label: Jumped onto the rail
+    when: { bank: globals, index: 241, equals: 1 } # rm10
+  - id: encountered-rat
+    label: Encountered the rat
+    when: { bank: globals, index: 131, equals: 1 } # rm006
+  - id: reached-mallard-area
+    label: Passed through the robot head
+    when: { bank: globals, index: 596, equals: 1 } # rm007
   - id: aluminum-mallard
     label: "Reached the Aluminum Mallard cockpit"
     when: { any: [{ room: aluminum-mallard }, { variable: boarded-mallard, equals: 1 }] }
+  - id: examined-mallard
+    label: Examined the Mallard’s interior
+    when: { bank: globals, index: 169, equals: 1 } # rm014
   - id: found-seat-money
     label: Found the buckazoids under the cockpit seat
     when: { variable: found-seat-money, equals: 1 }
   - id: wearing-thermal-underwear
     label: Put on the ThermoWeave underwear
     when: { variable: wearing-thermal-underwear, equals: 1 }
+  - id: diagnosed-motivator
+    label: Diagnosed the missing warp motivator
+    when: { bank: globals, index: 186, equals: 1 } # rm016
   - id: left-junk-freighter
     label: "Launched from the junk freighter"
     when: { room: left-junk-freighter }
+  - id: scout-departed
+    label: Heard the pirate scout ship leave
+    when: { bank: globals, index: 253, equals: 1 } # rm069
   - id: monolith-burger
     label: "Reached Monolith Burger"
+    implies: [left-junk-freighter]
     when: { room: monolith-burger }
+  - id: terminator-arrival
+    label: Saw the Terminator’s ship arrive
+    when: { bank: globals, index: 151, equals: 1 } # rm031
+  - id: met-fester
+    label: Met Fester
+    when: { bank: globals, index: 152, equals: 1 } # rm43
+  - id: second-landing
+    label: Witnessed another spacecraft land on the planet
+    when: { bank: globals, index: 118, equals: 1 } # Room49
   - id: decoded-message
     label: Decoded the Astro Chicken message
+    implies: [monolith-burger]
     when: { variable: decoded-message, equals: 1 }
+  - id: fallen-rock
+    label: Dislodged the loose rock over the lava
+    when: { bank: globals, index: 172, equals: 1 } # rm066
+  - id: examined-generator
+    label: Examined the force beam generator
+    when: { bank: globals, index: 254, equals: 1 } # rm690
+  - id: disabled-beam
+    label: Shut off the beam with the bomb
+    when: { bank: globals, index: 256, equals: 1 } # rm075
+  - id: started-quakes
+    label: Triggered the chain of earthquakes
+    when: { bank: globals, index: 184, equals: 1 } # ortega
+  - id: found-scumsoft
+    label: Discovered the entrance to ScumSoft
+    when: { bank: globals, index: 129, equals: 1 } # Room81
   - id: left-scumsoft-fortifications
     label: Left the ScumSoft outer fortifications
+    implies: [left-junk-freighter]
     when: { variable: left-scumsoft-fortifications, equals: 1 }
-  - id: nukem-dukem-arena
-    label: "Reached the Nukem Dukem arena"
-    when: { room: nukem-dukem-arena }
-  - id: reached-sierra
-    label: Reached Sierra with the Two Guys
-    when: { room: sierra-office }
+  - id: rescued-two-guys
+    label: Escaped Pestulon with the Two Guys
+    when: { bank: globals, index: 178, equals: 1 } # rm014, arrival from room 94
+  - id: light-speed-failure
+    label: Discovered the light speed failure
+    when: { bank: globals, index: 181, equals: 1 } # rm017
   - id: winning-ending
     label: Completed the Sierra ending
     implies: [reached-sierra]
@@ -59,3 +110,10 @@ milestones:
       all:
         - { room: finale }
         - { variable: previous-room, equals: 116 }
+observations:
+  - id: nukem-dukem-arena
+    label: "Reached the Nukem Dukem arena"
+    when: { room: nukem-dukem-arena }
+  - id: reached-sierra
+    label: Reached Sierra with the Two Guys
+    when: { room: sierra-office }

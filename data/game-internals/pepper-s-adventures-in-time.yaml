@@ -15,6 +15,70 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # points awards by script flag number and source.
+  gave-lockjaw-water: { bank: globals, index: 146, mask: 0x0004 } # 194, rm120
+  filled-the-dipper: { bank: globals, index: 147, mask: 0x0010 } # 212, rm214
+  picked-up-the-bag: { bank: globals, index: 147, mask: 0x8000 } # 223, rm230
+  picked-up-the-hammer: { bank: globals, index: 148, mask: 0x2000 } # 237, rm240
+  collected-the-canvas: { bank: globals, index: 148, mask: 0x4000 } # 238, rm240
+  pushed-the-box: { bank: globals, index: 149, mask: 0x0004 } # 242, rm240
+  climbed-the-box: { bank: globals, index: 149, mask: 0x0001 } # 240, rm240
+  delivered-the-love-letters: { bank: globals, index: 149, mask: 0x0040 } # 246, rm240
+  picked-up-the-bone: { bank: globals, index: 149, mask: 0x0100 } # 248, rm250
+  collected-the-baby-clothes: { bank: globals, index: 149, mask: 0x0400 } # 250, rm250
+  collected-the-boy-clothes: { bank: globals, index: 149, mask: 0x0800 } # 251, rm250
+  picked-up-pebbles: { bank: globals, index: 149, mask: 0x4000 } # 254, rm250
+  knocked-on-pennys-door: { bank: globals, index: 149, mask: 0x8000 } # 255, rm260
+  spoke-to-penny: { bank: globals, index: 150, mask: 0x0001 } # 256, rm260
+  knocked-on-the-pub-door: { bank: globals, index: 150, mask: 0x0002 } # 257, rm260
+  spoke-to-the-glutton: { bank: globals, index: 150, mask: 0x0004 } # 258, rm260
+  spoke-to-the-gambler: { bank: globals, index: 150, mask: 0x0008 } # 259, rm260
+  spoke-to-tattle: { bank: globals, index: 150, mask: 0x4000 } # 270, rm270
+  spoke-to-nellie: { bank: globals, index: 151, mask: 0x0001 } # 272, rm270
+  spoke-to-billy: { bank: globals, index: 151, mask: 0x0040 } # 278, rm280
+  spoke-to-goody: { bank: globals, index: 151, mask: 0x4000 } # 286, rm290
+  handed-over-the-special-edition: { bank: globals, index: 152, mask: 0x0002 } # 289, rm290
+  handed-over-the-fan: { bank: globals, index: 152, mask: 0x0004 } # 290, rm290
+  handed-over-the-chocolate: { bank: globals, index: 152, mask: 0x0008 } # 291, rm290
+  set-down-the-stool: { bank: globals, index: 153, mask: 0x0020 } # 309, rm320
+  opened-the-window: { bank: globals, index: 153, mask: 0x1000 } # 316, rm321
+  looked-through-the-keyhole: { bank: globals, index: 155, mask: 0x0010 } # 340, rm340
+  picked-up-the-stick: { bank: globals, index: 155, mask: 0x0020 } # 341, rm340
+  took-the-string: { bank: globals, index: 155, mask: 0x0200 } # 345, rm350
+  entered-the-house: { bank: globals, index: 156, mask: 0x0002 } # 353, rm360
+  examined-the-slippers: { bank: globals, index: 156, mask: 0x0004 } # 354, rm370
+  bit-the-general: { bank: globals, index: 156, mask: 0x0010 } # 356, rm370
+  used-fleas-on-the-general: { bank: globals, index: 156, mask: 0x0020 } # 357, rm370
+  used-powder-on-the-general: { bank: globals, index: 156, mask: 0x0040 } # 358, rm370
+  picked-up-the-notepad: { bank: globals, index: 156, mask: 0x0100 } # 360, rm370
+  picked-up-the-pencil: { bank: globals, index: 156, mask: 0x0200 } # 361, rm370
+  took-the-picture-off-the-wall: { bank: globals, index: 156, mask: 0x0400 } # 362, rm370
+  closed-the-safe: { bank: globals, index: 156, mask: 0x4000 } # 366, rm370/rm371
+  put-the-picture-back: { bank: globals, index: 156, mask: 0x8000 } # 367, rm370
+  used-the-backscratcher-on-the-butler: { bank: globals, index: 157, mask: 0x0002 } # 369, rm380
+  bit-percy: { bank: globals, index: 157, mask: 0x0040 } # 374, rm382
+  made-pugh-fall: { bank: globals, index: 157, mask: 0x0080 } # 375, rm382
+  used-the-jar-on-pugh: { bank: globals, index: 157, mask: 0x0100 } # 376, rm382
+  showed-the-money: { bank: globals, index: 157, mask: 0x0400 } # 378, rm382
+  collected-the-potholder: { bank: globals, index: 157, mask: 0x0800 } # 379, rm390
+  picked-up-the-fan: { bank: globals, index: 157, mask: 0x4000 } # 382, rm390
+  collected-the-dress: { bank: globals, index: 157, mask: 0x8000 } # 383, rm390
+  collected-the-mop-head: { bank: globals, index: 158, mask: 0x0001 } # 384, rm390
+  took-the-bone-with-lockjaw: { bank: globals, index: 158, mask: 0x0100 } # 392, rm410
+  buried-the-bone: { bank: globals, index: 158, mask: 0x0200 } # 393, rm410
+  had-a-first-drink-as-lockjaw: { bank: globals, index: 158, mask: 0x0400 } # 394, rm410
+  shredded-the-truffles: { bank: globals, index: 158, mask: 0x2000 } # 397, rm410
+  reached-the-hanging-key: { bank: globals, index: 158, mask: 0x4000 } # 398, rm410
+  hid-the-key-in-the-bed: { bank: globals, index: 158, mask: 0x8000 } # 399, rm410
+  bit-the-footman: { bank: globals, index: 159, mask: 0x0001 } # 400, rm410
+  sniffed-the-pigeon: { bank: globals, index: 159, mask: 0x0010 } # 404, rm410
+  delivered-the-letter: { bank: globals, index: 159, mask: 0x0020 } # 405, rm410
+  pulled-down-the-shroud: { bank: globals, index: 159, mask: 0x0200 } # 409, rm411
+  sniffed-the-mouse-hole: { bank: globals, index: 159, mask: 0x0400 } # 410, rm411
+  bit-into-the-mouse-hole: { bank: globals, index: 159, mask: 0x0800 } # 411, rm411
+  put-on-the-tablecloth: { bank: globals, index: 159, mask: 0x8000 } # 415, rm500
+  recovered-the-clothes: { bank: globals, index: 160, mask: 0x0001 } # 416, rm500
+  picked-up-the-glasses: { bank: globals, index: 160, mask: 0x0080 } # 423, rm530
   connected-pipe: { bank: globals, index: 146, mask: 0x0020 } # 197, rm115
   installed-pipe: { bank: globals, index: 146, mask: 0x0040 } # 198, rm115/rm120
   chewed-gum: { bank: globals, index: 146, mask: 0x0010 } # 196, rm115
@@ -72,6 +136,9 @@ milestones:
   - id: installed-pipe
     label: Installed the pipe
     when: { flag: installed-pipe }
+  - id: gave-lockjaw-water
+    label: Gave Lockjaw water
+    when: { flag: gave-lockjaw-water }
   - id: chewed-gum
     label: Had Lockjaw chew the gum
     when: { flag: chewed-gum }
@@ -87,15 +154,33 @@ milestones:
   - id: freed-poor-richard
     label: Freed Poor Richard
     when: { flag: freed-poor-richard }
+  - id: filled-the-dipper
+    label: Filled the dipper
+    when: { flag: filled-the-dipper }
   - id: gave-water
     label: Gave Poor Richard water
     when: { flag: gave-water }
   - id: delivered-kings-letter
     label: Delivered the King’s letter
     when: { flag: delivered-kings-letter }
+  - id: picked-up-the-bag
+    label: Picked up the bag
+    when: { flag: picked-up-the-bag }
   - id: returned-carpet-bag
     label: Gave Richard the carpetbag
     when: { flag: returned-carpet-bag }
+  - id: picked-up-the-hammer
+    label: Picked up the hammer
+    when: { flag: picked-up-the-hammer }
+  - id: collected-the-canvas
+    label: Collected the canvas
+    when: { flag: collected-the-canvas }
+  - id: pushed-the-box
+    label: Pushed the box
+    when: { flag: pushed-the-box }
+  - id: climbed-the-box
+    label: Climbed the box
+    when: { flag: climbed-the-box }
   - id: hammered-nails
     label: Hammered in the nails
     when: { flag: hammered-nails }
@@ -105,18 +190,60 @@ milestones:
   - id: escaped-hiding-place
     label: Escaped with Poor Richard
     when: { flag: escaped-hiding-place }
+  - id: delivered-the-love-letters
+    label: Delivered the love letters
+    when: { flag: delivered-the-love-letters }
+  - id: picked-up-the-bone
+    label: Picked up the bone
+    when: { flag: picked-up-the-bone }
+  - id: collected-the-baby-clothes
+    label: Collected the baby clothes
+    when: { flag: collected-the-baby-clothes }
+  - id: collected-the-boy-clothes
+    label: Collected the boy clothes
+    when: { flag: collected-the-boy-clothes }
+  - id: picked-up-pebbles
+    label: Picked up pebbles
+    when: { flag: picked-up-pebbles }
   - id: changed-clothes
     label: Changed Pepper’s clothes
     when: { flag: changed-clothes }
   - id: wrapped-lockjaw
     label: Wrapped up Lockjaw
     when: { flag: wrapped-lockjaw }
+  - id: knocked-on-pennys-door
+    label: Knocked on Penny's door
+    when: { flag: knocked-on-pennys-door }
+  - id: spoke-to-penny
+    label: Spoke to Penny
+    when: { flag: spoke-to-penny }
+  - id: knocked-on-the-pub-door
+    label: Knocked on the pub door
+    when: { flag: knocked-on-the-pub-door }
+  - id: spoke-to-the-glutton
+    label: Spoke to the glutton
+    when: { flag: spoke-to-the-glutton }
+  - id: spoke-to-the-gambler
+    label: Spoke to the gambler
+    when: { flag: spoke-to-the-gambler }
   - id: gave-marbles
     label: Gave the gambler the marbles
     when: { flag: gave-marbles }
   - id: gave-cabbage
     label: Gave the cabbage away
     when: { flag: gave-cabbage }
+  - id: spoke-to-tattle
+    label: Spoke to Tattle
+    when: { flag: spoke-to-tattle }
+  - id: spoke-to-nellie
+    label: Spoke to Nellie
+    when: { flag: spoke-to-nellie }
+  - id: spoke-to-billy
+    label: Spoke to Billy
+    when: { flag: spoke-to-billy }
+  - id: spoke-to-goody
+    label: Spoke to Goody
+    when: { flag: spoke-to-goody }
   - id: gave-nellie-proverb
     label: Gave Nellie her proverb
     when: { flag: gave-nellie-proverb }
@@ -129,6 +256,15 @@ milestones:
   - id: made-bonbons
     label: Got Goody to make the bonbons
     when: { flag: made-bonbons }
+  - id: handed-over-the-special-edition
+    label: Handed over the special edition
+    when: { flag: handed-over-the-special-edition }
+  - id: handed-over-the-fan
+    label: Handed over the fan
+    when: { flag: handed-over-the-fan }
+  - id: handed-over-the-chocolate
+    label: Handed over the chocolate
+    when: { flag: handed-over-the-chocolate }
   - id: collected-tin
     label: Picked up the tin
     when: { flag: collected-tin }
@@ -165,6 +301,21 @@ milestones:
   - id: collected-step-stool
     label: Collected the step stool
     when: { flag: collected-step-stool }
+  - id: set-down-the-stool
+    label: Set down the stool
+    when: { flag: set-down-the-stool }
+  - id: opened-the-window
+    label: Opened the window
+    when: { flag: opened-the-window }
+  - id: looked-through-the-keyhole
+    label: Looked through the keyhole
+    when: { flag: looked-through-the-keyhole }
+  - id: picked-up-the-stick
+    label: Picked up the stick
+    when: { flag: picked-up-the-stick }
+  - id: took-the-string
+    label: Took the string
+    when: { flag: took-the-string }
   - id: pushed-key-out
     label: Pushed the key out
     when: { flag: pushed-key-out }
@@ -183,12 +334,69 @@ milestones:
   - id: took-letter
     label: Had Lockjaw take the letter
     when: { flag: took-letter }
+  - id: entered-the-house
+    label: Entered the house
+    when: { flag: entered-the-house }
+  - id: examined-the-slippers
+    label: Examined the slippers
+    when: { flag: examined-the-slippers }
+  - id: bit-the-general
+    label: Bit the general
+    when: { flag: bit-the-general }
+  - id: used-fleas-on-the-general
+    label: Used fleas on the general
+    when: { flag: used-fleas-on-the-general }
+  - id: used-powder-on-the-general
+    label: Used powder on the general
+    when: { flag: used-powder-on-the-general }
+  - id: picked-up-the-notepad
+    label: Picked up the notepad
+    when: { flag: picked-up-the-notepad }
+  - id: picked-up-the-pencil
+    label: Picked up the pencil
+    when: { flag: picked-up-the-pencil }
+  - id: took-the-picture-off-the-wall
+    label: Took the picture off the wall
+    when: { flag: took-the-picture-off-the-wall }
   - id: opened-generals-safe
     label: Opened the general’s safe
     when: { any: [{ flag: opened-generals-safe }, { flag: opened-safe-as-lockjaw }] }
   - id: collected-money
     label: Collected the bag of money
     when: { flag: collected-money }
+  - id: closed-the-safe
+    label: Closed the safe
+    when: { flag: closed-the-safe }
+  - id: put-the-picture-back
+    label: Put the picture back
+    when: { flag: put-the-picture-back }
+  - id: used-the-backscratcher-on-the-butler
+    label: Used the backscratcher on the butler
+    when: { flag: used-the-backscratcher-on-the-butler }
+  - id: bit-percy
+    label: Bit Percy
+    when: { flag: bit-percy }
+  - id: made-pugh-fall
+    label: Made Pugh fall
+    when: { flag: made-pugh-fall }
+  - id: used-the-jar-on-pugh
+    label: Used the jar on Pugh
+    when: { flag: used-the-jar-on-pugh }
+  - id: showed-the-money
+    label: Showed the money
+    when: { flag: showed-the-money }
+  - id: collected-the-potholder
+    label: Collected the potholder
+    when: { flag: collected-the-potholder }
+  - id: picked-up-the-fan
+    label: Picked up the fan
+    when: { flag: picked-up-the-fan }
+  - id: collected-the-dress
+    label: Collected the dress
+    when: { flag: collected-the-dress }
+  - id: collected-the-mop-head
+    label: Collected the mop head
+    when: { flag: collected-the-mop-head }
   - id: let-ben-in
     label: Let Ben in
     when: { flag: let-ben-in }
@@ -201,12 +409,57 @@ milestones:
   - id: wore-outfit
     label: Put on the outfit
     when: { flag: wore-outfit }
+  - id: took-the-bone-with-lockjaw
+    label: Took the bone with Lockjaw
+    when: { flag: took-the-bone-with-lockjaw }
+  - id: buried-the-bone
+    label: Buried the bone
+    when: { flag: buried-the-bone }
+  - id: had-a-first-drink-as-lockjaw
+    label: Had a first drink as Lockjaw
+    when: { flag: had-a-first-drink-as-lockjaw }
+  - id: shredded-the-truffles
+    label: Shredded the truffles
+    when: { flag: shredded-the-truffles }
+  - id: reached-the-hanging-key
+    label: Reached the hanging key
+    when: { flag: reached-the-hanging-key }
+  - id: hid-the-key-in-the-bed
+    label: Hid the key in the bed
+    when: { flag: hid-the-key-in-the-bed }
+  - id: bit-the-footman
+    label: Bit the footman
+    when: { flag: bit-the-footman }
+  - id: sniffed-the-pigeon
+    label: Sniffed the pigeon
+    when: { flag: sniffed-the-pigeon }
+  - id: delivered-the-letter
+    label: Delivered the letter
+    when: { flag: delivered-the-letter }
+  - id: pulled-down-the-shroud
+    label: Pulled down the shroud
+    when: { flag: pulled-down-the-shroud }
+  - id: sniffed-the-mouse-hole
+    label: Sniffed the mouse hole
+    when: { flag: sniffed-the-mouse-hole }
+  - id: bit-into-the-mouse-hole
+    label: Bit into the mouse hole
+    when: { flag: bit-into-the-mouse-hole }
   - id: opened-passage
     label: Opened the passage
     when: { flag: opened-passage }
+  - id: put-on-the-tablecloth
+    label: Put on the tablecloth
+    when: { flag: put-on-the-tablecloth }
+  - id: recovered-the-clothes
+    label: Recovered the clothes
+    when: { flag: recovered-the-clothes }
   - id: gave-ben-clothes
     label: Gave Ben the clothes
     when: { flag: gave-ben-clothes }
+  - id: picked-up-the-glasses
+    label: Picked up the glasses
+    when: { flag: picked-up-the-glasses }
   - id: gave-bifocals
     label: Gave Ben the bifocals
     when: { flag: gave-bifocals }

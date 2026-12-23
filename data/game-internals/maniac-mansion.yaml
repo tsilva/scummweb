@@ -13,24 +13,75 @@ rooms:
   reached-lab: 30
 variables:
   first-entrance: { bank: scumm_vars, index: 138 } # Room 1 object 61, when entering the door.
-  freds-condition: { bank: scumm_vars, index: 108 }
+  freds-condition: { bank: scumm_vars, index: 108 } # r030 entry sets 1 unless g043 is running. g126 and g118 advance it to 3 or 2.
   contract-type: { bank: scumm_vars, index: 101 } # g106, g118.
   meteor-state: { bank: scumm_vars, index: 162 } # r051 object 45, r016 object 151, and g043.
   rocket-launched: { bank: scumm_vars, index: 152 } # g130.
   victory-script: { bank: running_scripts, index: 63 }
 milestones:
+  - id: moved-bushes
+    label: Moved the bushes
+    when: { bank: object_state, index: 52, mask: 0x0008, equals: 0x0008 } # r001 o52
+  - id: fixed-grating
+    label: Freed the rusted grating with the tools
+    when: { bank: object_state, index: 53, mask: 0x04, equals: 0 } # r001 o53
   - id: entered-mansion
     label: Entered the mansion
     when: { any: [{ room: entered-mansion }, { variable: first-entrance, equals: 1 }] }
+  - id: broke-chandelier
+    label: Broke the chandelier
+    when: { bank: object_state, index: 74, mask: 0x0008, equals: 0x0008 } # g021
+  - id: removed-paint
+    label: Removed the paint blotch
+    when: { bank: object_state, index: 101, mask: 0x0002, equals: 0x0002 } # r027 o101 or r014 o200
+  - id: fixed-phone
+    label: Repaired the phone
+    when: { bank: object_state, index: 136, mask: 0x04, equals: 0 } # r005 o136
+  - id: found-batteries
+    label: Found the batteries in the radio
+    when: { bank: object_state, index: 140, mask: 0x0008, equals: 0x0008 } # r002 o142
+  - id: fixed-wires
+    label: Fixed the wires
+    when: { bank: object_state, index: 225, mask: 0x0008, equals: 0x0008 } # r015 o225
+  - id: opened-fridge
+    label: Opened the refrigerator
+    when: { bank: scumm_vars, index: 144, equals: 1 } # r007 o89
+  - id: examined-skeleton
+    label: Examined the skeleton
+    when: { bank: scumm_vars, index: 117, equals: 1 } # r004 o349
+  - id: turned-faucet
+    label: Turned on the water faucet
+    when: { bank: scumm_vars, index: 132, equals: 1 } # r024 o118
+  - id: gave-plant-pepsi
+    label: Gave the plant a Pepsi
+    when: { bank: scumm_vars, index: 193, equals: 1 } # r027 o304 or r007 o93
+  - id: got-stamps
+    label: Collected the uncanceled stamps
+    when: { bank: scumm_vars, index: 100, equals: 1 } # r001 o165 or o57
+  - id: opened-envelope
+    label: Found the quarter inside the envelope
+    when: { bank: scumm_vars, index: 84, equals: 1 } # g085
+  - id: stuck-stamps
+    label: Stuck the stamps on the envelope
+    when: { bank: scumm_vars, index: 83, equals: 1 } # r001 o165
+  - id: typed-address
+    label: Typed the publisher’s address
+    when: { bank: scumm_vars, index: 104, equals: 1 } # r027 o416
   - id: earned-recording-contract
     label: Earned a recording contract
     when: { variable: contract-type, one_of: [2, 3] }
   - id: earned-meteor-contract
     label: Earned a publishing contract for the meteor
     when: { variable: contract-type, one_of: [1, 4] }
-  - id: reached-lab
-    label: Reached Dr. Fred’s lab
-    when: { room: reached-lab, room_ready: true }
+  - id: gave-contract
+    label: Gave the recording contract to Green Tentacle
+    when: { bank: scumm_vars, index: 153, equals: 1 } # g110
+  - id: lab-confrontation
+    label: Started the confrontation in Dr. Fred’s lab
+    when: { variable: freds-condition, one_of: [1, 2, 3] }
+  - id: wore-suit
+    label: Put on the radiation suit
+    when: { bank: object_state, index: 269, mask: 0x0002, equals: 0x0002 } # r030 o269
   - id: freed-dr-fred
     label: Freed Dr. Fred from the meteor’s control
     when: { variable: freds-condition, equals: 2 }
@@ -53,3 +104,7 @@ milestones:
   - id: winning-ending
     label: Rescued Sandy
     when: { variable: victory-script, equals: 1 }
+observations:
+  - id: reached-lab
+    label: Reached Dr. Fred’s lab
+    when: { room: reached-lab, room_ready: true }

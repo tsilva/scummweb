@@ -5,7 +5,9 @@ schema_version: 1
 game: sfinx
 engine_id: cge2
 telemetry: snapshot
+completion_milestone: winning-ending
 variables:
+  reunion: { bank: sprite_scenes, key: "24:17" }
   candy: { bank: sprite_scenes, key: "1:22" }
   cat: { bank: sprite_scenes, key: "3:4" }
   milk: { bank: sprite_scenes, key: "3:11" }
@@ -28,6 +30,18 @@ variables:
   suspenders: { bank: sprite_scenes, key: "24:19" }
 # Count KEEP separately only where it leaves a usable inventory item before
 # a later action sends that sprite away. The retired sprite retains both steps.
+  dustpan: { bank: sprite_scenes, key: "2:11" }
+  recovered-cat: { bank: sprite_scenes, key: "17:7" }
+  sieve: { bank: sprite_scenes, key: "17:2" }
+  fine-sand: { bank: sprite_scenes, key: "3:17" }
+  ball: { bank: sprite_scenes, key: "5:5" }
+  gas-station: { bank: sprite_scenes, key: "6:226" }
+  hatch: { bank: sprite_scenes, key: "8:17" }
+  bee: { bank: sprite_scenes, key: "11:66" }
+  poster: { bank: sprite_scenes, key: "18:7" }
+  hand: { bank: sprite_scenes, key: "20:10" }
+# Each SEND target starts in a positive scene in CGE.INI. For actions
+# that retire several sprites together, test one persistent result.
 milestones:
   - id: take-candy
     label: Took the candy
@@ -35,21 +49,39 @@ milestones:
   - id: candy
     label: Used the candy
     when: { variable: candy, equals: -1 }
+  - id: dustpan
+    label: Used the brush and dustpan
+    when: { variable: dustpan, equals: -1 } # 02SMIEC
   - id: cat
     label: Moved the cat from the yard
     when: { variable: cat, equals: -1 }
   - id: milk
     label: Used the bottle of milk
     when: { variable: milk, equals: -1 }
+  - id: recovered-cat
+    label: Retrieved the cat from the painter’s scene
+    when: { variable: recovered-cat, equals: -1 } # 17KOT
+  - id: sieve
+    label: Borrowed the sieve
+    when: { variable: sieve, one_of: [0, -1] } # 17SITO and 03SANO
   - id: sand
     label: Sifted the gravel and sand
     when: { variable: sand, equals: -1 }
+  - id: fine-sand
+    label: Used the sifted sand
+    when: { variable: fine-sand, equals: -1 } # 03SAND
   - id: sausages
     label: Separated the sausages from the string
     when: { variable: sausages, equals: -1 }
+  - id: ball
+    label: Punctured the ball
+    when: { variable: ball, equals: -1 } # 05PARMIN
   - id: twine
     label: Used the twine
     when: { variable: twine, equals: -1 }
+  - id: gas-station
+    label: Damaged the gas station
+    when: { variable: gas-station, equals: -1 } # 03KOTMIN
   - id: screen
     label: Packed up the projector screen
     when: { variable: screen, equals: -1 }
@@ -59,12 +91,18 @@ milestones:
   - id: carpet
     label: Moved the carpet to the yard
     when: { variable: carpet, equals: -1 }
+  - id: hatch
+    label: Opened the hatch with the funnel
+    when: { variable: hatch, equals: -1 } # 22LEJEK
   - id: tube
     label: Inflated the inner tube
     when: { variable: tube, equals: -1 }
   - id: prescription
     label: Exchanged the prescription for glasses
     when: { variable: prescription, equals: -1 }
+  - id: bee
+    label: Removed the bee with the lampshade
+    when: { variable: bee, equals: -1 } # 11KLOSZ
   - id: measure
     label: Collected the tape measure
     when: { variable: measure, equals: -1 }
@@ -83,9 +121,15 @@ milestones:
   - id: pliers
     label: Used the dental pliers
     when: { variable: pliers, equals: -1 }
+  - id: poster
+    label: Used honey on the poster
+    when: { variable: poster, equals: -1 } # 11MIOD
   - id: balloon
     label: Used the balloon
     when: { variable: balloon, equals: -1 }
+  - id: hand
+    label: Used the severed hand for the examination
+    when: { variable: hand, equals: -1 } # 20LOZKO
   - id: plate
     label: Put the plate in place
     when: { variable: plate, equals: -1 }
@@ -101,3 +145,12 @@ milestones:
   - id: suspenders
     label: Used the suspenders
     when: { variable: suspenders, equals: -1 }
+# 23UFO.SPR sends the reunion sprite 24:17 from -1 to scene 24 only
+# after delivering the child, then runs the final 24:1 message and exits.
+  - id: winning-ending
+    label: Reunited the alien child with its family
+    when:
+      all:
+        - { room_id: 24 }
+        - { milestone: alien }
+        - { variable: reunion, equals: 24 }

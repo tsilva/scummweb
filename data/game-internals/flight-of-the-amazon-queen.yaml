@@ -2,6 +2,7 @@
 schema_version: 1
 game: flight-of-the-amazon-queen
 engine_id: queen
+telemetry: snapshot
 completion_milestone: credits
 rooms:
   ending-credits: 110
@@ -37,6 +38,9 @@ variables:
   lighter-has-flint: { bank: game_state, index: 80 }
   death-mask-cleaned: { bank: game_state, index: 98 }
   final-confrontation: { bank: game_state, index: 157 }
+# The hotel lobby area handler and the C73 cutaways advance the lobby
+# encounter independently of the crash. The named bypass flags record
+# an encounter even when Joe has to return and try again.
 milestones:
   - id: secured-sheet-rope
     label: Secured the sheet rope to the radiator
@@ -47,6 +51,12 @@ milestones:
   - id: lola-help
     label: Got Lola's help escaping the hotel
     when: { variable: lola-helping, equals: 1 }
+  - id: hotel-lobby
+    label: Triggered the first hotel lobby encounter
+    when: { bank: game_state, index: 93, one_of: [1, 2] } # C73A
+  - id: hotel-lobby-return
+    label: Returned to the hotel lobby
+    when: { bank: game_state, index: 93, equals: 2 } # C73B
   - id: hotel-escape
     label: Reached the crash site
     when: { variable: hotel-items-removed, equals: 1 }
@@ -81,6 +91,9 @@ milestones:
   - id: witch-doctor-ingredients
     label: Delivered all three ingredients to the witch doctor
     when: { variable: witch-doctor-ingredients, equals: 3 }
+  - id: floda-reception
+    label: Encountered the Floda receptionist
+    when: { bank: game_state, index: 35, equals: 1 } # C103B
   - id: delivered-floda-letter
     label: Delivered the letter to John at Floda
     when: { variable: floda-letter-delivered, equals: 1 }
@@ -93,6 +106,9 @@ milestones:
   - id: emptied-floda-safe
     label: Retrieved the contents of the Floda safe
     when: { variable: floda-safe-emptied, equals: 1 }
+  - id: activated-guards
+    label: Activated the guards
+    when: { bank: game_state, index: 85, equals: 1 } # C44B or C63C, asmTurnGuardOn
   - id: opened-floda-prison
     label: Unlocked the Floda prison door
     when: { variable: floda-prison-unlocked, equals: 1 }
@@ -102,6 +118,9 @@ milestones:
   - id: sloth-island
     label: Unlocked passage to Sloth Island
     when: { variable: sloth-island-access, equals: 2 }
+  - id: encountered-zombies
+    label: Encountered the temple zombies
+    when: { bank: game_state, index: 21, equals: 1 } # C50D or command 366
   - id: fitted-temple-disc
     label: Fitted the stone disc on the temple spindle
     when: { variable: temple-pulley-stage, one_of: [1, 2, 3] }
@@ -147,6 +166,9 @@ milestones:
     label: Sounded the tyranno horn in the Valley of Mists
     implies: [bypassed-valley-dinosaur]
     when: { variable: tyranno-horn-sounded, equals: 1 }
+  - id: azura-in-love
+    label: Won Azura’s heart
+    when: { bank: game_state, index: 167, equals: 1 } # asmSetAzuraInLove
   - id: entered-final-confrontation
     label: Reached the confrontation with monster Frank
     when: { variable: final-confrontation, equals: 1 }

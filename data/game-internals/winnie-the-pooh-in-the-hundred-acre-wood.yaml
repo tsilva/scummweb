@@ -8,43 +8,69 @@ edition:
   game_id: winnie
   index_md5: 2e7900c1ccaa7671d65405f6d1efed30
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 rooms:
   party: 58
 variables:
   returned: { bank: preagi, key: returned_objects }
   missing: { bank: preagi, key: missing_objects }
 milestones:
+  # Room scripts 28, 32, 38, 39 and 46 set these saved fGame bytes.
+  # Exclude flags shared with returned objects and resettable menus.
+  - id: lost-objects
+    label: Asked how to find the lost objects
+    when: { bank: winnie_flags, index: 23, equals: 1 }
+  - id: owl-help
+    label: Learned how to get help from Owl
+    when: { bank: winnie_flags, index: 24, equals: 1 }
+  - id: kanga
+    label: Talked with Kanga
+    when: { bank: winnie_flags, index: 16, equals: 1 }
+  - id: toys
+    label: Asked Christopher Robin to play with his toys
+    when: { bank: winnie_flags, index: 31, equals: 1 }
+  - id: pooh-house
+    label: Asked to see Pooh’s house
+    when: { bank: winnie_flags, index: 17, equals: 1 }
+  - id: please
+    label: Asked Pooh politely to see his house
+    when: { bank: winnie_flags, index: 18, equals: 1 }
+  - id: lunch
+    label: Considered lunch with Owl
+    when: { bank: winnie_flags, index: 28, equals: 1 }
+  - id: answered-owl
+    label: Answered Owl’s lunch invitation
+    when: { bank: winnie_flags, index: 29, equals: 1 }
   - id: returned-1
     label: Returned the first object
-    when: { variable: returned, equals: 1 }
+    when: { variable: returned, between: [1, 10] }
   - id: returned-2
     label: Returned 2 objects
-    when: { variable: returned, equals: 2 }
+    when: { variable: returned, between: [2, 10] }
   - id: returned-3
     label: Returned 3 objects
-    when: { variable: returned, equals: 3 }
+    when: { variable: returned, between: [3, 10] }
   - id: returned-4
     label: Returned 4 objects
-    when: { variable: returned, equals: 4 }
+    when: { variable: returned, between: [4, 10] }
   - id: returned-5
     label: Returned 5 objects
-    when: { variable: returned, equals: 5 }
+    when: { variable: returned, between: [5, 10] }
   - id: returned-6
     label: Returned 6 objects
-    when: { variable: returned, equals: 6 }
+    when: { variable: returned, between: [6, 10] }
   - id: returned-7
     label: Returned 7 objects
-    when: { variable: returned, equals: 7 }
+    when: { variable: returned, between: [7, 10] }
   - id: returned-8
     label: Returned 8 objects
-    when: { variable: returned, equals: 8 }
+    when: { variable: returned, between: [8, 10] }
   - id: returned-9
     label: Returned 9 objects
-    when: { variable: returned, equals: 9 }
+    when: { variable: returned, between: [9, 10] }
   - id: returned-10
     label: Returned 10 objects
-    when: { variable: returned, equals: 10 }
+    when: { variable: returned, between: [10, 10] }
   - id: winning-ending
     label: Reached the party
     when: { all: [{ room: party }, { variable: missing, equals: 0 }] }

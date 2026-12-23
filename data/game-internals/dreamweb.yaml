@@ -7,6 +7,11 @@ completion_milestone: winning-ending
 rooms:
   subway-station: 14
 variables:
+  # wearWatch and wearShades only set these bytes. saveload.cpp restores both.
+  watch: { bank: game_vars, key: watchOn }
+  shades: { bank: game_vars, key: shadesOn }
+  # edensFlatReminders awards a point for the key and cashcard. Later awards only increment this saved counter.
+  progress: { bank: game_vars, key: progressPoints }
   louis-mugging: { bank: game_vars, key: beenMugged }
   sparky-contact: { bank: game_vars, key: talkedToSparky }
   cashcard-balance: { bank: game_vars, key: card1Money }
@@ -23,7 +28,26 @@ variables:
   ryan-dead: { bank: game_vars, key: manDead }
   # The final confrontation sets this when it selects the winning reel.
   winning-reel: { bank: game_vars, key: madmanFlag }
+# Travel menu entries from DREAMWEB.T81. saveload.cpp saves _roomsCanGo
+# in index order. Slots 0, 1 and 3 are available from the start.
+# processTrigger adds 2, 8 and 9. The membership card unlocks 4 and
+# smokeBloke enables 5. Diary and folder hints enable 6, 7 and 13.
+# autoAppear replaces 5 and 6 with 10 and 11. The aide sequence replaces
+# 13 with 12. The replacement proves the earlier destination.
+# entryAnims clears 8 on the return to Sparky’s after useWinch.
 milestones:
+  - id: first-progress
+    label: Earned the first DreamWeb progress point
+    when: { variable: progress, at_least: 1 }
+  - id: watch
+    label: Put on the watch
+    when: { variable: watch, equals: 1 }
+  - id: shades
+    label: Put on the shades
+    when: { variable: shades, equals: 1 }
+  - id: louis-flat
+    label: Unlocked travel to Louis’s flat
+    when: { bank: travel, index: 2, equals: 1 }
   - id: louis-mugging
     label: Survived the mugging at Louis' building
     when: { variable: louis-mugging, equals: 1 }
@@ -37,6 +61,9 @@ milestones:
       any:
         - { variable: cashcard-balance, one_of: [12432, 10432, 4132, 2132] }
         - { variable: gun-purchase-state, one_of: [1, 2] }
+  - id: pool-hall
+    label: Unlocked travel to the pool hall
+    when: { bank: travel, index: 4, equals: 1 }
   - id: pool-hall-contact
     label: Spoke to the pool hall attendant
     when: { variable: pool-hall-attendant-contact, equals: 1 }
@@ -50,6 +77,9 @@ milestones:
   - id: gun-issued
     label: Got Silverman to release the gun
     when: { variable: gun-purchase-state, equals: 2 }
+  - id: regency
+    label: Unlocked travel to the Regency Hotel
+    when: { bank: travel, index: 5, equals: 1 }
   - id: spoke-to-receptionist
     label: Spoke to the Regency receptionist
     when: { variable: receptionist-contact, equals: 1 }
@@ -63,21 +93,54 @@ milestones:
   - id: crane
     label: Defeated Crane
     when: { variable: crane-dead, equals: 1 }
+  - id: alley
+    implies: [regency]
+    label: Unlocked travel to the alleyway
+    when: { bank: travel, index: 10, equals: 1 }
+  - id: studio
+    label: Unlocked travel to Channel 6 Studios
+    when: { bank: travel, index: 8, equals: 1 }
   - id: sterling
+    implies: [studio]
     label: Defeated General Sterling
     when: { variable: sterling-dead, one_of: [1, 2] }
+# autoAppear advances each death state from 1 to 2 only in Eden's
+# apartment. Location 24 alone is also used at the beginning.
+  - id: after-sterling
+    label: Returned to Eden’s apartment after Sterling
+    when: { variable: sterling-dead, equals: 2 }
+  - id: industries
+    label: Unlocked travel to Sartain Industries
+    when: { bank: travel, index: 6, equals: 1 }
   - id: sartain
     label: Stopped Sartain's helicopter
     when: { variable: sartain-dead, one_of: [1, 2] }
+  - id: car-park
+    implies: [industries]
+    label: Unlocked travel to the car park
+    when: { bank: travel, index: 11, equals: 1 }
+  - id: after-sartain
+    label: Returned to Eden’s apartment after Sartain
+    when: { variable: sartain-dead, equals: 2 }
+  - id: chapel-house
+    label: Unlocked travel to Chapel’s house
+    when: { bank: travel, index: 7, equals: 1 }
+  - id: boathouse
+    label: Unlocked travel to the boathouse
+    when: { bank: travel, index: 13, equals: 1 }
   - id: aide
     label: Defeated the aide
     when: { variable: aide-dead, equals: 1 }
+  - id: creek
+    implies: [boathouse]
+    label: Unlocked travel to the creek
+    when: { bank: travel, index: 12, equals: 1 }
+  - id: church
+    label: Unlocked travel to the ruined church
+    when: { bank: travel, index: 9, equals: 1 }
   - id: church-altar
     label: Unlocked the church altar
     when: { variable: altar-unlocked, equals: 1 }
-  - id: subway
-    label: Reached the subway station
-    when: { room: subway-station }
   - id: winning-ending
     label: Triggered the winning ending
     when:
@@ -85,3 +148,7 @@ milestones:
         - { room: subway-station }
         - { variable: winning-reel, equals: 1 }
         - { variable: ryan-dead, equals: 0 }
+observations:
+  - id: subway
+    label: Reached the subway station
+    when: { room: subway-station }

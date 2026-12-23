@@ -1,6 +1,7 @@
 schema_version: 1
 game: indiana-jones-and-the-fate-of-atlantis
 engine_id: scumm
+telemetry: snapshot
 edition:
   game_id: atlantis
   # English DOS CD index (ATLANTIS.000).
@@ -34,6 +35,8 @@ rooms:
 variables:
   chosen-story-path: { bank: scumm_vars, index: 238 }
 flags:
+  removed-the-screw: { bank: scumm_bit_bytes, index: 27, mask: 0x01 } # Bit 216, room 6 local script 209.
+  lost-the-camel: { bank: scumm_bit_bytes, index: 47, mask: 0x04 } # Bit 378, room 32 local script 214.
   # Global script 172 sets bit 36 on the surviving branch.
   escaped-atlantis: { bank: scumm_bit_bytes, index: 4, mask: 0x10 }
   # The theater entry script records the first arrival in bit 79.
@@ -48,6 +51,14 @@ flags:
   costa-third-collection: { bank: scumm_bit_bytes, index: 27, mask: 0x08 }
   # Room 97 scripts 202/205 record either successful way of defeating Fritz.
   defeated-prison-guard: { bank: scumm_bit_bytes, index: 67, mask: 0x10 }
+  # These local scripts set bits in their respective rooms. The bits can
+  # prove a visit on later saves even if the direct room sample was missed.
+  labyrinth-scene: { bank: scumm_bit_bytes, index: 57, mask: 0x40 } # 462, room 50 script 212
+  map-room-scene: { bank: scumm_bit_bytes, index: 61, mask: 0x01 } # 488, room 59 script 202
+  visited-outer-ring: { bank: scumm_bit_bytes, index: 63, mask: 0x20 } # 509, room 85 entry
+  canal-scene: { bank: scumm_bit_bytes, index: 76, mask: 0x02 } # 609, room 46 script 200
+  middle-ring-scene: { bank: scumm_bit_bytes, index: 72, mask: 0x10 } # 580, room 94 script 207
+  visited-lava-maze: { bank: scumm_bit_bytes, index: 80, mask: 0x20 } # 645, room 55 entry
   # Bit 647 records the first approach from the lava maze.
   approached-colossus: { bank: scumm_bit_bytes, index: 80, mask: 0x80 }
 objects:
@@ -79,6 +90,9 @@ milestones:
         - { flag: costa-first-collection }
         - { flag: costa-second-collection }
         - { flag: costa-third-collection }
+  - id: removed-the-screw
+    label: Removed the screw
+    when: { flag: removed-the-screw }
   - id: lost-dialogue
     label: Read Plato's Lost Dialogue
     when: { flag: lost-dialogue-read }
@@ -91,6 +105,9 @@ milestones:
   - id: found-sunstone
     label: Acquired the Sunstone
     when: { object: sunstone, equals: 1 }
+  - id: lost-the-camel
+    label: Lost the camel
+    when: { flag: lost-the-camel }
   - id: found-moonstone
     label: Acquired the Moonstone
     when: { object: moonstone, equals: 1 }
@@ -98,6 +115,8 @@ milestones:
     label: Entered the Crete Labyrinth
     when:
       any:
+        - { flag: labyrinth-scene }
+        - { flag: map-room-scene }
         - { room: labyrinth }
         - { room: labyrinth-catacombs }
         - { room: labyrinth-waterfall }
@@ -108,15 +127,12 @@ milestones:
         - { room: labyrinth-map-room }
         - { room: labyrinth-gold-box }
         - { room: labyrinth-minotaur-room }
+  - id: labyrinth-map-room
+    label: Reached the map room in the Crete Labyrinth
+    when: { flag: map-room-scene }
   - id: found-worldstone
     label: Acquired the Worldstone
     when: { object: worldstone, equals: 1 }
-  - id: dived-toward-atlantis
-    label: Descended underwater toward Atlantis
-    when:
-      any:
-        - { room: submarine-underwater }
-        - { room: salvage-dive }
   - id: atlantis
     label: Reached Atlantis
     when: { room: atlantis-airlock }
@@ -130,6 +146,7 @@ milestones:
     implies: [opened-airlock]
     when:
       any:
+        - { flag: visited-outer-ring }
         - { room: outer-ring-northwest }
         - { room: outer-ring-northeast }
         - { room: outer-ring-southwest }
@@ -146,13 +163,13 @@ milestones:
   - id: canal
     label: Reached the Atlantis canal
     implies: [outer-ring]
-    when: { room: atlantis-canal }
+    when: { any: [{ room: atlantis-canal }, { flag: canal-scene }] }
   - id: middle-ring
     label: Reached the Atlantis middle ring
-    when: { room: atlantis-middle-ring }
+    when: { any: [{ room: atlantis-middle-ring }, { flag: middle-ring-scene }] }
   - id: inner-ring
     label: Reached the inner ring's lava maze
-    when: { room: inner-ring-lava-maze }
+    when: { any: [{ room: inner-ring-lava-maze }, { flag: visited-lava-maze }] }
   - id: colossus
     label: Reached the Colossus chamber
     implies: [inner-ring]
@@ -164,7 +181,7 @@ milestones:
         - { flag: approached-colossus }
   - id: loaded-god-machine-disks
     label: Mounted all three disks on the god machine
-    implies: [colossus]
+    implies: [colossus, found-sunstone, found-moonstone, found-worldstone]
     when: { object: god-machine-spindle, equals: 3 }
   - id: escaped-atlantis
     label: Escaped Atlantis and reached the ending
@@ -172,3 +189,10 @@ milestones:
       all:
         - { room: ending-scene }
         - { flag: escaped-atlantis }
+observations:
+  - id: dived-toward-atlantis
+    label: Descended underwater toward Atlantis
+    when:
+      any:
+        - { room: submarine-underwater }
+        - { room: salvage-dive }

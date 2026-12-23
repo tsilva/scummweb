@@ -7,6 +7,7 @@ schema_version: 1
 game: drascula-the-vampire-strikes-back
 engine_id: drascula
 telemetry: snapshot
+completion_milestone: winning-ending
 variables:
   chapter: { bank: story, key: "chapter" }
 # In room 45 the fourth tower starts hidden. The werewolf flag reveals
@@ -114,9 +115,24 @@ milestones:
   - id: escape
     label: Escaped from the pendulum
     when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 2, equals: 1 }] }
+  - id: phone-call
+    label: Completed the phone call after checking on BJ
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 11, equals: 1 }] } # room_59
+  - id: bar-interaction
+    label: Moved the object at the bar and got the bartender’s attention
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 7, equals: 1 }] } # room_60
   - id: bartender
     label: Got the drink from the bartender
     when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 10, equals: 1 }] }
   - id: drink
     label: Gave Drascula the drink
     when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 6, equals: 1 }] }
+# room_60 requires item 9 after the drink. Only animation_9_6 sets flag 5
+# in this chapter. Earlier chapters reuse both flags.
+  - id: winning-ending
+    label: Defeated Drascula
+    when:
+      all:
+        - { variable: chapter, equals: 6 }
+        - { bank: flags, index: 6, equals: 1 }
+        - { bank: flags, index: 5, equals: 1 }

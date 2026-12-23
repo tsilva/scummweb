@@ -17,15 +17,126 @@ variables:
   max-score: { bank: vars, index: 7 }
   award-stage: { bank: vars, index: 139 } # Logic 104 announces the key at stage 4.
 flags:
+  attended-the-shift-briefing: { bank: flag_bytes, index: 14, mask: 0x80 } # 119, logic 44/106
+  loaded-the-revolver: { bank: flag_bytes, index: 17, mask: 0x40 } # 142, logic 0
+  administered-the-field-sobriety-test: { bank: flag_bytes, index: 22, mask: 0x40 } # 182, logic 31
+  checked-the-suspect-car-door-jamb: { bank: flag_bytes, index: 15, mask: 0x08 } # 123, logic 32/106
+  searched-the-armed-suspect: { bank: flag_bytes, index: 9, mask: 0x20 } # 77, logic 32/106
+  stowed-the-revolver-in-the-locker: { bank: flag_bytes, index: 23, mask: 0x02 } # 185, logic 41
+  submitted-the-transfer-request: { bank: flag_bytes, index: 16, mask: 0x08 } # 131, logic 52/106
+  examined-the-student-identification: { bank: flag_bytes, index: 11, mask: 0x20 } # 93, logic 56
+  questioned-colby: { bank: flag_bytes, index: 16, mask: 0x20 } # 133, logic 56/106
+  delivered-the-no-bail-warrant: { bank: flag_bytes, index: 15, mask: 0x20 } # 125, logic 59/106
+  got-extender: { bank: flag_bytes, index: 7, mask: 0x0020 } # 61, logic 6
+  got-hoffman-file: { bank: flag_bytes, index: 17, mask: 0x0080 } # 143, logic 110
   found-trunk-evidence: { bank: flag_bytes, index: 9, mask: 0x80 } # Flag 79. Logic 9 sets it on first entry and awards points.
   found-school-evidence: { bank: flag_bytes, index: 9, mask: 4 } # Flag 74. Logic 56 sets this when the search reveals the bag and identification card.
+  took-belt: { bank: flag_bytes, index: 18, mask: 0x02 } # 145, logic 47
+  took-ammo: { bank: flag_bytes, index: 18, mask: 0x04 } # 146, logic 47
+  took-briefcase: { bank: flag_bytes, index: 18, mask: 0x08 } # 147, logic 47
+  took-pinch-book: { bank: flag_bytes, index: 21, mask: 0x20 } # 173, logic 38
+  took-notebook: { bank: flag_bytes, index: 21, mask: 0x40 } # 174, logic 38
+  took-pen: { bank: flag_bytes, index: 21, mask: 0x80 } # 175, logic 38
+  inspected-car: { bank: flag_bytes, index: 18, mask: 0x01 } # 144, logic 7
+  ran-record-check: { bank: flag_bytes, index: 23, mask: 0x01 } # 184, logic 31
+  recovered-gun: { bank: flag_bytes, index: 23, mask: 0x10 } # 188, logic 32
+  took-car-keys: { bank: flag_bytes, index: 18, mask: 0x10 } # 148, logic 47
+  read-memo: { bank: flag_bytes, index: 20, mask: 0x08 } # 163, logic 42
+  took-undercover-keys: { bank: flag_bytes, index: 20, mask: 0x01 } # 160, logic 49
+  contacted-judge: { bank: flag_bytes, index: 23, mask: 0x40 } # 190, logic 54
+  called-cobbs: { bank: flag_bytes, index: 24, mask: 0x01 } # 192, logic 109
 milestones:
+  - id: took-belt
+    label: Took the duty belt
+    when: { flag: took-belt }
+  - id: took-ammo
+    label: Took the speed loader
+    when: { flag: took-ammo }
+  - id: took-briefcase
+    label: Took the briefcase
+    when: { flag: took-briefcase }
+  - id: took-pinch-book
+    label: Took the pinch book from the briefcase
+    when: { flag: took-pinch-book }
+  - id: took-notebook
+    label: Took the notebook from the briefcase
+    when: { flag: took-notebook }
+  - id: took-pen
+    label: Took the pen from the briefcase
+    when: { flag: took-pen }
+  - id: got-extender
+    label: Took the radio extender
+    when: { flag: got-extender }
+  - id: attended-the-shift-briefing
+    label: Attended the shift briefing
+    when: { flag: attended-the-shift-briefing }
+  - id: loaded-the-revolver
+    label: Loaded the revolver
+    when: { flag: loaded-the-revolver }
+  - id: inspected-car
+    label: Completed the patrol car safety inspection
+    when: { flag: inspected-car }
   - id: found-trunk-evidence
     label: "Discovered evidence in the trunk"
     when: { flag: found-trunk-evidence }
+  - id: administered-the-field-sobriety-test
+    label: Administered the field sobriety test
+    when: { flag: administered-the-field-sobriety-test }
+  - id: ran-record-check
+    label: Requested a records check from dispatch
+    when: { flag: ran-record-check }
+  - id: checked-the-suspect-car-door-jamb
+    label: Checked the suspect car door jamb
+    when: { flag: checked-the-suspect-car-door-jamb }
+  - id: searched-the-armed-suspect
+    label: Searched the armed suspect
+    when: { flag: searched-the-armed-suspect }
+  - id: recovered-gun
+    label: Recovered the suspect’s gun
+    when: { flag: recovered-gun }
+  - id: took-car-keys
+    label: Picked up the Corvette keys
+    when: { flag: took-car-keys }
+  - id: read-memo
+    label: Read the interdepartmental memo
+    when: { flag: read-memo }
+  - id: took-undercover-keys
+    label: Took the undercover car keys
+    when: { flag: took-undercover-keys }
+  - id: stowed-the-revolver-in-the-locker
+    label: Stowed the revolver in the locker
+    when: { flag: stowed-the-revolver-in-the-locker }
+  - id: submitted-the-transfer-request
+    label: Submitted the transfer request
+    when: { flag: submitted-the-transfer-request }
+  - id: got-hoffman-file
+    label: Took the Hoffman file
+    when: { flag: got-hoffman-file }
   - id: found-school-evidence
     label: "Found evidence on the school suspect"
     when: { flag: found-school-evidence }
+  - id: examined-the-student-identification
+    label: Examined the student identification
+    when: { flag: examined-the-student-identification }
+  - id: questioned-colby
+    label: Questioned Colby
+    when: { flag: questioned-colby }
+  - id: contacted-judge
+    label: Asked the clerk to contact the judge
+    when: { flag: contacted-judge }
+  - id: delivered-the-no-bail-warrant
+    label: Delivered the no-bail warrant
+    when: { flag: delivered-the-no-bail-warrant }
+  - id: called-cobbs
+    label: Offered condolences to the Cobb family
+    when: { flag: called-cobbs }
+  - id: winning-ending
+    label: Received the key to the city
+    when:
+      all:
+        - { room: award-ceremony }
+        - { variable: award-stage, one_of: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] }
+observations:
   - id: reached-bains-trial
     label: Reached the trial of Jessie Bains
     when: { room: bains-trial }
@@ -33,9 +144,3 @@ milestones:
     label: Reached the courthouse award ceremony
     implies: [reached-bains-trial]
     when: { room: award-ceremony }
-  - id: winning-ending
-    label: Received the key to the city
-    when:
-      all:
-        - { room: award-ceremony }
-        - { variable: award-stage, one_of: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] }

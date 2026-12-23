@@ -17,6 +17,21 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # solvePuzzle awards by script flag number and source.
+  knocked-over-the-fruit: { bank: globals, index: 513, mask: 0x0020 } # 218, rm230
+  handed-over-the-horn: { bank: globals, index: 516, mask: 0x0001 } # 271, rm450
+  competed-against-uhura: { bank: globals, index: 517, mask: 0x0400 } # 277, rm460
+  freed-yesufu: { bank: globals, index: 517, mask: 0x0001 } # 287, rm530
+  recovered-the-ring: { bank: globals, index: 518, mask: 0x4000 } # 289, rm520
+  followed-manu: { bank: globals, index: 519, mask: 0x0008 } # 316, monkeysWith
+  cast-lightning: { bank: globals, index: 519, mask: 0x0002 } # 318, egoTell
+  set-the-vine: { bank: globals, index: 520, mask: 0x0800 } # 324, rm740
+  obtained-the-gem: { bank: globals, index: 520, mask: 0x0200 } # 326, rm770
+  oiled-the-lock: { bank: globals, index: 520, mask: 0x0008 } # 332, rm820
+  cast-calm: { bank: globals, index: 520, mask: 0x0004 } # 333, rm820
+  cast-open-on-the-door: { bank: globals, index: 520, mask: 0x0002 } # 334, rm820
+  defeated-the-gargoyle: { bank: globals, index: 521, mask: 0x0200 } # 342, rm851/rm852
+  got-magic-drum: { bank: globals, index: 510, mask: 0x1000 } # 163, rm450
   # The saved puzzle flags are stored most-significant bit first.
   simbani-village: { bank: globals, index: 505, mask: 0x0100 } # 87, rm420
   heard-simbani-story: { bank: globals, index: 516, mask: 0x0200 } # 262, rm420
@@ -32,6 +47,9 @@ flags:
   dispelled-reesha: { bank: globals, index: 521, mask: 0x4000 } # 337, rm830
   destroyed-orb: { bank: globals, index: 521, mask: 0x0400 } # 341, endGame or rm854
 milestones:
+  - id: knocked-over-the-fruit
+    label: Knocked over the fruit
+    when: { flag: knocked-over-the-fruit }
   - id: simbani-village
     label: Reached the Simbani village
     when: { flag: simbani-village }
@@ -50,15 +68,36 @@ milestones:
   - id: received-dispel-potion
     label: Obtained the Dispel Potion
     when: { flag: received-dispel-potion }
+  - id: handed-over-the-horn
+    label: Handed over the horn
+    when: { flag: handed-over-the-horn }
+  - id: competed-against-uhura
+    label: Competed against Uhura
+    when: { flag: competed-against-uhura }
+  - id: freed-yesufu
+    label: Freed Yesufu
+    when: { flag: freed-yesufu }
+  - id: recovered-the-ring
+    label: Recovered the ring
+    when: { flag: recovered-the-ring }
   - id: summoned-johari
     label: Called Johari out of hiding
     when: { flag: summoned-johari }
   - id: arranged-leopardman-meeting
     label: Persuaded Johari to take you to her village
     when: { flag: arranged-leopardman-meeting }
+  - id: got-magic-drum
+    label: Acquired the magic drum
+    when: { flag: got-magic-drum }
   - id: presented-magic-drum
     label: Presented the Drum of Magic to the Leopardmen
     when: { flag: presented-magic-drum }
+  - id: followed-manu
+    label: Followed Manu
+    when: { flag: followed-manu }
+  - id: cast-lightning
+    label: Cast lightning
+    when: { flag: cast-lightning }
   - id: waterfall
     label: Reached the waterfall crossing
     when: { room: waterfall }
@@ -66,19 +105,38 @@ milestones:
     label: Crossed the waterfall ravine
     implies: [waterfall]
     when: { flag: crossed-waterfall }
+  - id: set-the-vine
+    label: Set the vine
+    when: { flag: set-the-vine }
+  - id: obtained-the-gem
+    label: Obtained the gem
+    when: { flag: obtained-the-gem }
+  - id: oiled-the-lock
+    label: Oiled the lock
+    when: { flag: oiled-the-lock }
+  - id: cast-calm
+    label: Cast Calm
+    when: { flag: cast-calm }
+  - id: cast-open-on-the-door
+    label: Cast Open on the door
+    when: { flag: cast-open-on-the-door }
   - id: placed-opal
     label: Placed the opal in the ancient pedestal
     when: { flag: placed-opal }
   - id: dispelled-reesha
     label: Used the Dispel Potion on Reeshaka
     when: { flag: dispelled-reesha }
+  - id: defeated-the-gargoyle
+    label: Defeated the gargoyle
+    when: { flag: defeated-the-gargoyle }
   - id: destroyed-orb
     label: Destroyed the Demon Wizard’s orb
     when: { flag: destroyed-orb }
-  - id: ending-scene
-    label: Reached the final cartoon
-    when: { room: ending-scene }
   - id: winning-ending
     label: Completed Wages of War
     implies: [ending-scene]
     when: { all: [{ room: ending }, { variable: previous-room, equals: 880 }] }
+observations:
+  - id: ending-scene
+    label: Reached the final cartoon
+    when: { room: ending-scene }

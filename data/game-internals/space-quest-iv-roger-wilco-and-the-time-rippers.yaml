@@ -19,6 +19,19 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  hid-from-danger: { bank: globals, index: 116, mask: 0x0010 } # 43, rm045
+  took-the-matches: { bank: globals, index: 118, mask: 0x0008 } # 76, rm615
+  dodged-the-attack: { bank: globals, index: 118, mask: 0x0004 } # 77, ulence
+  used-the-card: { bank: globals, index: 119, mask: 0x1000 } # 83, rm395
+  checked-the-catalog: { bank: globals, index: 119, mask: 0x0800 } # 84, rm391
+  took-laptop: { bank: globals, index: 116, mask: 0x0080 } # 40, rm055
+  picked-up-bomb: { bank: globals, index: 118, mask: 0x0400 } # 69, rm040
+  completed-climb: { bank: globals, index: 118, mask: 0x8000 } # 64, rm150
+  # Only these room scripts set the following saved flags.
+  time-pod-35: { bank: globals, index: 116, mask: 0x1000 } # rm531
+  time-pod-36: { bank: globals, index: 116, mask: 0x0800 } # rm531
+  time-pod-26: { bank: globals, index: 115, mask: 0x0020 } # rm531
   # Saved MSB-first puzzle awards in Main.sc, starting at global 114.
   found-rope: { bank: globals, index: 116, mask: 0x0100 } # 39, rm065
   caught-bunny: { bank: globals, index: 116, mask: 0x0040 } # 41, bunny
@@ -37,24 +50,27 @@ flags:
   installed-diskette: { bank: globals, index: 118, mask: 0x4000 } # 65, rm150
   rescued-son: { bank: globals, index: 118, mask: 0x0001 } # 79, rm150
 milestones:
-  - id: xenon-landing
-    label: "Reached future Xenon"
-    when: { room: xenon-landing }
+  - id: picked-up-bomb
+    label: Picked up the bomb
+    when: { flag: picked-up-bomb }
   - id: found-rope
     label: Picked up the rope
     when: { flag: found-rope }
+  - id: took-laptop
+    label: Took the laptop
+    when: { flag: took-laptop }
   - id: caught-bunny
     label: Caught the mechanical bunny
     when: { flag: caught-bunny }
   - id: found-grate
     label: Opened the sewer grate
     when: { flag: found-grate }
+  - id: hid-from-danger
+    label: Hid from danger
+    when: { flag: hid-from-danger }
   - id: collected-slug-slime
     label: Collected the sewer slime
     when: { flag: collected-slug-slime }
-  - id: sequel-police-ship
-    label: "Reached the Sequel Police ship"
-    when: { room: sequel-police-ship }
   - id: escaped-slug
     label: Escaped the sewer creature
     when: { flag: escaped-slug }
@@ -75,7 +91,19 @@ milestones:
     when: { flag: made-time-jump }
   - id: time-pod
     label: "Entered the time pod"
-    when: { room: time-pod }
+    when: { any: [{ room: time-pod }, { flag: made-time-jump }, { flag: time-pod-35 }, { flag: time-pod-36 }, { flag: time-pod-26 }] }
+  - id: took-the-matches
+    label: Took the matches
+    when: { flag: took-the-matches }
+  - id: dodged-the-attack
+    label: Dodged the attack
+    when: { flag: dodged-the-attack }
+  - id: used-the-card
+    label: Used the card
+    when: { flag: used-the-card }
+  - id: checked-the-catalog
+    label: Checked the catalog
+    when: { flag: checked-the-catalog }
   - id: accessed-computer
     label: Entered the supercomputer complex
     when: { flag: accessed-computer }
@@ -88,21 +116,31 @@ milestones:
   - id: used-brain-icon
     label: Used the brain icon in the computer
     when: { flag: used-brain-icon }
+  - id: completed-climb
+    label: Finished the climb
+    when: { flag: completed-climb }
   - id: installed-diskette
     label: Inserted the diskette in the drive
     when: { flag: installed-diskette }
   - id: rescued-son
     label: Rescued Roger’s son
     when: { flag: rescued-son }
-  - id: reunited-with-son
-    label: Reunited with Roger Jr.
-    when:
-      all:
-        - { room: hologram-and-reunion }
-        - { variable: previous-room, equals: 555 }
   - id: winning-ending
     label: Returned from the winning reunion sequence
     when:
       all:
         - { room: final-return }
         - { variable: previous-room, equals: 556 }
+observations:
+  - id: xenon-landing
+    label: "Reached future Xenon"
+    when: { room: xenon-landing }
+  - id: sequel-police-ship
+    label: "Reached the Sequel Police ship"
+    when: { room: sequel-police-ship }
+  - id: reunited-with-son
+    label: Reunited with Roger Jr.
+    when:
+      all:
+        - { room: hologram-and-reunion }
+        - { variable: previous-room, equals: 555 }

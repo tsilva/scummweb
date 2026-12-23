@@ -18,21 +18,96 @@ variables:
   cauldron-outcome: { bank: vars, index: 35 }
   limited-ending: { bank: vars, index: 102 } # Logic 0 sets 69 for sacrifice endings (logic 103).
 flags:
+  picked-up-corn-from-the-shed: { bank: flag_bytes, index: 15, mask: 0x80 } # 127, logic 9
+  fed-hen-wen-the-corn: { bank: flag_bytes, index: 7, mask: 0x01 } # 56, logic 9
+  retrieved-the-dagger-from-the-tree: { bank: flag_bytes, index: 17, mask: 0x02 } # 137, logic 11
+  picked-up-the-food-wallet: { bank: flag_bytes, index: 9, mask: 0x10 } # 76, logic 14
+  took-the-pot-from-the-fire: { bank: flag_bytes, index: 19, mask: 0x02 } # 153, logic 61
+  stunned-the-henchman: { bank: flag_bytes, index: 6, mask: 0x01 } # 48, logic 33/38
+  acquired-sword: { bank: flag_bytes, index: 4, mask: 0x0080 } # 39, logic 53
+  descended-to-fair-folk: { bank: flag_bytes, index: 5, mask: 0x0002 } # 41, logic 62
   hen-wen-delivered: { bank: flag_bytes, index: 6, mask: 0x04 } # Flag 50, logic 66.
   gurgi-sacrificed: { bank: flag_bytes, index: 6, mask: 0x40 } # Flag 54, logic 60.
+  took-knapsack: { bank: flag_bytes, index: 18, mask: 0x10 } # 148, logic 61
+  received-rope: { bank: flag_bytes, index: 6, mask: 0x80 } # 55, logic 61
+  filled-flask: { bank: flag_bytes, index: 8, mask: 0x04 } # 66, logic 0
+  discovered-lute: { bank: flag_bytes, index: 17, mask: 0x01 } # 136, logic 2
+  tuned-lute: { bank: flag_bytes, index: 10, mask: 0x20 } # 85, logic 2
+  fed-gurgi: { bank: flag_bytes, index: 6, mask: 0x20 } # 53, logic 104
+  took-cookies: { bank: flag_bytes, index: 19, mask: 0x08 } # 155, logic 66
+  hooked-rope: { bank: flag_bytes, index: 18, mask: 0x08 } # 147, logic 25
+  climbed-rope: { bank: flag_bytes, index: 5, mask: 0x10 } # 44, logic 25
+  cut-vines: { bank: flag_bytes, index: 8, mask: 0x02 } # 65, logic 36
+  took-cup: { bank: flag_bytes, index: 4, mask: 0x08 } # 35, logic 52
+  met-eilonwy: { bank: flag_bytes, index: 10, mask: 0x10 } # 84, logic 52,56,59
+  freed-fflewddur: { bank: flag_bytes, index: 10, mask: 0x02 } # 81, logic 48
 milestones:
-  - id: hen-wen-refuge
-    label: "Reached Hen Wen’s refuge"
-    when: { any: [{ room: hen-wen-refuge }, { flag: hen-wen-delivered }] }
+  - id: picked-up-corn-from-the-shed
+    label: Picked up corn from the shed
+    when: { flag: picked-up-corn-from-the-shed }
+  - id: fed-hen-wen-the-corn
+    label: Fed Hen Wen the corn
+    when: { flag: fed-hen-wen-the-corn }
+  - id: retrieved-the-dagger-from-the-tree
+    label: Retrieved the dagger from the tree
+    when: { flag: retrieved-the-dagger-from-the-tree }
+  - id: picked-up-the-food-wallet
+    label: Picked up the food wallet
+    when: { flag: picked-up-the-food-wallet }
+  - id: took-the-pot-from-the-fire
+    label: Took the pot from the fire
+    when: { flag: took-the-pot-from-the-fire }
+  - id: took-knapsack
+    label: Took the knapsack
+    when: { flag: took-knapsack }
+  - id: received-rope
+    label: Received the rope from Dallben
+    when: { flag: received-rope }
+  - id: filled-flask
+    label: Filled the water flask
+    when: { flag: filled-flask }
+  - id: discovered-lute
+    label: Found the lute in the tree
+    when: { flag: discovered-lute }
+  - id: tuned-lute
+    label: Tuned the lute
+    when: { flag: tuned-lute }
+  - id: fed-gurgi
+    label: Gave Gurgi an apple or cookies
+    when: { flag: fed-gurgi }
   - id: delivered-hen-wen
     label: Delivered Hen Wen to safety
     when: { flag: hen-wen-delivered }
-  - id: horned-king-castle
-    label: "Reached the Horned King’s castle"
-    when: { room: horned-king-castle }
-  - id: reached-cauldron-chamber
-    label: Reached the Horned King’s cauldron chamber
-    when: { room: cauldron-chamber }
+  - id: took-cookies
+    label: Took the cookies from the cupboard
+    when: { flag: took-cookies }
+  - id: hooked-rope
+    label: Hooked the rope on the castle wall
+    when: { flag: hooked-rope }
+  - id: climbed-rope
+    label: Climbed up the rope
+    when: { flag: climbed-rope }
+  - id: stunned-the-henchman
+    label: Stunned the henchman
+    when: { flag: stunned-the-henchman }
+  - id: cut-vines
+    label: Cut the vines at the castle window
+    when: { flag: cut-vines }
+  - id: took-cup
+    label: Picked up the tin cup
+    when: { flag: took-cup }
+  - id: met-eilonwy
+    label: Met Eilonwy
+    when: { flag: met-eilonwy }
+  - id: freed-fflewddur
+    label: Freed Fflewddur
+    when: { flag: freed-fflewddur }
+  - id: acquired-sword
+    label: Acquired the magic sword
+    when: { flag: acquired-sword }
+  - id: descended-to-fair-folk
+    label: Descended into the land of the Fair Folk
+    when: { flag: descended-to-fair-folk }
   - id: neutralized-cauldron
     label: Neutralized the Black Cauldron
     when:
@@ -44,3 +119,13 @@ milestones:
   - id: winning-ending
     label: "Reached the success epilogue"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 12 }] }
+observations:
+  - id: hen-wen-refuge
+    label: "Reached Hen Wen’s refuge"
+    when: { room: hen-wen-refuge }
+  - id: horned-king-castle
+    label: "Reached the Horned King’s castle"
+    when: { room: horned-king-castle }
+  - id: reached-cauldron-chamber
+    label: Reached the Horned King’s cauldron chamber
+    when: { room: cauldron-chamber }

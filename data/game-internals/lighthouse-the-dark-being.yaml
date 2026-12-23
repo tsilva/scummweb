@@ -16,6 +16,18 @@ rooms:
   dark-domain: 800
   ending: 380
 flags:
+  # SetFlag outcomes by script flag number and source.
+  took-the-shed-key: { bank: globals, index: 119, mask: 0x0100 } # 55, rm300
+  unlocked-the-shed: { bank: globals, index: 119, mask: 0x0080 } # 56, rm300
+  picked-up-the-letter-opener: { bank: globals, index: 119, mask: 0x0008 } # 60, rm350
+  collected-the-notebook: { bank: globals, index: 119, mask: 0x0004 } # 61, rm350
+  collected-the-study-notes: { bank: globals, index: 120, mask: 0x8000 } # 64, rm350
+  collected-the-notes-in-the-living-area: { bank: globals, index: 120, mask: 0x4000 } # 65, rm340
+  collected-the-kitchen-notes: { bank: globals, index: 120, mask: 0x2000 } # 66, rm330
+  collected-the-lab-notes: { bank: globals, index: 120, mask: 0x1000 } # 67, rm360
+  retrieved-the-winding-key: { bank: globals, index: 119, mask: 0x0010 } # 59, LightInv
+  picked-up-the-whistle: { bank: globals, index: 120, mask: 0x0020 } # 74, rm490
+  opened-safe: { bank: globals, index: 142, mask: 0x0001 } # 431, rm700
   sparrow-wound: { bank: globals, index: 137, mask: 0x20 } # LightInv, flag 346.
   gate-jammed-with-umbrella: { bank: globals, index: 140, mask: 0x8 } # rm820, flag 396.
   amandas-cage-opened: { bank: globals, index: 139, mask: 0x40 } # rm820, flag 377.
@@ -26,7 +38,89 @@ flags:
   player-killed: { bank: globals, index: 141, mask: 0x8000 }
   trapped-without-tubes: { bank: globals, index: 129, mask: 0x8 }
   trapped-in-parallel-world: { bank: globals, index: 128, mask: 0x10 }
+  heard-message: { bank: globals, index: 117, mask: 0x0004 } # 29, pplPhone
+  opened-lab: { bank: globals, index: 143, mask: 0x4000 } # 433, rm320
+  opened-cylinder: { bank: globals, index: 139, mask: 0x0004 } # 381, rm351
+  found-note: { bank: globals, index: 118, mask: 0x0002 } # 46, rm400
+  lowered-bridge: { bank: globals, index: 117, mask: 0x0002 } # 30, rm440
+  opened-hawk-gate: { bank: globals, index: 141, mask: 0x0800 } # 404, rm447
+  opened-sea-gate: { bank: globals, index: 124, mask: 0x2000 } # 130, rm480
+  installed-throttle: { bank: globals, index: 122, mask: 0x0001 } # 111, rm220
+  installed-part: { bank: globals, index: 129, mask: 0x1000 } # 211, rm260
+  lowered-second-bridge: { bank: globals, index: 134, mask: 0x8000 } # 288, rm270
+  obtained-board: { bank: globals, index: 129, mask: 0x0004 } # 221, rm780
+  obtained-supply: { bank: globals, index: 135, mask: 0x0200 } # 310, rm780
+  took-firing-mechanism: { bank: globals, index: 140, mask: 0x4000 } # 385, rm700
 milestones:
+  - id: heard-message
+    label: Heard Dr. Krick’s message
+    when: { flag: heard-message }
+  - id: took-the-shed-key
+    label: Took the shed key
+    when: { flag: took-the-shed-key }
+  - id: unlocked-the-shed
+    label: Unlocked the shed
+    when: { flag: unlocked-the-shed }
+  - id: picked-up-the-letter-opener
+    label: Picked up the letter opener
+    when: { flag: picked-up-the-letter-opener }
+  - id: collected-the-notebook
+    label: Collected the notebook
+    when: { flag: collected-the-notebook }
+  - id: collected-the-study-notes
+    label: Collected the study notes
+    when: { flag: collected-the-study-notes }
+  - id: collected-the-notes-in-the-living-area
+    label: Collected the notes in the living area
+    when: { flag: collected-the-notes-in-the-living-area }
+  - id: collected-the-kitchen-notes
+    label: Collected the kitchen notes
+    when: { flag: collected-the-kitchen-notes }
+  - id: opened-lab
+    label: Opened the laboratory door
+    when: { flag: opened-lab }
+  - id: collected-the-lab-notes
+    label: Collected the lab notes
+    when: { flag: collected-the-lab-notes }
+  - id: retrieved-the-winding-key
+    label: Retrieved the winding key
+    when: { flag: retrieved-the-winding-key }
+  - id: opened-cylinder
+    label: Opened the cylinder
+    when: { flag: opened-cylinder }
+  - id: found-note
+    label: Found the note in the bottle
+    when: { flag: found-note }
+  - id: lowered-bridge
+    label: Lowered the bridge
+    when: { flag: lowered-bridge }
+  - id: opened-hawk-gate
+    label: Opened the hawk gate
+    when: { flag: opened-hawk-gate }
+  - id: opened-sea-gate
+    label: Opened the sea gate
+    when: { flag: opened-sea-gate }
+  - id: picked-up-the-whistle
+    label: Picked up the whistle
+    when: { flag: picked-up-the-whistle }
+  - id: installed-throttle
+    label: Installed the submarine throttle
+    when: { flag: installed-throttle }
+  - id: installed-part
+    label: Installed the ornithopter part
+    when: { flag: installed-part }
+  - id: lowered-second-bridge
+    label: Lowered the bridge by the wreck
+    when: { flag: lowered-second-bridge }
+  - id: obtained-board
+    label: Obtained the circuit board
+    when: { flag: obtained-board }
+  - id: obtained-supply
+    label: Obtained the power supply
+    when: { flag: obtained-supply }
+  - id: took-firing-mechanism
+    label: Took the firing mechanism
+    when: { flag: took-firing-mechanism }
   - id: wound-mechanical-sparrow
     label: Wound the mechanical sparrow
     when: { flag: sparrow-wound }
@@ -36,12 +130,12 @@ milestones:
   - id: jammed-gate-with-umbrella
     label: Jammed the fortress gate with the umbrella
     when: { flag: gate-jammed-with-umbrella }
+  - id: opened-safe
+    label: Opened the safe
+    when: { flag: opened-safe }
   - id: opened-amandas-cage
     label: Opened Amanda’s cage
     when: { flag: amandas-cage-opened }
-  - id: rescued-amanda
-    label: Rescued Amanda
-    when: { flag: amanda-rescued }
   - id: rescued-krick
     label: Rescued Dr. Krick
     when: { flag: krick-rescued }
@@ -64,3 +158,7 @@ milestones:
                 - { flag: trapped-in-parallel-world, equals: false }
                 - { flag: amanda-rescued }
                 - { flag: being-captured }
+observations:
+  - id: rescued-amanda
+    label: Rescued Amanda
+    when: { flag: amanda-rescued }

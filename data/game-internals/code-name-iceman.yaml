@@ -17,21 +17,97 @@ rooms:
   carrier-debriefing: 90 # Script 90 begins on board USS Saratoga.
   ending: 89 # Script 90 concludes the debriefing and enters room 89.
 variables:
+  suit-room: { bank: iceman, key: suit_room }
+  dive-started: { bank: iceman, key: dive_started }
+  # preloadCode selects the active inventory. The submarine and Tunisia
+  # sets survive travel within each act. Sinking can reset it on game over.
+  inventory-stage: { bank: globals, index: 101 }
   earring: { bank: globals, index: 143 } # washington and earRingFeat: 1 = opened, 2 = found microfilm.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
+# InvI.moveTo in script 995 clears the point value on first acquisition.
+# Main keeps slots 0 to 2 throughout. Script 819 swaps the rest, so only
+# read each chapter slot while that inventory is active.
 milestones:
+  - id: navy-id
+    label: Retrieved the Navy ID card
+    when: { bank: inventory_values, index: 2, equals: 0 }
+  - id: evening-in-tahiti
+    label: Spent the evening with the agent in Tahiti
+    when: { bank: globals, index: 142, equals: 1 } # inHerHut
   - id: opened-earring
     label: Opened the hollow earring
     when: { variable: earring, one_of: [1, 2] }
   - id: found-microfilm
     label: Discovered the microfilm inside the earring
     when: { variable: earring, equals: 2 }
+  # Washington and earRingFeat distinguish looking inside (143)
+  # from actually removing the film (permanent inventory slot 1).
+  - id: took-microfilm
+    label: Removed the microfilm from the earring
+    when: { bank: inventory_values, index: 1, equals: 0 }
+  - id: briefing-envelope
+    label: Received the briefing envelope
+    when: { bank: inventory_values, index: 0, equals: 0 }
+  - id: submarine
+    label: Boarded the submarine
+    when: { any: [{ room: submarine }, { variable: inventory-stage, one_of: [2, 3] }] }
+  # machineRm awards key 5. Only that key starts willieScript in
+  # storageRm, which moves the suit to 38. escapeHatchRm requires
+  # the suit to reach launchDiver. Script 50 initializes global 102.
+  # The dive outlasts script 314, and Tunisia replaces the inventory.
+  - id: storage-key
+    label: Obtained the submarine storage key
+    when: { all: [{ variable: inventory-stage, equals: 2 }, { bank: inventory_values, index: 5, equals: 0 }] }
+  - id: scuba-gear
+    label: Had the scuba gear moved to the escape hatch
+    implies: [storage-key]
+    when: { variable: suit-room, equals: 38 }
+  - id: launched-dive
+    label: Left the submarine for the Mediterranean dive
+    implies: [scuba-gear]
+    when: { variable: dive-started, equals: 1 }
+  - id: arrived-in-tunisia
+    implies: [launched-dive]
+    label: Reached Tunisia
+    when: { variable: inventory-stage, equals: 3 }
+  - id: got-fish
+    label: Obtained the fish
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 3, equals: 0 }] }
+  - id: got-capsule
+    label: Recovered the capsule
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 4, equals: 0 }] }
+  - id: got-directions
+    label: Obtained the map
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 5, equals: 0 }] }
+  - id: got-key
+    label: Collected the key at the oasis
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 6, equals: 0 }] }
+  - id: got-business-card
+    label: Found the business card
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 12, equals: 0 }] }
+  - id: got-duct-tape
+    label: Found the duct tape
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 7, equals: 0 }] }
+  - id: got-note
+    label: Recovered the note from the refrigerator
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 14, equals: 0 }] }
+  - id: got-sugar
+    label: Retrieved the sugar canister
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 9, equals: 0 }] }
+  - id: got-tranquilizer
+    label: Obtained the tranquilizer gun
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 8, equals: 0 }] }
+  - id: got-platter
+    label: Obtained the food platter
+    when: { all: [{ variable: inventory-stage, equals: 3 }, { bank: inventory_values, index: 13, equals: 0 }] }
+  - id: winning-ending
+    label: "Earned the promotion to captain"
+    implies: [carrier-debriefing]
+    when: { all: [{ room: ending }, { variable: previous-room, equals: 90 }] }
+observations:
   - id: pentagon
     label: "Reached the Pentagon"
     when: { room: pentagon }
-  - id: submarine
-    label: "Boarded the submarine"
-    when: { room: submarine }
   - id: navigation-chart
     label: Reached the submarine navigation chart
     when: { room: navigation-chart }
@@ -44,7 +120,3 @@ milestones:
   - id: carrier-debriefing
     label: "Reached the carrier debriefing"
     when: { room: carrier-debriefing }
-  - id: winning-ending
-    label: "Earned the promotion to captain"
-    implies: [carrier-debriefing]
-    when: { all: [{ room: ending }, { variable: previous-room, equals: 90 }] }

@@ -1,0 +1,88 @@
+diff --git a/engines/dreamweb/stubs.cpp b/engines/dreamweb/stubs.cpp
+--- a/engines/dreamweb/stubs.cpp
++++ b/engines/dreamweb/stubs.cpp
+@@ -774,6 +774,7 @@
+ 		ScummWebTelemetry::Sample sample(_realLocation);
+ 		if (sample) {
+ #define REPORT(name) sample.variable("game_vars", #name, _vars._##name)
++			sample.bank("travel", _roomsCanGo, ARRAYSIZE(_roomsCanGo));
+ 			REPORT(startVars); REPORT(progressPoints); REPORT(watchOn);
+ 			REPORT(shadesOn); REPORT(secondCount); REPORT(minuteCount);
+ 			REPORT(hourCount); REPORT(zoomOn); REPORT(location);
+diff --git a/engines/glk/events.cpp b/engines/glk/events.cpp
+--- a/engines/glk/events.cpp
++++ b/engines/glk/events.cpp
+@@ -128,6 +128,13 @@
+ 					sample.variable("zcode_status", "checksum", story->storyChecksum());
+ 					sample.variable("zcode_status", "pc", story->storyPC());
+ 					sample.variable("zcode_status", "caller_pc", story->storyCallerPC());
++					if (g_vm->getGameID() == "zork3") {
++						byte parents[256] = {};
++						uint16 attributes[256] = {};
++						const uint size = story->readStoryObjects(parents, attributes);
++						sample.bank("zcode_parents", parents, size);
++						sample.bank("zcode_attributes", attributes, size);
++					}
+ 				}
+ 			}
+ 		}
+diff --git a/engines/glk/zcode/zcode.h b/engines/glk/zcode/zcode.h
+--- a/engines/glk/zcode/zcode.h
++++ b/engines/glk/zcode/zcode.h
+@@ -69,6 +69,25 @@
+ 	// V3's status line stores signed points in the second global, except in timed games.
+ 	uint storyChecksum() const { return h_checksum; }
+ 	uint storyPC() const { return pcp ? getPC() : 0; }
++	// V3 has 31 default property words followed by 9-byte object records.
++	// The first object's property list immediately follows the bundled table.
++	uint readStoryObjects(byte (&parents)[256], uint16 (&attributes)[256]) const {
++		const uint first = uint(h_objects) + 62;
++		if (!zmp || h_version != V3 || h_objects < 64 || first + 9 > h_dynamic_size || h_dynamic_size > story_size)
++			return 0;
++		const uint end = READ_BE_UINT16(zmp + first + 7);
++		if (end < first + 9 || end >= h_dynamic_size || (end - first) % 9 != 0)
++			return 0;
++		const uint count = (end - first) / 9;
++		if (count > 255)
++			return 0;
++		for (uint id = 1; id <= count; ++id) {
++			const byte *entry = zmp + first + (id - 1) * 9;
++			parents[id] = entry[4];
++			attributes[id] = READ_BE_UINT16(entry); // attributes 0..15, most significant bit first
++		}
++		return count + 1; // index zero is the null object
++	}
+ 	bool readStoryScore(int16 &points) const {
+ 		if (!zmp || h_version != V3 || (h_config & CONFIG_TIME) || h_globals < 64 ||
+ 				uint(h_globals) + 4 > h_dynamic_size || h_dynamic_size > story_size)
+diff --git a/engines/lure/game.cpp b/engines/lure/game.cpp
+--- a/engines/lure/game.cpp
++++ b/engines/lure/game.cpp
+@@ -139,7 +139,7 @@
+ 				flags[entry->roomNumber] = entry->flags;
+ 		}
+ 		sample.bank("room_flags", flags, ARRAYSIZE(flags));
+-		const uint16 ids[] = {BOTTLE_HOTSPOT_ID, 0x2713, BOOK_ID};
++		const uint16 ids[] = {BOTTLE_HOTSPOT_ID, 0x2713, BOOK_ID, 0x2738}; // axe awarded by FightsManager::enemyKilled
+ 		for (uint16 id : ids) {
+ 			const HotspotData *item = res.getHotspot(id);
+ 			if (item)
+diff --git a/engines/parallaction/parallaction.cpp b/engines/parallaction/parallaction.cpp
+--- a/engines/parallaction/parallaction.cpp
++++ b/engines/parallaction/parallaction.cpp
+@@ -373,6 +373,15 @@
+ 			const char *name = _char.getBaseName();
+ 			const int part = !scumm_stricmp(name, "dino") ? 1 : !scumm_stricmp(name, "donna") ? 2 :
+ 				!scumm_stricmp(name, "dough") ? 3 : 0;
++			// Save slots are allocated in visit order. An unvisited cave has no flags.
++			uint32 caveFlags = 0;
++			for (uint i = 0; i < _numLocations && i < ARRAYSIZE(_locationNames); ++i) {
++				if (!scumm_stricmp(_locationNames[i], "intgrotta")) {
++					caveFlags = _localFlags[i];
++					break;
++				}
++			}
++			sample.bank("intgrotta_flags", &caveFlags, 1);
+ 			sample.variable("story", "character", part);
+ 			sample.variable("story", "parts", static_cast<SaveLoad_ns *>(_saveLoad)->storyParts());
+ 			sample.variable("story", "credits", !scumm_stricmp(_location._name, "final"));

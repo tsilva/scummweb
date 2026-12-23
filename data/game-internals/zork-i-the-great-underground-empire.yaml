@@ -5,60 +5,355 @@ schema_version: 1
 game: zork-i-the-great-underground-empire
 engine_id: glk
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 variables:
   score: { bank: zcode_status, key: "score" }
+  checksum: { bank: zcode_status, key: checksum }
+  pc: { bank: zcode_status, key: pc }
+  caller: { bank: zcode_status, key: caller_pc }
 # Numeric checkpoints subdivide longer rank bands. They make no claim about
 # which puzzle was solved, since different actions can yield the same score.
 milestones:
+# V-LOOK sets TOUCHBIT on first sight. Exclude the starting room, maze,
+# dam, south reservoir, deep canyon and loud room where it can be cleared.
+  - id: discovered-behind-house
+    label: Reached the back of the house
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 79, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-kitchen
+    label: Discovered Kitchen
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 203, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-living-room
+    label: Discovered Living Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 193, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-attic
+    label: Discovered Attic
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 201, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-up-a-tree
+    label: Climbed the tree
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 88, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-canyon-view
+    label: Discovered Canyon View
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 25, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-cellar
+    label: Discovered Cellar
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 72, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-the-troll-room
+    label: Discovered The Troll Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 102, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-round-room
+    label: Discovered Round Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 107, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-studio
+    label: Discovered Studio
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 94, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-gallery
+    label: Discovered Gallery
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 148, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-torch-room
+    label: Discovered Torch Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 105, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-dome-room
+    label: Discovered Dome Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 133, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-engravings-cave
+    label: Discovered Engravings Cave
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 96, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-egyptian-room
+    label: Discovered Egyptian Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 175, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-atlantis-room
+    label: Discovered Atlantis Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 187, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-temple
+    label: Discovered Temple
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 220, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-altar
+    label: Discovered Altar
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 212, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-entrance-to-hades
+    label: Discovered Entrance to Hades
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 232, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-land-of-the-dead
+    label: Discovered Land of the Dead
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 230, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-grating-room
+    label: Discovered Grating Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 57, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-cyclops-room
+    label: Discovered Cyclops Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 185, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-treasure-room
+    label: Discovered Treasure Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 190, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-strange-passage
+    label: Discovered Strange Passage
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 51, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-dam-lobby
+    label: Discovered Dam Lobby
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 154, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-maintenance-room
+    label: Discovered Maintenance Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 199, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-dam-base
+    label: Discovered Dam Base
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 140, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-sandy-beach
+    label: Discovered Sandy Beach
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 120, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-sandy-cave
+    label: Discovered Sandy Cave
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 126, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-aragain-falls
+    label: Discovered Aragain Falls
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 29, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-on-the-rainbow
+    label: Stepped onto the rainbow
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 28, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-end-of-rainbow
+    label: Discovered End of Rainbow
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 136, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-reservoir-north
+    label: Discovered Reservoir North
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 172, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-stream-view
+    label: Discovered Stream View
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 49, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-reservoir
+    label: Discovered Reservoir
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 100, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-gas-room
+    label: Discovered Gas Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 124, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-bat-room
+    label: Discovered Bat Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 222, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-mine-entrance
+    label: Discovered Mine Entrance
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 24, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-shaft-room
+    label: Discovered Shaft Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 226, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-ladder-bottom
+    label: Discovered Ladder Bottom
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 20, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-machine-room
+    label: Discovered Machine Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 157, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-timber-room
+    label: Discovered Timber Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 206, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-drafty-room
+    label: Discovered Drafty Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 228, mask: 0x0010, equals: 0x0010 }
+  - id: discovered-slide-room
+    label: Discovered Slide Room
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { bank: zcode_attributes, index: 15, mask: 0x0010, equals: 0x0010 }
   - id: first-points
     label: Earned the first points
     when: { variable: score, between: [1, 25] }
   - id: score-26
+    implies: [first-points]
     label: Reached the rank of Amateur Adventurer
     when: { variable: score, between: [26, 50] }
   - id: score-51
+    implies: [score-26]
     label: Reached the rank of Novice Adventurer
     when: { variable: score, between: [51, 75] }
   - id: score-76
+    implies: [score-51]
     label: Reached 76 points
     when: { variable: score, between: [76, 100] }
   - id: score-101
+    implies: [score-76]
     label: Reached the rank of Junior Adventurer
     when: { variable: score, between: [101, 125] }
   - id: score-126
+    implies: [score-101]
     label: Reached 126 points
     when: { variable: score, between: [126, 150] }
   - id: score-151
+    implies: [score-126]
     label: Reached 151 points
     when: { variable: score, between: [151, 175] }
   - id: score-176
+    implies: [score-151]
     label: Reached 176 points
     when: { variable: score, between: [176, 200] }
   - id: score-201
+    implies: [score-176]
     label: Reached the rank of Adventurer
     when: { variable: score, between: [201, 225] }
   - id: score-226
+    implies: [score-201]
     label: Reached 226 points
     when: { variable: score, between: [226, 250] }
   - id: score-251
+    implies: [score-226]
     label: Reached 251 points
     when: { variable: score, between: [251, 275] }
   - id: score-276
+    implies: [score-251]
     label: Reached 276 points
     when: { variable: score, between: [276, 300] }
   - id: score-301
+    implies: [score-276]
     label: Reached the rank of Master
     when: { variable: score, between: [301, 315] }
   - id: score-316
+    implies: [score-301]
     label: Reached 316 points
     when: { variable: score, between: [316, 330] }
   - id: score-331
+    implies: [score-316]
     label: Reached the rank of Wizard
     when: { variable: score, between: [331, 340] }
   - id: score-341
+    implies: [score-331]
     label: Reached 341 points
     when: { variable: score, between: [341, 349] }
   - id: score-350
+    implies: [score-341]
     label: Reached the rank of Master Adventurer
     when: { variable: score, equals: 350 }
+# Bundled V3 image. The barrow victory text leads to CALL at
+# 0xab14. The shared restart prompt waits at READ (PC after operands).
+# A death reaches that same prompt from a different caller.
+  - id: winning-ending
+    label: Entered the barrow and completed Zork I
+    when:
+      all:
+        - { variable: checksum, equals: 0x72ef }
+        - { variable: pc, equals: 0x75ac }
+        - { variable: caller, equals: 0xab18 }

@@ -37,6 +37,8 @@ flags:
   solved-maze: { bank: globals, index: 252, mask: 0x0010 } # 43, maze
   solved-job-puzzle: { bank: globals, index: 252, mask: 0x0200 } # 38, rm440
   solved-book-puzzle: { bank: globals, index: 252, mask: 0x0100 } # 39, rm440
+# maze.sc pairs flags 24 to 26 with three different prizes. Each bit
+# survives using its item, independently of solving the entire maze.
 milestones:
   - id: clock-room
     label: "Reached the clock puzzles"
@@ -78,6 +80,12 @@ milestones:
   - id: solved-robot-jokes
     label: Solved the robot jokes puzzle
     when: { flag: solved-robot-jokes }
+  - id: opened-card-door
+    label: Opened the left door with the data card
+    when: { bank: globals, index: 253, mask: 0x0100, equals: 0x0100 } # 55, rm220
+  - id: opened-right-door
+    label: Opened the right door in the robot room
+    when: { bank: globals, index: 253, mask: 0x0080, equals: 0x0080 } # 56, rm220
   - id: solved-circuit
     label: Solved the circuit puzzle
     when: { flag: solved-circuit }
@@ -100,12 +108,27 @@ milestones:
   - id: solved-concentration
     label: Solved the concentration puzzle
     when: { flag: solved-concentration }
+  - id: robot-heads
+    label: Encountered the three robot heads
+    when: { bank: globals, index: 253, mask: 0x0040, equals: 0x0040 } # 57, rm280
+  - id: iron-plaque
+    label: Collected the iron plaque
+    when: { bank: globals, index: 251, mask: 0x0080, equals: 0x0080 } # 24, maze
+  - id: clue-sheet
+    label: Collected the plastic clue sheet
+    when: { bank: globals, index: 251, mask: 0x0040, equals: 0x0040 } # 25, maze
+  - id: blue-book
+    label: Collected the blue book
+    when: { bank: globals, index: 251, mask: 0x0020, equals: 0x0020 } # 26, maze
   - id: solved-maze
     label: Solved the maze
     when: { flag: solved-maze }
   - id: solved-job-puzzle
     label: Solved the job puzzle
     when: { flag: solved-job-puzzle }
+  - id: decoded-clue
+    label: Decoded the clue sheet with the ring
+    when: { bank: globals, index: 253, mask: 0x1000, equals: 0x1000 } # 51, Main.bookClue
   - id: solved-book-puzzle
     label: Solved the book puzzle
     when: { flag: solved-book-puzzle }

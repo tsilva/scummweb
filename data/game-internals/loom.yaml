@@ -1,6 +1,6 @@
 # English DOS VGA CD.
 # Native evidence: scripts and room directory from the detected edition.
-# The room scripts identify Crystalgard (56), the shepherds (25), and the Forge (34).
+# The city is room 16. Room 56 is the Glassmakers’ close-up.
 # The closing script in room 51 sets bit 113 after the Loom is unmade and the weavers are reunited.
 schema_version: 1
 game: loom
@@ -16,6 +16,10 @@ rooms:
   forge: 34
   bishop: 43
 flags:
+  entered-city: { bank: scumm_bit_bytes, index: 11, mask: 0x40 } # Bit 94, r016 entry on the first city visit.
+  entered-hut: { bank: scumm_bit_bytes, index: 6, mask: 0x04 } # Bit 50, r025 local 200 when Fleece walks in, before g069.
+  captured-by-mandible: { bank: scumm_bit_bytes, index: 11, mask: 0x01 } # Bit 88, g091 after returning to the cages in room 43.
+  revived-rusty: { bank: scumm_bit_bytes, index: 13, mask: 0x01 } # Bit 104, r034 local 209 after Rusty returns to life.
   helped-shepherd: { bank: scumm_bit_bytes, index: 6, mask: 0x08 } # Bit 51, g069.
   raised-distaff-range: { bank: scumm_bit_bytes, index: 14, mask: 0x20 } # Bit 117, r028 local 200.
   met-rustys-ghost: { bank: scumm_bit_bytes, index: 12, mask: 0x80 } # Bit 103, g098.
@@ -25,29 +29,50 @@ flags:
   ending: { bank: scumm_bit_bytes, index: 14, mask: 0x2 }
 milestones:
   - id: crystalgard
-    label: Reached Crystalgard
-    when: { room: crystalgard }
+    label: Entered the city of Crystalgard
+    when: { any: [{ room: crystalgard }, { flag: entered-city }] }
   - id: shepherds
-    label: Reached the shepherds
-    when: { room: shepherds }
+    label: Saw Fleece enter the shepherds’ hut
+    when: { any: [{ room: shepherds }, { flag: entered-hut }] }
+  - id: examined-lamb
+    label: Learned about the sick lamb
+    when: { bank: scumm_bit_bytes, index: 8, mask: 0x0040, equals: 0x0040 } # r025 local 204
+  - id: repeat-song
+    label: Asked Fleece to sing again
+    when: { bank: scumm_bit_bytes, index: 8, mask: 0x0080, equals: 0x0080 } # r025 local 205
+  - id: slower-song
+    label: Heard Fleece try a slower song
+    when: { bank: scumm_bit_bytes, index: 9, mask: 0x0001, equals: 0x0001 } # r025 local 206
   - id: helped-shepherd
     label: Met the shepherd Fleece
     when: { flag: helped-shepherd }
   - id: raised-distaff-range
     label: Unlocked a new distaff note in the treasury
     when: { flag: raised-distaff-range }
-  - id: forge
-    label: Reached the Forge
-    when: { room: forge }
+  - id: sleeping-rusty
+    label: Examined the sleeping Rusty
+    when: { bank: scumm_bit_bytes, index: 13, mask: 0x0020, equals: 0x0020 } # r034, first close-up
+  - id: rusty-disguise
+    label: Showed Rusty the disguise
+    when: { bank: scumm_bit_bytes, index: 13, mask: 0x0010, equals: 0x0010 } # r034 local 201
+  - id: bishop
+    label: Captured by Bishop Mandible
+    when: { any: [{ room: bishop }, { flag: captured-by-mandible }] }
   - id: met-rustys-ghost
     label: Found Rusty’s ghost in the Forge
     when: { flag: met-rustys-ghost }
-  - id: bishop
-    label: Reached Bishop Mandible
-    when: { room: bishop }
+  - id: rusty-refusal
+    label: Heard Rusty refuse help
+    when: { bank: scumm_bit_bytes, index: 12, mask: 0x0010, equals: 0x0010 } # r034 local 207
+  - id: revived-rusty
+    label: Brought Rusty back to life at the Forge
+    when: { flag: revived-rusty }
   - id: found-hetchels-feather
     label: Found the feather Hetchel left behind
     when: { flag: found-hetchels-feather }
+  - id: returned-shepherds
+    label: Returned to the shepherds after the Dead arrived
+    when: { bank: scumm_bit_bytes, index: 13, mask: 0x0002, equals: 0x0002 } # r026 local 211 or r093 local 201
   - id: mended-rifts
     label: Mended the four rifts in the Pattern
     when: { flag: mended-rifts }
@@ -57,3 +82,7 @@ milestones:
   - id: winning-ending
     label: Unmade the Loom and rejoined the weavers
     when: { flag: ending }
+observations:
+  - id: forge
+    label: Reached the Forge
+    when: { room: forge }

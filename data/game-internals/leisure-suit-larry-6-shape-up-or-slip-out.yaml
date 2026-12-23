@@ -9,20 +9,280 @@ edition:
 telemetry: snapshot
 completion_milestone: winning-ending
 rooms:
-  flowers: 620 # Script 380 ends its cartoon in 620, which contains the flower and carpet sequence.
+  flowers: 620 # Larry’s hotel room. Entering from the hallway does not award the flowers.
   shamara: 720 # Room 720 contains itemOnShamScr and endOfGameScr.
   ending: 740 # Script 720 endOfGameScr advances to the fireworks and end message.
 variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
   shamara-gifts: { bank: globals, index: 175 } # rm720 increments after each gift.
+flags:
+  # changeScore awards by script flag number and source.
+  used-the-wrench-on-the-tank: { bank: puzzle_flags, index: 11, mask: 0x2000 } # 178, fixHoleScr
+  removed-the-filter: { bank: puzzle_flags, index: 11, mask: 0x0800 } # 180, fixHoleScr
+  secured-the-tank-after-servicing-the-filter: { bank: puzzle_flags, index: 11, mask: 0x0400 } # 181, fixHoleScr
+  ordered-a-drink: { bank: puzzle_flags, index: 10, mask: 0x0040 } # 169, rm240
+  jumped-into-the-mud: { bank: puzzle_flags, index: 12, mask: 0x0040 } # 201, rm400
+  showered-after-the-mud-bath: { bank: puzzle_flags, index: 12, mask: 0x4000 } # 193, rm350
+  opened-the-shock-treatment-door: { bank: puzzle_flags, index: 12, mask: 0x0010 } # 203, rm400
+  unplugged-the-cord: { bank: puzzle_flags, index: 13, mask: 0x0800 } # 212, rm510
+  stripped-the-wire: { bank: puzzle_flags, index: 9, mask: 0x0100 } # 151, LL6Inv/fileKey
+  offered-a-beer: { bank: puzzle_flags, index: 13, mask: 0x0200 } # 214, rm510
+  knocked-on-the-door: { bank: puzzle_flags, index: 13, mask: 0x1000 } # 211, knockOnDoorScr
+  washed-hands: { bank: puzzle_flags, index: 15, mask: 0x0100 } # 247, rm630
+  wet-the-washcloth: { bank: puzzle_flags, index: 15, mask: 0x0020 } # 250, rm230/LL6Inv/rm310/rm560/rm860/rm630
+  made-a-key-impression: { bank: puzzle_flags, index: 10, mask: 0x0004 } # 173, LL6Inv/rm270/fileKey
+  filed-the-key: { bank: puzzle_flags, index: 9, mask: 0x0200 } # 150, LL6Inv/fileKey
+  tried-the-bungee-jump: { bank: puzzle_flags, index: 10, mask: 0x0002 } # 174, rm260/rm280
+  examined-the-tram: { bank: puzzle_flags, index: 16, mask: 0x0040 } # 265, rm820
+  used-the-wrench-on-the-tram-motor: { bank: puzzle_flags, index: 16, mask: 0x0020 } # 266, rm830
+  swiped-the-card: { bank: puzzle_flags, index: 16, mask: 0x0004 } # 269, rm820
+  called-the-tram: { bank: puzzle_flags, index: 16, mask: 0x0002 } # 270, callTram
+  lit-the-match: { bank: puzzle_flags, index: 9, mask: 0x0004 } # 157, LL6Inv/rm710/fileKey
+  picked-flowers: { bank: puzzle_flags, index: 14, mask: 0x0001 } # rm620 changeScore awards flag 239.
+  received-room-key: { bank: puzzle_flags, index: 10, mask: 0x0800 } # 164, rm210
+  unlocked-hotel-room: { bank: puzzle_flags, index: 14, mask: 0x0020 } # 234, rm600
+  acquired-wrench: { bank: puzzle_flags, index: 15, mask: 0x0080 } # 248, rm630
+  acquired-file: { bank: puzzle_flags, index: 15, mask: 0x0040 } # 249, rm630
+  found-brochure: { bank: puzzle_flags, index: 10, mask: 0x0001 } # 175, rm310
+  collected-towel: { bank: puzzle_flags, index: 14, mask: 0x0040 } # 233, rm310
+  opened-locker: { bank: puzzle_flags, index: 11, mask: 0x0004 } # 189, rm340
+  wore-towel: { bank: puzzle_flags, index: 11, mask: 0x0002 } # 190, rm340
+  wore-swimsuit: { bank: puzzle_flags, index: 10, mask: 0x0400 } # 165, rm230
+  found-tower-key: { bank: puzzle_flags, index: 10, mask: 0x0200 } # 166, rm230
+  got-glasses: { bank: puzzle_flags, index: 10, mask: 0x0080 } # 168, rm240
+  acquired-bracelet: { bank: puzzle_flags, index: 12, mask: 0x1000 } # 195, rm370
+  gave-flowers: { bank: puzzle_flags, index: 12, mask: 0x0200 } # 198, rm390
+  learned-about-machine: { bank: puzzle_flags, index: 10, mask: 0x2000 } # 162, rm210
+  cleaned-filter: { bank: puzzle_flags, index: 13, mask: 0x0008 } # 220, rm560
+  collected-lard: { bank: puzzle_flags, index: 17, mask: 0x0400 } # 277, rm560
+  greased-piston: { bank: puzzle_flags, index: 11, mask: 0x4000 } # 177, fixHoleScr
+  repaired-hose: { bank: puzzle_flags, index: 11, mask: 0x0200 } # 182, fixHoleScr
+  started-machine: { bank: puzzle_flags, index: 11, mask: 0x0100 } # 183, rm330
+  connected-gammie: { bank: puzzle_flags, index: 11, mask: 0x0080 } # 184, rm330
+  reported-repair: { bank: puzzle_flags, index: 10, mask: 0x1000 } # 163, rm210
+  got-orange: { bank: puzzle_flags, index: 13, mask: 0x0020 } # 218, rm530
+  took-washcloth: { bank: puzzle_flags, index: 13, mask: 0x0002 } # 222, rm560
+  chilled-washcloth: { bank: puzzle_flags, index: 13, mask: 0x0004 } # 221, rm560
+  took-mineral-water: { bank: puzzle_flags, index: 15, mask: 0x0001 } # 255, rm660
+  gave-orange: { bank: puzzle_flags, index: 11, mask: 0x0040 } # 185, rm330
+  gave-cloth: { bank: puzzle_flags, index: 11, mask: 0x0020 } # 186, rm330
+  gave-water: { bank: puzzle_flags, index: 11, mask: 0x0010 } # 187, rm330
+  took-down-plants: { bank: puzzle_flags, index: 12, mask: 0x0100 } # 199, rm400
+  turned-camera: { bank: puzzle_flags, index: 12, mask: 0x0080 } # 200, rm400
+  took-cord: { bank: puzzle_flags, index: 14, mask: 0x8000 } # 224, rm580
+  plugged-in-cord: { bank: puzzle_flags, index: 12, mask: 0x0020 } # 202, rm400
+  gave-batteries: { bank: puzzle_flags, index: 12, mask: 0x0008 } # 204, rm410
+  obtained-badge: { bank: puzzle_flags, index: 13, mask: 0x2000 } # 210, rm440
+  took-gown: { bank: puzzle_flags, index: 13, mask: 0x0080 } # 216, rm510
+  gave-gown: { bank: puzzle_flags, index: 14, mask: 0x2000 } # 226, rm590
+  got-match: { bank: puzzle_flags, index: 13, mask: 0x0040 } # 217, rm510
+  received-flashlight: { bank: puzzle_flags, index: 16, mask: 0x0010 } # 267, rm820
+  took-handcuffs: { bank: puzzle_flags, index: 17, mask: 0x4000 } # 273, rm850
+  obtained-champagne: { bank: puzzle_flags, index: 17, mask: 0x1000 } # 275, rm860
+  chilled-champagne: { bank: puzzle_flags, index: 14, mask: 0x0010 } # 235, rm600
+  acquired-lamp: { bank: puzzle_flags, index: 17, mask: 0x0800 } # 276, rm860
+  filled-lamp: { bank: puzzle_flags, index: 11, mask: 0x0008 } # 188, rm330
+  spoke-to-shamara: { bank: puzzle_flags, index: 16, mask: 0x8000 } # 256, rm720,rm730
 milestones:
-  - id: flowers
-    label: "Reached the bungee platform"
-    when: { room: flowers }
-  - id: shamara
-    label: "Reached Shamara’s final sequence"
-    when: { any: [{ room: shamara }, { variable: shamara-gifts, one_of: [1, 2, 3, 4, 5, 6, 7, 8] }] }
+  - id: received-room-key
+    label: Received the room key from Gammie
+    when: { flag: received-room-key }
+  - id: unlocked-hotel-room
+    label: Unlocked Larry’s hotel room
+    when: { flag: unlocked-hotel-room }
+  - id: picked-flowers
+    label: Picked up the flowers in Larry’s hotel room
+    when: { flag: picked-flowers }
+  - id: acquired-wrench
+    label: Acquired the wrench
+    when: { flag: acquired-wrench }
+  - id: acquired-file
+    label: Acquired the file
+    when: { flag: acquired-file }
+  - id: found-brochure
+    label: Picked up the resort brochure
+    when: { flag: found-brochure }
+  - id: collected-towel
+    label: Collected a towel
+    when: { flag: collected-towel }
+  - id: opened-locker
+    label: Opened the locker
+    when: { flag: opened-locker }
+  - id: wore-towel
+    label: Put on the towel
+    when: { flag: wore-towel }
+  - id: wore-swimsuit
+    label: Changed into a swimsuit
+    when: { flag: wore-swimsuit }
+  - id: found-tower-key
+    label: Obtained the tower key
+    when: { flag: found-tower-key }
+  - id: got-glasses
+    label: Got the glasses
+    when: { flag: got-glasses }
+  - id: acquired-bracelet
+    label: Obtained the bracelet
+    when: { flag: acquired-bracelet }
+  - id: gave-flowers
+    label: Gave away the flowers
+    when: { flag: gave-flowers }
+  - id: learned-about-machine
+    label: Learned about Gammie’s broken machine
+    when: { flag: learned-about-machine }
+  - id: used-the-wrench-on-the-tank
+    label: Used the wrench on the tank
+    when: { flag: used-the-wrench-on-the-tank }
+  - id: removed-the-filter
+    label: Removed the filter
+    when: { flag: removed-the-filter }
+  - id: secured-the-tank-after-servicing-the-filter
+    label: Secured the tank after servicing the filter
+    when: { flag: secured-the-tank-after-servicing-the-filter }
+  - id: cleaned-filter
+    label: Cleaned the filter
+    when: { flag: cleaned-filter }
+  - id: collected-lard
+    label: Collected the lard
+    when: { flag: collected-lard }
+  - id: greased-piston
+    label: Greased the piston
+    when: { flag: greased-piston }
+  - id: repaired-hose
+    label: Patched the hose with the belt
+    when: { flag: repaired-hose }
+  - id: started-machine
+    label: Turned on the machine
+    when: { flag: started-machine }
+  - id: connected-gammie
+    label: Hooked Gammie up to the machine
+    when: { flag: connected-gammie }
+  - id: reported-repair
+    label: Told Gammie the machine was fixed
+    when: { flag: reported-repair }
+  - id: got-orange
+    label: Obtained an orange
+    when: { flag: got-orange }
+  - id: took-washcloth
+    label: Picked up the washcloth
+    when: { flag: took-washcloth }
+  - id: chilled-washcloth
+    label: Chilled the washcloth
+    when: { flag: chilled-washcloth }
+  - id: took-mineral-water
+    label: Picked up the mineral water
+    when: { flag: took-mineral-water }
+  - id: gave-orange
+    label: Gave Gammie the orange
+    when: { flag: gave-orange }
+  - id: gave-cloth
+    label: Gave Gammie the cloth
+    when: { flag: gave-cloth }
+  - id: gave-water
+    label: Gave Gammie water
+    when: { flag: gave-water }
+  - id: ordered-a-drink
+    label: Ordered a drink
+    when: { flag: ordered-a-drink }
+  - id: jumped-into-the-mud
+    label: Jumped into the mud
+    when: { flag: jumped-into-the-mud }
+  - id: showered-after-the-mud-bath
+    label: Showered after the mud bath
+    when: { flag: showered-after-the-mud-bath }
+  - id: opened-the-shock-treatment-door
+    label: Opened the shock treatment door
+    when: { flag: opened-the-shock-treatment-door }
+  - id: took-down-plants
+    label: Took down the plants
+    when: { flag: took-down-plants }
+  - id: turned-camera
+    label: Turned the camera
+    when: { flag: turned-camera }
+  - id: took-cord
+    label: Took the cord
+    when: { flag: took-cord }
+  - id: unplugged-the-cord
+    label: Unplugged the cord
+    when: { flag: unplugged-the-cord }
+  - id: stripped-the-wire
+    label: Stripped the wire
+    when: { flag: stripped-the-wire }
+  - id: plugged-in-cord
+    label: Plugged in the cord
+    when: { flag: plugged-in-cord }
+  - id: gave-batteries
+    label: Handed over the batteries
+    when: { flag: gave-batteries }
+  - id: obtained-badge
+    label: Took the badge
+    when: { flag: obtained-badge }
+  - id: took-gown
+    label: Took the gown
+    when: { flag: took-gown }
+  - id: gave-gown
+    label: Handed over the gown
+    when: { flag: gave-gown }
+  - id: got-match
+    label: Obtained a match
+    when: { flag: got-match }
+  - id: received-flashlight
+    label: Received the flashlight from Curtis
+    when: { flag: received-flashlight }
+  - id: took-handcuffs
+    label: Took the handcuffs
+    when: { flag: took-handcuffs }
+  - id: offered-a-beer
+    label: Offered a beer
+    when: { flag: offered-a-beer }
+  - id: knocked-on-the-door
+    label: Knocked on the door
+    when: { flag: knocked-on-the-door }
+  - id: washed-hands
+    label: Washed hands
+    when: { flag: washed-hands }
+  - id: wet-the-washcloth
+    label: Wet the washcloth
+    when: { flag: wet-the-washcloth }
+  - id: obtained-champagne
+    label: Obtained the champagne
+    when: { flag: obtained-champagne }
+  - id: chilled-champagne
+    label: Chilled the champagne
+    when: { flag: chilled-champagne }
+  - id: acquired-lamp
+    label: Acquired the lamp
+    when: { flag: acquired-lamp }
+  - id: filled-lamp
+    label: Filled the lamp
+    when: { flag: filled-lamp }
+  - id: made-a-key-impression
+    label: Made a key impression
+    when: { flag: made-a-key-impression }
+  - id: filed-the-key
+    label: Filed the key
+    when: { flag: filed-the-key }
+  - id: tried-the-bungee-jump
+    label: Tried the bungee jump
+    when: { flag: tried-the-bungee-jump }
+  - id: examined-the-tram
+    label: Examined the tram
+    when: { flag: examined-the-tram }
+  - id: used-the-wrench-on-the-tram-motor
+    label: Used the wrench on the tram motor
+    when: { flag: used-the-wrench-on-the-tram-motor }
+  - id: swiped-the-card
+    label: Swiped the card
+    when: { flag: swiped-the-card }
+  - id: called-the-tram
+    label: Called the tram
+    when: { flag: called-the-tram }
+  - id: lit-the-match
+    label: Lit the match
+    when: { flag: lit-the-match }
+  - id: spoke-to-shamara
+    label: Spoke to Shamara
+    when: { flag: spoke-to-shamara }
   - id: given-gifts-1
     label: Gave Shamara 1 gift
     when: { variable: shamara-gifts, one_of: [1, 2, 3, 4, 5, 6, 7, 8] }
@@ -50,3 +310,10 @@ milestones:
   - id: winning-ending
     label: "Reached the finale"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 720 }] }
+observations:
+  - id: shamara
+    label: Reached Shamara’s suite
+    when: { room: shamara }
+  - id: flowers
+    label: Entered Larry’s hotel room
+    when: { room: flowers }

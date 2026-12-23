@@ -16,6 +16,13 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # Points awards by script flag number and source.
+  bought-protection: { bank: globals, index: 115, mask: 0x0400 } # 69, rm510
+  changed-the-tv-channel: { bank: globals, index: 115, mask: 0x0020 } # 74, rm140
+  cut-the-bonds: { bank: globals, index: 114, mask: 0x0400 } # 53, rm390
+  operated-the-radio: { bank: globals, index: 116, mask: 0x0002 } # 94, rm390
+  # Only these room scripts set the following saved flags.
+  penthouse-2: { bank: globals, index: 111, mask: 0x2000 } # rm380
   # Saved MSB-first Points awards in Main.sc.
   ordered-drink: { bank: globals, index: 114, mask: 0x0800 } # 52, rm110
   gave-drunk-a-drink: { bank: globals, index: 115, mask: 0x0010 } # 75, rm120
@@ -41,7 +48,7 @@ flags:
 milestones:
   - id: penthouse
     label: "Reached the penthouse"
-    when: { room: penthouse }
+    when: { any: [{ room: penthouse }, { flag: penthouse-2 }] }
   - id: ordered-drink
     label: Ordered a drink at Lefty’s
     when: { flag: ordered-drink }
@@ -87,6 +94,12 @@ milestones:
   - id: collected-ribbon
     label: Collected the ribbon
     when: { flag: collected-ribbon }
+  - id: bought-protection
+    label: Bought protection
+    when: { flag: bought-protection }
+  - id: changed-the-tv-channel
+    label: Changed the TV channel
+    when: { flag: changed-the-tv-channel }
   - id: wedding
     label: Married Fawn
     when: { flag: married-fawn }
@@ -105,6 +118,12 @@ milestones:
   - id: collected-wine
     label: Collected the wine
     when: { flag: collected-wine }
+  - id: cut-the-bonds
+    label: Cut the bonds
+    when: { flag: cut-the-bonds }
+  - id: operated-the-radio
+    label: Operated the radio
+    when: { flag: operated-the-radio }
   - id: winning-ending
     label: "Reached the victory scene"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 375 }] }

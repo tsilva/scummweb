@@ -19,6 +19,9 @@ variables:
   wizard-status: { bank: vars, index: 128 } # Logic 8 disables Manannan’s timer at state 20.
   reunion-stage: { bank: vars, index: 220 }
 flags:
+  got-brass-key: { bank: flag_bytes, index: 11, mask: 0x0010 } # 92, logic 2
+  got-wand: { bank: flag_bytes, index: 11, mask: 0x0040 } # 94, logic 5
+  got-shovel: { bank: flag_bytes, index: 23, mask: 0x0004 } # 186, logic 108
   # Flag 227 is reused in many rooms; logic 8 pairs it with the disabled wizard timer.
   manannan-transformed: { bank: flag_bytes, index: 28, mask: 0x08 }
   prepared-animal-language: { bank: flag_bytes, index: 18, mask: 0x80 } # 151
@@ -31,6 +34,42 @@ flags:
   defeated-dragon: { bank: flag_bytes, index: 22, mask: 128 } # Flag 183. Logic 66 sets this after the magical storm.
   untied-rosella: { bank: flag_bytes, index: 22, mask: 64 } # Flag 182. Logic 119 awards points for untying Rosella after the dragon dies.
 milestones:
+  - id: got-brass-key
+    label: Found the brass key
+    when: { flag: got-brass-key }
+  - id: got-wand
+    label: Took the wand
+    when: { flag: got-wand }
+  - id: hid-possessions
+    label: Hid possessions under the bed
+    when: { bank: flag_bytes, index: 11, mask: 0x0020, equals: 0x0020 } # Flag 93, logic 4
+  - id: opened-trapdoor
+    label: Opened the trapdoor in the study
+    when: { bank: flag_bytes, index: 11, mask: 0x0080, equals: 0x0080 } # Flag 95, logic 5
+  - id: got-cat-hair
+    label: Plucked hair from the cat
+    when: { bank: flag_bytes, index: 16, mask: 0x0001, equals: 0x0001 } # Flag 128, logic 104
+  - id: collected-dew
+    label: Filled the thimble with dew
+    when: { bank: flag_bytes, index: 12, mask: 0x0080, equals: 0x0080 } # Flag 103, logic 28
+  - id: collected-ocean-water
+    label: Collected ocean water in the cup
+    when: { bank: flag_bytes, index: 12, mask: 0x0040, equals: 0x0040 } # Flag 102, logic 120
+  - id: collected-mud
+    label: Scooped up a spoonful of mud
+    when: { bank: flag_bytes, index: 13, mask: 0x0040, equals: 0x0040 } # Flag 110, logic 110
+  - id: petrified-medusa
+    label: Turned Medusa to stone
+    when: { bank: flag_bytes, index: 13, mask: 0x0080, equals: 0x0080 } # Flag 111, logic 118
+  - id: got-amber
+    label: Received the amber stone from the Oracle
+    when: { bank: flag_bytes, index: 22, mask: 0x0001, equals: 0x0001 } # Flag 176, logic 36
+  - id: flew-into-tree
+    label: Entered the tree in insect form
+    when: { bank: flag_bytes, index: 14, mask: 0x0002, equals: 0x0002 } # Flag 113, logic 22
+  - id: lowered-ladder
+    label: Lowered the rope ladder
+    when: { bank: flag_bytes, index: 14, mask: 0x0001, equals: 0x0001 } # Flag 112, logic 22
   - id: prepared-animal-language
     label: Prepared the spell to understand animals
     when: { flag: prepared-animal-language }
@@ -52,6 +91,26 @@ milestones:
   - id: prepared-invisibility
     label: Prepared the invisibility ointment
     when: { flag: prepared-invisibility }
+  - id: got-shovel
+    label: Acquired the shovel
+    when: { flag: got-shovel }
+  - id: eluded-snowman
+    label: Eluded the abominable snowman
+    when: { bank: flag_bytes, index: 21, mask: 0x0008, equals: 0x0008 } # Flag 171, logic 57
+  - id: defeated-dragon
+    label: "Defeated the dragon"
+    implies: [prepared-storm]
+    when: { flag: defeated-dragon }
+  - id: untied-rosella
+    label: "Freed Rosella"
+    when: { all: [{ flag: untied-rosella }, { flag: defeated-dragon }] }
+  - id: winning-ending
+    label: Reached the royal family’s ending
+    when:
+      all:
+        - { room: daventry-throne-room }
+        - { variable: reunion-stage, one_of: [26, 27] }
+observations:
   - id: defeated-manannan
     label: Transformed Manannan
     implies: [prepared-cat-cookie]
@@ -64,19 +123,6 @@ milestones:
   - id: pirate-ship
     label: "Reached the pirate ship’s deck"
     when: { room: pirate-ship }
-  - id: defeated-dragon
-    label: "Defeated the dragon"
-    implies: [prepared-storm]
-    when: { flag: defeated-dragon }
-  - id: untied-rosella
-    label: "Freed Rosella"
-    when: { all: [{ flag: untied-rosella }, { flag: defeated-dragon }] }
   - id: returned-to-daventry
     label: Reunited with the royal family
     when: { room: daventry-throne-room }
-  - id: winning-ending
-    label: Reached the royal family’s ending
-    when:
-      all:
-        - { room: daventry-throne-room }
-        - { variable: reunion-stage, one_of: [26, 27] }

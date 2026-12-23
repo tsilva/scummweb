@@ -16,6 +16,9 @@ rooms:
   forest-ending: 86
   end-credits: 90
 flags:
+  won-the-carnival-rat-game: { bank: scumm_bit_bytes, index: 26, mask: 0x40 } # Bit 214, room 17 local script 206.
+  recovered-the-world-of-fish-magnet: { bank: scumm_bit_bytes, index: 27, mask: 0x10 } # Bit 220, room 28 local script 202.
+  traded-the-mood-ring-for-the-potion: { bank: scumm_bit_bytes, index: 21, mask: 0x01 } # Bit 168, room 39 local script 202.
   # Global script 72 sets this after the carnival case briefing.
   carnival-briefing: { bank: scumm_bit_bytes, index: 4, mask: 0x01 }
   # Room 25 script 205 records the completed path over the driving range.
@@ -39,12 +42,21 @@ milestones:
   - id: carnival
     label: Reached the Kushman carnival
     when: { any: [{ room: carnival }, { flag: carnival-briefing }] }
+  - id: won-the-carnival-rat-game
+    label: Won the carnival rat game
+    when: { flag: won-the-carnival-rat-game }
+  - id: recovered-the-world-of-fish-magnet
+    label: Recovered the World of Fish magnet
+    when: { flag: recovered-the-world-of-fish-magnet }
   - id: crossed-driving-range
     label: Made a path across the driving range
     when: { flag: crossed-driving-range }
   - id: bumpusville
     label: Reached Bumpusville
     when: { any: [{ room: bumpusville }, { flag: arrived-bumpusville }] }
+  - id: traded-the-mood-ring-for-the-potion
+    label: Traded the mood ring for the potion
+    when: { flag: traded-the-mood-ring-for-the-potion }
   - id: won-vr-key
     label: Won the key in virtual reality
     implies: [bumpusville]

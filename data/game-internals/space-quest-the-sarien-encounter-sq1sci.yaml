@@ -20,6 +20,19 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  searched-the-body: { bank: globals, index: 126, mask: 0x0800 } # 132, rm5
+  opened-the-drawer: { bank: globals, index: 126, mask: 0x0040 } # 137, rm11
+  collected-the-glass: { bank: globals, index: 126, mask: 0x0004 } # 141, rm37
+  picked-the-plant: { bank: globals, index: 126, mask: 0x0002 } # 142, keronaRegion
+  threw-the-plant: { bank: globals, index: 127, mask: 0x8000 } # 144, rm31
+  played-the-slot-machine: { bank: globals, index: 127, mask: 0x0008 } # 156, rm43
+  received-the-weapon-from-the-robot: { bank: globals, index: 128, mask: 0x0200 } # 166, rm58
+  dropped-the-grenade: { bank: globals, index: 128, mask: 0x0080 } # 168, rm64
+  retrieved-the-remote: { bank: globals, index: 128, mask: 0x0020 } # 170, rm64
+  entered-the-escape-pod: { bank: globals, index: 128, mask: 0x0002 } # 174, rm67
+  took-rock: { bank: globals, index: 119, mask: 0x0200 } # 22, rm30
+  took-orat-part: { bank: globals, index: 121, mask: 0x0008 } # 60, rm28
   # Saved MSB-first puzzle awards in Main.sc, starting at global 118.
   heard-scientists-clue: { bank: globals, index: 126, mask: 0x1000 } # 131, rm3
   opened-pod-bay: { bank: globals, index: 126, mask: 0x0200 } # 134, rm10
@@ -51,6 +64,12 @@ milestones:
   - id: put-on-spacesuit
     label: Put on the spacesuit
     when: { flag: put-on-spacesuit }
+  - id: searched-the-body
+    label: Searched the body
+    when: { flag: searched-the-body }
+  - id: opened-the-drawer
+    label: Opened the drawer
+    when: { flag: opened-the-drawer }
   - id: arcada-escape
     label: "Escaped the Arcada"
     when: { room: arcada-escape }
@@ -59,46 +78,96 @@ milestones:
     when: { flag: launched-pod }
   - id: got-survival-kit
     label: Collected the survival kit
+    implies: [arcada-escape]
     when: { flag: got-survival-kit }
+  - id: took-rock
+    label: Picked up a rock
+    when: { flag: took-rock }
   - id: distracted-spider-droid
     label: Stopped the pursuing spider droid
+    implies: [arcada-escape]
     when: { flag: distracted-spider-droid }
+  - id: collected-the-glass
+    label: Collected the glass
+    when: { flag: collected-the-glass }
+  - id: picked-the-plant
+    label: Picked the plant
+    when: { flag: picked-the-plant }
+  - id: threw-the-plant
+    label: Threw the plant
+    when: { flag: threw-the-plant }
   - id: blocked-geyser
     label: Plugged the geyser
+    implies: [arcada-escape]
     when: { flag: blocked-geyser }
+  - id: took-orat-part
+    label: Collected a piece of Orat
+    when: { flag: took-orat-part }
   - id: skimmer-journey
     label: "Began the skimmer journey"
+    implies: [arcada-escape]
     when: { room: skimmer-journey }
   - id: read-cartridge
     label: Read the data cartridge
     when: { flag: read-cartridge }
+  - id: played-the-slot-machine
+    label: Played the slot machine
+    when: { flag: played-the-slot-machine }
   - id: sold-skimmer
     label: Sold the skimmer for the ship deal
+    implies: [skimmer-journey]
     when: { flag: sold-skimmer }
   - id: boarded-with-droid
     label: Got the navigation droid into the ship
+    implies: [skimmer-journey]
     when: { flag: boarded-with-droid }
   - id: deltaur-boarding
     label: "Boarded the Deltaur"
+    implies: [skimmer-journey]
     when: { room: deltaur-boarding }
   - id: used-vent-grate
     label: Used the grate to enter the Deltaur ventilation system
+    implies: [deltaur-boarding]
     when: { flag: used-vent-grate }
   - id: got-sarien-uniform
     label: Got a Sarien uniform from the washer
+    implies: [deltaur-boarding]
     when: { flag: got-sarien-uniform }
   - id: got-sarien-id
     label: Picked up the Sarien ID
+    implies: [deltaur-boarding]
     when: { flag: got-sarien-id }
   - id: got-grenade
     label: Picked up a grenade
+    implies: [deltaur-boarding]
     when: { flag: got-grenade }
   - id: disabled-forcefield
     label: Disabled the Star Generator’s force field
+    implies: [deltaur-boarding]
     when: { flag: disabled-forcefield }
+  - id: received-the-weapon-from-the-robot
+    label: Received the weapon from the robot
+    when: { flag: received-the-weapon-from-the-robot }
+  - id: dropped-the-grenade
+    label: Dropped the grenade
+    when: { flag: dropped-the-grenade }
+  - id: retrieved-the-remote
+    label: Retrieved the remote
+    when: { flag: retrieved-the-remote }
   - id: activated-self-destruct
     label: Triggered the Star Generator’s self-destruct
+    implies: [deltaur-boarding]
     when: { flag: activated-self-destruct }
+  - id: entered-the-escape-pod
+    label: Entered the escape pod
+    when: { flag: entered-the-escape-pod }
+  - id: winning-ending
+    label: Completed the Xenon awards ending
+    when:
+      all:
+        - { room: credits }
+        - { variable: previous-room, equals: 68 }
+observations:
   - id: deltaur-escape
     label: "Launched from the Deltaur"
     when: { room: deltaur-escape }
@@ -108,9 +177,3 @@ milestones:
       all:
         - { room: xenon-awards }
         - { variable: previous-room, equals: 71 }
-  - id: winning-ending
-    label: Completed the Xenon awards ending
-    when:
-      all:
-        - { room: credits }
-        - { variable: previous-room, equals: 68 }

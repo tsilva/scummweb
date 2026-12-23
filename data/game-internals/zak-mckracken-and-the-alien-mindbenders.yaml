@@ -13,9 +13,12 @@ completion_milestone: winning-ending
 rooms:
   guru: 19
 variables:
-  device-script: { bank: running_scripts, index: 66 }
   victory-script: { bank: running_scripts, index: 149 }
+# Use the room objects changed by successful actions. Inventory owners can
+# change again during trading, travel or a switch of playable character.
 flags:
+  # Object 432 starts at state 8. Script 66 clears the bit before changing rooms and chaining to 149.
+  inactive-device: { bank: object_state, index: 432, mask: 0x08 }
   learned-blue-crystal: { bank: object_state, index: 55, mask: 0x04 }
   learned-yellow-crystal: { bank: object_state, index: 81, mask: 0x04 } # g045.
   # The native V2 index initializes all five component slots with bit 0x08 set.
@@ -25,7 +28,62 @@ flags:
   missing-yellow-crystal: { bank: object_state, index: 429, mask: 0x08 }
   missing-white-crystal: { bank: object_state, index: 430, mask: 0x08 }
   missing-blue-crystal: { bank: object_state, index: 431, mask: 0x08 }
+  # A failed pickup sets 0x08. Only successful recovery sets 0x02.
+  found-cashcard: { bank: object_state, index: 106, mask: 0x02 } # r001 object 93.
+  removed-boards: { bank: object_state, index: 108, mask: 0x08 } # g037.
+  dug-dirt: { bank: object_state, index: 267, mask: 0x08 } # g033.
+  fed-squirrel: { bank: object_state, index: 268, mask: 0x08 } # r012 object 268.
+  opened-ankh-door: { bank: object_state, index: 281, mask: 0x08 } # r013 object 282.
+  got-annie-shard: { bank: object_state, index: 33, mask: 0x02 } # g062 or r006 object 33.
+  translated-scroll: { bank: object_state, index: 79, mask: 0x04 } # g136.
+  opened-secret-entry: { bank: object_state, index: 400, mask: 0x08 } # g028.
+  unlocked-desert-door: { bank: object_state, index: 392, mask: 0x04 } # r021 object 393.
+  revealed-glowing-object: { bank: object_state, index: 614, mask: 0x02 } # r041 object 614.
+  cut-fence: { bank: object_state, index: 643, mask: 0x08 } # r044 object 643.
+  placed-flagpole: { bank: object_state, index: 647, mask: 0x08 } # r044 object 648.
+  opened-fuse-box: { bank: object_state, index: 470, mask: 0x04 } # r028 object 470.
+  opened-mars-door: { bank: object_state, index: 530, mask: 0x08 } # r033 object 530.
+  disabled-force-field: { bank: object_state, index: 553, mask: 0x02 } # r035 object 549.
+  shuttle-launch: { bank: object_state, index: 454, mask: 0x04 } # r030 object 494.
+  took-wallpaper: { bank: object_state, index: 17, mask: 0x02 } # r001 object 97.
+  took-butter-knife: { bank: object_state, index: 26, mask: 0x02 } # r002 object 26.
 milestones:
+  - id: took-wallpaper
+    label: Tore off a piece of wallpaper
+    when: { flag: took-wallpaper }
+  - id: found-cashcard
+    label: Recovered Zak’s CashCard
+    when: { flag: found-cashcard }
+  - id: took-butter-knife
+    label: Picked up the butter knife
+    when: { flag: took-butter-knife }
+  - id: moved-cushion
+    label: Moved the seat cushion
+    when: { bank: object_state, index: 131, mask: 0x0008, equals: 0x0008 } # r002 o131
+  - id: revealed-pipe
+    label: Exposed the pipe
+    when: { bank: object_state, index: 126, mask: 0x02, equals: 0 } # r002 o117
+  - id: bought-lotto-ticket
+    label: Bought a Lotto ticket
+    when: { bank: object_state, index: 189, mask: 0x0004, equals: 0x0004 } # r007 o189
+  - id: deposited-artifact
+    label: Deposited an artifact in the drop slot
+    when: { bank: object_state, index: 169, mask: 0x0004, equals: 0x0004 } # r005 o169
+  - id: removed-boards
+    label: Removed the loose boards
+    when: { flag: removed-boards }
+  - id: dug-dirt
+    label: Dug through the loose dirt
+    when: { flag: dug-dirt }
+  - id: fed-squirrel
+    label: Got past the two-headed squirrel
+    when: { flag: fed-squirrel, equals: false }
+  - id: opened-ankh-door
+    label: Opened the ankh door
+    when: { flag: opened-ankh-door }
+  - id: got-annie-shard
+    label: Obtained the crystal shard from Annie’s room
+    when: { flag: got-annie-shard }
   - id: guru
     label: Reached the guru
     when: { room: guru }
@@ -36,6 +94,55 @@ milestones:
   - id: learned-yellow-crystal
     label: Learned to teleport with the yellow crystal
     when: { flag: learned-yellow-crystal }
+  - id: read-hostel-sign
+    label: Read the Friendly Hostel sign
+    when: { bank: object_state, index: 453, mask: 0x0004, equals: 0x0004 } # r027 o453
+  - id: looked-under-covers
+    label: Looked under the covers
+    when: { bank: object_state, index: 478, mask: 0x0008, equals: 0x0008 } # r028 o478
+  - id: recognized-map
+    label: Recognized the map from the dream
+    when: { bank: object_state, index: 539, mask: 0x0004, equals: 0x0004 } # r034 o539
+  - id: filled-bird-feeder
+    label: Put bread crumbs in the bird feeder
+    when: { bank: object_state, index: 623, mask: 0x02, equals: 0 } # r042 o621
+  - id: translated-scroll
+    label: Had the scroll translated
+    when: { flag: translated-scroll }
+  - id: opened-secret-entry
+    label: Revealed the secret entryway
+    when: { flag: opened-secret-entry }
+  - id: unlocked-desert-door
+    label: Unlocked the door with the bobby pin sign
+    when: { flag: unlocked-desert-door, equals: false }
+  - id: revealed-glowing-object
+    label: Uncovered the glowing object under the seaweed
+    when: { flag: revealed-glowing-object }
+  - id: cut-fence
+    label: Cut through the electric fence
+    when: { flag: cut-fence }
+  - id: placed-flagpole
+    label: Placed the flagpole on the altar
+    when: { flag: placed-flagpole, equals: false }
+  - id: joined-shards
+    label: Joined the yellow crystal shards
+    # r044 object 651 consumes both shards. Picking up the result changes object 81 again.
+    when: { all: [{ bank: object_owners, index: 33, equals: 0 }, { bank: object_owners, index: 56, equals: 0 }] }
+  - id: opened-fuse-box
+    label: Unscrewed the cover of the fuse box
+    when: { flag: opened-fuse-box, equals: false }
+  - id: opened-mars-door
+    label: Opened the combination door on Mars
+    when: { flag: opened-mars-door }
+  - id: crumbled-key
+    label: Discovered that the large key crumbles
+    when: { bank: object_state, index: 544, mask: 0x0008, equals: 0x0008 } # r035 o544
+  - id: disabled-force-field
+    label: Disabled the force field
+    when: { flag: disabled-force-field }
+  - id: shuttle-launch
+    label: Launched the Shuttle Bug toward Earth
+    when: { flag: shuttle-launch }
   - id: installed-glowing-object
     label: Placed the glowing object on the device base
     when: { flag: missing-glowing-object, equals: false }
@@ -54,7 +161,7 @@ milestones:
   - id: activated-device
     label: Activated the Skolarian device
     implies: [installed-glowing-object, installed-crystalabra, installed-yellow-crystal, installed-white-crystal, installed-blue-crystal]
-    when: { variable: device-script, equals: 1 }
+    when: { flag: inactive-device, equals: false }
   - id: winning-ending
     label: Stopped the Caponians
     implies: [activated-device]

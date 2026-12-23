@@ -259,11 +259,59 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
 
 ## Evaluator-only telemetry
 
+Recheck script 600 when updating Mother Goose Deluxe. Only the complete goal list has a stable index order. Read egoSeen and egoTold again after restore. Possession changes on swaps and replay can reset egoReturned. For variable-length inventory, project occupied IDs into a fixed membership bank before matching independent pickups.
+
+- When checking inventory telemetry, follow the restored list and distinguish
+  an absent slot from an earned zero. Iceman reuses indices after chapter
+  changes. Check each phase with the corresponding inventory script.
+- SCI32 oFlags owns an IntArray through an object reference. The numeric
+  property sampler skips that reference. Verify the array layout against
+  each edition, including the reversed data and type order in Larry 7.
+  Read every other word as Flags.test does. Avoid accessors that resize
+  SCI3 arrays. Larry 6 hires clones its flag object at startup. Follow
+  global 137 again after each restore, checking the rounded size of 304
+  bits. Verify 19 words there, 15 in Torin and 20 in Larry 7 in the
+  compiled plugin after a port. Police Quest IV uses global 115 for the
+  128 point flags. Global 114 holds general flags with different semantics.
+  Check the full SCI32 game separately from the SCI16 demo.
+
+- Emscripten 4.0.10's dynamic loader binds consecutive `EM_ASM` arguments
+  from `$0` through `$15`. Extra arguments can compile and then fail only
+  when a side module runs. Keep SCUMM's table descriptor local to the
+  synchronous call and run the compiled sampler test after every port.
+- Check the [native state reference](../../../../docs/native-telemetry.md)
+  against the built plugins and each interpreter path. A shared engine ID
+  can hide separate loops, for example Eye of the Beholder and pre-AGI.
+  Compare live samples before and after an inventory change and a restore.
+  Treat a missing bank as unknown. Empty inventories and unloaded scripts
+  can remove keys from the next complete snapshot.
+- Prefer the engine's existing typed records. AGS room lookup can allocate
+  unvisited rooms. SCI segment IDs can change on load, so use script number,
+  resource offset and slot for numeric properties. Keep truncation independent
+  of hash order and never export VM references. Leave event baselines alone.
+
+- Trace the last observable frame. A blocking animation, quit or restart
+  prompt can bypass the next poll. Force a complete sample at the transition
+  and verify the previous save clears the live win. Follow CGE2 SETREF
+  changes when looking up required sprite keys.
+- Compare victory and death in shared Z-machine restart routines. Check the
+  story checksum, input PC and caller PC against the bundled image and
+  recheck the call frame layout when upgrading the interpreter.
+
 - Use the interpreter's status format for scores. V3 Z-code can use the same
   globals for a clock. Verify signed points, time mode and restored scores.
+- For Zork I, II and III, validate V3 object table bounds and keep the null slot so
+  indices match the story. Recheck the high attribute word and the direct
+  parent after taking and dropping an item. A touch flag can outlive ownership.
+- Resolve Nippon Safes local flags by saved location name and account for
+  the reserved visited bit. Test different visit orders. DreamWeb can
+  replace travel destinations and Lure can display rooms remotely, so
+  distinguish availability, visits and inventory transfers.
 - Check that snapshot lookups have no gameplay side effects. CGE2's engine
   lookup changes the selected object, so read its sprite queues directly.
   Read Sword25 scalar fields with raw Lua lookups and balance the stack.
+  Match each room field to its OnInit value and check every later assignment.
+  FirstEnter clears on entry, while most puzzle awards start false and latch true.
 - Trace reused flag banks to their owning chapter or character. Nippon Safes
   also saves completed parts outside normal slots. Test a missing parts file,
   a character change and an earlier save after completing a part.
@@ -378,7 +426,17 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
   paired with a volume. Keep room IDs unsigned and numeric globals signed.
 - PreAGI owns its room and story state outside the usual AGI loop. Publish
   samples at the choice and victory boundaries. Retain opt-in checks and the
-  normal throttle for continuous engine loops.
+  normal throttle for continuous engine loops. Mickey saves room objects
+  as signed bytes. Check the room as well as the object ID, since the
+  same ID in a different room can represent a different state. The saved
+  rock count survives the menu reset after each throw on Io.
+- Parallaction assigns local flag slots in visit order. Resolve saved
+  names at sample time and test inventory ingredients independently
+  before using a completed part as proof of mandatory steps.
+- In both CGE engines check SEND on the target sprite as well as the
+  acting item. The target can start on screen and stay retired after a
+  puzzle even when the item begins and ends offstage. Count one result
+  per action when several sprites leave together.
 - SCUMM active global scripts belong in detached snapshots. Keep them out of
   the evaluator change queue so the baseline and event budget stay stable.
   GrimE progress reads raw Lua fields inside a balanced stack block.
@@ -554,3 +612,8 @@ polls, including empty ones, can occur within one game tick. Applying events
 after the manager updates mouse and keyboard state gives a different result.
 When porting, compare normal play with capture disabled, then replay an isolated
 session with the same clock policy and check the first different poll or state.
+
+AGOS first-visit credit can be stored in a room item's serialized class word.
+Keep it separate from object state, parent, and current room. Recheck the
+edition's initial Start file and script awards after a port. A super-room's
+class word does not establish visits to its individual cells.

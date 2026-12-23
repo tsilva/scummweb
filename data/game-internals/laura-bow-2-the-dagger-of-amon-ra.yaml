@@ -19,11 +19,88 @@ variables:
   previous-room: { bank: globals, index: 12 }
   inquest-outcome: { bank: globals, index: 126 }
 flags:
-  reached-inquest: { bank: globals, index: 195, mask: 0x1000 } # 147, rm750
+  # points awards by script flag number and source.
+  found-the-boot: { bank: globals, index: 195, mask: 0x0200 } # 150, boot/rm720
+  got-the-cheese: { bank: globals, index: 195, mask: 0x0080 } # 152, rm650
+  smashed-the-plaster: { bank: globals, index: 196, mask: 0x4000 } # 161, rm500
+  put-the-cobra-back: { bank: globals, index: 196, mask: 0x0800 } # 164, rm520
+  replaced-the-light-bulb: { bank: globals, index: 196, mask: 0x0100 } # 167, rm530
+  examined-the-open-watch: { bank: globals, index: 196, mask: 0x0080 } # 168, rm630
+  read-the-carbon-paper: { bank: globals, index: 196, mask: 0x0020 } # 170, rm550/rm530
+  examined-the-calendar: { bank: globals, index: 196, mask: 0x0004 } # 173, rm560
+  examined-the-diary: { bank: globals, index: 196, mask: 0x0002 } # 174, safePicture
+  got-the-coal: { bank: globals, index: 196, mask: 0x0001 } # 175, rm560
+  # Main.points marks individual awards even if a clue is later exchanged.
   cleared-rats: { bank: globals, index: 188, mask: 0x0002 } # 46, rm740
+  took-press-pass: { bank: globals, index: 194, mask: 0x8000 } # 128, rm235
+  traded-baseball: { bank: globals, index: 194, mask: 0x4000 } # 129, rm260
+  changed-into-gown: { bank: globals, index: 194, mask: 0x0800 } # 132, rm320
+  collected-notepad: { bank: globals, index: 194, mask: 0x0100 } # 135, rm455
+  examined-hieroglyphs: { bank: globals, index: 194, mask: 0x0040 } # 137, rm454,rm520
+  took-dinosaur-bone: { bank: globals, index: 194, mask: 0x0010 } # 139, rm480
+  took-skeleton-key: { bank: globals, index: 195, mask: 0x2000 } # 146, rm500
+  took-pocket-watch: { bank: globals, index: 195, mask: 0x0800 } # 148, rm630
+  took-lasso: { bank: globals, index: 194, mask: 0x0004 } # 141, rm640
 milestones:
   # addCluesCode (script 21) appends collected items in any order to the
   # Things notebook at globals 228–262; the low 12 bits identify the item.
+  - id: took-press-pass
+    label: Took the press pass
+    when: { flag: took-press-pass }
+  - id: traded-baseball
+    label: Traded the baseball for a magnifying glass
+    when: { flag: traded-baseball }
+  - id: changed-into-gown
+    label: Changed into the evening gown
+    when: { flag: changed-into-gown }
+  - id: collected-notepad
+    label: Collected Pippin’s notepad
+    when: { flag: collected-notepad }
+  - id: examined-hieroglyphs
+    label: Examined the hieroglyphs
+    when: { flag: examined-hieroglyphs }
+  - id: took-dinosaur-bone
+    label: Picked up the dinosaur bone
+    when: { flag: took-dinosaur-bone }
+  - id: took-skeleton-key
+    label: Took the skeleton key
+    when: { flag: took-skeleton-key }
+  - id: took-pocket-watch
+    label: Collected the pocket watch
+    when: { flag: took-pocket-watch }
+  - id: took-lasso
+    label: Picked up the snake lasso
+    when: { flag: took-lasso }
+  - id: collected-water-glass
+    label: Recorded the water glass
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 797 } # rm350
+  - id: collected-animal-hair
+    label: Collected the animal hair
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 794 } # rm420
+  - id: collected-ankh
+    label: Recorded the ankh medallion
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 789 } # rm454
+  - id: collected-smelling-salts
+    label: Recorded the smelling salts
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 782 } # rm525
+  - id: collected-carbon-paper
+    label: Recorded the carbon paper
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 798 } # rm550
+  - id: collected-shoe
+    label: Recorded the woman’s shoe
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 799 } # rm550
+  - id: collected-police-file
+    label: Recorded the police file
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 793 } # rm560
+  - id: collected-lantern
+    label: Recorded the lantern
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 784 } # rm600
+  - id: collected-snake-oil
+    label: Recorded the snake oil
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 783 } # rm630
+  - id: collected-garter
+    label: Recorded the garter
+    when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 786 } # rm650
   - id: collected-wire-cutters
     label: Collected the wire cutters as evidence
     when: { bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 779 }
@@ -42,9 +119,41 @@ milestones:
   - id: cleared-rats
     label: Cleared the rats blocking the escape
     when: { flag: cleared-rats }
+  - id: found-the-boot
+    label: Found the boot
+    when: { flag: found-the-boot }
+  - id: got-the-cheese
+    label: Got the cheese
+    when: { flag: got-the-cheese }
+  - id: smashed-the-plaster
+    label: Smashed the plaster
+    when: { flag: smashed-the-plaster }
+  - id: put-the-cobra-back
+    label: Put the cobra back
+    when: { flag: put-the-cobra-back }
+  - id: replaced-the-light-bulb
+    label: Replaced the light bulb
+    when: { flag: replaced-the-light-bulb }
+  - id: examined-the-open-watch
+    label: Examined the open watch
+    when: { flag: examined-the-open-watch }
+  - id: read-the-carbon-paper
+    label: Read the carbon paper
+    when: { flag: read-the-carbon-paper }
+  - id: examined-the-calendar
+    label: Examined the calendar
+    when: { flag: examined-the-calendar }
+  - id: examined-the-diary
+    label: Examined the diary
+    when: { flag: examined-the-diary }
+  - id: got-the-coal
+    label: Got the coal
+    when: { flag: got-the-coal }
   - id: reached-inquest
     label: Reached the inquest
-    when: { any: [{ room: inquest }, { flag: reached-inquest }] }
+    # Flag 147 also awards examining the trunk in rm630. Only rm750
+    # writes an inquest outcome, including on the two losing paths.
+    when: { any: [{ room: inquest }, { variable: inquest-outcome, one_of: [1, 2, 3, 4] }] }
   - id: solved-murders
     label: Established the case against O’Riley
     implies: [reached-inquest, collected-wire-cutters, collected-bifocals, collected-red-hair, collected-grapes]

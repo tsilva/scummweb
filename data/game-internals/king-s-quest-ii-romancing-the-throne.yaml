@@ -18,6 +18,8 @@ variables:
   score: { bank: vars, index: 3 }
   max-score: { bank: vars, index: 7 }
 flags:
+  got-trident: { bank: flag_bytes, index: 10, mask: 0x0004 } # 82, logic 36
+  got-golden-key: { bank: flag_bytes, index: 12, mask: 0x0001 } # 96, logic 51
   wedding-completed: { bank: flag_bytes, index: 4, mask: 4 } # Flag 34.
   opened-first-door: { bank: flag_bytes, index: 10, mask: 32 } # Flag 85. Logic 42 completes the first opening animation.
   # Logic 51 opens the clam by waving or returning the trident. Flag 97 alone
@@ -27,13 +29,69 @@ flags:
   read-third-riddle: { bank: flag_bytes, index: 16, mask: 0x40 } # Flag 134, logic 42.
   opened-second-door: { bank: flag_bytes, index: 10, mask: 64 } # Flag 86. Logic 42 completes the second opening animation.
   opened-third-door: { bank: flag_bytes, index: 10, mask: 128 } # Flag 87. Logic 42 opens the portal to room 80.
+  took-basket: { bank: flag_bytes, index: 7, mask: 0x02 } # 57, logic 3
+  returned-basket: { bank: flag_bytes, index: 7, mask: 0x08 } # 59, logic 153
+  found-brooch: { bank: flag_bytes, index: 8, mask: 0x04 } # 66, logic 13
+  picked-up-clam: { bank: flag_bytes, index: 9, mask: 0x01 } # 72, logic 22
+  found-bracelet: { bank: flag_bytes, index: 9, mask: 0x02 } # 73, logic 22
+  took-pole: { bank: flag_bytes, index: 9, mask: 0x04 } # 74, logic 23
+  found-necklace: { bank: flag_bytes, index: 10, mask: 0x08 } # 83, logic 38
+  took-hammer: { bank: flag_bytes, index: 10, mask: 0x10 } # 84, logic 40
+  acquired-bird: { bank: flag_bytes, index: 13, mask: 0x01 } # 104, logic 69
+  obtained-lamp: { bank: flag_bytes, index: 12, mask: 0x20 } # 101, logic 68
+  took-net: { bank: flag_bytes, index: 14, mask: 0x02 } # 113, logic 167
+  killed-snake: { bank: flag_bytes, index: 13, mask: 0x10 } # 108, logic 56
+  bridled-snake: { bank: flag_bytes, index: 13, mask: 0x20 } # 109, logic 56
+  spoke-to-horse: { bank: flag_bytes, index: 13, mask: 0x40 } # 110, logic 56
+  took-cave-key: { bank: flag_bytes, index: 13, mask: 0x80 } # 111, logic 58
+  took-candle: { bank: flag_bytes, index: 17, mask: 0x20 } # 141, logic 59
+  took-ham: { bank: flag_bytes, index: 17, mask: 0x10 } # 140, logic 64
+  took-cushion: { bank: flag_bytes, index: 17, mask: 0x02 } # 137, logic 67
+  took-coffin-key: { bank: flag_bytes, index: 17, mask: 0x04 } # 138, logic 67
+  took-tiara: { bank: flag_bytes, index: 17, mask: 0x80 } # 143, logic 62
 milestones:
-  - id: opened-first-door
-    label: "Opened the first magic door"
-    when: { flag: opened-first-door }
-  - id: read-second-riddle
-    label: Read the riddle on the second magic door
-    when: { flag: read-second-riddle }
+  - id: opened-mailbox
+    label: Opened Grandma’s mailbox
+    when: { bank: flag_bytes, index: 19, mask: 0x0002, equals: 0x0002 } # Flag 153, logic 3
+  - id: took-basket
+    label: Took the basket
+    when: { flag: took-basket }
+  - id: returned-basket
+    label: Returned the basket to Little Red Riding Hood
+    when: { flag: returned-basket }
+  - id: spotted-brooch
+    label: Spotted the brooch in the opening
+    when: { bank: flag_bytes, index: 19, mask: 0x0010, equals: 0x0010 } # Flag 156, logic 13
+  - id: found-brooch
+    label: Found the brooch in the hole
+    when: { flag: found-brooch }
+  - id: picked-up-clam
+    label: Picked up the clam
+    when: { flag: picked-up-clam }
+  - id: found-bracelet
+    label: Found the bracelet
+    when: { flag: found-bracelet }
+  - id: took-pole
+    label: Took the pole
+    when: { flag: took-pole }
+  - id: found-necklace
+    label: Found the necklace
+    when: { flag: found-necklace }
+  - id: took-hammer
+    label: Took the hammer
+    when: { flag: took-hammer }
+  - id: acquired-bird
+    label: Took the bird and its cage
+    when: { flag: acquired-bird }
+  - id: obtained-lamp
+    label: Obtained the magic lamp
+    when: { flag: obtained-lamp }
+  - id: took-net
+    label: Picked up the fishing net
+    when: { flag: took-net }
+  - id: got-trident
+    label: Acquired the trident
+    when: { flag: got-trident }
   - id: reached-neptune
     label: Reached Neptune’s palace
     when: { room: neptune-palace }
@@ -41,6 +99,51 @@ milestones:
     label: Opened Neptune’s clam to reveal the golden key
     implies: [reached-neptune]
     when: { flag: opened-neptune-clam }
+  - id: got-golden-key
+    label: Acquired the golden key
+    when: { flag: got-golden-key }
+  - id: took-soup
+    label: Took the chicken soup
+    when: { bank: flag_bytes, index: 14, mask: 0x0001, equals: 0x0001 } # Flag 112, logic 74
+  - id: took-earrings
+    label: Retrieved the earrings from the trunk
+    when: { bank: flag_bytes, index: 16, mask: 0x0020, equals: 0x0020 } # Flag 133, logic 74
+  - id: fed-grandma
+    label: Gave Grandma the soup
+    when: { bank: flag_bytes, index: 12, mask: 0x0004, equals: 0x0004 } # Flag 98, logic 70
+  - id: found-disguise
+    label: Found the ruby ring and cloak under the bed
+    when: { bank: flag_bytes, index: 12, mask: 0x0008, equals: 0x0008 } # Flag 99, logic 70
+  - id: wore-disguise
+    label: Wore the ring and cloak together
+    when: { bank: flag_bytes, index: 20, mask: 0x0001, equals: 0x0001 } # Flag 160, logic 0
+  - id: prayed
+    label: Prayed at the altar
+    when: { bank: flag_bytes, index: 19, mask: 0x0004, equals: 0x0004 } # Flag 154, logic 71
+  - id: received-cross
+    label: Received the monk’s silver cross
+    when: { bank: flag_bytes, index: 12, mask: 0x0010, equals: 0x0010 } # Flag 100, logic 71
+  - id: wore-cross
+    label: Put on the cross
+    when: { bank: flag_bytes, index: 19, mask: 0x0080, equals: 0x0080 } # Flag 159, logic 0
+  - id: opened-first-door
+    label: "Opened the first magic door"
+    when: { flag: opened-first-door }
+  - id: read-second-riddle
+    label: Read the riddle on the second magic door
+    when: { flag: read-second-riddle }
+  - id: rode-carpet
+    label: Flew on the magic carpet
+    when: { bank: flag_bytes, index: 18, mask: 0x0080, equals: 0x0080 } # Flag 151, logic 0
+  - id: passed-snake
+    label: Overcame the snake
+    when: { any: [{ flag: killed-snake }, { flag: bridled-snake }] }
+  - id: spoke-to-horse
+    label: Spoke to the flying horse
+    when: { flag: spoke-to-horse }
+  - id: took-cave-key
+    label: Took the golden key in the cave
+    when: { flag: took-cave-key }
   - id: opened-second-door
     label: "Opened the second magic door"
     implies: [opened-first-door]
@@ -48,10 +151,44 @@ milestones:
   - id: read-third-riddle
     label: Read the riddle on the third magic door
     when: { flag: read-third-riddle }
+  - id: took-candle
+    label: Took the candle
+    when: { flag: took-candle }
+  - id: ate-sugar-cube
+    label: Ate the magic sugar cube
+    when: { bank: flag_bytes, index: 19, mask: 0x0020, equals: 0x0020 } # Flag 157, logic 0
+  - id: lit-candle
+    label: Lit the candle
+    when: { bank: flag_bytes, index: 19, mask: 0x0040, equals: 0x0040 } # Flag 158, logic 60 or 63
+  - id: took-ham
+    label: Took the ham
+    when: { flag: took-ham }
+  - id: took-cushion
+    label: Took the cushion from the coffin
+    when: { flag: took-cushion }
+  - id: took-coffin-key
+    label: Took the golden key from the coffin
+    when: { flag: took-coffin-key }
+  - id: took-tiara
+    label: Retrieved the tiara from the chest
+    when: { flag: took-tiara }
+  - id: took-silver-key
+    label: Recovered the silver key from the coffin
+    when: { bank: flag_bytes, index: 17, mask: 0x0008, equals: 0x0008 } # Flag 139, logic 67
   - id: opened-third-door
     label: "Opened the third magic door"
     implies: [opened-second-door]
     when: { flag: opened-third-door }
+  - id: got-amulet
+    label: Picked up the amulet
+    when: { bank: flag_bytes, index: 15, mask: 0x0004, equals: 0x0004 } # Flag 122, logic 78
+  - id: winning-ending
+    label: Married Valanice
+    when:
+      all:
+        - { room: wedding }
+        - { flag: wedding-completed }
+observations:
   - id: tower-entrance
     label: "Reached Valanice’s tower"
     when: { room: tower-entrance }
@@ -59,9 +196,3 @@ milestones:
     label: "Reached Valanice"
     implies: [tower-entrance]
     when: { room: valanice-room }
-  - id: winning-ending
-    label: Married Valanice
-    when:
-      all:
-        - { room: wedding }
-        - { flag: wedding-completed }

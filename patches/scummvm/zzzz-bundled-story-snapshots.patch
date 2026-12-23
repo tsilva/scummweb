@@ -142,7 +142,7 @@ diff --git a/engines/cge2/cge2_main.cpp b/engines/cge2/cge2_main.cpp
 diff --git a/engines/sword25/kernel/kernel_script.cpp b/engines/sword25/kernel/kernel_script.cpp
 --- a/engines/sword25/kernel/kernel_script.cpp
 +++ b/engines/sword25/kernel/kernel_script.cpp
-@@ -301,6 +301,34 @@
+@@ -301,6 +301,49 @@
  	{
  		ScummWebTelemetry::Sample sample;
  		if (sample) {
@@ -155,7 +155,22 @@ diff --git a/engines/sword25/kernel/kernel_script.cpp b/engines/sword25/kernel/k
 +				{"Fly", "CalledMcLaugh"}, {"May", "FirstEnter"}, {"Por", "GotKeyTag"},
 +				{"Por", "ArrudaLeft"}, {"Mlg", "FirstEnter"}, {"Cfo", "FrenchBaphomet"},
 +				{"Irr", "FirstEnter"}, {"Uba", "MirandaHasDog"}, {"Uba", "DiscoveredBomb"},
-+				{"Bru", "SmashedBrick"}
++				{"Bru", "SmashedBrick"},
++				{"Apt", "FirstEnter"}, {"Apt", "LookedAnswerphone"},
++				{"Apt", "LookedHandbag"}, {"Apt", "TookPanties"},
++				{"Caf", "TalkedToWaitress"}, {"Caf", "AndreEntered"},
++				{"Caf", "VisitedAllAndreTopics"}, {"Caf", "AndreLeft"},
++				{"Fnk", "FirstEnter"}, {"Fnk", "Extinguisher"},
++				{"Rou", "HasIcecream"}, {"Rou", "NibbledIcecream"},
++				{"Nag", "Outwit"}, {"Lib", "FirstEnter"},
++				{"Lie", "FirstEnter"}, {"Ses", "TalkedAboutFlashlight"},
++				{"Fly", "TalkedToPoliceman"}, {"Fly", "Policeman1LookedForHandbag"},
++				{"Fly", "Policeman1Diverted"}, {"Flu", "BraunHadJuice"},
++				{"Flu", "BraunHadAlcohol"}, {"Flu", "BraiMixedPoison"},
++				{"Por", "FirstEnter"}, {"Por", "VendorReadsMagazine"},
++				{"Mlh", "DiscoveredGeorge"}, {"Cfo", "DiscoveredPoster"},
++				{"Chh", "ArrudaTurned"}, {"Uba", "FirstEnter"},
++				{"Uba", "AcceptedDogQuest"}
 +			};
 +			lua_pushliteral(L, "Rooms");
 +			lua_rawget(L, LUA_GLOBALSINDEX);

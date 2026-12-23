@@ -13,22 +13,37 @@ schema_version: 1
 game: nippon-safes-inc
 engine_id: parallaction
 telemetry: snapshot
+completion_milestone: final
 variables:
   character: { bank: story, key: "character" }
   parts: { bank: story, key: "parts" }
   credits: { bank: story, key: "credits" }
+# Dino needs ARENASUMO from sento for the contract. BUONO enables the
+# ticket. Only plaza4's job offer enables the newspaper in via1.
+# Doug needs the fognecelle key for RACCOMANDATO in casadough. Only
+# that dialogue starts the lift in basemon. Only guru supplies MEDITA
+# for raising the Buddha in salabudda.
 milestones:
-  - id: newspaper
-    label: Dino read the newspaper advertisement
-    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x10000, equals: 0x10000 }] }
+  - id: mr-y
+    label: Dino gave the beans to Mr. Y
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x20, equals: 0x20 }] }
+  - id: sumo-contract
+    label: Dino signed the sumo contract
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x800, equals: 0x800 }] }
   - id: ticket
     label: Dino got the sumo ticket
     when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x2000, equals: 0x2000 }] }
+  - id: job-offer
+    label: Dino received the job offer after the match
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x8000, equals: 0x8000 }] }
+  - id: newspaper
+    label: Dino read the newspaper advertisement
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x10000, equals: 0x10000 }] }
   - id: magnet
     label: Dino took the magnet
     when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x200000, equals: 0x200000 }] }
   - id: dino-story
-    implies: [newspaper, ticket, magnet]
+    implies: [mr-y, sumo-contract, ticket, job-offer, newspaper, magnet]
     label: Completed Dino’s story
     when: { variable: parts, one_of: [1, 3, 5, 7] }
   - id: cd
@@ -44,22 +59,119 @@ milestones:
     implies: [cd, warrant, exchange]
     label: Completed Donna’s story
     when: { variable: parts, one_of: [2, 3, 6, 7] }
+# In fognecelle PUTEXPLO enables the remote. The explosion gives the key.
+  - id: placed-explosive
+    label: Doug placed the plastic explosive in the wall
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: fognecelle, mask: 0x4, equals: 0x4 }] }
+  - id: crypt-key
+    label: Doug obtained the crypt key
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x8000, equals: 0x8000 }] }
+  - id: doug-warrant
+    label: Doug traded the crypt key for the warrant
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x10000, equals: 0x10000 }] }
   - id: intercom
     label: Doug used the intercom
     when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x2000, equals: 0x2000 }] }
+  - id: guru
+    label: Doug received the meditation reward from the guru
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x20000, equals: 0x20000 }] }
+# A mat from either cell works. In piazzale2, SCOLLATA and CIOTOLATA
+# enable the landing that sets INCOLLATI. Taking the bird clears only
+# the individual bird bit. VISITED occupies bit zero in each location.
+  - id: took-mat
+    label: Doug picked up a mat
+    when: { all: [{ variable: character, equals: 3 }, { any: [{ bank: location_flags, key: cella1, mask: 0x8, equals: 0x8 }, { bank: location_flags, key: cella4, mask: 0x2, equals: 0x2 }] }] }
+  - id: took-bowl
+    label: Doug picked up the rice bowl
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: cella1, mask: 0x10, equals: 0x10 }] }
+  - id: placed-mat
+    label: Doug laid out the sticky mat
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: piazzale2, mask: 0x10, equals: 0x10 }] }
+  - id: placed-bowl
+    label: Doug put down the rice bowl
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: piazzale2, mask: 0x20, equals: 0x20 }] }
+  - id: trapped-bird
+    label: Doug trapped a bird on the mat
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: piazzale2, mask: 0x100, equals: 0x100 }] }
   - id: bird
     label: Doug caught a bird
     when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x100000, equals: 0x100000 }] }
   - id: buddha
     label: Doug collected the Jade Buddha
     when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x200000, equals: 0x200000 }] }
+# common and piazzale1 both merge LENZUOLO with either CORDA.
+  - id: took-sheet
+    label: Doug picked up the sheet
+    when: { all: [{ variable: character, equals: 3 }, { bank: location_flags, key: cella2, mask: 0x2, equals: 0x2 }] }
+  - id: took-rope
+    label: Doug picked up a rope
+    when: { all: [{ variable: character, equals: 3 }, { any: [{ bank: location_flags, key: piazzale1, mask: 0x2, equals: 0x2 }, { bank: location_flags, key: piazzale1, mask: 0x4, equals: 0x4 }] }] }
   - id: parachute
     label: Doug made a parachute
     when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x80000, equals: 0x80000 }] }
   - id: doug-story
-    implies: [intercom, bird, buddha, parachute]
+    implies: [placed-explosive, crypt-key, doug-warrant, intercom, guru, took-mat, took-bowl, placed-mat, placed-bowl, trapped-bird, bird, buddha, took-sheet, took-rope, parachute]
     label: Completed Doug’s story
     when: { variable: parts, one_of: [4, 5, 6, 7] }
+# drkien/intgrotta.loc assigns local bits after VISITED in this order.
+# The three inserts can be performed independently during the shared story.
+  - id: place-magnet
+    label: Inserted the magnet in the cave
+    when: { all: [{ variable: parts, equals: 7 }, { bank: intgrotta_flags, index: 0, mask: 0x2, equals: 0x2 }] }
+  - id: place-buddha
+    label: Inserted the Jade Buddha in the cave
+    when: { all: [{ variable: parts, equals: 7 }, { bank: intgrotta_flags, index: 0, mask: 0x4, equals: 0x4 }] }
+  - id: place-katana
+    label: Inserted the katana in the cave
+    when: { all: [{ variable: parts, equals: 7 }, { bank: intgrotta_flags, index: 0, mask: 0x8, equals: 0x8 }] }
+# EndPartInputState_NS sends three finished parts to estgrotta, where
+# play continues. The bundled EN archive's finale.loc sets the location
+# name to "final" for the shared credits.
   - id: final
     label: Reached the shared credits
     when: { all: [{ variable: parts, equals: 7 }, { variable: credits, equals: 1 }] }
+observations:
+# Check SET commands against GLOBAL.TABLE separately for each character.
+# Dino's parco25 coin, ristoint beans and sento trade have distinct bits.
+# museo sets LETTOLETTERA on the switch solution. caveau sets ENTEREDRES.
+  - id: coin
+    label: Dino picked up the park coin
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x8, equals: 0x8 }] }
+  - id: beans
+    label: Dino received the beans at the restaurant
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x1000, equals: 0x1000 }] }
+  - id: switches
+    label: Dino solved the museum switch puzzle
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x1, equals: 0x1 }] }
+  - id: vault
+    label: Dino entered the museum vault
+    when: { all: [{ variable: character, equals: 1 }, { bank: global_flag_word, index: 0, mask: 0x800000, equals: 0x800000 }] }
+# Donna's via1 magazine, via2 sign and salonbeaute transformation.
+# salone opens the safe. Reading the autograph is a separate action
+# in common and salone. The pen and a conversation share LETTOLETTERA.
+  - id: magazine
+    label: Donna read the sports magazine
+    when: { all: [{ variable: character, equals: 2 }, { bank: global_flag_word, index: 0, mask: 0x400000, equals: 0x400000 }] }
+  - id: salon-sign
+    label: Donna examined the Lucky Look sign
+    when: { all: [{ variable: character, equals: 2 }, { bank: global_flag_word, index: 0, mask: 0x200, equals: 0x200 }] }
+  - id: makeover
+    label: Donna completed the makeover
+    when: { all: [{ variable: character, equals: 2 }, { bank: global_flag_word, index: 0, mask: 0x1000, equals: 0x1000 }] }
+  - id: safe
+    label: Donna opened the safe
+    when: { all: [{ variable: character, equals: 2 }, { bank: global_flag_word, index: 0, mask: 0x2, equals: 0x2 }] }
+  - id: autograph
+    label: Donna read the autograph
+    when: { all: [{ variable: character, equals: 2 }, { bank: global_flag_word, index: 0, mask: 0x4000, equals: 0x4000 }] }
+# Doug's common/estcarcere letter, fognecelle explosion, casadough key
+# trade, intsushi offers and guru reward. The offers can occur separately.
+  - id: letter
+    label: Doug read the letter
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x1, equals: 0x1 }] }
+  - id: cigars
+    label: Doug offered the cigars
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x800000, equals: 0x800000 }] }
+  - id: beer
+    label: Doug offered the beer
+    when: { all: [{ variable: character, equals: 3 }, { bank: global_flag_word, index: 0, mask: 0x40, equals: 0x40 }] }

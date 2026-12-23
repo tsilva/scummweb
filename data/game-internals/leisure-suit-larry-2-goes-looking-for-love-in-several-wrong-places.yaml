@@ -30,30 +30,39 @@ variables:
   passed-piranhas: { bank: globals, index: 147 } # rm74
   met-rosella: { bank: globals, index: 478 } # rm151
 milestones:
-  - id: adrift
-    label: "Reached the island"
-    when: { room: adrift }
-  - id: airport-gate
-    label: "Reached the airport gate"
-    when: { room: airport-gate }
   - id: got-haircut
     label: Got a haircut in Los Angeles
     when: { variable: got-haircut, equals: 1 }
   - id: looked-through-knothole
     label: Looked through the knothole
     when: { variable: looked-through-knothole, equals: 1 }
+  - id: watched-jogger
+    label: Spotted the jogger
+    when: { bank: globals, index: 476, equals: 1 } # rm20
+  - id: paid-for-sunscreen
+    label: Paid for sunscreen
+    when: { bank: globals, index: 124, equals: 1 } # rm118
+  - id: sat-green-room
+    label: Sat down in the green room
+    when: { bank: globals, index: 474, equals: 1 } # rm102
   - id: applied-sunscreen
     label: Applied sunscreen
     when: { variable: applied-sunscreen, equals: 1 }
   - id: reapplied-sunscreen
     label: Reapplied sunscreen
     when: { variable: reapplied-sunscreen, equals: 1 }
+  - id: used-chaise
+    label: Used the chaise lounge
+    when: { bank: globals, index: 472, equals: 1 } # rm34
   - id: lowered-lifeboats
     label: Lowered the lifeboats
     when: { variable: lowered-lifeboats, equals: 1 }
   - id: boarded-lifeboat
     label: Boarded the lifeboat
     when: { variable: boarded-lifeboat, equals: 1 }
+  - id: sat-at-table
+    label: Sat down at the restaurant table
+    when: { bank: globals, index: 475, equals: 1 } # rm43
   - id: dyed-hair
     label: Dyed Larry’s hair blond
     when: { variable: dyed-hair, equals: 1 }
@@ -81,3 +90,10 @@ milestones:
   - id: winning-ending
     label: "Reached the reunion with Eve"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 90 }] }
+observations:
+  - id: adrift
+    label: "Reached the island"
+    when: { room: adrift }
+  - id: airport-gate
+    label: "Reached the airport gate"
+    when: { room: airport-gate }

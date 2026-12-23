@@ -1,0 +1,124 @@
+diff --git a/engines/adl/adl.cpp b/engines/adl/adl.cpp
+--- a/engines/adl/adl.cpp
++++ b/engines/adl/adl.cpp
+@@ -816,9 +816,14 @@
+ 	if (sample) {
+ 		int16 rooms[256];
+ 		Common::fill(rooms, rooms + ARRAYSIZE(rooms), int16(-1));
+-		for (const auto &item : _state.items)
++		int16 states[256];
++		Common::fill(states, states + ARRAYSIZE(states), int16(-1));
++		for (const auto &item : _state.items) {
+ 			rooms[item.id] = item.room;
++			states[item.id] = item.state;
++		}
+ 		sample.bank("item_rooms", rooms, ARRAYSIZE(rooms));
++		sample.bank("item_states", states, ARRAYSIZE(states));
+ 		sample.indexed("room_visited", _state.rooms.size(), [&](uint i) { return !_state.rooms[i].isFirstTime; });
+ 	}
+ }
+diff --git a/engines/agi/preagi/winnie.cpp b/engines/agi/preagi/winnie.cpp
+--- a/engines/agi/preagi/winnie.cpp
++++ b/engines/agi/preagi/winnie.cpp
+@@ -1283,6 +1283,7 @@
+ 		sample.variable("preagi", "returned_objects", _gameStateWinnie.nObjRet);
+ 		sample.variable("preagi", "missing_objects", _gameStateWinnie.nObjMiss);
+ 		sample.bank("object_rooms", _gameStateWinnie.iObjRoom, ARRAYSIZE(_gameStateWinnie.iObjRoom));
++		sample.bank("winnie_flags", _gameStateWinnie.fGame, ARRAYSIZE(_gameStateWinnie.fGame));
+ 		sample.variable("preagi", "held_object", _gameStateWinnie.iObjHave);
+ 	}
+ #endif
+diff --git a/engines/agi/preagi/troll.cpp b/engines/agi/preagi/troll.cpp
+--- a/engines/agi/preagi/troll.cpp
++++ b/engines/agi/preagi/troll.cpp
+@@ -391,6 +391,14 @@
+ 	ScummWebTelemetry::Sample sample(_currentRoom, nullptr, -1, true);
+ 	sample.variable("preagi", "treasures", IDI_TRO_MAX_TREASURE - _treasuresLeft);
+ 	sample.bank("inventory", _inventory, IDI_TRO_MAX_TREASURE - _treasuresLeft);
++	// Inventory order depends on the route. Treasure IDs are one-based.
++	byte found[IDI_TRO_MAX_TREASURE] = {};
++	for (int i = 0; i < IDI_TRO_MAX_TREASURE - _treasuresLeft; ++i) {
++		const int id = _inventory[i];
++		if (id >= 1 && id <= IDI_TRO_MAX_TREASURE)
++			found[id - 1] = 1;
++	}
++	sample.bank("treasures_found", found, ARRAYSIZE(found));
+ 	sample.variable("preagi", "completed", completed);
+ }
+ #endif
+diff --git a/engines/sci/engine/kevent.cpp b/engines/sci/engine/kevent.cpp
+--- a/engines/sci/engine/kevent.cpp
++++ b/engines/sci/engine/kevent.cpp
+@@ -155,6 +155,24 @@
+ 			}
+ 		}
+ 	}
++	if (g_sci->getGameId() == GID_ICEMAN) {
++		// Script 314 contains a single class. suitRoom follows four
++		// SCI0 header slots, five Rgn fields and nine submarine fields.
++		int suitRoom = -1;
++		for (const Script *script : scripts) {
++			if (script->getScriptNumber() != 314)
++				continue;
++			for (const auto &entry : script->getObjectMap()) {
++				const Object &obj = entry._value;
++				if (!obj.isFreed() && obj.getVarCount() == 28 && obj.isClass()) {
++					const reg_t value = obj.getVariable(18);
++					if (value.isNumber())
++						suitRoom = value.toSint16();
++				}
++			}
++		}
++		sample.variable("iceman", "suit_room", suitRoom);
++	}
+ 	// Keep truncation independent of load order and hash iteration.
+ 	Common::sort(scripts.begin(), scripts.end(), [](const Script *a, const Script *b) {
+ 		return a->getScriptNumber() < b->getScriptNumber();
+@@ -246,6 +264,47 @@
+ 					sample.bank("inventory_values", awards, ARRAYSIZE(awards));
+ 				}
+ 			}
++			// Global 102 holds a sound object in the intro. Only script
++			// 50 initializes its numeric air supply for the dive.
++			if (g_sci->getGameId() == GID_ICEMAN && count > 102)
++				sample.variable("iceman", "dive_started", globals[102].isNumber() && globals[102].toSint16() > 0);
++#ifdef ENABLE_SCI32
++			// Mother Goose Deluxe script 600. Goal instances append egoTold,
++			// egoSeen, egoHas and egoReturned to Obj. Follow the restored
++			// list on each sample, without invoking any script methods.
++			if (g_sci->getGameId() == GID_MOTHERGOOSEHIRES && count > 249 && s->_segMan->isObject(globals[249])) {
++				SegManager *manager = s->_segMan;
++				const reg_t elements = readSelector(manager, globals[249], SELECTOR(elements));
++				const List *list = elements.isPointer() ? manager->lookupList(elements) : nullptr;
++				if (list) {
++					byte told[19] = {};
++					byte seen[18] = {}; // Peter is a conversation only.
++					reg_t next = list->first;
++					uint i = 0;
++					for (; i < ARRAYSIZE(told) && !next.isNull(); ++i) {
++						const Node *node = manager->lookupNode(next, false);
++						if (!node || !manager->isObject(node->value))
++							break;
++						const Object *goal = manager->getObject(node->value);
++						if (!goal || goal->getVarCount() != 14)
++							break;
++						const uint first = goal->getVarCount() - 4;
++						const reg_t request = goal->getVariable(first);
++						const reg_t pickup = goal->getVariable(first + 1);
++						if (!request.isNumber() || !pickup.isNumber())
++							break;
++						told[i] = request.toUint16() == 1;
++						if (i < ARRAYSIZE(seen))
++							seen[i] = pickup.toUint16() == 1;
++						next = node->succ;
++					}
++					if (i == ARRAYSIZE(told) && next.isNull()) {
++						sample.bank("goal_told", told, ARRAYSIZE(told));
++						sample.bank("goal_seen", seen, ARRAYSIZE(seen));
++					}
++				}
++			}
++#endif
+ 			sampleScriptState(sample, *s->_segMan);
+ 		}
+ 	}

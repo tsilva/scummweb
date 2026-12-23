@@ -17,6 +17,45 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # SetScore awards by script flag number and source.
+  got-the-envelope: { bank: globals, index: 164, mask: 0x0008 } # 204, getWater
+  picked-up-the-bag: { bank: globals, index: 164, mask: 0x0001 } # 207, rm400
+  examined-the-blackboard: { bank: globals, index: 165, mask: 0x2000 } # 210, lookAtTank
+  picked-up-the-soda-can: { bank: globals, index: 165, mask: 0x0400 } # 213, getWater
+  got-water: { bank: globals, index: 165, mask: 0x0100 } # 215, getWater
+  watered-the-gerbil: { bank: globals, index: 165, mask: 0x0080 } # 216, lookAtGerbil
+  got-the-frisbee: { bank: globals, index: 165, mask: 0x0002 } # 222, lookAtBlackBoard/rm380
+  pulled-the-lever: { bank: globals, index: 166, mask: 0x0004 } # 237, rm380
+  climbed-into-the-pool: { bank: globals, index: 166, mask: 0x0002 } # 238, rm380
+  admired-the-city-view: { bank: globals, index: 167, mask: 0x0020 } # 250, rm100
+  collected-the-cage: { bank: globals, index: 167, mask: 0x0002 } # 254, rm120
+  used-the-trident: { bank: globals, index: 167, mask: 0x0001 } # 255, useTrident
+  retrieved-the-conch-shell: { bank: globals, index: 168, mask: 0x8000 } # 256, rm140
+  spoke-to-the-oracle: { bank: globals, index: 168, mask: 0x4000 } # 257, rm140
+  gave-away-the-mask: { bank: globals, index: 168, mask: 0x0200 } # 262, rm140
+  moved-into-a-clean-shell: { bank: globals, index: 168, mask: 0x0010 } # 267, rm160
+  cleared-the-oil: { bank: globals, index: 168, mask: 0x0002 } # 270, rm180
+  spoke-to-demeter: { bank: globals, index: 168, mask: 0x0001 } # 271, rm180
+  got-the-wet-rag: { bank: globals, index: 169, mask: 0x1000 } # 275, rm200
+  got-the-pump: { bank: globals, index: 169, mask: 0x0800 } # 276, rm200
+  collected-the-baggie: { bank: globals, index: 169, mask: 0x0020 } # 282, rm221
+  put-on-the-sea-urchins: { bank: globals, index: 169, mask: 0x0004 } # 285, rm222
+  used-the-steel-cage: { bank: globals, index: 170, mask: 0x0010 } # 299, rm335
+  spoke-to-the-fisherman: { bank: globals, index: 170, mask: 0x0008 } # 300, rm335
+  put-the-jar-to-an-ear: { bank: globals, index: 171, mask: 0x2000 } # 306, rm420
+  got-the-octopus-to-open-the-jar: { bank: globals, index: 171, mask: 0x0100 } # 311, rm480
+  picked-up-the-jar: { bank: globals, index: 171, mask: 0x0020 } # 314, rm480
+  opened-the-submarine-panel: { bank: globals, index: 171, mask: 0x0008 } # 316, RM500
+  examined-the-chest: { bank: globals, index: 172, mask: 0x0200 } # 326, RM540
+  spoke-to-delphineus: { bank: globals, index: 172, mask: 0x0002 } # 334, RM560
+  entered-the-ship: { bank: globals, index: 173, mask: 0x2000 } # 338, rm580
+  spoke-to-cetus: { bank: globals, index: 173, mask: 0x0100 } # 343, rm660
+  # Only these room scripts set the following saved flags.
+  council-119: { bank: globals, index: 159, mask: 0x0100 } # rm160
+  council-120: { bank: globals, index: 159, mask: 0x0080 } # rm160
+  final-fight-98: { bank: globals, index: 158, mask: 0x2000 } # rm580
+  final-fight-135: { bank: globals, index: 160, mask: 0x0100 } # rm580
+  final-fight-100: { bank: globals, index: 158, mask: 0x0800 } # rm580
   # Saved MSB-first n819 flag bank, written by SetScore.
   cleaned-bird: { bank: globals, index: 164, mask: 0x0010 } # 203, lookAtDirtyBirdy
   cleaned-tank: { bank: globals, index: 165, mask: 0x0800 } # 212, lookAtTank
@@ -48,19 +87,52 @@ flags:
 milestones:
   - id: council
     label: "Reached the underwater council"
-    when: { room: council }
+    when: { any: [{ room: council }, { flag: council-119 }, { flag: council-120 }] }
   - id: whale
     label: "Reached the whale"
     when: { room: whale }
   - id: final-fight
     label: "Reached the final confrontation"
-    when: { room: final-fight }
+    when: { any: [{ room: final-fight }, { flag: final-fight-98 }, { flag: final-fight-135 }, { flag: final-fight-100 }] }
+  - id: got-the-envelope
+    label: Got the envelope
+    when: { flag: got-the-envelope }
+  - id: picked-up-the-bag
+    label: Picked up the bag
+    when: { flag: picked-up-the-bag }
+  - id: examined-the-blackboard
+    label: Examined the blackboard
+    when: { flag: examined-the-blackboard }
+  - id: picked-up-the-soda-can
+    label: Picked up the soda can
+    when: { flag: picked-up-the-soda-can }
+  - id: got-water
+    label: Got water
+    when: { flag: got-water }
+  - id: watered-the-gerbil
+    label: Watered the gerbil
+    when: { flag: watered-the-gerbil }
   - id: cleaned-bird
     label: Cleaned the bird
     when: { flag: cleaned-bird }
   - id: cleaned-tank
     label: Cleaned the tank
     when: { flag: cleaned-tank }
+  - id: admired-the-city-view
+    label: Admired the city view
+    when: { flag: admired-the-city-view }
+  - id: collected-the-cage
+    label: Collected the cage
+    when: { flag: collected-the-cage }
+  - id: used-the-trident
+    label: Used the trident
+    when: { flag: used-the-trident }
+  - id: retrieved-the-conch-shell
+    label: Retrieved the conch shell
+    when: { flag: retrieved-the-conch-shell }
+  - id: spoke-to-the-oracle
+    label: Spoke to the oracle
+    when: { flag: spoke-to-the-oracle }
   - id: placed-conch
     label: Placed the conch in the statue’s hands
     when: { flag: placed-conch }
@@ -88,6 +160,36 @@ milestones:
   - id: disposed-bleach
     label: Disposed of the bleach
     when: { flag: disposed-bleach }
+  - id: gave-away-the-mask
+    label: Gave away the mask
+    when: { flag: gave-away-the-mask }
+  - id: moved-into-a-clean-shell
+    label: Moved into a clean shell
+    when: { flag: moved-into-a-clean-shell }
+  - id: cleared-the-oil
+    label: Cleared the oil
+    when: { flag: cleared-the-oil }
+  - id: spoke-to-demeter
+    label: Spoke to Demeter
+    when: { flag: spoke-to-demeter }
+  - id: got-the-wet-rag
+    label: Got the wet rag
+    when: { flag: got-the-wet-rag }
+  - id: got-the-pump
+    label: Got the pump
+    when: { flag: got-the-pump }
+  - id: collected-the-baggie
+    label: Collected the baggie
+    when: { flag: collected-the-baggie }
+  - id: put-on-the-sea-urchins
+    label: Put on the sea urchins
+    when: { flag: put-on-the-sea-urchins }
+  - id: used-the-steel-cage
+    label: Used the steel cage
+    when: { flag: used-the-steel-cage }
+  - id: spoke-to-the-fisherman
+    label: Spoke to the fisherman
+    when: { flag: spoke-to-the-fisherman }
   - id: freed-lobster
     label: Freed the lobster
     when: { flag: freed-lobster }
@@ -97,6 +199,21 @@ milestones:
   - id: recovered-key
     label: Recovered the fallen key
     when: { flag: recovered-key }
+  - id: put-the-jar-to-an-ear
+    label: Put the jar to an ear
+    when: { flag: put-the-jar-to-an-ear }
+  - id: got-the-octopus-to-open-the-jar
+    label: Got the octopus to open the jar
+    when: { flag: got-the-octopus-to-open-the-jar }
+  - id: picked-up-the-jar
+    label: Picked up the jar
+    when: { flag: picked-up-the-jar }
+  - id: opened-the-submarine-panel
+    label: Opened the submarine panel
+    when: { flag: opened-the-submarine-panel }
+  - id: examined-the-chest
+    label: Examined the chest
+    when: { flag: examined-the-chest }
   - id: opened-chest
     label: Opened the chest
     when: { flag: opened-chest }
@@ -121,6 +238,15 @@ milestones:
   - id: wore-diving-suit
     label: Put on the diving suit
     when: { flag: wore-diving-suit }
+  - id: got-the-frisbee
+    label: Got the frisbee
+    when: { flag: got-the-frisbee }
+  - id: pulled-the-lever
+    label: Pulled the lever
+    when: { flag: pulled-the-lever }
+  - id: climbed-into-the-pool
+    label: Climbed into the pool
+    when: { flag: climbed-into-the-pool }
   - id: freed-delphineus
     label: Cut Delphineus free
     when: { flag: freed-delphineus }
@@ -130,6 +256,15 @@ milestones:
   - id: stopped-manta
     label: Stopped the manta ray
     when: { flag: stopped-manta }
+  - id: spoke-to-delphineus
+    label: Spoke to Delphineus
+    when: { flag: spoke-to-delphineus }
+  - id: entered-the-ship
+    label: Entered the ship
+    when: { flag: entered-the-ship }
+  - id: spoke-to-cetus
+    label: Spoke to Cetus
+    when: { flag: spoke-to-cetus }
   - id: removed-harpoon
     label: Removed the harpoon from Cetus
     implies: [whale]

@@ -27,6 +27,9 @@ variables:
   escaped-rubacava: { bank: puzzle_flags, index: 33 } # year_3.cut_scene.hyrofoil
   found-stockings: { bank: puzzle_flags, index: 37 } # ar.wastebasket.lookAt
   raised-la-mancha: { bank: puzzle_flags, index: 42 } # year_3.cut_scene.posidon (also sets flag 44)
+# In _options.lua, enable_cutscene sets a saved menu bit. Pair each
+# unlock with an earlier puzzle flag, since the developer menu can
+# unlock every movie. Exclude movies that also set a scored puzzle.
 milestones:
   - id: cleared-rooftop
     label: Distracted the rooftop pigeons
@@ -43,18 +46,36 @@ milestones:
   - id: filled-turkey-baster
     label: Filled the turkey baster
     when: { variable: filled-turkey-baster, equals: 1 }
+  - id: terry-arrested
+    label: Witnessed Terry’s arrest
+    when: { all: [{ variable: defeated-beavers, equals: 1 }, { bank: cutscenes_enabled, index: 14, equals: 1 }] }
   - id: reached-lighthouse
     label: Reached Lola at the lighthouse
     when: { variable: lighthouse, equals: 1 }
+  - id: left-rubacava
+    label: Sailed from Rubacava
+    when: { all: [{ variable: lighthouse, equals: 1 }, { bank: cutscenes_enabled, index: 16, equals: 1 }] }
   - id: escaped-rubacava
     label: Escaped Rubacava in the hydrofoil
     when: { variable: escaped-rubacava, equals: 1 }
   - id: stole-submarine
     label: Took the submarine
     when: { variable: submarine, equals: 1 }
+  - id: reunited-meche
+    label: Reunited with Meche
+    when: { all: [{ variable: submarine, equals: 1 }, { bank: cutscenes_enabled, index: 20, equals: 1 }] }
   - id: found-stockings
     label: Found the stockings in the wastebasket
     when: { variable: found-stockings, equals: 1 }
+  - id: stocking-scene
+    label: Saw what happened to Meche’s stockings
+    when: { all: [{ variable: submarine, equals: 1 }, { bank: cutscenes_enabled, index: 21, equals: 1 }] }
+  - id: meche-locked-up
+    label: Saw Meche locked up
+    when: { all: [{ variable: submarine, equals: 1 }, { bank: cutscenes_enabled, index: 22, equals: 1 }] }
+  - id: reached-la-mancha
+    label: Reached La Mancha
+    when: { all: [{ variable: submarine, equals: 1 }, { bank: cutscenes_enabled, index: 23, equals: 1 }] }
   - id: raised-la-mancha
     label: Raised the Limbo’s sister ship, the La Mancha
     when: { variable: raised-la-mancha, equals: 1 }

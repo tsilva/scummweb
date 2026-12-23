@@ -11,7 +11,7 @@ edition:
 telemetry: snapshot
 completion_milestone: winning-ending
 rooms:
-  asteroid-approach: 46
+  asteroid-approach: 48 # Logic 46 is the cockpit. Logic 7 takes the shuttle to the asteroid exterior.
   clone-launch-controls: 86
   escape-pod: 93
   labion-landing: 8 # Logic 8 opens the shuttle hatch and sends Roger to room 46.
@@ -29,9 +29,27 @@ flags:
   aborted-clone-launch: { bank: flag_bytes, index: 14, mask: 8 } # Flag 115. Logic 86 awards points, sets the flag and writes variable 144 = 2.
   entered-sleep-chamber: { bank: flag_bytes, index: 24, mask: 32 } # Flag 197. Logic 93 awards points for using the chamber.
 milestones:
+  - id: got-supporter
+    label: Took the athletic supporter
+    when: { bank: flag_bytes, index: 7, mask: 0x0002, equals: 0x0002 } # Flag 57, logic 3
+  - id: got-puzzle
+    label: Took the puzzle
+    when: { bank: flag_bytes, index: 7, mask: 0x0004, equals: 0x0004 } # Flag 58, logic 3
   - id: labion-landing
     label: "Reached the shuttle on Labion"
     when: { room: labion-landing }
+  - id: silenced-beacon
+    label: Silenced the wrecked hovercraft’s beacon
+    when: { bank: flag_bytes, index: 10, mask: 0x0010, equals: 0x0010 } # Flag 84, logic 10
+  - id: got-spore
+    label: Collected a spore
+    when: { bank: flag_bytes, index: 25, mask: 0x0004, equals: 0x0004 } # Flag 202, logic 20
+  - id: picked-berries
+    label: Picked the red berries
+    when: { bank: flag_bytes, index: 25, mask: 0x0008, equals: 0x0008 } # Flag 203, logic 21
+  - id: used-berries
+    label: Applied the berries
+    when: { bank: flag_bytes, index: 24, mask: 0x0080, equals: 0x0080 } # Flag 199, logic 0
   - id: dived-underwater
     label: Dived beneath the swamp
     when: { flag: dived-underwater }
@@ -41,14 +59,38 @@ milestones:
   - id: recruited-boulder-help
     label: Asked the pink creatures to move the boulder
     when: { flag: recruited-boulder-help }
+  - id: lit-cave
+    label: Used the glowing gem to light the cave
+    when: { bank: flag_bytes, index: 25, mask: 0x0040, equals: 0x0040 } # Flag 206, logic 25
+  - id: reached-falls
+    label: Reached the underground waterfalls
+    when: { bank: flag_bytes, index: 25, mask: 0x0080, equals: 0x0080 } # Flag 207, logic 39
+  - id: blew-whistle
+    label: Summoned the beast with the whistle
+    when: { bank: flag_bytes, index: 26, mask: 0x0001, equals: 0x0001 } # Flag 208, logic 44
+  - id: picked-up-rock
+    label: Picked up a small rock
+    when: { bank: flag_bytes, index: 26, mask: 0x0002, equals: 0x0002 } # Flag 209, logic 44
+  - id: used-keycard
+    label: Used the elevator keycard
+    when: { bank: flag_bytes, index: 15, mask: 0x0040, equals: 0x0040 } # Flag 126, logic 45
+  - id: left-labion
+    label: Took off from Labion
+    when: { bank: flag_bytes, index: 15, mask: 0x0080, equals: 0x0080 } # Flag 127, logic 46
   - id: approached-asteroid
     label: Approached Vohaul’s asteroid
+    implies: [labion-landing]
     when: { room: asteroid-approach }
+  - id: got-basket
+    label: Picked up the wastebasket
+    when: { bank: flag_bytes, index: 13, mask: 0x0020, equals: 0x0020 } # Flag 109, logic 83
   - id: reached-clone-controls
     label: Reached the clone launch controls
+    implies: [approached-asteroid]
     when: { room: clone-launch-controls }
   - id: vohaul-jar
     label: "Reached the inside of Vohaul’s jar"
+    implies: [approached-asteroid]
     when: { room: vohaul-jar }
   - id: returned-to-normal-size
     label: Returned to normal size after escaping the jar
@@ -60,6 +102,7 @@ milestones:
     when: { flag: aborted-clone-launch }
   - id: entered-sleep-chamber
     label: "Entered the escape pod’s sleep chamber"
+    implies: [approached-asteroid]
     when: { flag: entered-sleep-chamber }
   - id: winning-ending
     label: Escaped Vohaul and stopped the clone launch

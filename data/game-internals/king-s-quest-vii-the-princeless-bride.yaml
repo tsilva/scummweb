@@ -18,6 +18,21 @@ variables:
   chapter: { bank: globals, index: 122 } # One-based during play, zero-based in the selection menu.
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  retrieved-the-puzzle-piece: { bank: globals, index: 130, mask: 0x4000 } # 49, rm1460
+  put-the-mold-in-water: { bank: globals, index: 131, mask: 0x0080 } # 72, rm2050
+  picked-up-the-toad: { bank: globals, index: 132, mask: 0x0080 } # 88, rm2450
+  got-the-chicken: { bank: globals, index: 134, mask: 0x0040 } # 121, rm5000
+  opened-the-drawer: { bank: globals, index: 134, mask: 0x0008 } # 124, rm5250
+  collected-kernel: { bank: globals, index: 132, mask: 0x2000 } # 82, insetCode
+  caught-spark: { bank: globals, index: 151, mask: 0x1000 } # 387, rm2050
+  took-flower: { bank: globals, index: 143, mask: 0x4000 } # 257, rm2350
+  bit-moon: { bank: globals, index: 142, mask: 0x0040 } # 249, takeABiteOutOfMoon
+  # Only these room scripts set the following saved flags.
+  reached-etheria-gate-445: { bank: globals, index: 154, mask: 0x0004 } # rm5400
+  reached-etheria-gate-405: { bank: globals, index: 152, mask: 0x0400 } # rm5400
+  reached-etheria-gate-529: { bank: globals, index: 160, mask: 0x4000 } # rm5400
+  reached-grand-finale-252: { bank: globals, index: 142, mask: 0x0008 } # rm2208
   # ExitButton.sc stores numbered flags most-significant bit first.
   # These flags are not preloaded by the chapter-selection routine in kqChapCode.sc.
   gila-comb: { bank: globals, index: 160, mask: 0x0400 } # Flag 533, rm1000.
@@ -44,12 +59,21 @@ milestones:
   - id: collected-powder
     label: Collected the bug-reducing powder
     when: { flag: collected-powder }
+  - id: collected-kernel
+    label: Collected the corn kernel
+    when: { flag: collected-kernel }
+  - id: retrieved-the-puzzle-piece
+    label: Retrieved the puzzle piece
+    when: { flag: retrieved-the-puzzle-piece }
   - id: reached-chapter-2
     label: Recovered the golden comb and completed chapter 1
     when: { flag: gila-comb }
   - id: used-enchanted-rope
     label: Used the enchanted rope to reach the bucket
     when: { flag: enchanted-rope }
+  - id: caught-spark
+    label: Caught a spark in the lantern
+    when: { flag: caught-spark }
   - id: traded-gem
     label: Traded the gem for the hammer and chisel
     when: { flag: traded-gem }
@@ -59,37 +83,45 @@ milestones:
   - id: collected-right-bowl
     label: Collected the right bowl
     when: { flag: collected-right-bowl }
+  - id: put-the-mold-in-water
+    label: Put the mold in water
+    when: { flag: put-the-mold-in-water }
+  - id: picked-up-the-toad
+    label: Picked up the toad
+    when: { flag: picked-up-the-toad }
   - id: collected-beetle
     label: Collected the beetle
     when: { flag: collected-beetle }
-  - id: reached-chapter-3
-    label: Completed chapter 2 in play
-    implies: [used-enchanted-rope]
-    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 2550 }, { variable: chapter, equals: 2 }] }
   - id: removed-spike
     label: Removed the spike from Attis
     when: { flag: removed-spike }
   - id: collected-nectar
     label: Collected the flower nectar
     when: { flag: collected-nectar }
-  - id: reached-chapter-4
-    label: Completed chapter 3 in play
-    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 5300 }, { variable: chapter, equals: 3 }] }
+  - id: took-flower
+    label: Picked the fragrant flower
+    when: { flag: took-flower }
   - id: collected-medal
     label: Collected the Horseman’s medal
     when: { flag: collected-medal }
+  - id: got-the-chicken
+    label: Got the chicken
+    when: { flag: got-the-chicken }
+  - id: opened-the-drawer
+    label: Opened the drawer
+    when: { flag: opened-the-drawer }
+  - id: bit-moon
+    label: Took a bite out of the moon
+    when: { flag: bit-moon }
   - id: returned-bone
     label: Returned the bone
     when: { flag: returned-bone }
   - id: collected-crystal-shaft
     label: Collected the crystal shaft
     when: { flag: collected-crystal-shaft }
-  - id: reached-chapter-5
-    label: Completed chapter 4 in play
-    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 2202 }, { variable: chapter, equals: 4 }] }
   - id: reached-etheria-gate
     label: Reached the gate to Etheria
-    when: { room: etheria-gate }
+    when: { any: [{ room: etheria-gate }, { flag: reached-etheria-gate-445 }, { flag: reached-etheria-gate-405 }, { flag: reached-etheria-gate-529 }] }
   - id: reached-etheria
     label: Reached Etheria
     when: { flag: reached-etheria }
@@ -99,13 +131,24 @@ milestones:
   - id: took-dream-tapestry
     label: Took the dream tapestry
     when: { flag: took-dream-tapestry }
-  - id: reached-chapter-6
-    label: Completed chapter 5 in play
-    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 6010 }, { variable: chapter, equals: 5 }] }
   - id: reached-grand-finale
     label: Reached the grand finale
-    when: { room: grand-finale }
+    when: { any: [{ room: grand-finale }, { flag: reached-grand-finale-252 }] }
   - id: winning-ending
     label: Reached the royal ending
     implies: [reached-grand-finale]
     when: { all: [{ room: royal-ending }, { variable: previous-room, equals: 2208 }] }
+observations:
+  - id: reached-chapter-3
+    label: Completed chapter 2 in play
+    implies: [used-enchanted-rope]
+    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 2550 }, { variable: chapter, equals: 2 }] }
+  - id: reached-chapter-4
+    label: Completed chapter 3 in play
+    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 5300 }, { variable: chapter, equals: 3 }] }
+  - id: reached-chapter-5
+    label: Completed chapter 4 in play
+    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 2202 }, { variable: chapter, equals: 4 }] }
+  - id: reached-chapter-6
+    label: Completed chapter 5 in play
+    when: { all: [{ room: chapter-transition }, { variable: previous-room, equals: 6010 }, { variable: chapter, equals: 5 }] }

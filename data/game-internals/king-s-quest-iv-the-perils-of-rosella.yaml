@@ -30,24 +30,39 @@ variables:
   found-pandoras-box: { bank: globals, index: 218 } # Room69
   unlocked-lolottes-door: { bank: globals, index: 220 } # Room82
 milestones:
-  - id: cottage-kitchen
-    label: "Entered the dwarfs’ cottage"
-    when: { any: [{ room: cottage-kitchen }, { variable: cleaned-cottage, one_of: [1, 2] }] }
-  - id: lolotte-castle-hall
-    label: "Reached Lolotte’s castle hall"
-    when: { room: lolotte-castle-hall }
   - id: cleaned-cottage
     label: Cleaned the dwarfs’ cottage
     when: { variable: cleaned-cottage, one_of: [1, 2] }
+  - id: cleaned-table
+    label: Cleaned the dwarfs’ table
+    when: { bank: globals, index: 177, equals: 1 } # Room54, cleanTable
   - id: chopped-tree
     label: Chopped down the tree with the axe
     when: { variable: chopped-tree, equals: 1 }
+  - id: found-shakespeare
+    label: Found the book of Shakespeare’s works
+    when: { bank: globals, index: 128, equals: 1 } # Room67
+  - id: noticed-portrait
+    label: Followed the gaze of the portrait
+    when: { bank: globals, index: 129, equals: 1 } # Room67
+  - id: found-latch
+    label: Discovered the hidden latch
+    when: { bank: globals, index: 130, equals: 1 } # Room67
   - id: opened-library-passage
     label: Opened the secret library passage
     when: { variable: opened-library-passage, equals: 1 }
   - id: wore-crown
     label: Used the crown to turn into a frog
     when: { variable: wore-crown, equals: 1 }
+  - id: looked-through-keyhole
+    label: Looked through the closet keyhole
+    when: { bank: globals, index: 166, equals: 1 } # Room51
+  - id: ogress-chase
+    label: Triggered the ogress chase
+    when: { bank: globals, index: 167, equals: 1 } # Room50
+  - id: swallowed-by-whale
+    label: Was swallowed by the whale
+    when: { bank: globals, index: 183, equals: 1 } # Room44
   - id: called-dolphin
     label: Called the dolphin with the silver whistle
     when: { variable: called-dolphin, equals: 1 }
@@ -63,6 +78,12 @@ milestones:
   - id: found-pandoras-box
     label: Found Pandora’s box in the crypt
     when: { variable: found-pandoras-box, equals: 1 }
+  - id: dropped-rope
+    label: Dropped the rope
+    when: { bank: globals, index: 170, equals: 1 } # Room69
+  - id: placed-board
+    label: Placed the board
+    when: { bank: globals, index: 201, equals: 1 } # Room78
   - id: unlocked-lolottes-door
     label: Unlocked Lolotte’s door
     when: { variable: unlocked-lolottes-door, equals: 1 }
@@ -75,12 +96,19 @@ milestones:
   - id: defeated-lolotte
     label: Defeated Lolotte with Cupid’s arrow
     when: { all: [{ variable: lolotte-alive, equals: 0 }, { variable: unlocked-lolottes-door, equals: 1 }] }
-  - id: returned-to-daventry
-    label: Returned to Daventry
-    when: { room: castle-ending }
   - id: winning-ending
     label: Healed King Graham
     when:
       all:
         - { room: castle-ending }
         - { variable: game-hour, equals: 0 }
+observations:
+  - id: cottage-kitchen
+    label: "Entered the dwarfs’ cottage"
+    when: { room: cottage-kitchen }
+  - id: lolotte-castle-hall
+    label: "Reached Lolotte’s castle hall"
+    when: { room: lolotte-castle-hall }
+  - id: returned-to-daventry
+    label: Returned to Daventry
+    when: { room: castle-ending }

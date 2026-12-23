@@ -18,13 +18,43 @@ variables:
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
   verdict: { bank: globals, index: 151 } # Script 421 selects the wedding for verdict 10; lesser outcomes share the credits.
 flags:
+  # SetScore awards by script flag number and source.
+  replenished-the-purse-from-the-chest: { bank: globals, index: 216, mask: 0x4000 } # 193, rm140
+  made-the-ivy-grow: { bank: globals, index: 209, mask: 0x0800 } # 84, rm700
+  opened-the-door-to-the-hedge-maze: { bank: globals, index: 209, mask: 0x0001 } # 95, rm480
+  # SetScore with a second argument records the first award in the same flag bank.
+  recovered-horn: { bank: globals, index: 214, mask: 0x0010 } # 171, rm140
+  helped-beggar: { bank: globals, index: 213, mask: 0x0002 } # 158, rm280
+  took-slipper: { bank: globals, index: 207, mask: 0x0400 } # 53, marian_226
   # SetFlag in Main.sc uses MSB-first words starting at global 204.
   helped-woman: { bank: globals, index: 214, mask: 0x0004 } # 173, theMan_29
   helped-poacher: { bank: globals, index: 214, mask: 0x0002 } # 174, theMan_8
   found-fire-ring: { bank: globals, index: 210, mask: 0x0400 } # 101, thePuzzleBox
   resolved-jeweler: { bank: globals, index: 211, mask: 0x4000 } # 113, jew
   spared-jeweler: { bank: globals, index: 213, mask: 0x0080 } # 152, jew; two peaceful routes
+  helped-fair-beggar: { bank: globals, index: 213, mask: 0x0200 } # 150, rm300
+  received-comb: { bank: globals, index: 209, mask: 0x2000 } # 82, rm370
+  gave-comb: { bank: globals, index: 207, mask: 0x8000 } # 48, rm210
+  helped-simon: { bank: globals, index: 209, mask: 0x0100 } # 87, rm190
+  robbed-abbot: { bank: globals, index: 209, mask: 0x0200 } # 86, rm460
+  found-bucket: { bank: globals, index: 211, mask: 0x0010 } # 123, rm530
+  escaped-barrel: { bank: globals, index: 212, mask: 0x0008 } # 140, rm550
+  left-coins: { bank: globals, index: 214, mask: 0x0400 } # 165, rm570
+  took-hand-scroll: { bank: globals, index: 212, mask: 0x0002 } # 142, scrolls
+  received-fulk-scroll: { bank: globals, index: 209, mask: 0x1000 } # 83, rm650
+  offered-fulk-money: { bank: globals, index: 210, mask: 0x8000 } # 96, rm680
+  showed-emerald: { bank: globals, index: 212, mask: 0x0001 } # 143, rm210
+  healed-marian: { bank: globals, index: 207, mask: 0x0002 } # 62, rm210
 milestones:
+  - id: recovered-horn
+    label: Recovered the horn
+    when: { flag: recovered-horn }
+  - id: replenished-the-purse-from-the-chest
+    label: Replenished the purse from the chest
+    when: { flag: replenished-the-purse-from-the-chest }
+  - id: helped-beggar
+    label: Gave money to the beggar
+    when: { flag: helped-beggar }
   - id: helped-woman
     label: Rescued the woman on Watling Street
     when: { flag: helped-woman }
@@ -34,12 +64,69 @@ milestones:
   - id: found-fire-ring
     label: Opened the puzzle box and found the fire ring
     when: { flag: found-fire-ring }
+  - id: took-slipper
+    label: Picked up the glass slipper
+    when: { flag: took-slipper }
   - id: resolved-jeweler
     label: Settled the dispute with the jeweler
     when: { flag: resolved-jeweler }
   - id: spared-jeweler
     label: Let the jeweler go unharmed
     when: { flag: spared-jeweler }
+  - id: helped-fair-beggar
+    label: Gave money to the beggar at the fair
+    when: { flag: helped-fair-beggar }
+  - id: received-comb
+    label: Traded the slipper for the silver comb
+    when: { flag: received-comb }
+  - id: gave-comb
+    label: Gave the silver comb to Marian
+    when: { flag: gave-comb }
+  - id: made-the-ivy-grow
+    label: Made the ivy grow
+    when: { flag: made-the-ivy-grow }
+  - id: helped-simon
+    label: Gave money to Simon
+    when: { flag: helped-simon }
+  - id: robbed-abbot
+    label: Took the abbot’s money
+    when: { flag: robbed-abbot }
+  - id: opened-the-door-to-the-hedge-maze
+    label: Opened the door to the hedge maze
+    when: { flag: opened-the-door-to-the-hedge-maze }
+  - id: found-bucket
+    label: Discovered the bucket in the ceiling
+    when: { flag: found-bucket }
+  - id: escaped-barrel
+    label: Reached the tunnel by way of the barrel
+    when: { flag: escaped-barrel }
+  - id: left-coins
+    label: Left coins in the dungeon
+    when: { flag: left-coins }
+  - id: took-hand-scroll
+    label: Hid the hand scroll in a sleeve
+    when: { flag: took-hand-scroll }
+  - id: received-fulk-scroll
+    label: Obtained Fulk’s scroll
+    when: { flag: received-fulk-scroll }
+  - id: offered-fulk-money
+    label: Offered money to Fulk
+    when: { flag: offered-fulk-money }
+  - id: showed-emerald
+    label: Showed Marian the emerald
+    when: { flag: showed-emerald }
+  - id: healed-marian
+    label: Healed Marian with the emerald and diamond
+    when: { flag: healed-marian }
+  - id: winning-ending
+    label: "Won the title and married Marian"
+    implies: [judgement]
+    when:
+      all:
+        - { room: ending }
+        - { variable: previous-room, equals: 421 }
+        - { variable: verdict, equals: 10 }
+observations:
   - id: tunnels
     label: "Reached the monastery tunnels"
     when: { room: tunnels }
@@ -49,11 +136,3 @@ milestones:
   - id: judgement
     label: "Reached King Richard’s judgement"
     when: { room: judgement }
-  - id: winning-ending
-    label: "Won the title and married Marian"
-    implies: [judgement]
-    when:
-      all:
-        - { room: ending }
-        - { variable: previous-room, equals: 421 }
-        - { variable: verdict, equals: 10 }

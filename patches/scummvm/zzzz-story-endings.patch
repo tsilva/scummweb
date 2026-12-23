@@ -1,0 +1,333 @@
+diff --git a/engines/adl/adl.cpp b/engines/adl/adl.cpp
+--- a/engines/adl/adl.cpp
++++ b/engines/adl/adl.cpp
+@@ -808,6 +808,21 @@
+ 	_state.moves++;
+ }
+ 
++#ifdef __EMSCRIPTEN__
++void AdlEngine::sampleStory(uint message) {
++	ScummWebTelemetry::Sample sample(_state.room, nullptr, -1, message != 0);
++	sample.variable("story", "message", message);
++	sample.bank("vars", _state.vars.data(), _state.vars.size());
++	if (sample) {
++		int16 rooms[256];
++		Common::fill(rooms, rooms + ARRAYSIZE(rooms), int16(-1));
++		for (const auto &item : _state.items)
++			rooms[item.id] = item.room;
++		sample.bank("item_rooms", rooms, ARRAYSIZE(rooms));
++	}
++}
++#endif
++
+ Common::Error AdlEngine::run() {
+ 	_display = Display_A2_create();
+ 	if (!_display)
+@@ -851,17 +866,7 @@
+ 
+ 	while (!(_isQuitting || shouldQuit())) {
+ #ifdef __EMSCRIPTEN__
+-		{
+-			ScummWebTelemetry::Sample sample(_state.room);
+-			sample.bank("vars", _state.vars.data(), _state.vars.size());
+-			if (sample) {
+-				int16 rooms[256];
+-				Common::fill(rooms, rooms + ARRAYSIZE(rooms), int16(-1));
+-				for (const auto &item : _state.items)
+-					rooms[item.id] = item.room;
+-				sample.bank("item_rooms", rooms, ARRAYSIZE(rooms));
+-			}
+-		}
++		sampleStory();
+ #endif
+ 		gameLoop();
+ 	}
+diff --git a/engines/adl/adl.h b/engines/adl/adl.h
+--- a/engines/adl/adl.h
++++ b/engines/adl/adl.h
+@@ -272,6 +272,9 @@
+ 	GameVersion getGameVersion() const { return Adl::getGameVersion(*_gameDescription); }
+ 	Common::Language getLanguage() const { return Adl::getLanguage(*_gameDescription); }
+ 	virtual void gameLoop();
++#ifdef __EMSCRIPTEN__
++	void sampleStory(uint message = 0);
++#endif
+ 	virtual void loadState(Common::ReadStream &stream);
+ 	virtual void saveState(Common::WriteStream &stream);
+ 	Common::String readString(Common::ReadStream &stream, byte until = 0, const char *key = "") const;
+diff --git a/engines/adl/hires1.cpp b/engines/adl/hires1.cpp
+--- a/engines/adl/hires1.cpp
++++ b/engines/adl/hires1.cpp
+@@ -449,6 +449,11 @@
+ }
+ 
+ void HiRes1Engine::printMessage(uint idx) {
++#ifdef __EMSCRIPTEN__
++	// The winning global command immediately runs RESTART before the next input loop.
++	if (idx == 164)
++		sampleStory(idx);
++#endif
+ 	// In the English version, messages with hardcoded overrides don't delay
+ 	// after printing. It's unclear if this is a bug or not. In most cases
+ 	// the slow drawing of the room will give the player a chance to read
+diff --git a/engines/cge/cge_main.cpp b/engines/cge/cge_main.cpp
+--- a/engines/cge/cge_main.cpp
++++ b/engines/cge/cge_main.cpp
+@@ -1429,7 +1429,7 @@
+ 	while (!_endGame && !_quitFlag) {
+ #ifdef __EMSCRIPTEN__
+ 		{
+-			ScummWebTelemetry::Sample sample(_now);
++			ScummWebTelemetry::Sample sample(_now, nullptr, -1, _flag[3]); // FINIS may last one tick
+ 			sample.bank("flags", _flag, ARRAYSIZE(_flag));
+ 			if (sample) {
+ 				// CGE.INI object references. SEND moves used items to scene -1.
+diff --git a/engines/cge2/cge2_main.cpp b/engines/cge2/cge2_main.cpp
+--- a/engines/cge2/cge2_main.cpp
++++ b/engines/cge2/cge2_main.cpp
+@@ -538,11 +538,19 @@
+ 			// References in CGE.INI use scene:object. Engine locate() mutates _taken.
+ 			const int refs[] = {0x0116, 0x0304, 0x030b, 0x0310, 0x0314, 0x0315, 0x040d,
+ 				0x0601, 0x0711, 0x0719, 0x0b09, 0x0c16, 0x0c1a, 0x0e13, 0x1028, 0x1210,
+-				0x130c, 0x170c, 0x17d6, 0x1813};
++				0x130c, 0x170c, 0x17d6, 0x1811, 0x1813};
++			auto findSprite = [this](int ref) -> const Sprite * {
++				const Sprite *sprite = _vga->_showQ->locate(ref);
++				return sprite ? sprite : _spare->locate(ref);
++			};
+ 			for (int ref : refs) {
+-				const Sprite *sprite = _vga->_showQ->locate(ref);
+-				if (!sprite)
+-					sprite = _spare->locate(ref);
++				const Sprite *sprite = findSprite(ref);
++				// SETREF changes the rat (03KOTMIN) and alien (23UFO) in place.
++				// Keep the original keys through pickup, use and restore.
++				if (!sprite && ref == 0x0c16)
++					sprite = findSprite(0x0c7a);
++				if (!sprite && ref == 0x17d6)
++					sprite = findSprite(0x170e);
+ 				if (sprite)
+ 					sample.variable("sprite_scenes", Common::String::format("%d:%d", ref >> 8, ref & 255).c_str(), sprite->_scene);
+ 			}
+diff --git a/engines/drascula/animation.cpp b/engines/drascula/animation.cpp
+--- a/engines/drascula/animation.cpp
++++ b/engines/drascula/animation.cpp
+@@ -19,6 +19,7 @@
+  *
+  */
+ 
++#include "engines/scummweb-telemetry.h"
+ #include "engines/scummweb-intro.h"
+ #include "drascula/drascula.h"
+ 
+@@ -1669,6 +1670,14 @@
+ 	(void)animate("fin.bin", 14);
+ 	playMusic(13);
+ 	flags[5] = 1;
++#ifdef __EMSCRIPTEN__
++	// The chapter-six victory cutscene runs outside the regular sampling loop.
++	{
++		ScummWebTelemetry::Sample sample(_roomNumber, nullptr, -1, true);
++		sample.bank("flags", flags, NUM_FLAGS);
++		sample.variable("story", "chapter", currentChapter);
++	}
++#endif
+ 	(void)animate("drf.bin", 16);
+ 	fadeToBlack(0);
+ 	clearRoom();
+diff --git a/engines/glk/events.cpp b/engines/glk/events.cpp
+--- a/engines/glk/events.cpp
++++ b/engines/glk/events.cpp
+@@ -122,8 +122,13 @@
+ 			sample.variable("event_state", "timer_interval_ms", _timerMilli);
+ 			if (sample && g_vm->getInterpreterType() == INTERPRETER_ZCODE) {
+ 				int16 points;
+-				if (static_cast<ZCode::ZCode *>(g_vm)->readStoryScore(points))
++				const auto *story = static_cast<ZCode::ZCode *>(g_vm);
++				if (story->readStoryScore(points)) {
+ 					sample.variable("zcode_status", "score", points);
++					sample.variable("zcode_status", "checksum", story->storyChecksum());
++					sample.variable("zcode_status", "pc", story->storyPC());
++					sample.variable("zcode_status", "caller_pc", story->storyCallerPC());
++				}
+ 			}
+ 		}
+ #endif
+diff --git a/engines/glk/zcode/processor.h b/engines/glk/zcode/processor.h
+--- a/engines/glk/zcode/processor.h
++++ b/engines/glk/zcode/processor.h
+@@ -1758,6 +1758,15 @@
+ 	 */
+ 	void setPC(uint addr) { pcp = zmp + addr; }
+ 
++#ifdef __EMSCRIPTEN__
++	// Inverse of Processor::call's split return address. Zero means no caller.
++	uint storyCallerPC() const {
++		if (!_frameCount || !_fp || _fp < _stack || _fp > _stack + STACK_SIZE - 4)
++			return 0;
++		return (uint(_fp[3]) << 9) | _fp[2];
++	}
++#endif
++
+ 	 /**@}*/
+ };
+ 
+diff --git a/engines/glk/zcode/zcode.h b/engines/glk/zcode/zcode.h
+--- a/engines/glk/zcode/zcode.h
++++ b/engines/glk/zcode/zcode.h
+@@ -67,6 +67,8 @@
+ 
+ #ifdef __EMSCRIPTEN__
+ 	// V3's status line stores signed points in the second global, except in timed games.
++	uint storyChecksum() const { return h_checksum; }
++	uint storyPC() const { return pcp ? getPC() : 0; }
+ 	bool readStoryScore(int16 &points) const {
+ 		if (!zmp || h_version != V3 || (h_config & CONFIG_TIME) || h_globals < 64 ||
+ 				uint(h_globals) + 4 > h_dynamic_size || h_dynamic_size > story_size)
+diff --git a/engines/lure/game.cpp b/engines/lure/game.cpp
+--- a/engines/lure/game.cpp
++++ b/engines/lure/game.cpp
+@@ -125,6 +125,30 @@
+ 	Screen::getReference().update();
+ }
+ 
++#ifdef __EMSCRIPTEN__
++void Game::sampleStory(bool endgame) {
++	Resources &res = Resources::getReference();
++	ValueTableData &fields = res.fieldList();
++	ScummWebTelemetry::Sample sample(Room::getReference().roomNumber(), nullptr, -1, endgame);
++	sample.variable("story", "endgame", endgame);
++	sample.bank("value_fields", fields.telemetryData(), fields.size());
++	if (sample) {
++		byte flags[256] = {};
++		for (const auto &entry : res.roomData()) {
++			if (entry->roomNumber < ARRAYSIZE(flags))
++				flags[entry->roomNumber] = entry->flags;
++		}
++		sample.bank("room_flags", flags, ARRAYSIZE(flags));
++		const uint16 ids[] = {BOTTLE_HOTSPOT_ID, 0x2713, BOOK_ID};
++		for (uint16 id : ids) {
++			const HotspotData *item = res.getHotspot(id);
++			if (item)
++				sample.variable("hotspot_rooms", Common::String::format("%u", id).c_str(), item->roomNumber);
++		}
++	}
++}
++#endif
++
+ void Game::execute() {
+ 	OSystem &system = *g_system;
+ 	LureEngine &engine = LureEngine::getReference();
+@@ -286,24 +310,7 @@
+ 
+ 			system.updateScreen();
+ #ifdef __EMSCRIPTEN__
+-			{
+-				ScummWebTelemetry::Sample sample(room.roomNumber());
+-				sample.bank("value_fields", fields.telemetryData(), fields.size());
+-				if (sample) {
+-					byte flags[256] = {};
+-					for (const auto &entry : res.roomData()) {
+-						if (entry->roomNumber < ARRAYSIZE(flags))
+-							flags[entry->roomNumber] = entry->flags;
+-					}
+-					sample.bank("room_flags", flags, ARRAYSIZE(flags));
+-					const uint16 ids[] = {BOTTLE_HOTSPOT_ID, 0x2713, BOOK_ID};
+-					for (uint16 id : ids) {
+-						const HotspotData *item = res.getHotspot(id);
+-						if (item)
+-							sample.variable("hotspot_rooms", Common::String::format("%u", id).c_str(), item->roomNumber);
+-					}
+-				}
+-			}
++			sampleStory(false);
+ #endif
+ 			system.delayMillis(10);
+ 		}
+diff --git a/engines/lure/game.h b/engines/lure/game.h
+--- a/engines/lure/game.h
++++ b/engines/lure/game.h
+@@ -68,6 +68,9 @@
+ 
+ 	static bool isCreated();
+ 	static Game &getReference();
++#ifdef __EMSCRIPTEN__
++	static void sampleStory(bool endgame);
++#endif
+ 	void saveToStream(Common::WriteStream *stream);
+ 	void loadFromStream(Common::ReadStream *stream);
+ 
+diff --git a/engines/lure/scripts.cpp b/engines/lure/scripts.cpp
+--- a/engines/lure/scripts.cpp
++++ b/engines/lure/scripts.cpp
+@@ -187,6 +187,10 @@
+ }
+ 
+ void Script::endgameSequence(uint16 v1, uint16 v2, uint16 v3) {
++#ifdef __EMSCRIPTEN__
++	// This script owns the final animations and quits without another frame.
++	Game::sampleStory(true);
++#endif
+ 	LureEngine &engine = LureEngine::getReference();
+ 	Screen &screen = Screen::getReference();
+ 	Mouse &mouse = Mouse::getReference();
+diff --git a/engines/sword25/fmv/movieplayer.cpp b/engines/sword25/fmv/movieplayer.cpp
+--- a/engines/sword25/fmv/movieplayer.cpp
++++ b/engines/sword25/fmv/movieplayer.cpp
+@@ -63,6 +63,7 @@
+ 	if (isMovieLoaded())
+ 		unloadMovie();
+ #ifdef __EMSCRIPTEN__
++	_browserOutro = filename == "/rooms/chh/fmv/outro1.ogv" || filename == "/rooms/chh/fmv/outro2.ogv";
+ 	const bool openingStory = filename == "/rooms/apt/fmv/intro.ogv";
+ 	_browserOpeningMovie = openingStory || filename == "/rooms/apt/fmv/logo.ogv";
+ 	if (!openingStory)
+@@ -128,6 +129,7 @@
+ 	if (_browserOpeningMovie)
+ 		ScummWebIntro::skipRequested(false);
+ 	_browserOpeningMovie = false;
++	_browserOutro = false;
+ #endif
+ 	_decoder.close();
+ 	_outputBitmap.erase();
+diff --git a/engines/sword25/fmv/movieplayer.h b/engines/sword25/fmv/movieplayer.h
+--- a/engines/sword25/fmv/movieplayer.h
++++ b/engines/sword25/fmv/movieplayer.h
+@@ -71,6 +71,7 @@
+ 	bool loadMovie(const Common::String &filename, uint z);
+ #if defined(__EMSCRIPTEN__) && defined(USE_THEORADEC)
+ 	bool browserOpeningSkip();
++	bool browserOutro() const { return _browserOutro; }
+ #endif
+ 
+ 	/**
+@@ -151,6 +152,7 @@
+ 	RenderObjectPtr<Bitmap>	_outputBitmap;
+ #ifdef __EMSCRIPTEN__
+ 	bool _browserOpeningMovie = false;
++	bool _browserOutro = false;
+ 	bool _browserSkipOpening = false;
+ #endif
+ #endif
+diff --git a/engines/sword25/kernel/kernel_script.cpp b/engines/sword25/kernel/kernel_script.cpp
+--- a/engines/sword25/kernel/kernel_script.cpp
++++ b/engines/sword25/kernel/kernel_script.cpp
+@@ -29,6 +29,7 @@
+  */
+ 
+ #include "engines/scummweb-telemetry.h"
++#include "sword25/fmv/movieplayer.h"
+ 
+ #include "sword25/kernel/common.h"
+ #include "sword25/kernel/kernel.h"
+@@ -301,6 +302,10 @@
+ 	{
+ 		ScummWebTelemetry::Sample sample;
+ 		if (sample) {
++#ifdef USE_THEORADEC
++			MoviePlayer *movie = Kernel::getInstance()->getFMV();
++			sample.variable("story", "outro", movie && movie->isMovieLoaded() && movie->browserOutro());
++#endif
+ 			// InitRooms initializes every room. Read scalar flags without invoking Lua metamethods.
+ 			static const struct { const char *room, *field; } fields[] = {
+ 				{"Str", "TalkedToFlowerseller"}, {"Frn", "FirstEnter"}, {"Apt", "KnowsIrvine"},

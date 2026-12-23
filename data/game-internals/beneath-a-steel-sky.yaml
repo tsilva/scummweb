@@ -43,6 +43,18 @@ milestones:
   - id: joey-reactivated
     label: Reactivated Joey in the recycling plant
     when: { variable: joey-reactivated, equals: 42 }
+  - id: learned-linc
+    label: Learned about LINC
+    when: { bank: script_vars, index: 128, one_of: [1, 42] } # JOBS_SPEECH, GUARD_SPEECH
+  - id: learned-transporter
+    label: Learned about the transporter
+    when: { bank: script_vars, index: 138, one_of: [1, 2, 69] } # TRANSPORTER_ACTION, JOEY_RECYCLE
+  - id: learned-hobart
+    label: Heard about Hobart
+    when: { bank: script_vars, index: 195, equals: 1 } # GORDON_SPEECH, GUARD_SPEECH, WRECK_SPEECH
+  - id: steam-scare
+    label: Triggered the steam scare
+    when: { bank: script_vars, index: 224, equals: 42 } # STEAM_FRIGHT
   - id: reich-id
     label: Recovered Reich's ID card
     when: { variable: reich-searched, equals: 42 }
@@ -55,6 +67,18 @@ milestones:
   - id: recovered-cable
     label: Recovered the cut cable on the middle level
     when: { variable: cut-cable-state, equals: 69 }
+  - id: disabled-lift
+    label: Discovered the disabled lift
+    when: { bank: script_vars, index: 201, one_of: [42, 69] } # LIFT_NOTICE_ACTION, S7_SLOT_ACTION, LAMB_FACTORY
+  - id: stopped-machine
+    label: Stopped the factory machinery
+    when: { bank: script_vars, index: 204, one_of: [42, 69] } # COGS_ACTION, FORE_SPEECH
+  - id: learned-port
+    label: Learned about the Schriebmann port
+    when: { bank: script_vars, index: 190, one_of: [42, 69] } # ANITA_SPEECH, BURKE_SPEECH
+  - id: learned-break-in
+    label: Learned about the break-in from Anita
+    when: { bank: script_vars, index: 220, equals: 42 } # ANITA_SPEECH
   - id: factory-tour
     label: Completed Lamb's factory tour
     when: { variable: factory-tour-completed, equals: 42 }
@@ -70,31 +94,69 @@ milestones:
   - id: installed-port
     label: Had Burke install the Schriebmann port
     when: { variable: port-state, equals: 42 }
-  # These icons can be decrypted separately. Reading some documents consumes the icon.
-  - id: decrypted-orders
-    label: Decrypted the LINC orders
-    when: { variable: linc-orders-document, equals: 24828 }
-  - id: decrypted-report
-    label: Decrypted the LINC report
-    when: { variable: linc-report-document, equals: 24829 }
-  - id: decrypted-adjustment
-    label: Decrypted the LINC adjustment document
-    when: { variable: linc-adjustment-document, equals: 24830 }
+  - id: read-news
+    label: Read the LINC news
+    when: { bank: script_vars, index: 492, equals: 42 } # LINK_7_29
+  - id: read-report
+    label: Read the LINC report
+    when: { bank: script_vars, index: 336, equals: 42 } # FULL_SCREEN_LOGIC
+  - id: read-briefing
+    label: Read the LINC briefing
+    when: { bank: script_vars, index: 342, one_of: [1, 42] } # FULL_SCREEN_LOGIC, LINC_S7_ACTION, LINC_S9_ACTION, TERMINAL_10_ACTION, LINK_23_ACTION, SC32_TERMINAL_ACTION
+  - id: saw-hologram
+    label: Viewed the hologram
+    when: { bank: script_vars, index: 337, equals: 1 } # HOLOGRAM_PAD_ACTION
   - id: id-clearance
     label: Upgraded the ID card's clearance
     when: { variable: id-clearance-upgraded, equals: 1 }
   - id: ground-level
     label: Reached ground level
     when: { variable: ground-level-reached, equals: 1 }
+  - id: learned-subway
+    label: Discovered the subway at the ticket machine
+    when: { bank: script_vars, index: 338, equals: 1 } # SC34_TKT_MACHINE_ACTION
+  - id: saw-walters
+    label: Spotted Walters
+    when: { bank: script_vars, index: 347, equals: 1 } # SC31_EXIT_39_ACTION
+  - id: learned-spunky
+    label: Learned about Spunky from Danielle
+    when: { bank: script_vars, index: 750, equals: 42 } # DANI_SPEECH
+  - id: learned-fleas
+    label: Learned about the dog’s fleas
+    when: { bank: script_vars, index: 751, equals: 42 } # DANI_SPEECH
+  - id: learned-dandelions
+    label: Learned about the dandelions
+    when: { bank: script_vars, index: 769, one_of: [1, 42, 69] } # VINCENT_SPEECH, EDDIE_SPEECH
+  - id: unlocked-shed
+    label: Unlocked the shed
+    when: { bank: script_vars, index: 798, equals: 2 } # SC33_LOCK_ACTION
+  - id: stole-glass
+    label: Took the glass
+    when: { bank: script_vars, index: 830, equals: 1 } # SC36_GLASS_ACTION
   - id: changed-fingerprints
     label: Had Burke change Foster's fingerprints
     when: { variable: fingerprint-state, equals: 42 }
+  - id: visited-court
+    label: Entered the courtroom
+    when: { bank: script_vars, index: 789, equals: 1 } # FOSTER_ENTER_COURT
   - id: found-anita
     label: Discovered Anita's body
     when: { variable: anita-found, equals: 1 }
   - id: recovered-biscuits
     label: Recovered the dog biscuits
     when: { variable: biscuits-state, one_of: [1, 2] }
+  - id: dog-in-lake
+    label: Lured Spunky into the lake
+    when: { bank: script_vars, index: 796, one_of: [1, 42] } # SPUNKY_SMELLS_FOOD
+  - id: saw-shaft
+    label: Discovered the shaft
+    when: { bank: script_vars, index: 343, equals: 1 } # SC39_EXIT_41_ACTION
+  - id: broke-box
+    label: Broke the flimsy box
+    when: { bank: script_vars, index: 812, equals: 1 } # SC37_FLIMSY_BOX_ACTION
+  - id: loosened-lid
+    label: Loosened the lid of the large box
+    when: { bank: script_vars, index: 809, equals: 1 } # SC37_BIG_BOX_ACTION
   - id: braced-box
     label: Braced the box to reach the subway grille
     when: { variable: braced-box, equals: 1 }
@@ -105,12 +167,24 @@ milestones:
     label: Opened the subway passage
     # The crowbar loosens the grille (1). Cutting it opens the passage (2).
     when: { variable: subway-grille-state, equals: 2 }
+  - id: disturbed-brickwork
+    label: Disturbed the brickwork
+    when: { bank: script_vars, index: 677, one_of: [1, 2] } # SC67_BRICKWORK_ACTION
   - id: diverted-repair-robot
     label: Drew the repair robot to the ruptured vein
     when: { variable: ruptured-vein-repaired, equals: 1 }
+  - id: opened-grill
+    label: Opened the grille with the bar
+    when: { bank: script_vars, index: 696, one_of: [1, 2] } # SC70_BAR_ACTION, SC72_GRILL_LOGIC
+  - id: seen-by-witness
+    label: Was spotted by the witness
+    when: { bank: script_vars, index: 699, equals: 1 } # SC71_DOOR72_ACTION
   - id: drained-nutrient-tank
     label: Had Joey drain the nutrient tank
     when: { variable: nutrient-tank-drained, equals: 1 }
+  - id: gallagher-killed
+    label: Witnessed Gallagher’s death
+    when: { bank: script_vars, index: 701, equals: 1 } # GALLAGHER_LOGIC73
   - id: red-linc-card
     label: Recovered the red LINC card
     when: { variable: red-card-recovered, equals: 1 }
@@ -148,3 +222,14 @@ milestones:
   - id: winning-ending
     label: Reached the ending credits
     when: { all: [{ room: ending-credits }, { variable: tissue-infection-state, equals: 2 }] }
+observations:
+  # These icons can be decrypted separately. Reading some documents consumes the icon.
+  - id: decrypted-orders
+    label: Decrypted the LINC orders
+    when: { variable: linc-orders-document, equals: 24828 }
+  - id: decrypted-report
+    label: Decrypted the LINC report
+    when: { variable: linc-report-document, equals: 24829 }
+  - id: decrypted-adjustment
+    label: Decrypted the LINC adjustment document
+    when: { variable: linc-adjustment-document, equals: 24830 }

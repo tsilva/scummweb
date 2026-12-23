@@ -16,6 +16,11 @@ variables:
   act: { bank: globals, index: 120 } # Main starts at 1; actBreak.sc branches on the current act.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # points awards by script flag number and source.
+  placed-the-ladder-at-the-base-of-the-water-tower: { bank: globals, index: 194, mask: 0x0080 } # 136, rm320
+  placed-the-ladder-at-the-top-of-the-water-tower: { bank: globals, index: 194, mask: 0x0040 } # 137, rm320
+  hung-the-nitrous-oxide-canister-on-the-bunting: { bank: globals, index: 195, mask: 0x4000 } # 145, rm230/rm235
+  collected-clay: { bank: globals, index: 195, mask: 0x0200 } # 150, rm300
   # Main.sc points: sets the MSB-first award bits starting at global 186.
   collected-droppings: { bank: globals, index: 194, mask: 0x8000 } # 128, rm220/rm230/rm250
   collected-shovel: { bank: globals, index: 194, mask: 0x4000 } # 129, rm300
@@ -48,6 +53,9 @@ milestones:
   - id: unlocked-pharmacy
     label: Unlocked the pharmacy
     when: { flag: unlocked-pharmacy }
+  - id: collected-clay
+    label: Collected clay
+    when: { flag: collected-clay }
   - id: dug-grave
     label: Dug the grave
     when: { flag: dug-grave }
@@ -60,6 +68,12 @@ milestones:
   - id: sampled-water
     label: Collected a water sample
     when: { flag: sampled-water }
+  - id: placed-the-ladder-at-the-base-of-the-water-tower
+    label: Placed the ladder at the base of the water tower
+    when: { flag: placed-the-ladder-at-the-base-of-the-water-tower }
+  - id: placed-the-ladder-at-the-top-of-the-water-tower
+    label: Placed the ladder at the top of the water tower
+    when: { flag: placed-the-ladder-at-the-top-of-the-water-tower }
   - id: roped-water-tower
     label: Secured the rope to the water tower
     when: { flag: roped-water-tower }
@@ -93,6 +107,9 @@ milestones:
   - id: retrieved-neckerchief
     label: Retrieved Freddy’s lucky neckerchief
     when: { flag: retrieved-neckerchief }
+  - id: hung-the-nitrous-oxide-canister-on-the-bunting
+    label: Hung the nitrous oxide canister on the bunting
+    when: { flag: hung-the-nitrous-oxide-canister-on-the-bunting }
   - id: shot-canister-valve
     label: Shot the valve off the canister
     when: { flag: shot-canister-valve }
@@ -111,10 +128,11 @@ milestones:
   - id: fourth-act
     label: Reached the fourth act
     when: { variable: act, one_of: [4, 5] }
-  - id: showdown
-    label: "Reached the final showdown"
-    when: { room: showdown }
   - id: winning-ending
     label: "Reached the ending credits"
     implies: [showdown]
     when: { all: [{ room: ending }, { variable: previous-room, equals: 170 }, { variable: act, equals: 5 }] }
+observations:
+  - id: showdown
+    label: "Reached the final showdown"
+    when: { room: showdown }

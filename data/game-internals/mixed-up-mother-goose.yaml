@@ -6,61 +6,71 @@ edition:
   game_id: mixedup
   index_md5: e524655abf9b96a3b179ffcd1d0f79af
 telemetry: snapshot
-scoring: highest_stage
+completion_milestone: winning-ending
 variables:
   rhymes-solved: { bank: vars, index: 3 }
 milestones:
-  - id: restored-1-rhymes
-    label: Restored the first nursery rhyme
-    when: { variable: rhymes-solved, equals: 1 }
-  - id: restored-2-rhymes
-    label: Restored 2 nursery rhymes
-    when: { variable: rhymes-solved, equals: 2 }
-  - id: restored-3-rhymes
-    label: Restored 3 nursery rhymes
-    when: { variable: rhymes-solved, equals: 3 }
-  - id: restored-4-rhymes
-    label: Restored 4 nursery rhymes
-    when: { variable: rhymes-solved, equals: 4 }
-  - id: restored-5-rhymes
-    label: Restored 5 nursery rhymes
-    when: { variable: rhymes-solved, equals: 5 }
-  - id: restored-six-rhymes
-    label: Restored 6 nursery rhymes
-    when: { variable: rhymes-solved, equals: 6 }
-  - id: restored-7-rhymes
-    label: Restored 7 nursery rhymes
-    when: { variable: rhymes-solved, equals: 7 }
-  - id: restored-8-rhymes
-    label: Restored 8 nursery rhymes
-    when: { variable: rhymes-solved, equals: 8 }
-  - id: restored-9-rhymes
-    label: Restored 9 nursery rhymes
-    when: { variable: rhymes-solved, equals: 9 }
-  - id: restored-10-rhymes
-    label: Restored 10 nursery rhymes
-    when: { variable: rhymes-solved, equals: 10 }
-  - id: restored-11-rhymes
-    label: Restored 11 nursery rhymes
-    when: { variable: rhymes-solved, equals: 11 }
-  - id: restored-twelve-rhymes
-    label: Restored 12 nursery rhymes
-    when: { variable: rhymes-solved, equals: 12 }
-  - id: restored-13-rhymes
-    label: Restored 13 nursery rhymes
-    when: { variable: rhymes-solved, equals: 13 }
-  - id: restored-14-rhymes
-    label: Restored 14 nursery rhymes
-    when: { variable: rhymes-solved, equals: 14 }
-  - id: restored-15-rhymes
-    label: Restored 15 nursery rhymes
-    when: { variable: rhymes-solved, equals: 15 }
-  - id: restored-16-rhymes
-    label: Restored 16 nursery rhymes
-    when: { variable: rhymes-solved, equals: 16 }
-  - id: restored-17-rhymes
-    label: Restored 17 nursery rhymes
-    when: { variable: rhymes-solved, equals: 17 }
+  # Each rhyme logic (51–93) latches its own flag on the first
+  # performance. Logic 0 handles the celebration separately via v3.
+  - id: restored-jack-and-jill
+    label: Restored Jack and Jill
+    when: { bank: flag_bytes, index: 6, mask: 32, equals: 32 }
+  - id: restored-little-tommy-tucker
+    label: Restored Little Tommy Tucker
+    when: { bank: flag_bytes, index: 7, mask: 16, equals: 16 }
+  - id: restored-humpty-dumpty
+    label: Restored Humpty Dumpty
+    when: { bank: flag_bytes, index: 6, mask: 128, equals: 128 }
+  - id: restored-hey-diddle-diddle
+    label: Restored Hey Diddle Diddle
+    when: { bank: flag_bytes, index: 8, mask: 4, equals: 4 }
+  - id: restored-little-miss-muffet
+    label: Restored Little Miss Muffet
+    when: { bank: flag_bytes, index: 6, mask: 8, equals: 8 }
+  - id: restored-peter-peter-pumpkin-eater
+    label: Restored Peter Peter Pumpkin Eater
+    when: { bank: flag_bytes, index: 7, mask: 64, equals: 64 }
+  - id: restored-mary-had-a-little-lamb
+    label: Restored Mary Had a Little Lamb
+    when: { bank: flag_bytes, index: 6, mask: 64, equals: 64 }
+  - id: restored-there-was-a-crooked-man
+    label: Restored There Was a Crooked Man
+    when: { bank: flag_bytes, index: 7, mask: 32, equals: 32 }
+  - id: restored-ride-a-cockhorse
+    label: Restored Ride a Cockhorse
+    when: { bank: flag_bytes, index: 8, mask: 8, equals: 8 }
+  - id: restored-the-old-woman-who-lived-in-a-shoe
+    label: Restored The Old Woman Who Lived in a Shoe
+    when: { bank: flag_bytes, index: 7, mask: 128, equals: 128 }
+  - id: restored-little-bo-peep
+    label: Restored Little Bo Peep
+    when: { bank: flag_bytes, index: 7, mask: 2, equals: 2 }
+  - id: restored-oh-where-has-my-little-dog-gone
+    label: Restored Oh Where Has My Little Dog Gone
+    when: { bank: flag_bytes, index: 7, mask: 4, equals: 4 }
+  - id: restored-mary-mary-quite-contrary
+    label: Restored Mary Mary Quite Contrary
+    when: { bank: flag_bytes, index: 7, mask: 8, equals: 8 }
+  - id: restored-jack-be-nimble
+    label: Restored Jack Be Nimble
+    when: { bank: flag_bytes, index: 8, mask: 1, equals: 1 }
+  - id: restored-jack-sprat
+    label: Restored Jack Sprat
+    when: { bank: flag_bytes, index: 6, mask: 4, equals: 4 }
+  - id: restored-old-king-cole
+    label: Restored Old King Cole
+    when: { bank: flag_bytes, index: 8, mask: 2, equals: 2 }
+  - id: restored-hickory-dickory-dock
+    label: Restored Hickory Dickory Dock
+    when: { bank: flag_bytes, index: 6, mask: 16, equals: 16 }
+  - id: restored-little-jack-horner
+    label: Restored Little Jack Horner
+    when: { bank: flag_bytes, index: 7, mask: 1, equals: 1 }
+  # Logic 19 sets f37 on the west crossing into 18. Logic 0 clears
+  # flags 30–150 at new game, only 220–255 on room changes.
+  - id: west-crossing
+    label: Took the west path to Banbury Cross
+    when: { bank: flag_bytes, index: 4, mask: 32, equals: 32 }
   - id: winning-ending
-    label: Restored all eighteen nursery rhymes
+    label: Started the celebration after all eighteen rhymes
     when: { variable: rhymes-solved, equals: 18 }

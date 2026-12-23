@@ -17,6 +17,22 @@ variables:
   chapter: { bank: globals, index: 115 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # changeScore awards by script flag number and source.
+  read-the-newspaper: { bank: globals, index: 203, mask: 0x4000 } # 849, rm2143
+  examined-the-ubergrau-letter: { bank: globals, index: 203, mask: 0x2000 } # 850, invInitCode
+  examined-the-klingmann-receipt: { bank: globals, index: 203, mask: 0x0200 } # 854, invInitCode
+  examined-the-ludwig-biography: { bank: globals, index: 212, mask: 0x0002 } # 1006, invInitCode
+  inspected-the-wolf-panel: { bank: globals, index: 214, mask: 0x0100 } # 1031, neuSaangerPic0
+  read-the-third-grace-letter: { bank: globals, index: 216, mask: 0x4000 } # 1057, invInitCode
+  examined-the-chandelier-diagram: { bank: globals, index: 220, mask: 0x1000 } # 1123, invInitCode
+  examined-the-seating-chart: { bank: globals, index: 220, mask: 0x0800 } # 1124, invInitCode
+  read-the-von-glower-letter: { bank: globals, index: 221, mask: 0x0800 } # 1140, invInitCode
+  read-grace-letter: { bank: globals, index: 201, mask: 0x0020 } # 826, invInitCode
+  collected-zoo-hair: { bank: globals, index: 203, mask: 0x0008 } # 860, rm2342
+  prepared-package: { bank: globals, index: 206, mask: 0x2000 } # 898, n052
+  got-mayor-note: { bank: globals, index: 205, mask: 0x0040 } # 889, n052
+  got-magazine: { bank: globals, index: 209, mask: 0x0010 } # 955, n053
+  took-lily: { bank: globals, index: 215, mask: 0x0800 } # 1044, rm7014
   # Saved MSB-first n011 awards. Chapter initialization seeds other flag ranges.
   read-hubers-note: { bank: globals, index: 201, mask: 0x0040 } # 825, rm2142
   examined-hunt-trophies: { bank: globals, index: 208, mask: 0x0040 } # 937, rm4612
@@ -32,24 +48,21 @@ flags:
   examined-wahnfried-plaque: { bank: globals, index: 213, mask: 0x0008 } # 1020, wahnRPlaque
   read-diary-translation: { bank: globals, index: 213, mask: 0x0001 } # 1023, invInitCode
 milestones:
-  - id: reached-chapter-2
-    label: Reached chapter 2
-    when: { variable: chapter, equals: 2 }
-  - id: reached-chapter-3
-    label: Reached chapter 3
-    when: { variable: chapter, equals: 3 }
-  - id: reached-chapter-4
-    label: Reached chapter 4
-    when: { variable: chapter, equals: 4 }
-  - id: reached-chapter-5
-    label: Reached chapter 5
-    when: { variable: chapter, equals: 5 }
-  - id: reached-chapter-6
-    label: Reached chapter 6
-    when: { variable: chapter, equals: 6 }
-  - id: reached-furnace
-    label: Reached the theater furnace room
-    when: { room: furnace }
+  - id: read-the-newspaper
+    label: Read the newspaper
+    when: { flag: read-the-newspaper }
+  - id: examined-the-ubergrau-letter
+    label: Examined the Ubergrau letter
+    when: { flag: examined-the-ubergrau-letter }
+  - id: examined-the-klingmann-receipt
+    label: Examined the Klingmann receipt
+    when: { flag: examined-the-klingmann-receipt }
+  - id: read-grace-letter
+    label: Read Grace's first letter
+    when: { flag: read-grace-letter }
+  - id: collected-zoo-hair
+    label: Collected the hair at the zoo
+    when: { flag: collected-zoo-hair }
   - id: read-hubers-note
     label: Read Huber’s note
     when: { flag: read-hubers-note }
@@ -59,6 +72,15 @@ milestones:
   - id: examined-occult-symbols
     label: Examined the occult symbols
     when: { flag: examined-occult-symbols }
+  - id: prepared-package
+    label: Prepared Grace's package
+    when: { flag: prepared-package }
+  - id: got-mayor-note
+    label: Obtained the mayor's note
+    when: { flag: got-mayor-note }
+  - id: got-magazine
+    label: Obtained the magazine
+    when: { flag: got-magazine }
   - id: combined-recorder-and-magazine
     label: Combined the tape recorder and magazine
     when: { flag: combined-recorder-and-magazine }
@@ -89,6 +111,48 @@ milestones:
   - id: read-diary-translation
     label: Read the diary translation
     when: { flag: read-diary-translation }
+  - id: took-lily
+    label: Picked the lily
+    when: { flag: took-lily }
+  - id: examined-the-ludwig-biography
+    label: Examined the Ludwig biography
+    when: { flag: examined-the-ludwig-biography }
+  - id: inspected-the-wolf-panel
+    label: Inspected the wolf panel
+    when: { flag: inspected-the-wolf-panel }
+  - id: read-the-third-grace-letter
+    label: Read the third Grace letter
+    when: { flag: read-the-third-grace-letter }
+  - id: examined-the-chandelier-diagram
+    label: Examined the chandelier diagram
+    when: { flag: examined-the-chandelier-diagram }
+  - id: examined-the-seating-chart
+    label: Examined the seating chart
+    when: { flag: examined-the-seating-chart }
+  - id: read-the-von-glower-letter
+    label: Read the Von Glower letter
+    when: { flag: read-the-von-glower-letter }
   - id: winning-ending
     label: Defeated Von Glower
     when: { all: [{ room: ending }, { any: [{ variable: previous-room, equals: 1300 }, { all: [{ variable: previous-room, equals: 12 }, { variable: chapter, equals: 7 }] }] }] }
+observations:
+  # The current chapter number is replaced on advancement. It cannot
+  # distinguish played chapters from a later starting point.
+  - id: reached-chapter-2
+    label: Reached chapter 2
+    when: { variable: chapter, equals: 2 }
+  - id: reached-chapter-3
+    label: Reached chapter 3
+    when: { variable: chapter, equals: 3 }
+  - id: reached-chapter-4
+    label: Reached chapter 4
+    when: { variable: chapter, equals: 4 }
+  - id: reached-chapter-5
+    label: Reached chapter 5
+    when: { variable: chapter, equals: 5 }
+  - id: reached-chapter-6
+    label: Reached chapter 6
+    when: { variable: chapter, equals: 6 }
+  - id: reached-furnace
+    label: Reached the theater furnace room
+    when: { room: furnace }

@@ -1,0 +1,17 @@
+diff --git a/engines/agos/event.cpp b/engines/agos/event.cpp
+--- a/engines/agos/event.cpp
++++ b/engines/agos/event.cpp
+@@ -639,7 +639,12 @@
+ 			}
+ 			if (sample && _itemArrayPtr) {
+ 				const uint count = MIN<uint>(_itemArrayInited, _itemArraySize);
+-				if (!_scummWebElvira2Edition) {
++				if (_scummWebElvira2Edition) {
++					// Subroutine 103 stores first visits on the room item itself.
++					sample.indexed("item_classes", count, [&](uint i) {
++						return i && _itemArrayPtr[i] ? _itemArrayPtr[i]->classFlags : ScummWebTelemetry::kMissingValue;
++					});
++				} else {
+ 					sample.indexed("item_states", count, [&](uint i) {
+ 						return i && _itemArrayPtr[i] ? _itemArrayPtr[i]->state : ScummWebTelemetry::kMissingValue;
+ 					});

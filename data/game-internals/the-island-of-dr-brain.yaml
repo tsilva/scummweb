@@ -15,6 +15,15 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  collected-the-key-from-the-totem-pole: { bank: globals, index: 252, mask: 0x0008 } # 44, rm280
+  unlocked-the-bookcase: { bank: globals, index: 252, mask: 0x0010 } # 43, rm280
+  moved-the-bookcase: { bank: globals, index: 252, mask: 0x0004 } # 45, rm280
+  # Only these room scripts set the following saved flags.
+  microscope-39: { bank: globals, index: 252, mask: 0x0100 } # rm160
+  microscope-40: { bank: globals, index: 252, mask: 0x0080 } # rm160
+  microscope-41: { bank: globals, index: 252, mask: 0x0040 } # rm160
+  microscope-42: { bank: globals, index: 252, mask: 0x0020 } # rm160
   solved-jigsaw: { bank: globals, index: 253, mask: 0x0800 } # 52, jigsaw
   solved-magic-square: { bank: globals, index: 250, mask: 0x4000 } # 1, barMagic
   solved-flamingos: { bank: globals, index: 250, mask: 0x2000 } # 2, flamingos
@@ -42,7 +51,7 @@ flags:
 milestones:
   - id: microscope
     label: "Reached the laboratory puzzles"
-    when: { room: microscope }
+    when: { any: [{ room: microscope }, { flag: microscope-39 }, { flag: microscope-40 }, { flag: microscope-41 }, { flag: microscope-42 }] }
   - id: earned-full-puzzle-score
     label: Earned the maximum base puzzle score
     when: { variable: score, equals: 390 }
@@ -76,9 +85,18 @@ milestones:
   - id: solved-programmer
     label: Solved the programming maze
     when: { flag: solved-programmer }
+  - id: collected-the-key-from-the-totem-pole
+    label: Collected the key from the totem pole
+    when: { flag: collected-the-key-from-the-totem-pole }
+  - id: unlocked-the-bookcase
+    label: Unlocked the bookcase
+    when: { flag: unlocked-the-bookcase }
   - id: solved-bookcase
     label: Solved the bookcase puzzle
     when: { flag: solved-bookcase }
+  - id: moved-the-bookcase
+    label: Moved the bookcase
+    when: { flag: moved-the-bookcase }
   - id: solved-synonyms
     label: Solved the synonym puzzle
     when: { flag: solved-synonyms }

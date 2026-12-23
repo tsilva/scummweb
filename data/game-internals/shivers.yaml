@@ -14,7 +14,13 @@ completion_milestone: winning-ending
 rooms:
   closing-movie: 935
   ending: 923
+# n951 proc951_14 initializes awards, proc951_16 spends each just once.
+# Slot 128 has no award call. Its 350 distinguishes an active game from
+# startup and proc951_17 (the tour), when the entire table is zero.
+# Main awards vessel parts 200..219 even when the player later swaps them.
+# proc951_12 maps completed vessels 220..229 to their respective elements.
 variables:
+  active-award-table: { bank: globals, index: 478 }
   captured: { bank: globals, index: 547 }
   previous-room: { bank: globals, index: 12 }
 flags:
@@ -30,6 +36,312 @@ flags:
   captured-fabric: { bank: globals, index: 104, mask: 0x0100 }
   captured-wax: { bank: globals, index: 104, mask: 0x0200 }
 milestones:
+  - id: pulled-the-mailbox-chain
+    label: Pulled the mailbox chain
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 493, equals: 0 }
+  - id: rang-the-doorbell
+    label: Rang the doorbell
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 416, equals: 0 }
+  - id: operated-the-boat-lever
+    label: Operated the boat lever
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 510, equals: 0 }
+  - id: played-the-recording
+    label: Played the recording
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 494, equals: 0 }
+  - id: examined-the-tapestry
+    label: Examined the tapestry
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 495, equals: 0 }
+  - id: used-the-ladder
+    label: Used the ladder
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 496, equals: 0 }
+  - id: examined-the-book
+    label: Examined the book
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 497, equals: 0 }
+  - id: opened-the-skull
+    label: Opened the skull
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 498, equals: 0 }
+  - id: saw-the-first-pair-of-glowing-eyes
+    label: Saw the first pair of glowing eyes
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 452, equals: 0 }
+  - id: saw-the-second-pair-of-glowing-eyes
+    label: Saw the second pair of glowing eyes
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 453, equals: 0 }
+  - id: examined-the-paper
+    label: Examined the paper
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 454, equals: 0 }
+  - id: used-the-stairs
+    label: Used the stairs
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 500, equals: 0 }
+  - id: moved-the-cover
+    label: Moved the cover
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 501, equals: 0 }
+  - id: examined-the-plant
+    label: Examined the plant
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 502, equals: 0 }
+  - id: triggered-the-skeleton
+    label: Triggered the skeleton
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 503, equals: 0 }
+  - id: used-the-fortune-teller-coin-slot
+    label: Used the fortune teller coin slot
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 513, equals: 0 }
+  - id: pressed-the-exhibit-button
+    label: Pressed the exhibit button
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 504, equals: 0 }
+  - id: moved-the-rock
+    label: Moved the rock
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 505, equals: 0 }
+  - id: pulled-the-pin
+    label: Pulled the pin
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 515, equals: 0 }
+  - id: flipped-the-switch
+    label: Flipped the switch
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 507, equals: 0 }
+  - id: moved-the-plank
+    label: Moved the plank
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 508, equals: 0 }
+  - id: wound-the-clock
+    label: Wound the clock
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 479, equals: 0 }
+  - id: revealed-the-panel
+    label: Revealed the panel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 509, equals: 0 }
+  - id: examined-the-professors-vessel
+    label: Examined the professor's vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 517, equals: 0 }
+  - id: examined-the-fortune-tellers-vessel
+    label: Examined the fortune teller's vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 518, equals: 0 }
+  - id: examined-the-girls-vessel
+    label: Examined the girl's vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 519, equals: 0 }
+  - id: found-water-part
+    label: Found a part of the Water vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 350, equals: 0 }
+            - { bank: globals, index: 360, equals: 0 }
+  - id: found-both-water-parts
+    label: Found both parts of the Water vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 350, equals: 0 }
+        - { bank: globals, index: 360, equals: 0 }
+  - id: found-wax-part
+    label: Found a part of the Wax vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 351, equals: 0 }
+            - { bank: globals, index: 361, equals: 0 }
+  - id: found-both-wax-parts
+    label: Found both parts of the Wax vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 351, equals: 0 }
+        - { bank: globals, index: 361, equals: 0 }
+  - id: found-ash-part
+    label: Found a part of the Ash vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 352, equals: 0 }
+            - { bank: globals, index: 362, equals: 0 }
+  - id: found-both-ash-parts
+    label: Found both parts of the Ash vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 352, equals: 0 }
+        - { bank: globals, index: 362, equals: 0 }
+  - id: found-tar-part
+    label: Found a part of the Tar vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 353, equals: 0 }
+            - { bank: globals, index: 363, equals: 0 }
+  - id: found-both-tar-parts
+    label: Found both parts of the Tar vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 353, equals: 0 }
+        - { bank: globals, index: 363, equals: 0 }
+  - id: found-fabric-part
+    label: Found a part of the Fabric vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 354, equals: 0 }
+            - { bank: globals, index: 364, equals: 0 }
+  - id: found-both-fabric-parts
+    label: Found both parts of the Fabric vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 354, equals: 0 }
+        - { bank: globals, index: 364, equals: 0 }
+  - id: found-wood-part
+    label: Found a part of the Wood vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 355, equals: 0 }
+            - { bank: globals, index: 365, equals: 0 }
+  - id: found-both-wood-parts
+    label: Found both parts of the Wood vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 355, equals: 0 }
+        - { bank: globals, index: 365, equals: 0 }
+  - id: found-crystal-part
+    label: Found a part of the Crystal vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 356, equals: 0 }
+            - { bank: globals, index: 366, equals: 0 }
+  - id: found-both-crystal-parts
+    label: Found both parts of the Crystal vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 356, equals: 0 }
+        - { bank: globals, index: 366, equals: 0 }
+  - id: found-electric-part
+    label: Found a part of the Electric vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 357, equals: 0 }
+            - { bank: globals, index: 367, equals: 0 }
+  - id: found-both-electric-parts
+    label: Found both parts of the Electric vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 357, equals: 0 }
+        - { bank: globals, index: 367, equals: 0 }
+  - id: found-sand-part
+    label: Found a part of the Sand vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 358, equals: 0 }
+            - { bank: globals, index: 368, equals: 0 }
+  - id: found-both-sand-parts
+    label: Found both parts of the Sand vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 358, equals: 0 }
+        - { bank: globals, index: 368, equals: 0 }
+  - id: found-metal-part
+    label: Found a part of the Metal vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - any:
+            - { bank: globals, index: 359, equals: 0 }
+            - { bank: globals, index: 369, equals: 0 }
+  - id: found-both-metal-parts
+    label: Found both parts of the Metal vessel
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 359, equals: 0 }
+        - { bank: globals, index: 369, equals: 0 }
   - id: captured-sand
     label: Captured the Sand Ixupi
     when: { flag: captured-sand }

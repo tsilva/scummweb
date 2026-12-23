@@ -18,6 +18,13 @@ variables:
   chapter: { bank: globals, index: 205 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetFlag outcomes by script flag number and source.
+  examined-the-book-in-chapter-one: { bank: globals, index: 108, mask: 0x0400 } # 117, bookRoom
+  opened-the-storage-room-drawer: { bank: globals, index: 116, mask: 0x0020 } # 250, hiddenStorageRoomCH2SR1
+  examined-the-book-in-chapter-two: { bank: globals, index: 117, mask: 0x0002 } # 270, bookRoom
+  examined-the-book-in-chapter-three: { bank: globals, index: 126, mask: 0x0008 } # 412, bookRoom
+  examined-the-book-in-chapter-four: { bank: globals, index: 137, mask: 0x0100 } # 583, bookRoom
+  examined-the-book-in-chapter-five: { bank: globals, index: 149, mask: 0x4000 } # 769, bookRoom
   # Saved MSB-first n63002 flags.
   solved-workstation: { bank: globals, index: 108, mask: 0x2000 } # 114, curtisCubicleRoomCH1SR8
   solved-club-code: { bank: globals, index: 135, mask: 0x0010 } # 555, blBackCH4SR3
@@ -26,18 +33,41 @@ flags:
   solved-access-panel: { bank: globals, index: 147, mask: 0x0010 } # 747, puzRm
   solved-alien-console: { bank: globals, index: 145, mask: 0x0010 } # 715, rm2032
 milestones:
+  # Main and p2IntroRm start at one. Only endChapter advances the chapter
+  # in ordinary play. The debug chapter jump is outside the playable routes.
+  - id: examined-the-book-in-chapter-one
+    label: Examined the book in chapter one
+    when: { flag: examined-the-book-in-chapter-one }
   - id: reached-chapter-2
     label: Reached chapter 2
     when: { variable: chapter, equals: 2 }
+  - id: opened-the-storage-room-drawer
+    label: Opened the storage room drawer
+    when: { flag: opened-the-storage-room-drawer }
+  - id: examined-the-book-in-chapter-two
+    label: Examined the book in chapter two
+    when: { flag: examined-the-book-in-chapter-two }
   - id: reached-chapter-3
     label: Reached chapter 3
+    implies: [reached-chapter-2]
     when: { variable: chapter, equals: 3 }
+  - id: examined-the-book-in-chapter-three
+    label: Examined the book in chapter three
+    when: { flag: examined-the-book-in-chapter-three }
   - id: reached-chapter-4
     label: Reached chapter 4
+    implies: [reached-chapter-3]
     when: { variable: chapter, equals: 4 }
+  - id: examined-the-book-in-chapter-four
+    label: Examined the book in chapter four
+    when: { flag: examined-the-book-in-chapter-four }
   - id: reached-chapter-5
     label: Reached chapter 5
+    implies: [reached-chapter-4]
     when: { variable: chapter, equals: 5 }
+  - id: examined-the-book-in-chapter-five
+    label: Examined the book in chapter five
+    when: { flag: examined-the-book-in-chapter-five }
   - id: reached-access-panel
     label: Unlocked the Threshold access panel
     when: { any: [{ room: access-panel }, { flag: unlocked-access-panel }] }

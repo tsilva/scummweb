@@ -10,7 +10,7 @@ edition:
 telemetry: snapshot
 completion_milestone: winning-ending
 rooms:
-  kerona-crash-site: 12
+  kerona-crash-site: 30 # Logic 13 lands here. Room 12 is the failed escape into space.
   deltaur-approach: 43
   xenon-awards: 64
   arcada-escape-pod: 10 # Logic 10 contains the Arcada escape-pod controls.
@@ -21,11 +21,18 @@ variables:
   score: { bank: vars, index: 3 }
   previous-room: { bank: vars, index: 1 }
 flags:
+  reached-rock-arch: { bank: flag_bytes, index: 22, mask: 0x0002 } # 177, logic 17
   pod-autopilot: { bank: flag_bytes, index: 10, mask: 0x02 } # 81, logic 10
   read-cartridge: { bank: flag_bytes, index: 22, mask: 0x08 } # 179, logic 31
   recovered-cartridge: { bank: flag_bytes, index: 22, mask: 0x10 } # 180, logic 31
   disabled-force-field: { bank: flag_bytes, index: 26, mask: 0x01 } # 208, logic 50
 milestones:
+  - id: heard-scientist
+    label: Heard the scientist’s cartridge clue
+    when: { bank: flag_bytes, index: 6, mask: 0x0008, equals: 0x0008 } # Flag 51, logic 1
+  - id: used-keycard
+    label: Used the Arcada keycard
+    when: { bank: flag_bytes, index: 19, mask: 0x0002, equals: 0x0002 } # Flag 153, logic 7
   - id: arcada-escape-pod
     label: "Entered the Arcada’s escape pod"
     when: { room: arcada-escape-pod }
@@ -36,8 +43,18 @@ milestones:
   - id: reached-kerona
     label: Reached Kerona
     when: { room: kerona-crash-site }
+  - id: reached-rock-arch
+    label: Reached the rock arch on Kerona
+    when: { flag: reached-rock-arch }
+  - id: destroyed-droid
+    label: Destroyed the pursuing spider droid
+    when: { bank: flag_bytes, index: 20, mask: 0x0020, equals: 0x0020 } # Flag 165, logic 19 or 24
+  - id: defeated-orat
+    label: Defeated Orat
+    when: { bank: flag_bytes, index: 9, mask: 0x0008, equals: 0x0008 } # Flag 75, logic 24
   - id: read-cartridge
     label: Loaded the data cartridge in the Kerona console
+    implies: [reached-kerona]
     when: { flag: read-cartridge }
   - id: recovered-cartridge
     label: Took the data cartridge back from the Kerona console
@@ -45,20 +62,40 @@ milestones:
     when: { flag: recovered-cartridge }
   - id: ulence-flats
     label: "Reached Ulence Flats"
+    implies: [reached-kerona]
     when: { room: ulence-flats }
+  - id: bought-ship
+    label: Bought a used spaceship
+    when: { bank: flag_bytes, index: 9, mask: 0x0004, equals: 0x0004 } # Flag 74, logic 37
+  - id: used-coupon
+    label: Used the discount coupon at Droids-R-Us
+    when: { bank: flag_bytes, index: 21, mask: 0x0040, equals: 0x0040 } # Flag 174, logic 71
+  - id: heard-bar-clue
+    label: Overheard the story at the bar
+    when: { bank: flag_bytes, index: 22, mask: 0x0020, equals: 0x0020 } # Flag 181, logic 70
   - id: deltaur-sighting
     label: "Sighted the Deltaur"
+    implies: [ulence-flats]
     when: { room: deltaur-sighting }
   - id: reached-deltaur
     label: Reached the Deltaur
+    implies: [deltaur-sighting]
     when: { room: deltaur-approach }
+  - id: used-vent
+    label: Crawled through a ventilation shaft
+    when: { bank: flag_bytes, index: 25, mask: 0x0001, equals: 0x0001 } # Flag 200, logic 121
+  - id: entered-from-vent
+    label: Entered the room from the vent in the next compartment
+    when: { bank: flag_bytes, index: 25, mask: 0x0002, equals: 0x0002 } # Flag 201, logic 53
   - id: disabled-force-field
     label: Disabled the Star Generator’s force field
+    implies: [reached-deltaur]
     when: { flag: disabled-force-field }
-  - id: deltaur-escape
-    label: "Escaped the Deltaur"
-    when: { room: deltaur-escape }
   - id: winning-ending
     label: Reached the Xenon awards ceremony
     implies: [deltaur-escape, reached-deltaur]
     when: { all: [{ room: xenon-awards }, { variable: previous-room, equals: 63 }] }
+observations:
+  - id: deltaur-escape
+    label: "Escaped the Deltaur"
+    when: { room: deltaur-escape }

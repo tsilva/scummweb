@@ -17,6 +17,18 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # SolvePuzzle awards by script flag number and source.
+  gave-money-to-the-beggar: { bank: globals, index: 738, mask: 0x0010 } # 619, beggar
+  obtained-the-bellows: { bank: globals, index: 738, mask: 0x4000 } # 609, busted/rmSPlazaFightersE/rm140
+  fed-the-beast: { bank: globals, index: 740, mask: 0x0800 } # 644, rm630
+  passed-the-test: { bank: globals, index: 742, mask: 0x0004 } # 685, rm210
+  retrieved-the-staff: { bank: globals, index: 742, mask: 0x0001 } # 687, airSP
+  handed-over-the-powder: { bank: globals, index: 743, mask: 0x0040 } # 697, rm130
+  opened-the-chest: { bank: globals, index: 743, mask: 0x0010 } # 699, rm140
+  took-the-bird: { bank: globals, index: 744, mask: 0x0100 } # 711, rm410
+  gave-the-bird-to-ferrari: { bank: globals, index: 744, mask: 0x0800 } # 708, rm360
+  got-past-khaveen: { bank: globals, index: 742, mask: 0x0080 } # 680, khaveen/rm470
+  stole-teapot: { bank: globals, index: 703, mask: 0x0040 } # 57, getUpS
   # The saved puzzle flags are stored most-significant bit first.
   exchanged-money: { bank: globals, index: 737, mask: 0x0008 } # 604, rmChanger
   obtained-dispel-potion: { bank: globals, index: 738, mask: 0x8000 } # 608, rm130
@@ -44,6 +56,12 @@ milestones:
   - id: obtained-dispel-potion
     label: Received the Dispel Potions from Harik
     when: { flag: obtained-dispel-potion }
+  - id: gave-money-to-the-beggar
+    label: Gave money to the beggar
+    when: { flag: gave-money-to-the-beggar }
+  - id: obtained-the-bellows
+    label: Obtained the bellows
+    when: { flag: obtained-the-bellows }
   - id: captured-fire-elemental
     label: Captured the Fire Elemental in the lamp
     when: { flag: captured-fire-elemental }
@@ -65,6 +83,9 @@ milestones:
   - id: collected-dervish-beard
     label: Collected a piece of the Dervish’s beard
     when: { flag: collected-dervish-beard }
+  - id: fed-the-beast
+    label: Fed the beast
+    when: { flag: fed-the-beast }
   - id: dispelled-beast
     label: Broke the spell on the desert beast
     when: { flag: dispelled-beast }
@@ -77,9 +98,33 @@ milestones:
   - id: met-sharaf
     label: Made contact with Sharaf
     when: { flag: met-sharaf }
+  - id: stole-teapot
+    label: Stole the teapot
+    when: { flag: stole-teapot }
+  - id: passed-the-test
+    label: Passed the test
+    when: { flag: passed-the-test }
+  - id: retrieved-the-staff
+    label: Retrieved the staff
+    when: { flag: retrieved-the-staff }
+  - id: handed-over-the-powder
+    label: Handed over the powder
+    when: { flag: handed-over-the-powder }
+  - id: opened-the-chest
+    label: Opened the chest
+    when: { flag: opened-the-chest }
   - id: raseir
     label: Escaped to the streets of Raseir
     when: { flag: raseir }
+  - id: took-the-bird
+    label: Took the bird
+    when: { flag: took-the-bird }
+  - id: gave-the-bird-to-ferrari
+    label: Gave the bird to Ferrari
+    when: { flag: gave-the-bird-to-ferrari }
+  - id: got-past-khaveen
+    label: Got past Khaveen
+    when: { flag: got-past-khaveen }
   - id: used-magic-mirror
     label: Used the magic mirror to reach Ad Avis
     when: { flag: used-magic-mirror }
@@ -89,10 +134,11 @@ milestones:
   - id: shapeir-celebration
     label: Reached the return to Shapeir
     when: { flag: shapeir-celebration }
-  - id: sultan
-    label: Reached the sultan’s audience
-    when: { room: sultan }
   - id: winning-ending
     label: Completed Trial by Fire
     implies: [sultan, shapeir-celebration]
     when: { all: [{ room: ending }, { variable: previous-room, equals: 822 }] }
+observations:
+  - id: sultan
+    label: Reached the sultan’s audience
+    when: { room: sultan }

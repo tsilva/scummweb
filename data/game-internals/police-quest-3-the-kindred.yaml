@@ -18,6 +18,20 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # SetScore awards by script flag number and source.
+  examined-the-note: { bank: globals, index: 171, mask: 0x0010 } # 100, rm016
+  searched-the-clothes: { bank: globals, index: 171, mask: 0x0100 } # 104, rm028
+  released-the-suspect: { bank: globals, index: 172, mask: 0x0001 } # 112, rm013
+  spoke-with-the-receptionist: { bank: globals, index: 173, mask: 0x0020 } # 133, rm037
+  cuffed-the-shopping-cart: { bank: globals, index: 173, mask: 0x1000 } # 140, rm041
+  picked-up-lunch: { bank: globals, index: 173, mask: 0x2000 } # 141, bagger
+  retrieved-the-handcuffs: { bank: globals, index: 173, mask: 0x8000 } # 143, rm041
+  checked-the-hands: { bank: globals, index: 174, mask: 0x0080 } # 151, rm046
+  discovered-the-iv: { bank: globals, index: 175, mask: 0x0001 } # 160, rm036
+  played-pool-with-rocklin: { bank: globals, index: 175, mask: 0x0080 } # 167, rm048
+  handed-over-the-article: { bank: globals, index: 176, mask: 0x0400 } # 186, rm044
+  used-the-chart: { bank: globals, index: 177, mask: 0x0100 } # 200, rm043
+  found-remote: { bank: globals, index: 177, mask: 0x0001 } # 192, rm056
   # Saved LSB-first SetScore awards in Main.sc.
   collected-flashlight: { bank: globals, index: 171, mask: 0x0004 } # 98, rm016
   submitted-form: { bank: globals, index: 171, mask: 0x0040 } # 102, rm024
@@ -44,9 +58,9 @@ flags:
   used-remote: { bank: globals, index: 177, mask: 0x0002 } # 193, rm056
   stopped-final-attacker: { bank: globals, index: 177, mask: 0x0004 } # 194, rm057
 milestones:
-  - id: hospital
-    label: "Reached Marie at the hospital"
-    when: { room: hospital }
+  - id: found-remote
+    label: Found the remote control in the couch
+    when: { flag: found-remote }
   - id: army-records
     label: "Reached the Army records office"
     when: { room: army-records }
@@ -98,6 +112,27 @@ milestones:
   - id: collected-tracker
     label: Collected the tracker
     when: { flag: collected-tracker }
+  - id: examined-the-note
+    label: Examined the note
+    when: { flag: examined-the-note }
+  - id: searched-the-clothes
+    label: Searched the clothes
+    when: { flag: searched-the-clothes }
+  - id: released-the-suspect
+    label: Released the suspect
+    when: { flag: released-the-suspect }
+  - id: spoke-with-the-receptionist
+    label: Spoke with the receptionist
+    when: { flag: spoke-with-the-receptionist }
+  - id: cuffed-the-shopping-cart
+    label: Cuffed the shopping cart
+    when: { flag: cuffed-the-shopping-cart }
+  - id: picked-up-lunch
+    label: Picked up lunch
+    when: { flag: picked-up-lunch }
+  - id: retrieved-the-handcuffs
+    label: Retrieved the handcuffs
+    when: { flag: retrieved-the-handcuffs }
   - id: placed-flares
     label: Placed the flares at the crash site
     when: { flag: placed-flares }
@@ -120,6 +155,21 @@ milestones:
     label: Collected the printout
     implies: [army-records]
     when: { flag: collected-printout }
+  - id: checked-the-hands
+    label: Checked the hands
+    when: { flag: checked-the-hands }
+  - id: discovered-the-iv
+    label: Discovered the IV
+    when: { flag: discovered-the-iv }
+  - id: played-pool-with-rocklin
+    label: Played pool with Rocklin
+    when: { flag: played-pool-with-rocklin }
+  - id: handed-over-the-article
+    label: Handed over the article
+    when: { flag: handed-over-the-article }
+  - id: used-the-chart
+    label: Used the chart
+    when: { flag: used-the-chart }
   - id: used-remote
     label: Used the remote
     when: { flag: used-remote }
@@ -134,3 +184,7 @@ milestones:
       all:
         - { room: police-station }
         - { variable: previous-room, equals: 57 }
+observations:
+  - id: hospital
+    label: "Reached Marie at the hospital"
+    when: { room: hospital }

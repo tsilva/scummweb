@@ -18,7 +18,20 @@ rooms:
   big-whoop: 110
 variables:
   ending-script: { bank: running_scripts, index: 160 }
+# The Voodoo Lady checks bits 63 through 66 independently. Turning in
+# ingredients, collecting them and using the doll are separate actions.
 flags:
+  heard-mad-martys-laundry-pitch: { bank: scumm_bit_bytes, index: 94, mask: 0x02 } # Bit 753, room 14 local script 204.
+  read-the-help-wanted-sign: { bank: scumm_bit_bytes, index: 9, mask: 0x02 } # Bit 73, room 7 object.
+  used-the-parrot-chow: { bank: scumm_bit_bytes, index: 8, mask: 0x10 } # Bit 68, room 48 local script 201.
+  tried-out-the-coffin: { bank: scumm_bit_bytes, index: 32, mask: 0x20 } # Bit 261, room 50 local script 201.
+  showed-wally-a-map: { bank: scumm_bit_bytes, index: 32, mask: 0x10 } # Bit 260, room 8 local script 205.
+  used-the-clean-handkerchief: { bank: scumm_bit_bytes, index: 90, mask: 0x10 } # Bit 724, room 93 script resource.
+  found-wallys-cell: { bank: scumm_bit_bytes, index: 88, mask: 0x08 } # Bit 707, r076 entry.
+  visited-elevator: { bank: scumm_bit_bytes, index: 91, mask: 0x20 } # Bit 733, r088 entry.
+  visited-maintenance: { bank: scumm_bit_bytes, index: 91, mask: 0x40 } # Bit 734, r091 entry.
+  visited-storage: { bank: scumm_bit_bytes, index: 91, mask: 0x80 } # Bit 735, r090 entry.
+  visited-lost-and-found: { bank: scumm_bit_bytes, index: 92, mask: 0x01 } # Bit 736, r092 entry.
   # Dread's cabin script 201 sets bit 321 after Guybrush pays him.
   chartered-dread: { bank: scumm_bit_bytes, index: 40, mask: 0x02 }
   # Global 98 and room 19 script 203 record the coffin piece (either route).
@@ -29,12 +42,87 @@ flags:
   dog-piece: { bank: scumm_bit_bytes, index: 6, mask: 0x80 }
   # Room 8 script 205 counts the four pieces before handing them over to Wally.
   delivered-map: { bank: scumm_bit_bytes, index: 42, mask: 0x20 }
+  # The matchbook starts with class 18 only. Dinky beach entry adds class 2.
+  landed-on-dinky: { bank: object_classes, index: 232, mask: 0x02 }
+  met-voodoo-lady: { bank: scumm_bit_bytes, index: 7, mask: 0x40 } # Bit 62, r021 script 205.
+  freed-pegbiter: { bank: scumm_bit_bytes, index: 17, mask: 0x40 } # Bit 142, r012 script 206.
+  mud-bucket: { bank: scumm_bit_bytes, index: 45, mask: 0x80 } # Bit 367, r020 script 212.
+  mud-trap: { bank: scumm_bit_bytes, index: 71, mask: 0x10 } # Bit 572, r013 script 209.
+  dug-up-bone: { bank: scumm_bit_bytes, index: 12, mask: 0x10 } # Bit 100, r017 script 202 and script 53.
+  delivered-hair: { bank: scumm_bit_bytes, index: 7, mask: 0x80 } # Bit 63, r021 script 205.
+  delivered-spit: { bank: scumm_bit_bytes, index: 8, mask: 0x01 } # Bit 64, r021 script 205.
+  delivered-clothes: { bank: scumm_bit_bytes, index: 8, mask: 0x02 } # Bit 65, r021 script 205.
+  delivered-bone: { bank: scumm_bit_bytes, index: 8, mask: 0x04 } # Bit 66, r021 script 205.
+  used-largo-doll: { bank: scumm_bit_bytes, index: 7, mask: 0x01 } # Bit 56, r013 script 200.
+  hired-as-cook: { bank: scumm_bit_bytes, index: 9, mask: 0x20 } # Bit 77, r009 script 204.
+  collected-ashes: { bank: scumm_bit_bytes, index: 69, mask: 0x10 } # Bit 556, r019 object 191.
+  delivered-ashes: { bank: scumm_bit_bytes, index: 69, mask: 0x04 } # Bit 554, r021 script 205.
+  ash-to-life: { bank: scumm_bit_bytes, index: 68, mask: 0x80 } # Bit 551, r021 script 205.
+  located-galleon: { bank: scumm_bit_bytes, index: 76, mask: 0x10 } # Bit 612, r081 script 201.
+  gave-wally-lens: { bank: scumm_bit_bytes, index: 12, mask: 0x04 } # Bit 98, r008 script 204.
+  discovered-kidnapping: { bank: scumm_bit_bytes, index: 42, mask: 0x10 } # Bit 340, r008 script 210.
+  solved-bone-maze: { bank: scumm_bit_bytes, index: 45, mask: 0x20 } # Bit 365, r072 script 205.
+  returned-to-alley: { bank: scumm_bit_bytes, index: 88, mask: 0x04 } # Bit 706, r089 entry.
 objects:
   antiques-piece: 519
 milestones:
+  - id: met-voodoo-lady
+    label: Spoke to the Voodoo Lady
+    when: { flag: met-voodoo-lady }
+  - id: freed-pegbiter
+    label: Let Pegbiter loose
+    when: { flag: freed-pegbiter }
+  - id: mud-bucket
+    label: Filled the bucket with mud
+    when: { flag: mud-bucket }
+  - id: mud-trap
+    label: Sprung the mud trap on Largo
+    when: { flag: mud-trap }
+  - id: dug-up-bone
+    label: Dug up the bone of Largo’s ancestor
+    when: { flag: dug-up-bone }
+  - id: delivered-hair
+    label: Gave the Voodoo Lady Largo’s toupee
+    when: { flag: delivered-hair }
+  - id: delivered-spit
+    label: Gave the Voodoo Lady Largo’s spit
+    when: { flag: delivered-spit }
+  - id: delivered-clothes
+    label: Gave the Voodoo Lady Largo’s laundry
+    when: { flag: delivered-clothes }
+  - id: delivered-bone
+    label: Gave the Voodoo Lady the bone
+    when: { flag: delivered-bone }
+  - id: heard-mad-martys-laundry-pitch
+    label: Heard Mad Marty's laundry pitch
+    when: { flag: heard-mad-martys-laundry-pitch }
+  - id: used-largo-doll
+    label: Used the voodoo doll on Largo
+    when: { flag: used-largo-doll }
+  - id: read-the-help-wanted-sign
+    label: Read the help wanted sign
+    when: { flag: read-the-help-wanted-sign }
+  - id: hired-as-cook
+    label: Got the job as cook
+    when: { flag: hired-as-cook }
+  - id: used-the-parrot-chow
+    label: Used the parrot chow
+    when: { flag: used-the-parrot-chow }
+  - id: tried-out-the-coffin
+    label: Tried out the coffin
+    when: { flag: tried-out-the-coffin }
   - id: map-pieces
     label: Finished the Largo Embargo and chartered Captain Dread
     when: { any: [{ room: map-pieces }, { flag: chartered-dread }] }
+  - id: collected-ashes
+    label: Collected ashes from the coffin
+    when: { flag: collected-ashes }
+  - id: delivered-ashes
+    label: Gave the ashes to the Voodoo Lady
+    when: { flag: delivered-ashes }
+  - id: ash-to-life
+    label: Obtained Ash-2-Life
+    when: { flag: ash-to-life }
   - id: coffin-map-piece
     label: Retrieved the map piece from the coffin
     when: { flag: coffin-piece }
@@ -47,19 +135,47 @@ milestones:
   - id: dog-map-piece
     label: Retrieved the map piece with the dog's help
     when: { flag: dog-piece }
+  - id: located-galleon
+    label: Located the sunken galleon
+    when: { flag: located-galleon }
+  - id: gave-wally-lens
+    label: Gave Wally the lighthouse lens
+    when: { flag: gave-wally-lens }
+  - id: showed-wally-a-map
+    label: Showed Wally a map
+    when: { flag: showed-wally-a-map }
   - id: delivered-map-pieces
     label: Delivered all four map pieces to Wally
     implies: [map-pieces, coffin-map-piece, mansion-map-piece, antiques-map-piece, dog-map-piece]
     when: { flag: delivered-map }
-  - id: fortress
-    label: Reached LeChuck’s fortress chapter
-    when: { room: fortress }
+  - id: discovered-kidnapping
+    label: Discovered that LeChuck kidnapped Wally
+    when: { flag: discovered-kidnapping }
+  - id: found-wallys-cell
+    label: Found Wally’s cell in LeChuck’s fortress
+    when: { flag: found-wallys-cell }
+  - id: solved-bone-maze
+    label: Solved the fortress bone maze
+    when: { flag: solved-bone-maze }
   - id: dinky-island
-    label: Reached Dinky Island
-    when: { room: dinky-island }
-  - id: tunnels
-    label: Reached the tunnels below Big Whoop
-    when: { room: tunnels }
+    label: Landed on Dinky Island
+    when: { any: [{ room: dinky-island }, { flag: landed-on-dinky }] }
+  - id: explored-tunnels
+    label: Explored a side room in the tunnels below Big Whoop
+    when: { any: [{ flag: visited-elevator }, { flag: visited-maintenance }, { flag: visited-storage }, { flag: visited-lost-and-found }] }
+  - id: used-the-clean-handkerchief
+    label: Used the clean handkerchief
+    when: { flag: used-the-clean-handkerchief }
+  - id: returned-to-alley
+    label: Reached the familiar alley above the tunnels
+    when: { flag: returned-to-alley }
   - id: winning-ending
     label: Reached the Big Whoop epilogue
     when: { all: [{ room: big-whoop }, { variable: ending-script, equals: 1 }] }
+observations:
+  - id: fortress
+    label: Reached LeChuck’s fortress chapter
+    when: { room: fortress }
+  - id: tunnels
+    label: Reached the tunnels below Big Whoop
+    when: { room: tunnels }

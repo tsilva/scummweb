@@ -13,6 +13,15 @@ completion_milestone: winning-ending
 rooms:
   end-credits: 88
 flags:
+  flushed-an-item-through-time: { bank: scumm_bit_bytes, index: 11, mask: 0x02 } # Bit 89, room 61 script resource.
+  showed-red-edison-the-battery-plans: { bank: scumm_bit_bytes, index: 0, mask: 0x80 } # Bit 7, room 16 local script 208.
+  acquired-the-exploding-cigar: { bank: scumm_bit_bytes, index: 6, mask: 0x10 } # Bit 52, room 26 local script 202.
+  caught-the-chattering-teeth: { bank: scumm_bit_bytes, index: 8, mask: 0x40 } # Bit 70, room 26 object.
+  picked-up-the-brush: { bank: scumm_bit_bytes, index: 25, mask: 0x01 } # Bit 200, room 15 object.
+  changed-the-built-in-vacuum-design: { bank: scumm_bit_bytes, index: 1, mask: 0x40 } # Bit 14, room 13 script resource.
+  put-the-mummy-on-roller-skates: { bank: scumm_bit_bytes, index: 3, mask: 0x01 } # Bit 24, room 45 local script 200.
+  examined-the-frozen-hamster: { bank: scumm_bit_bytes, index: 24, mask: 0x20 } # Bit 197, room 46 object.
+  returned-the-repaired-stamp-album: { bank: scumm_bit_bytes, index: 8, mask: 0x08 } # Bit 67, room 42 object.
   # Room 11 object 48 and room 13 object 84 record the wine deposit in bit 350.
   wine-in-time-capsule: { bank: scumm_bit_bytes, index: 43, mask: 0x40 }
   # Room 30 script 205 records actual delivery in bit 355. Global 30 seeds bit 41 for the final act.
@@ -37,15 +46,36 @@ objects:
   chron-o-john-cord: 596
   installed-diamond: 225
 milestones:
+  - id: flushed-an-item-through-time
+    label: Flushed an item through time
+    when: { flag: flushed-an-item-through-time }
+  - id: showed-red-edison-the-battery-plans
+    label: Showed Red Edison the battery plans
+    when: { flag: showed-red-edison-the-battery-plans }
+  - id: acquired-the-exploding-cigar
+    label: Acquired the exploding cigar
+    when: { flag: acquired-the-exploding-cigar }
+  - id: caught-the-chattering-teeth
+    label: Caught the chattering teeth
+    when: { flag: caught-the-chattering-teeth }
+  - id: picked-up-the-brush
+    label: Picked up the brush
+    when: { flag: picked-up-the-brush }
   - id: stored-wine
     label: Put the wine in the time capsule
     when: { flag: wine-in-time-capsule }
   - id: delivered-patent-letter
     label: Delivered the patent letter to young Edison
     when: { flag: patent-letter-delivered }
+  - id: changed-the-built-in-vacuum-design
+    label: Changed the built-in vacuum design
+    when: { flag: changed-the-built-in-vacuum-design }
   - id: powered-hoagies-chron-o-john
     label: Powered Hoagie's Chron-O-John
     when: { flag: hoagies-power }
+  - id: put-the-mummy-on-roller-skates
+    label: Put the mummy on roller skates
+    when: { flag: put-the-mummy-on-roller-skates }
   - id: disqualified-harold
     label: Disqualified Harold from the human show
     when: { flag: harold-disqualified }
@@ -61,6 +91,12 @@ milestones:
   - id: won-best-smile
     label: Won Best Smile at the human show
     when: { flag: won-best-smile }
+  - id: examined-the-frozen-hamster
+    label: Examined the frozen hamster
+    when: { flag: examined-the-frozen-hamster }
+  - id: returned-the-repaired-stamp-album
+    label: Returned the repaired stamp album
+    when: { flag: returned-the-repaired-stamp-album }
   - id: started-hamster-generator
     label: Got the hamster running in the generator
     when: { flag: hamster-running }

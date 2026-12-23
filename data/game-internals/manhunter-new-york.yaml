@@ -15,12 +15,110 @@ rooms:
   ending: 162
 variables:
   assignment: { bank: vars, index: 60 }
+# Logic 114 gates travel destinations on saved investigation flags. The flags
+# record discoveries, even if the player never travels to those locations.
 flags:
   target-1-destroyed: { bank: flag_bytes, index: 20, mask: 1 } # Flag 160.
   target-2-destroyed: { bank: flag_bytes, index: 20, mask: 2 } # Flag 161.
   target-3-destroyed: { bank: flag_bytes, index: 20, mask: 4 } # Flag 162.
   target-4-destroyed: { bank: flag_bytes, index: 20, mask: 8 } # Flag 163.
+  unlocked-bellevue: { bank: flag_bytes, index: 8, mask: 0x02 } # Flag 65, logic 115, 125.
+  unlocked-empire-state: { bank: flag_bytes, index: 4, mask: 0x10 } # Flag 36, logic 101, 103, 107.
+  unlocked-west-82nd: { bank: flag_bytes, index: 4, mask: 0x08 } # Flag 35, logic 101.
+  unlocked-flatbush: { bank: flag_bytes, index: 8, mask: 0x10 } # Flag 68, logic 125.
+  unlocked-prospect-park: { bank: flag_bytes, index: 8, mask: 0x20 } # Flag 69, logic 125.
+  unlocked-trinity: { bank: flag_bytes, index: 4, mask: 0x40 } # Flag 38, logic 125.
+  unlocked-cave: { bank: flag_bytes, index: 8, mask: 0x80 } # Flag 71, logic 128.
+  unlocked-grand-central: { bank: flag_bytes, index: 8, mask: 0x04 } # Flag 66, logic 132, 133.
+  unlocked-vend-o-deli: { bank: flag_bytes, index: 4, mask: 0x80 } # Flag 39, logic 132.
+  unlocked-museum: { bank: flag_bytes, index: 7, mask: 0x80 } # Flag 63, logic 132.
+  unlocked-nightclub: { bank: flag_bytes, index: 8, mask: 0x08 } # Flag 67, logic 132.
+  unlocked-strawberry-fields: { bank: flag_bytes, index: 8, mask: 0x01 } # Flag 64, logic 142.
+  unlocked-cemetery: { bank: flag_bytes, index: 10, mask: 0x01 } # Flag 80, logic 116.
+  unlocked-theater: { bank: flag_bytes, index: 10, mask: 0x02 } # Flag 81, logic 116.
+  unlocked-pawn-shop: { bank: flag_bytes, index: 10, mask: 0x04 } # Flag 82, logic 116.
+  knife-game: { bank: flag_bytes, index: 5, mask: 0x02 } # Logic 118 sets flag 41. Logics 122 and 126 check it.
+# Logic 154 drops the four modules as it installs them and sets
+# flags 108 to 111. The installation is also proof of the earlier pickup.
 milestones:
+  - id: unlocked-bellevue
+    label: Unlocked Bellevue Hospital on the travel map
+    when: { flag: unlocked-bellevue }
+  - id: unlocked-empire-state
+    label: Unlocked the Empire State Building on the travel map
+    when: { flag: unlocked-empire-state }
+  - id: unlocked-west-82nd
+    label: Unlocked 150 West 82nd on the travel map
+    when: { flag: unlocked-west-82nd }
+  - id: unlocked-flatbush
+    label: Unlocked the Flatbush Bar on the travel map
+    when: { flag: unlocked-flatbush }
+  - id: unlocked-prospect-park
+    label: Unlocked Prospect Park on the travel map
+    when: { flag: unlocked-prospect-park }
+  - id: unlocked-trinity
+    label: Unlocked Trinity Church on the travel map
+    when: { flag: unlocked-trinity }
+  - id: unlocked-cave
+    label: Unlocked the cave at Drier Offerman Park on the travel map
+    when: { flag: unlocked-cave }
+  - id: unlocked-grand-central
+    label: Unlocked Grand Central Terminal on the travel map
+    when: { flag: unlocked-grand-central }
+  - id: unlocked-vend-o-deli
+    label: Unlocked Vend-o-Deli on the travel map
+    when: { flag: unlocked-vend-o-deli }
+  - id: unlocked-museum
+    label: Unlocked the American Museum of Natural History on the travel map
+    when: { flag: unlocked-museum }
+  - id: unlocked-nightclub
+    label: Unlocked the Wretched Excess Nightclub on the travel map
+    when: { flag: unlocked-nightclub }
+  - id: unlocked-strawberry-fields
+    label: Unlocked Strawberry Fields on the travel map
+    when: { flag: unlocked-strawberry-fields }
+  - id: unlocked-cemetery
+    label: Unlocked Greenwood Cemetery on the travel map
+    when: { flag: unlocked-cemetery }
+  - id: unlocked-theater
+    label: Unlocked the Times Square theater on the travel map
+    when: { flag: unlocked-theater }
+  - id: unlocked-pawn-shop
+    label: Unlocked Abdul’s Pawn Shop on the travel map
+    when: { flag: unlocked-pawn-shop }
+  - id: knife-game
+    label: Cleared the knife challenge at the Flatbush Bar
+    when: { flag: knife-game }
+  - id: got-medallion
+    label: Acquired the medallion
+    when: { bank: object_locations, index: 13, equals: 255 } # Logic 128
+  - id: got-data-card
+    label: Acquired the data card
+    when: { bank: object_locations, index: 15, equals: 255 } # Logic 129
+  - id: first-stuffed-orb
+    label: Collected a stuffed Orb
+    when: { any: [{ bank: object_locations, index: 19, equals: 255 }, { bank: object_locations, index: 26, equals: 255 }] } # Logic 129 combines both.
+  - id: second-stuffed-orb
+    label: Collected a second stuffed Orb
+    when: { bank: object_locations, index: 26, equals: 255 }
+  - id: got-crowbar
+    label: Acquired the crowbar
+    when: { bank: object_locations, index: 18, equals: 255 } # Logic 136
+  - id: got-key
+    label: Acquired the key
+    when: { bank: object_locations, index: 20, equals: 255 } # Logic 106
+  - id: got-module-a
+    label: Collected module A
+    when: { any: [{ bank: object_locations, index: 22, equals: 255 }, { bank: flag_bytes, index: 13, mask: 0x0010, equals: 0x0010 }] } # Logic 111
+  - id: got-module-b
+    label: Collected module B
+    when: { any: [{ bank: object_locations, index: 16, equals: 255 }, { bank: flag_bytes, index: 13, mask: 0x0020, equals: 0x0020 }] } # Logic 135
+  - id: got-module-c
+    label: Collected module C
+    when: { any: [{ bank: object_locations, index: 23, equals: 255 }, { bank: flag_bytes, index: 13, mask: 0x0040, equals: 0x0040 }] } # Logic 113
+  - id: got-module-d
+    label: Collected module D
+    when: { any: [{ bank: object_locations, index: 24, equals: 255 }, { bank: flag_bytes, index: 13, mask: 0x0080, equals: 0x0080 }] } # Logic 150
   - id: second-assignment
     label: Advanced to the second assignment
     when: { variable: assignment, one_of: [2, 3, 4] }
@@ -30,6 +128,28 @@ milestones:
   - id: fourth-assignment
     label: Advanced to the final assignment
     when: { variable: assignment, equals: 4 }
+  - id: installed-module-a
+    label: Installed module A
+    when: { bank: flag_bytes, index: 13, mask: 0x0010, equals: 0x0010 }
+  - id: installed-module-b
+    label: Installed module B
+    when: { bank: flag_bytes, index: 13, mask: 0x0020, equals: 0x0020 }
+  - id: installed-module-c
+    label: Installed module C
+    when: { bank: flag_bytes, index: 13, mask: 0x0040, equals: 0x0040 }
+  - id: installed-module-d
+    label: Installed module D
+    when: { bank: flag_bytes, index: 13, mask: 0x0080, equals: 0x0080 }
+  - id: winning-ending
+    label: Reached the flight epilogue
+    when:
+      all:
+        - { room: ending }
+        - { flag: target-1-destroyed }
+        - { flag: target-2-destroyed }
+        - { flag: target-3-destroyed }
+        - { flag: target-4-destroyed }
+observations:
   # Other action sequences use the same flags. Only these rooms prove flight targets.
   - id: destroyed-flight-target-1
     label: Destroyed flight target 1
@@ -54,13 +174,4 @@ milestones:
     when:
       all:
         - { any: [{ room: final-flight }, { room: ending }] }
-        - { flag: target-4-destroyed }
-  - id: winning-ending
-    label: Reached the flight epilogue
-    when:
-      all:
-        - { room: ending }
-        - { flag: target-1-destroyed }
-        - { flag: target-2-destroyed }
-        - { flag: target-3-destroyed }
         - { flag: target-4-destroyed }

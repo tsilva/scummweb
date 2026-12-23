@@ -15,25 +15,119 @@ variables:
   completed-stories: { bank: globals, index: 145 } # Rooms 120, 140, 200, 210 and 290 count the five stories.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
   book-stage: { bank: globals, index: 140 } # Room 360 distinguishes the opening (0) from the ending (2).
+  # Main keeps DisplayStart (script 91) loaded. Class_91_0.state is
+  # property 5. Each storySelect starts at one, then incState advances
+  # that story alone. The room numbers below identify the script writers.
+  cinderella: { bank: object_properties, key: "91:9482:5" }
+  jack: { bank: object_properties, key: "91:9520:5" }
+  bremen: { bank: object_properties, key: "91:9558:5" }
+  snow: { bank: object_properties, key: "91:9596:5" }
+  beauty: { bank: object_properties, key: "91:9634:5" }
+# n010.SetFlag stores high bits first. The three rooms latch Bookend’s
+# escape when leaving during the chase (flag 5), not on ordinary visits.
 milestones:
-  - id: finished-stories-1
-    label: Completed 1 fairy tale
-    when: { variable: completed-stories, one_of: [1, 2, 3, 4, 5] }
-  - id: finished-stories-2
-    label: Completed 2 fairy tales
-    when: { variable: completed-stories, one_of: [2, 3, 4, 5] }
-  - id: finished-stories-3
-    label: Completed 3 fairy tales
-    when: { variable: completed-stories, one_of: [3, 4, 5] }
-  - id: finished-stories-4
-    label: Completed 4 fairy tales
-    when: { variable: completed-stories, one_of: [4, 5] }
-  - id: finished-stories-5
-    label: Completed 5 fairy tales
-    when: { variable: completed-stories, equals: 5 }
-  - id: storybook
-    label: "Returned to the storybook"
-    when: { all: [{ room: storybook }, { variable: book-stage, equals: 2 }] }
+  - id: bookend-west-town
+    label: Followed Bookend past the west side of town
+    when: { bank: globals, index: 250, mask: 0x4000, equals: 0x4000 } # Room160.dispose
+  - id: bookend-town-pump
+    label: Followed Bookend past the town pump
+    when: { bank: globals, index: 250, mask: 0x2000, equals: 0x2000 } # Room170.dispose
+  - id: bookend-south-town
+    label: Followed Bookend past the south side of town
+    when: { bank: globals, index: 250, mask: 0x1000, equals: 0x1000 } # Room220.dispose
+  - id: began-cinderella
+    label: Started Cinderella
+    when: { variable: cinderella, between: [1, 5] } # Room120
+  - id: returned-pumpkin
+    label: Returned the pumpkin
+    when: { variable: cinderella, between: [2, 5] } # Room120
+  - id: reached-midnight
+    label: Reached midnight at the ball
+    when: { variable: cinderella, between: [3, 5] } # Room110
+  - id: returned-slipper
+    label: Returned the glass slipper
+    when: { variable: cinderella, between: [4, 5] } # Room110
+  - id: finished-cinderella
+    label: Completed Cinderella
+    when: { variable: cinderella, equals: 5 } # Room120
+  - id: began-jack
+    label: Started Jack and the Beanstalk
+    when: { variable: jack, between: [1, 4] } # Room130
+  - id: returned-beans
+    label: Returned the magic beans
+    when: { variable: jack, between: [2, 4] } # Room130
+  - id: reached-beanstalk
+    label: Reached the beanstalk after planting the beans
+    when: { variable: jack, between: [3, 4] } # Room140
+  - id: finished-jack
+    label: Completed Jack and the Beanstalk
+    when: { variable: jack, equals: 4 } # Room140
+  - id: began-bremen
+    label: Started the Bremen Town Musicians
+    when: { variable: bremen, between: [1, 10] } # Room220
+  - id: returned-rooster
+    label: Brought back the rooster
+    when: { variable: bremen, between: [2, 10] } # Room180
+  - id: found-cat
+    label: Found the cat
+    when: { variable: bremen, between: [3, 10] } # Room270
+  - id: returned-cat
+    label: Brought back the cat
+    when: { variable: bremen, between: [4, 10] } # Room180
+  - id: found-dog
+    label: Found the dog
+    when: { variable: bremen, between: [5, 10] } # Room250
+  - id: returned-dog
+    label: Brought back the dog
+    when: { variable: bremen, between: [6, 10] } # Room180
+  - id: freed-donkey
+    label: Freed the donkey
+    when: { variable: bremen, between: [7, 10] } # Room260
+  - id: returned-donkey
+    label: Brought back the donkey
+    when: { variable: bremen, between: [8, 10] } # Room180
+  - id: scared-thieves
+    label: Scared the thieves
+    when: { variable: bremen, between: [9, 10] } # Room205
+  - id: finished-bremen
+    label: Completed the Bremen Town Musicians
+    when: { variable: bremen, equals: 10 } # Room200
+  - id: began-snow-white
+    label: Started Snow White
+    when: { variable: snow, between: [1, 5] } # Room240
+  - id: brought-snow-white
+    label: Brought Snow White to the dwarfs
+    when: { variable: snow, between: [2, 5] } # Room310
+  - id: found-snow-white
+    label: Found Snow White lying still
+    when: { variable: snow, between: [3, 5] } # Room210
+  - id: freed-prince
+    label: Freed the prince
+    when: { variable: snow, between: [4, 5] } # Room280
+  - id: finished-snow-white
+    label: Completed Snow White
+    when: { variable: snow, equals: 5 } # Room210
+  - id: began-beauty
+    label: Started Beauty and the Beast
+    when: { variable: beauty, between: [1, 5] } # Room160
+  - id: met-father
+    label: Met Beauty’s father before returning the rose
+    when: { bank: globals, index: 250, mask: 0x0200, equals: 0x0200 } # Room330.enterBeforeRose
+  - id: returned-rose
+    label: Returned the rose
+    when: { variable: beauty, between: [2, 5] } # Room330
+  - id: left-rose
+    label: Left the garden after returning the rose
+    when: { variable: beauty, between: [3, 5] } # Room330
+  - id: found-beauty
+    label: Found Beauty
+    when: { variable: beauty, between: [4, 5] } # Room220
+  - id: finished-beauty
+    label: Completed Beauty and the Beast
+    when: { variable: beauty, equals: 5 } # Room290
+  - id: began-return
+    label: Began the return to the storybook after all five tales
+    when: { all: [{ variable: completed-stories, equals: 5 }, { variable: book-stage, equals: 2 }] } # Rooms 150, 180, 220 and 320
   - id: winning-ending
     label: "Completed the fairy tales"
     implies: [storybook]
@@ -43,3 +137,7 @@ milestones:
         - { variable: previous-room, equals: 360 }
         - { variable: book-stage, equals: 2 }
         - { variable: completed-stories, equals: 5 }
+observations:
+  - id: storybook
+    label: "Returned to the storybook"
+    when: { all: [{ room: storybook }, { variable: book-stage, equals: 2 }] }

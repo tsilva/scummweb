@@ -16,6 +16,19 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # Points awards by script flag number and source.
+  plugged-in-the-camcorder: { bank: globals, index: 190, mask: 0x2000 } # 66, sPlugCharger
+  unplugged-the-charger: { bank: globals, index: 190, mask: 0x1000 } # 67, sPlugCharger
+  showed-the-card: { bank: globals, index: 191, mask: 0x0008 } # 92, rm270
+  retrieved-the-data: { bank: globals, index: 192, mask: 0x0200 } # 102, rm445
+  paid-a-bribe: { bank: globals, index: 192, mask: 0x0020 } # 106, rm510
+  unlocked-the-desk: { bank: globals, index: 195, mask: 0x1000 } # 147, rm840
+  retrieved-the-clothes: { bank: globals, index: 195, mask: 0x0040 } # 153, rm870
+  started-the-recorder: { bank: globals, index: 195, mask: 0x0010 } # 155, rm890
+  retrieved-the-recorded-tape: { bank: globals, index: 195, mask: 0x0008 } # 156, rm890
+  used-the-microphone: { bank: globals, index: 195, mask: 0x0004 } # 157, rm890
+  acquired-daytrotter: { bank: globals, index: 187, mask: 0x0001 } # 31, rm200
+  placed-magazine: { bank: globals, index: 189, mask: 0x0800 } # 52, rm905
   # Saved MSB-first Points awards in Main.sc.
   read-inflight-magazine: { bank: globals, index: 190, mask: 0x0800 } # 68, invCode
   plugged-in-charger: { bank: globals, index: 190, mask: 0x4000 } # 65, sPlugCharger
@@ -42,12 +55,9 @@ flags:
   collected-doily: { bank: globals, index: 196, mask: 0x4000 } # 161, rm905
   recorded-chi-chi: { bank: globals, index: 196, mask: 0x0100 } # 167, rm920
 milestones:
-  - id: travel
-    label: "Arrived at the next assignment"
-    when: { room: travel }
-  - id: vice-president-rescue
-    label: "Reached the vice president’s rescue"
-    when: { room: vice-president-rescue }
+  - id: acquired-daytrotter
+    label: Acquired the DayTrotter
+    when: { flag: acquired-daytrotter }
   - id: read-inflight-magazine
     label: Read the in-flight magazine
     when: { flag: read-inflight-magazine }
@@ -66,6 +76,12 @@ milestones:
   - id: opened-drawer
     label: Opened the drawer
     when: { flag: opened-drawer }
+  - id: plugged-in-the-camcorder
+    label: Plugged in the camcorder
+    when: { flag: plugged-in-the-camcorder }
+  - id: unplugged-the-charger
+    label: Unplugged the charger
+    when: { flag: unplugged-the-charger }
   - id: boarded-plane
     label: Boarded the plane
     when: { flag: boarded-plane }
@@ -99,6 +115,15 @@ milestones:
   - id: played-record-backward-fast
     label: Played the record backward at 78 RPM
     when: { flag: played-record-backward-fast }
+  - id: showed-the-card
+    label: Showed the card
+    when: { flag: showed-the-card }
+  - id: retrieved-the-data
+    label: Retrieved the data
+    when: { flag: retrieved-the-data }
+  - id: paid-a-bribe
+    label: Paid a bribe
+    when: { flag: paid-a-bribe }
   - id: met-lana
     label: Met Lana
     when: { flag: met-lana }
@@ -111,15 +136,40 @@ milestones:
   - id: collected-letter-opener
     label: Collected Krapper’s letter opener
     when: { flag: collected-letter-opener }
+  - id: unlocked-the-desk
+    label: Unlocked the desk
+    when: { flag: unlocked-the-desk }
   - id: copied-krappers-papers
     label: Copied Krapper’s papers
     when: { flag: copied-krappers-papers }
   - id: collected-doily
     label: Collected the doily
     when: { flag: collected-doily }
+  - id: retrieved-the-clothes
+    label: Retrieved the clothes
+    when: { flag: retrieved-the-clothes }
+  - id: started-the-recorder
+    label: Started the recorder
+    when: { flag: started-the-recorder }
+  - id: retrieved-the-recorded-tape
+    label: Retrieved the recorded tape
+    when: { flag: retrieved-the-recorded-tape }
+  - id: used-the-microphone
+    label: Used the microphone
+    when: { flag: used-the-microphone }
   - id: recorded-chi-chi
     label: Recorded Chi Chi
     when: { flag: recorded-chi-chi }
+  - id: placed-magazine
+    label: Put the flight magazine in Doc's rack
+    when: { flag: placed-magazine }
   - id: winning-ending
     label: "Reached the victory scene"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 460 }] }
+observations:
+  - id: travel
+    label: "Arrived at the next assignment"
+    when: { room: travel }
+  - id: vice-president-rescue
+    label: "Reached the vice president’s rescue"
+    when: { room: vice-president-rescue }

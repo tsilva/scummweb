@@ -1,0 +1,86 @@
+diff --git a/engines/sci/engine/kevent.cpp b/engines/sci/engine/kevent.cpp
+--- a/engines/sci/engine/kevent.cpp
++++ b/engines/sci/engine/kevent.cpp
+@@ -96,6 +96,40 @@ static bool isBrowserOpeningRoom(SciGameId game, int room) {
+ #endif
+
+ #ifdef __EMSCRIPTEN__
++#ifdef ENABLE_SCI32
++// Flags::set/test address every other IntArray slot, MSB first. Read
++// only the existing array without executing selectors or growing it.
++static void samplePuzzleFlags(ScummWebTelemetry::Sample &sample, const SegManager &manager,
++		const Object &flags, uint count, uint sizeSlot, uint dataSlot) {
++	if (flags.isFreed() || flags.getVarCount() <= sizeSlot + 1 ||
++			flags.getVariable(sizeSlot) != make_reg(0, 16 * count))
++		return;
++	const Object *array = manager.getObject(flags.getVariable(sizeSlot + 1));
++	if (!array || array->isFreed() || array->getVarCount() <= dataSlot)
++		return;
++	const reg_t data = array->getVariable(dataSlot);
++	const SegmentObj *segment = manager.getSegmentObj(data.getSegment());
++	if (!segment || segment->getType() != SEG_TYPE_ARRAY)
++		return;
++	const ArrayTable &table = *static_cast<const ArrayTable *>(segment);
++	if (!table.isValidEntry(data.getOffset()))
++		return;
++	const SciArray &values = table[data.getOffset()];
++	if (values.getType() != kArrayTypeInt16 || values.size() < 2 * count || !values.getRawData())
++		return;
++	const reg_t *words = static_cast<const reg_t *>(values.getRawData());
++	uint16 packed[20];
++	if (count > ARRAYSIZE(packed))
++		return;
++	for (uint i = 0; i < count; ++i) {
++		if (!words[2 * i].isNumber())
++			return;
++		packed[i] = words[2 * i].toUint16();
++	}
++	sample.bank("puzzle_flags", packed, count);
++}
++#endif
++
+ // Use resource numbers and offsets, never heap segment numbers. Only
+ // already-loaded script objects are stable enough to identify this way.
+ static void sampleScriptState(ScummWebTelemetry::Sample &sample, const SegManager &manager) {
+@@ -104,8 +138,21 @@ static void sampleScriptState(ScummWebTelemetry::Sample &sample, const SegManage
+ 	for (const auto *segment : segments) {
+ 		if (segment && segment->getType() == SEG_TYPE_SCRIPT) {
+ 			const Script *script = static_cast<const Script *>(segment);
+-			if (!script->isMarkedAsDeleted())
++			if (!script->isMarkedAsDeleted()) {
++#ifdef ENABLE_SCI32
++				// Keep the flags independent of the sparse property budget.
++				if (script->getScriptNumber() == 64017) {
++					// Torin and Larry 7 use oFlags with distinct layouts.
++					const bool torin = g_sci->getGameId() == GID_TORIN;
++					const uint32 offset = torin ? 1250 : 616;
++					const ObjMap &objects = script->getObjectMap();
++					if ((torin || g_sci->getGameId() == GID_LSL7) && objects.contains(offset))
++						samplePuzzleFlags(sample, manager, objects.getVal(offset), torin ? 15 : 20,
++								torin ? 10 : 2, torin ? 10 : 3);
++				}
++#endif
+ 				scripts.push_back(script);
++			}
+ 		}
+ 	}
+ 	// Keep truncation independent of load order and hash iteration.
+@@ -163,6 +210,18 @@ reg_t kGetEvent(EngineState *s, int argc, reg_t *argv) {
+ 			for (uint i = 0; i < count; ++i)
+ 				values[i] = globals[i].isNumber() ? globals[i].toSint16() : ScummWebTelemetry::kMissingValue;
+ 			sample.bank("globals", values, count, true);
++#ifdef ENABLE_SCI32
++			// Follow the restored Flags instance, not a cached heap address.
++			// Larry 6 hires rounds 300 bits to 304. PQ4 keeps its 128
++			// point awards separate from its 256 general-purpose flags.
++			const bool larry6 = g_sci->getGameId() == GID_LSL6HIRES;
++			const uint slot = larry6 ? 137 : 115;
++			if ((larry6 || g_sci->getGameId() == GID_PQ4) && count > slot && globals[slot].isPointer()) {
++				const Object *flags = s->_segMan->getObject(globals[slot]);
++				if (flags)
++					samplePuzzleFlags(sample, *s->_segMan, *flags, larry6 ? 19 : 8, 10, 10);
++			}
++#endif
+ 			sampleScriptState(sample, *s->_segMan);
+ 		}
+ 	}
