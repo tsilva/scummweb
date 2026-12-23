@@ -52,6 +52,7 @@ export function installPlayerControls(scope, requestMenu) {
         : saves;
       return {
         volume, speed, canSave, canLoad, canSaveHere, dialogueActive, nextSlot: nextSlot(),
+        scanlines: scope.Module?.canvas?.classList.contains("scummweb-scanlines"),
         canLoadBackups: canLoad && scope.__scummwebDiagnosticSaves?.backupSupported() === true,
         ...subtitleState(),
         saves: entries.filter(({ slot }) => slot <= maxSlot),
@@ -60,6 +61,9 @@ export function installPlayerControls(scope, requestMenu) {
     setSettings(settings) {
       volume = clamp(settings.volume, 0, 100, volume);
       speed = clamp(settings.speed, 0.5, 2, speed);
+      if (typeof settings.scanlines === "boolean") {
+        scope.Module?.canvas?.classList.toggle("scummweb-scanlines", settings.scanlines);
+      }
       if (typeof settings.subtitles === "boolean") {
         scope.Module?._scummweb_player_subtitles?.(Number(settings.subtitles));
       }

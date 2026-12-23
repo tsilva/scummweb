@@ -224,6 +224,13 @@ export default function GameMenuDrawer({ backupDestinationKey, frameRef, initial
                   text={`${settings.volume}%`} onChange={(value) => update("volume", value)} disabled={busy || !controller.current} />
                 <MenuSlider label="Game Speed" value={settings.speed} min={0.5} max={2} step={0.1}
                   text={`${settings.speed}×`} onChange={(value) => update("speed", value)} disabled={busy || !controller.current} />
+                {settings.scanlines !== undefined && (
+                  <label className="game-menu-toggle">
+                    <span>CRT scanlines</span>
+                    <input type="checkbox" role="switch" checked={settings.scanlines} disabled={busy}
+                      onChange={(event) => update("scanlines", event.currentTarget.checked)} />
+                  </label>
+                )}
                 {settings.canToggleSubtitles && (
                   <label className="game-menu-toggle">
                     <span>Subtitles</span>

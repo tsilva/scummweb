@@ -11,7 +11,8 @@ const localErrors = scripts.find((script) => script.includes("function reportRun
 const frameObserver = scripts.find((script) => script.includes("const acceptGameFrame="));
 const scummwebLoadingStatus = html.match(/ id=status>([^<]+)</)[1];
 
-function shell({ local = false, inline = false } = {}) {
+function shell({ local = false, inline = false, agentSaveScope = null } = {}) {
+  const canvas = { classList: new Set() };
   const classes = new Set();
   const status = { style: {}, textContent: scummwebLoadingStatus, classList: {
     add: (name) => classes.add(name), contains: (name) => classes.has(name),
@@ -25,7 +26,8 @@ function shell({ local = false, inline = false } = {}) {
     parent: { postMessage: (report, origin) => reports.push({ ...report, origin }) },
     console: { log() {}, error() {} },
     setupFilesystem() {},
-    document: { baseURI: href, getElementById: () => ({ value: "", addEventListener() {} }) },
+    agentSaveScope,
+    document: { baseURI: href, getElementById: (id) => id === "canvas" ? canvas : { value: "", addEventListener() {} } },
     statusElement: status, progressElement: {}, scummwebLoadingStatus,
     isLocalGame: local, localGameStatus: "running",
     reportLocalGameStatus: (value) => localStatuses.push(value),
@@ -40,6 +42,12 @@ function shell({ local = false, inline = false } = {}) {
     for (const listener of listeners[name] || []) listener(event);
   } };
 }
+
+test("the shell enables CRT scanlines for players and leaves agent frames clear", () => {
+  assert.equal(shell().context.Module.canvas.classList.has("scummweb-scanlines"), true);
+  assert.equal(shell({ local: true }).context.Module.canvas.classList.has("scummweb-scanlines"), true);
+  assert.equal(shell({ agentSaveScope: "a".repeat(64) }).context.Module.canvas.classList.has("scummweb-scanlines"), false);
+});
 
 for (const local of [false, true]) {
   test(`successful runtime exit does not display the JavaScript error banner (${local ? "imported" : "bundled"})`, () => {

@@ -20,6 +20,26 @@ function createPlayer() {
   return { scope, storage, timers, controls: scope.scummwebPlayerControls };
 }
 
+test("CRT scanlines follow the canvas across menu opens and unrelated settings changes", () => {
+  const { scope, controls } = createPlayer();
+  const classes = new Set(["scummweb-scanlines", "scummweb-fit-height"]);
+  scope.Module = { canvas: { classList: {
+    contains: (name) => classes.has(name),
+    toggle: (name, enabled) => enabled ? classes.add(name) : classes.delete(name),
+  } } };
+  assert.equal(controls.read().scanlines, true);
+  controls.setMenuOpen(true);
+  controls.setSettings({ scanlines: false });
+  controls.setMenuOpen(false);
+  controls.setMenuOpen(true);
+  controls.setSettings({ speed: 1.5, scanlines: "true" });
+  assert.equal(controls.read().scanlines, false);
+  assert.deepEqual([...classes], ["scummweb-fit-height"]);
+  controls.setSettings({ scanlines: true });
+  assert.equal(controls.read().scanlines, true);
+  assert.equal(controls.read().speed, 1.5);
+});
+
 test("subtitle controls read and change the live engine setting without changing other settings", () => {
   const { scope, controls } = createPlayer();
   assert.equal(controls.read().canToggleSubtitles, false, "older or uninitialized runtimes hide the toggle");
