@@ -155,6 +155,8 @@ each axis to preserve symmetric spacing around cutouts.
   levels to maximum, including overrides carried over from earlier sessions.
   Drascula starts with its CD music at 95 out of 255 to keep dialogue audible.
   Game Speed starts at 1.0× and ranges from 0.5× to 2× in 0.1× steps.
+  **CRT scanlines** are on by default and apply only to the game canvas.
+  You can switch them off for the rest of the session.
   Subtitles start enabled with speech each launch.
   Games with optional subtitles show a **Subtitles** switch;
   changes apply to the running game for the current session. **Resume Game**
