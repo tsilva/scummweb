@@ -43,11 +43,11 @@ runs:
     # Pin its exact main cache and all non-shell inputs, including the R2 receipt.
     - name: Restore the published engine for a shell-only change
       id: published
-      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == 'ddc75bbc8bed31cdc8413f4e0ef295886e101fc71bc1b8b9cd125bb0d3a5489b'
+      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == 'b569ed4d69bd7f9fe8cea1edc7d205ce43ffc7d0b37eb5505b3da376fb16a634'
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: dist
-        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-2f3a3e0abd0b8fe8836b08d8263a6eb77cee6a585a7e4b3b9b259c13dc008c78
+        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-b01b423b94c82f348f3bf17928c007c21d23cf1415ccd08d4da367e3658819c2
 
     - name: Validate and stage the cached bundle
       if: steps.runtime.outputs.cache-hit == 'true' || steps.published.outputs.cache-hit == 'true'
@@ -56,7 +56,7 @@ runs:
         node scripts/manage_scummvm_assets.mjs validate dist
         if [[ "${{ steps.published.outputs.cache-hit }}" == true ]]; then
           # Compiled glue is part of the source offer but is served outside R2's engine manifest.
-          echo '19c300c7a23383876ccc9292573eb950bbf08895d76a0ee0cf5c75ce8ce0ccc6  dist/scummvm.js' | sha256sum -c -
+          echo '051e2a1f3184b49c1dc4f38aa6a602f882d7b70d96e64ee9f392726d5318db33  dist/scummvm.js' | sha256sum -c -
           node --input-type=module -e 'import { publishedRuntime } from "./scripts/externalize-runtime.mjs"; await publishedRuntime("dist")'
         fi
         node scripts/manage_scummvm_assets.mjs sync dist scummvm-shell
