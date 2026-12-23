@@ -1183,6 +1183,8 @@ Demos and full versions share the same hero and box art; keep demo labels and
 edition-specific gameplay captures separate from those shared images.
 Card covers and their loading previews center the full box front over a soft
 backdrop made from the inline preview. Trim added padding at the artwork boundary.
+Library and Recently Played covers use 2px scanlines with up to 10% darkening.
+Titles, controls and progress indicators stay clear.
 For an illustrated fallback such as Fun Seeker's Guide, set
 `posterImagePosition` to fill the card with the same crop for the artwork and
 its loading preview. Record the source illustration in the poster credit.

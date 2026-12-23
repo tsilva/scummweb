@@ -1023,6 +1023,22 @@ html[data-playback="supported"][data-save-storage="checking"] .playback-unsuppor
   position: absolute;
   inset: 0;
   overflow: hidden;
+  isolation: isolate;
+}
+
+.recent-game-artwork {
+  position: relative;
+}
+
+/* Keep the scanlines stationary while the cover zooms underneath. */
+.poster-media:has(.poster-media-image)::before,
+.recent-game-artwork::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(transparent 35%, rgb(0 0 0 / 10%) 80%, transparent) 0 0 / 100% 2px;
 }
 
 .poster-media::after {

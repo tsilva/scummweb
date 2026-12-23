@@ -82,9 +82,13 @@ function RecentGameCard({ group, now, localActivity, synced }) {
   const onLaunch = () => rememberGameVersion(key, version.key);
   return <article ref={cardRef} className={`recent-game-card ${game.tone}`} data-game-target={game.target} aria-label={game.displayTitle}>
     <div className="recent-game-details">
-      {game.posterImage ? <DecorativeImage className="recent-game-cover"
-        {...getPosterImageProps(game.posterImage, false, 12, artwork, game.posterImagePosition)}
-        sizes="calc((min(25rem, 100vw - 3rem) - 1.5rem - 2px) * 0.42)" /> : <span className="recent-game-cover" />}
+      {game.posterImage ? (
+        <span className="recent-game-artwork">
+          <DecorativeImage className="recent-game-cover"
+            {...getPosterImageProps(game.posterImage, false, 12, artwork, game.posterImagePosition)}
+            sizes="calc((min(25rem, 100vw - 3rem) - 1.5rem - 2px) * 0.42)" />
+        </span>
+      ) : <span className="recent-game-cover" />}
       <div className="recent-game-summary">
         <GameSelectionLink game={game} onClick={onLaunch} className="recent-game-title"><h3>{game.displayTitle}</h3></GameSelectionLink>
         <div className="recent-game-progress">
