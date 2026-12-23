@@ -48,13 +48,13 @@ export async function createHeadlessPool(games) {
   const js = glue.toString();
   const params = ['Module', 'setTimeout', 'requestAnimationFrame', 'require', '__dirname', '__filename', 'module'];
   const cachedData = compileFunction(js, params, { produceCachedData: true }).cachedData;
-  function launch(target, recording, frames, warmup, abort, video, evaluate = false) {
+  function launch(target, recording, frames, warmup, abort, video, evaluate = false, history) {
     abort?.throwIfAborted();
     const { port1, port2 } = new MessageChannel();
     const signal = new Int32Array(new SharedArrayBuffer(4));
     const worker = new Worker(new URL('../../scripts/replay/worker.mjs', import.meta.url), {
       workerData: { compiled, js, params, cachedData, base, games, target, recording, frames,
-        live: recording ? null : { port: port2, signal, warmup, evaluate },
+        live: recording ? null : { port: port2, signal, warmup, evaluate, history },
         video: video && { port: port2, signal, interval: video.interval } },
       transferList: recording && !video ? [] : [port2], stdout: true, stderr: true
     });
@@ -120,8 +120,9 @@ export async function createHeadlessPool(games) {
     return { request, close };
   }
   return {
-    async start(target, warmup, abort, evaluate = false, startup = []) {
-      const session = launch(target, null, null, warmup, abort, undefined, evaluate);
+    async start(target, warmup, abort, evaluate = false, startup = [], { history = false } = {}) {
+      const session = launch(target, null, null, warmup, abort, undefined, evaluate,
+        history && { startup: startup.length > 0 });
       try {
         let first = await session.request();
         const driver = inputProfile(target).menu
@@ -129,6 +130,14 @@ export async function createHeadlessPool(games) {
           : { act: session.request, close: session.close };
         if (startup.length) first = await driver.act(planGestures(target, startup, first));
         return { first, ...driver,
+          async readFrames(times) {
+            if (!history || !Array.isArray(times) || !times.length || times.length > 8 ||
+                !times.every((t, i) => Number.isSafeInteger(t) && t >= 0 && (!i || t >= times[i-1])))
+              throw Error('Invalid frame request');
+            const { samples } = await session.request({ readFrames: times });
+            if (!samples) throw Error('Frame history unavailable');
+            return samples;
+          },
           async finish() {
             const { playMs, ...recording } = await session.request('finish');
             return { ...recording, source: 'headless-v1' };

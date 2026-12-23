@@ -147,6 +147,19 @@ establish useful gameplay. ScummBench compares the recorded native trace and
 every captured PNG in a fresh worker. The standalone replay CLI checks the
 engine trace only.
 
+The MCP gateway passes `{ history: true }` as the sixth argument to
+`pool.start` to enable recent frames. The first visible checkpoint after
+startup defines time zero. Each parked frame reports `history` with
+`earliest_ms`, `now_ms` and `fps`. The worker samples native pixels and
+palette changes at 125 ms intervals on the virtual clock and shares
+unchanged pixels. It retains up to 60 seconds within 64 MiB of pixel data.
+While parked, `session.readFrames(times)` accepts one to eight ascending
+integer millisecond offsets and returns ordered `{ ms, png }` samples.
+Each sample comes from the latest retained tick at or before the offset.
+Reads leave engine scheduling and native evidence untouched. The gateway
+handles range selection and media encoding. Batch, replay and disposable
+menu workers leave this buffer disabled.
+
 For on-demand playback, pass an optional fourth argument to
 `pool.verify(recording, frames, signal, { interval, write })`. The interval
 is a positive integer in virtual milliseconds. The worker waits for each

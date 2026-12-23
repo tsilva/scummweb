@@ -1,4 +1,5 @@
 import { inputState, transitions } from './input-state.js';
+import { frameHistory } from './headless-history.js';
 import { receiveMessageOnPort } from 'node:worker_threads';
 
 const codes = { Shift: 225, Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Home: 74,
@@ -74,9 +75,11 @@ export function stepPreviews(ms, surface, port) {
 
 // Park inside the synchronous engine boundary. No timer, audio or virtual
 // clock work is possible while the player owns the turn.
-export function controller({ port, signal, warmup, sample }, surface, canvas, ratio) {
+export function controller({ port, signal, warmup, sample, history }, surface, canvas, ratio) {
   const inputs = [];
   const state = inputState();
+  const frames = history && frameHistory();
+  let origin, skipOpening = history?.startup;
   let tick = 0, start, preview, pending = { queue: [], ms: warmup };
   return {
     inputs,
@@ -88,15 +91,30 @@ export function controller({ port, signal, warmup, sample }, surface, canvas, ra
       start ??= performance.now();
       if (++tick > 200000) throw Error('Tick limit');
       const elapsed = performance.now() - start;
+      if (frames && origin !== undefined) frames.sample(performance.now() - origin, surface);
       if (pending.queue.length || elapsed < pending.ms) {
         preview?.(elapsed);
         return false;
       }
+      if (frames && origin === undefined && !skipOpening) {
+        origin = performance.now();
+        frames.sample(0, surface);
+      }
+      skipOpening = false;
       const before = process.hrtime.bigint();
       const frame = surface.capture();
-      port.postMessage({ ...frame, tick, ...(sample && { evaluation: sample() }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
-      while (!Atomics.exchange(signal, 0, 0)) Atomics.wait(signal, 0, 0);
-      const { message } = receiveMessageOnPort(port);
+      port.postMessage({ ...frame, tick, ...(origin !== undefined && { history: frames.bounds() }),
+        ...(sample && { evaluation: sample() }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
+      let message;
+      for (;;) {
+        while (!Atomics.exchange(signal, 0, 0)) Atomics.wait(signal, 0, 0);
+        ({ message } = receiveMessageOnPort(port));
+        if (!message.readFrames) break;
+        // A read must never fall through into the input scheduler or
+        // advance a timer, poll, evaluation sample or replay witness.
+        try { port.postMessage({ samples: frames.read(message.readFrames) }); }
+        catch { port.postMessage({ samples: null }); }
+      }
       if (message === 'finish') return true;
       pending = scheduleActions(message.preview ? message.actions : message, frame, canvas, ratio, state);
       preview = message.preview ? stepPreviews(pending.ms, surface, port) : undefined;

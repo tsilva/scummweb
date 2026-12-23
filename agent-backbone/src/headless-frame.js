@@ -74,29 +74,32 @@ export function indexedFrame() {
       }
       indices.set(data.subarray(0, w * h), y * w);
     },
-    capture() {
-      if (!rgb && (!indices || palette?.length !== 1024)) throw Error('No indexed frame');
-      const header = Buffer.alloc(13);
-      header.writeUInt32BE(width);
-      header.writeUInt32BE(height, 4);
-      header[8] = 8;
-      if (rgb) {
-        header[9] = 2;
-        const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
-          chunk('IDAT', deflateSync(rgb, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
-        return { width, height, png };
-      }
-      header[9] = 3;
-      const colors = Buffer.alloc(768);
-      for (let i = 0; i < 256; i++) palette.copy(colors, 3 * i, 4 * i, 4 * i + 3);
-      const rows = Buffer.alloc((width + 1) * height);
-      for (let y = 0; y < height; y++)
-        indices.copy(rows, y * (width + 1) + 1, y * width, (y + 1) * width);
-      const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
-        chunk('PLTE', colors), chunk('IDAT', deflateSync(rows, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
-      return { width, height, png };
-    }
+    raw() { return { width, height, rgb, indices, palette }; },
+    capture() { return encodeFrame(this.raw()); }
   };
+}
+
+export function encodeFrame({ width, height, rgb, indices, palette }) {
+  if (!rgb && (!indices || palette?.length !== 1024)) throw Error('No indexed frame');
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  if (rgb) {
+    header[9] = 2;
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+      chunk('IDAT', deflateSync(rgb, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+    return { width, height, png };
+  }
+  header[9] = 3;
+  const colors = Buffer.alloc(768);
+  for (let i = 0; i < 256; i++) palette.copy(colors, 3 * i, 4 * i, 4 * i + 3);
+  const rows = Buffer.alloc((width + 1) * height);
+  for (let y = 0; y < height; y++)
+    indices.copy(rows, y * (width + 1) + 1, y * width, (y + 1) * width);
+  const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+    chunk('PLTE', colors), chunk('IDAT', deflateSync(rows, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+  return { width, height, png };
 }
 
 // Sample virtual time, including the last checkpoint. The first indexed
