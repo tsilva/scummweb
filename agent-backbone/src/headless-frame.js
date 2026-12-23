@@ -56,3 +56,26 @@ export function indexedFrame() {
     }
   };
 }
+
+// Sample virtual time, including the last checkpoint. The first indexed
+// picture can arrive several ticks after startup. Hold it over that lead-in.
+export function sampleFrames(interval, write) {
+  let next = 0, previous;
+  return (ms, surface, last) => {
+    if (ms < next && !last) return;
+    let png;
+    try { png = surface.capture().png; }
+    catch (error) {
+      if (!previous && !last && error.message === 'No indexed frame') return;
+      throw error;
+    }
+    while (next + interval <= ms) {
+      write(previous ?? png);
+      next += interval;
+    }
+    write(png);
+    next += interval;
+    if (last && next < ms + interval) write(png);
+    previous = png;
+  };
+}

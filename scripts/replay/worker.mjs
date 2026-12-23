@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
-import { indexedFrame } from "../../agent-backbone/src/headless-frame.js";
+import { sampleFrames, indexedFrame } from "../../agent-backbone/src/headless-frame.js";
 import { validate } from "./validate.mjs";
 import { fixture as loadFixture, root } from "./fixtures.mjs";
 
@@ -99,6 +99,14 @@ document.baseURI = location.href;
 document.location = location;
 location.toString = () => location.href;
 
+// Only private evaluation workers enable native telemetry. Replay and
+// ordinary headless play never load the evaluation module.
+if (live?.evaluate) {
+  const { enableEvaluation, readEvaluation } = await import("../../agent-backbone/src/evaluation.js");
+  enableEvaluation();
+  live.sample = () => readEvaluation(false);
+}
+
 const M = session({ fixture, canvas, recording,
   ...(live && controller(live, surface, canvas, display.ratio)),
   ready() { start = wall(); },
@@ -109,9 +117,18 @@ const M = session({ fixture, canvas, recording,
 if (frames) {
   const boundary = global.__scummwebAgentBoundary;
   let tick = 0, index = 0;
+  const { video } = workerData;
+  const sample = video && sampleFrames(video.interval, png => {
+    video.port.postMessage(png);
+    while (!Atomics.exchange(video.signal, 0, 0)) Atomics.wait(video.signal, 0, 0);
+  });
   global.__scummwebAgentBoundary = global.__scummwebAgentFrameBoundary = done => {
     if (done) {
       tick++;
+      if (sample) {
+        const ms = recording.checks[tick - 1][1] - recording.checks[0][1];
+        sample(ms, surface, tick === recording.tick);
+      }
       while (frames[index]?.tick === tick) {
         const hash = createHash("sha256").update(surface.capture().png).digest("hex");
         if (hash !== frames[index++].sha256) throw Error("Observation mismatch");

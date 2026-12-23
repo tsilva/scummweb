@@ -1,6 +1,7 @@
+import { inputState, transitions } from './input-state.js';
 import { receiveMessageOnPort } from 'node:worker_threads';
 
-const codes = { Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Home: 74,
+const codes = { Shift: 225, Enter: 40, Escape: 41, Backspace: 42, Tab: 43, Space: 44, Home: 74,
   PageUp: 75, Delete: 76, End: 77, PageDown: 78, ArrowRight: 79, ArrowLeft: 80, ArrowDown: 81, ArrowUp: 82 };
 function keyCode(key) {
   if (/^[A-Za-z]$/.test(key)) return key.toUpperCase().charCodeAt(0) - 61;
@@ -10,12 +11,23 @@ function keyCode(key) {
   throw Error('Unsupported key');
 }
 
-export function scheduleActions(actions, frame, canvas, ratio) {
+export function scheduleActions(actions, frame, canvas, ratio, state = inputState()) {
   const queue = [];
   let ms = 0;
   const add = (...input) => queue.push({ ms, input });
   for (const action of actions) {
     if (action.type === 'wait') { ms += action.ms; continue; }
+    if (action.type === 'mouse' || action.type === 'keyboard') {
+      const events = transitions(state, action);
+      for (const event of events) {
+        if (event.type === 'move') add('move', Math.floor(event.x * canvas.width / ratio / frame.width),
+          Math.floor(event.y * canvas.height / ratio / frame.height));
+        else if (event.type === 'button') add('button', event.code, Number(event.down));
+        else add('key', keyCode(event.key), Number(event.down));
+      }
+      if (events.length) ms += events.some(event => event.down) ? 80 : 16;
+      continue;
+    }
     if (action.type === 'move' || action.type === 'click') {
       add('move', Math.floor(action.x * canvas.width / ratio / frame.width),
         Math.floor(action.y * canvas.height / ratio / frame.height));
@@ -35,11 +47,26 @@ export function scheduleActions(actions, frame, canvas, ratio) {
   return { queue, ms };
 }
 
+// Virtual time runs faster than wall time. Send at most six intermediate
+// pictures per watched step without waiting for a consumer or changing ticks.
+export function stepPreviews(ms, surface, port) {
+  const interval = Math.max(125, ms / 7);
+  let next = interval, remaining = 6;
+  return elapsed => {
+    if (!remaining || elapsed < next || elapsed >= ms) return;
+    next = elapsed + interval;
+    remaining--;
+    try { port.postMessage({ preview: surface.capture().png }); }
+    catch { /* A missing intermediate surface cannot fail a turn. */ }
+  };
+}
+
 // Park inside the synchronous engine boundary. No timer, audio or virtual
 // clock work is possible while the player owns the turn.
-export function controller({ port, signal, warmup }, surface, canvas, ratio) {
+export function controller({ port, signal, warmup, sample }, surface, canvas, ratio) {
   const inputs = [];
-  let tick = 0, start, pending = { queue: [], ms: warmup };
+  const state = inputState();
+  let tick = 0, start, preview, pending = { queue: [], ms: warmup };
   return {
     inputs,
     drive() {
@@ -49,14 +76,19 @@ export function controller({ port, signal, warmup }, surface, canvas, ratio) {
     stopping() {
       start ??= performance.now();
       if (++tick > 200000) throw Error('Tick limit');
-      if (pending.queue.length || performance.now() - start < pending.ms) return false;
+      const elapsed = performance.now() - start;
+      if (pending.queue.length || elapsed < pending.ms) {
+        preview?.(elapsed);
+        return false;
+      }
       const before = process.hrtime.bigint();
       const frame = surface.capture();
-      port.postMessage({ ...frame, tick, captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
+      port.postMessage({ ...frame, tick, ...(sample && { evaluation: sample() }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
       while (!Atomics.exchange(signal, 0, 0)) Atomics.wait(signal, 0, 0);
       const { message } = receiveMessageOnPort(port);
       if (message === 'finish') return true;
-      pending = scheduleActions(message, frame, canvas, ratio);
+      pending = scheduleActions(message.preview ? message.actions : message, frame, canvas, ratio, state);
+      preview = message.preview ? stepPreviews(pending.ms, surface, port) : undefined;
       start = performance.now();
       return false;
     }

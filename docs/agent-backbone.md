@@ -18,34 +18,33 @@ ScummBench using its documented editable setup.
 
 ```sh
 pnpm install --filter scummweb --filter scummweb-agent-backbone --frozen-lockfile
-pnpm --filter scummweb-agent-backbone exec playwright-core install chromium
 ```
 
 The backbone is a separate pnpm workspace package. It uses the shared
 lockfile to pin its own `playwright-core` and `zod` dependencies.
-It retains the existing managed browser runtime and native macOS spectator.
-It bundles no game data. macOS spectators require Xcode Command Line Tools.
+Player MCP sessions use the local input-enabled engine and extracted games.
+Only the separate managed browser runner needs Chromium. Install it for that
+runner with `pnpm --filter scummweb-agent-backbone exec playwright-core install chromium`.
 
 ScummBench resolves a sibling ScummWEB checkout by default. Other layouts select
 the absolute checkout with `SCUMMWEB_DIR` or:
 
 ```sh
-scummbench mcp --scummweb /absolute/path/to/scummweb -- --no-viewer
+scummbench mcp --scummweb /absolute/path/to/scummweb --games /absolute/games
 ```
 
-AgentSCUMM's `src/index.js` invokes `scummbench mcp` and forwards only backbone
-arguments after the separator. Configure `SCUMMWEB_DIR` on that launch environment
+AgentSCUMM connects to the ScummBench dashboard or standalone stdio gateway. Configure `SCUMMWEB_DIR` on that launch environment
 when the checkouts are not siblings. Direct launches of
 `agent-backbone/src/server.js` are refused unless managed by ScummBench.
 The managed flag is a process contract, not a security sandbox.
 
 `status.sourceRevision` identifies the ScummWEB checkout captured at server
-initialization; `mcp_version` identifies the backbone package protocol version.
+initialization. ScummBench supplies the player-facing handshake.
 `status.scummbench` supplies mediation provenance and the backbone checkout path.
 These are separate from the agent checkout and the deployed ScummVM runtime.
 Source pins alone do not verify deployed runtime or game-asset bytes.
 
-## Native save acknowledgements
+## Native save acknowledgements for the managed browser runner
 
 The browser shell dispatches a save slot once. After the engine confirms the
 save, the command stays busy until browser storage commits. A paused game
@@ -53,7 +52,7 @@ stays at the same tick during that wait. If the command times out, a late
 storage response cannot acknowledge a subsequent command. Check the original
 request receipt before deciding how to recover from uncertain delivery.
 
-## Profiles and migration
+## Browser profiles and migration
 
 New default profiles and spectator builds live in ignored `.runs/agent-backbone/`.
 An explicit `--data-dir` keeps its original location, including when resuming
@@ -81,17 +80,29 @@ history bounds, concurrent calls, cancellation and managed-only launch. They do
 not establish live game completion or deterministic replay. ScummBench's checks
 separately exercise grading successes and negative cases with synthetic backends.
 
-The mechanical implementation and native spectator were migrated from
-AgentSCUMM's driver. Its legacy modules remain available to in-flight sessions;
-new changes belong here. No model calls, game assets or personal run data belong
-in the component's test fixtures.
+Browser integration fixtures are separate from routine checks. With the
+test browser installed, run `node --test --test-concurrency=1 agent-backbone/integration/*.test.js`.
+Native macOS window tests additionally require `SCUMMWEB_TEST_NATIVE_VIEWER=1`.
+No model calls, game assets or personal run data belong in the fixtures.
+
+## Stateful input
+
+ScummBench decodes the four player tuples. The backbone validates absolute
+mouse and keyboard states and computes transitions per game. Move before
+changing buttons so a release can finish a drag. Wait and capture preserve
+held state. Headless input scales to
+the engine surface and uses SDL codes. A press allows 80 ms for polling,
+other input transitions allow 16 ms. Headless screenshots read a parked
+frame and never request an extra tick.
 
 ## Headless development sessions
 
-ScummBench's `headless` command uses `agent-backbone/src/headless.js` with
+ScummBench's `mcp --games /absolute/games` and batch `headless` command use `agent-backbone/src/headless.js` with
 the [input-enabled runtime and extracted game directories](engine-replay.md).
-There is no standalone agent launcher here. The regular MCP server, profiles,
-screenshots, native evaluator and scored task path are unchanged.
+There is no standalone agent launcher here. All player MCP sessions are headless and have no browser profile or native save slots.
+Only private trials enable native evaluation in the worker. They drain queued
+transitions at frozen boundaries and send samples privately to ScummBench.
+Ordinary play and replay leave evaluation disabled.
 
 Each worker instantiates its own Wasm memory, filesystem, plugin, input queue
 and fixed-rate mixer. Game files are checked against the selected edition.
@@ -109,3 +120,17 @@ content before treating a game as playable. A matching replay alone cannot
 establish useful gameplay. ScummBench compares the recorded native trace and
 every captured PNG in a fresh worker. The standalone replay CLI checks the
 engine trace only.
+
+For on-demand playback, pass an optional fourth argument to
+`pool.verify(recording, frames, signal, { interval, write })`. The interval
+is a positive integer in virtual milliseconds. The worker waits for each
+PNG write to finish, including the final observation. Discard output if the
+promise rejects. Ordinary verification and gameplay never open a video sink.
+
+For a live spectator, pass a synchronous PNG callback as the optional
+second argument to `session.act(actions, preview)`. Only request previews
+while a viewer is present. The worker samples the existing game surface
+at most six times during the step, at least 125 virtual milliseconds apart.
+It never waits for the viewer. Preview messages cannot resolve a step,
+advance the game or enter the agent observation history. The return value
+remains the normal turn observation. Virtual time pauses during agent inference.

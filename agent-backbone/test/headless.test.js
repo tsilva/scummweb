@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
-import { indexedFrame } from '../src/headless-frame.js';
-import { checkpointAtYields, scheduleActions } from '../src/headless-control.js';
+import { indexedFrame, sampleFrames } from '../src/headless-frame.js';
+import { checkpointAtYields, scheduleActions, stepPreviews } from '../src/headless-control.js';
 
 test('indexed frames retain dirty strips and fade colors independently of cursor palettes', () => {
   const frame = indexedFrame();
@@ -61,4 +61,33 @@ test('a cutscene waiting for input checkpoints only after a native tick and 250m
   advance(250);
   assert.equal(ticks, 4);
   assert.equal(callbacks, 4);
+});
+
+test('video sampling holds frames over gaps and includes the final observation', () => {
+  const values = [];
+  const sample = sampleFrames(125, frame => values.push(frame));
+  const frame = png => ({ capture: () => ({ png }) });
+  sample(0, indexedFrame(), false);
+  sample(150, frame('first'), false);
+  sample(175, frame('skip'), false);
+  sample(510, frame('second'), false);
+  sample(530, frame('last'), true);
+  assert.deepEqual(values, ['first', 'first', 'first', 'first', 'second', 'last']);
+});
+
+test('spectator previews are bounded, skip missing surfaces and never replace the final observation', () => {
+  const sent = [];
+  let captures = 0;
+  const surface = { capture() {
+    if (!captures++) throw Error('Unavailable');
+    return { png: captures };
+  } };
+  const publish = stepPreviews(7000, surface, { postMessage: row => sent.push(row.preview) });
+  for (let ms = 0; ms <= 7000; ms += 10) publish(ms);
+  assert.equal(captures, 6);
+  assert.deepEqual(sent, [2, 3, 4, 5, 6]);
+  const short = stepPreviews(125, surface, { postMessage: () => assert.fail() });
+  short(120);
+  short(125);
+  assert.equal(captures, 6);
 });
