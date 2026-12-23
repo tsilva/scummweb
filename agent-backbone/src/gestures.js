@@ -61,6 +61,25 @@ export function shiftedAscii(packet) {
   return true;
 }
 
+// SDL reads the current modifier state when the game drains the queue. A
+// complete chord can already have been released by then. Recover Shift in
+// the same order as the key events delivered to this one engine instance.
+export function orderedKeyboard() {
+  let held = 0;
+  return packet => {
+    const type = packet[0];
+    if (type !== 1 && type !== 2) return false;
+    const key = packet[1];
+    // ScummVM KEYCODE_LSHIFT, KEYCODE_RSHIFT and KBD_SHIFT.
+    const side = key === 304 ? 1 : key === 303 ? 2 : 0;
+    if (side) held = type === 1 ? held | side : held & ~side;
+    const flags = packet[3];
+    packet[3] = held ? flags | 4 : flags & ~4;
+    // A changed flag alone also requires replacing the native event.
+    return shiftedAscii(packet) || flags !== packet[3];
+  };
+}
+
 export const validScanCode = code => Number.isInteger(code) &&
   ((code >= 4 && code <= 99) || (code >= 224 && code <= 226));
 

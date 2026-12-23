@@ -101,6 +101,11 @@ stays at its destination. The scheduler interpolates drags and supplies
 press, dwell and release times. A failed dispatch retires its isolated worker.
 Waiting advances game time. Capturing reads the parked frame without a tick.
 The old absolute input adapter remains available to diagnostic callers only.
+New headless recordings mark `orderedShift: true`. Each engine derives Shift
+from its ordered key presses and releases before recording the native event,
+including when several keys arrive in a single poll cycle. Replays without
+that marker use the previous translation. The engine limits startup to three
+minutes, a live step to five minutes and replay verification to ten minutes.
 
 For hold menus, an isolated worker reproduces the current tick and
 image from the session history. It shows the game's own held-button image

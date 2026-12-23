@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
-import { shiftedAscii } from "../../agent-backbone/src/gestures.js";
+import { orderedKeyboard, shiftedAscii } from "../../agent-backbone/src/gestures.js";
 import { sampleFrames, indexedFrame } from "../../agent-backbone/src/headless-frame.js";
 import { validate } from "./validate.mjs";
 import { fixture as loadFixture, root } from "./fixtures.mjs";
@@ -111,10 +111,16 @@ if (live?.evaluate) {
 // Use the hosted player's non-modal compatibility notices. A modal before
 // the first frame would otherwise block all input, including the initial poll.
 global.__scummwebPostCompatibilityWarning = message => console.warn(message);
+// Keep the historical translation for existing headless recordings.
+// Browser traces do not pass through the synthetic keyboard adapter.
+const headless = live || recording?.source === "headless-v1";
+const orderedShift = Boolean(live) || (headless && recording?.orderedShift === true);
+const keyboard = orderedShift ? orderedKeyboard() : shiftedAscii;
 const M = session({ fixture, canvas, recording,
   ...(live && controller(live, surface, canvas, display.ratio)),
   ready() { start = wall(); },
   finish(result) {
+    if (orderedShift) result.orderedShift = true;
     parentPort.postMessage({ ...result, playMs: wall() - start });
   }
 });
@@ -156,7 +162,7 @@ const boot = compileFunction(js, params, { cachedData });
 const poll = M.scummwebInputPoll;
 M.scummwebInputPoll = packet => {
   if (packet[0] === 27 && fixture.target.startsWith('zork')) return poll(new Int32Array(10));
-  const changed = (live || recording?.source === 'headless-v1') && shiftedAscii(packet);
+  const changed = headless && keyboard(packet);
   return poll(packet) || changed;
 };
 boot(M, M.schedule, M.animate, createRequire(import.meta.url), root, root + "scummvm.js", {});

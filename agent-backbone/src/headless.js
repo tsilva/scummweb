@@ -98,7 +98,13 @@ export async function createHeadlessPool(games) {
       const reply = Promise.withResolvers();
       pending = reply;
       reply.preview = preview;
-      const timeout = setTimeout(() => fail(Error('Engine timeout')), video ? 600000 : 60000);
+      // A cold start can exceed a minute. A single replay covers the entire
+      // recording, whereas a live request drives at most one scheduled step.
+      let limit = 300_000;
+      if (recording) limit = 600_000;
+      else if (!message) limit = 180_000;
+      else if (message === 'finish') limit = 60_000;
+      const timeout = setTimeout(() => fail(Error('Engine timeout')), limit);
       try {
         if (message) {
           port1.postMessage(preview ? { actions: message, preview: true } : message);

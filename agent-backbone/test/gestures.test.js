@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
 import catalog from '../../scummvm-shell/games.json' with { type: 'json' };
 import { getDungeonWalkLayout, getMobileControlMode } from '../../app/game-player/mobile-controls.mjs';
-import { inputProfile, planGestures, shiftedAscii, validScanCode } from '../src/gestures.js';
+import { inputProfile, orderedKeyboard, planGestures, shiftedAscii, validScanCode } from '../src/gestures.js';
 import { indexedFrame } from '../src/headless-frame.js';
 import { scheduleActions } from '../src/headless-control.js';
 
@@ -82,6 +82,37 @@ test('printable ASCII, tab and submit expand to complete key presses', () => {
   }
   assert.equal(shiftedAscii([1, 49, 49, 0]), false);
   assert.equal(shiftedAscii([2, 49, 49, 4]), false);
+});
+
+test('delayed native polls recover Shift through a chord and clear stale flags after release', () => {
+  const key = orderedKeyboard();
+  const before = Int32Array.of(1, 49, 49, 4);
+  assert(key(before));
+  assert.deepEqual([...before], [1, 49, 49, 0]);
+  assert(key([1, 304, 0, 0]));
+  const up = [1, 273, 0, 2];
+  assert(key(up));
+  assert.equal(up[3], 6);
+  assert(!key([20, 0, 0, 0]));
+  assert(!key([0, 0, 0, 0]));
+  const unshifted = [1, 49, 49, 0];
+  assert(!orderedKeyboard()(unshifted), 'independent engine');
+  for (const [code, ascii] of [[49, 33], [47, 63]]) {
+    const packet = Int32Array.of(1, code, code, 0);
+    assert(key(packet));
+    assert.deepEqual([...packet], [1, code, ascii, 4]);
+    const release = [2, code, 0, 0];
+    assert(key(release));
+    assert.deepEqual(release, [2, code, 0, 4]);
+  }
+  key([1, 303, 0, 4]);
+  key([2, 304, 0, 4]);
+  const shifted = [1, 47, 47, 0];
+  assert(key(shifted));
+  assert.equal(shifted[2], 63);
+  assert(key([2, 303, 0, 4]));
+  assert(!key(unshifted));
+  assert.equal(unshifted[2], 49);
 });
 
 test('unknown, oversized or conflicting inputs fail the complete plan', () => {
