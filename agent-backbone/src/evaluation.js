@@ -234,7 +234,7 @@ export async function evaluationReporter(logPath, resultPath) {
       await append(event);
       const receipt = { ...event };
       if (frame) {
-        const imagePath = `${resultPath}.jpg`;
+        const imagePath = `${resultPath}.${frame.mimeType === 'image/png' ? 'png' : 'jpg'}`;
         await writeFile(imagePath, frame.data, { flag: 'wx', mode: 0o600 });
         receipt.screenshot = imagePath;
       }

@@ -8,41 +8,127 @@ jobs in parallel on separate GitHub runners. The shared Node and pnpm workflow
 installs the locked workspace dependencies and runs the
 [local source checks](../.github/actions/node-pnpm-checks/action.yml), including
 the dependency audit, lint, source tests and tool suites. The build job uses the
-shared setup action, prepares ScummVM, runs `pnpm build` and tests the resulting
-runtime and social cards.
+shared setup action and tests the generated runtime and social cards.
+Pull requests and merge groups run `pnpm build`. Main pushes run
+`pnpm run prepare` instead. Production staging performs the only Next.js
+compilation for that release, using the synchronized public settings, release
+ID, CDN paths and source maps. A main CI pass alone does not certify the
+Production build. A failed build blocks submission and promotion.
 
 [The CI test script](../scripts/ci-tests.sh) partitions the same files as
 `pnpm test`. New files default to the source job. Assign tests that depend on
 generated files to the built group. To reproduce the two groups locally,
 run `bash scripts/ci-tests.sh source`, then `pnpm build` and
 `bash scripts/ci-tests.sh built` in sequence. Both jobs must pass.
+The source, backbone and browser-tool suites run concurrently and every
+exit status must pass. On main pushes seven longer source suites run in
+the generated-assets job to balance the two runners. To reproduce that split set `GITHUB_EVENT_NAME=push`
+and `GITHUB_REF=refs/heads/main` for both test commands.
 
-CI reports the results under the required `Dependency security and application
-gates` and `Dependency review` checks.
-Both checks must pass on the current `main` push before
-[Production delivery](../.github/workflows/production-delivery.yml) can proceed.
-On main pushes, CI also scans the complete checkout for secrets alongside
-application checks. The application gate requires that scan to pass.
-Delivery verifies the exact CI run in parallel with change classification.
+Pull requests and merge groups run both named checks, `Dependency security
+and application gates` and `Dependency review`. On a main push, the application
+gate skips its own runner only when the source checks, generated assets and
+full snapshot secret scan all succeeded. Any failure, cancellation or
+unexpected skip still triggers the gate to reject the run. Dependency review
+remains mandatory. [Production delivery](../.github/workflows/production-delivery.yml)
+requires successful CI for the exact main commit.
+The [shared workflow](https://github.com/tsilva/.github/blob/6b6b4fb4544daeea17d180e5155eb70f8e0a5dd9/.github/workflows/broker-r2.yml)
+owns checkout, the previous index, the sync barrier, public build configuration
+step, Next extraction, submission and artifact transfers. Pin the workflow,
+change classifier and Vercel verifier together. The
+[preparation hook](../.github/actions/prepare-prebuilt/action.yml) owns
+ScummVM, tool installation and caches. The
+[build hook](../.github/actions/build-prebuilt/action.yml) owns application
+checks, static pages, source map sealing and the base asset plan. The
+shared extractor appends Next files to that plan before hashing it. Keep
+the early observer's job name in sync with `publish / stage / build`.
+The local publication wrapper preserves the Worker's OIDC identity.
+If GitHub's artifact count temporarily differs from the list during an
+upload, the observer retries up to three times at 1.5-second intervals.
+It accepts only a complete list with the exact release receipts.
+
+Delivery verifies the exact CI run in parallel with change classification
+and the snapshot lookup. The comparison for each candidate starts alongside
+its job lookup. Only a confirmed promotion can supply the comparison result.
 It reuses the successful snapshot scan only when the job name, commit, run
 and attempt match. Manual delivery and missing evidence trigger a fresh
-scan before any Production sync. Documentation-only pushes skip sync and
-publication. The shared sync workflow rechecks completed CI for the exact
+scan before any Production sync. Automatic deliveries compare both sides
+of renames against the last confirmed promotion. Documentation and direct
+test suites (`test/*.test.mjs`, `scripts/test/*.test.mjs`, and
+`agent-backbone/test/*.test.js`) still run CI. If those are the only
+changes, the workflow records a skip and omits sync, staging, publication
+and Lighthouse measurements. The live commit remains the last promotion.
+The next run looks through explicit skips in the five most recent successful
+runs for its comparison and R2 cache key. Unknown history, incomplete
+comparisons and manual delivery use the full release path. The shared sync workflow rechecks completed CI for the exact
 commit before syncing the Production allowlist from Infisical.
-The staging job installs the pinned Vercel CLI in its own directory while
-pnpm installs application dependencies from the lockfile. Both must succeed
-before reading Vercel configuration. Delivery builds in GitHub Actions
-and submits the prebuilt output from the same runner with `--skip-domain`
-and `--no-wait`. Submission leaves the live domains unchanged.
 
-After submission, three jobs can run in parallel. One waits for the exact
-Vercel deployment to reach `READY` and verifies the commit, run, attempt,
-manifests, empty alias list and function inventory. The other two publish
-the immutable R2 assets and upload the encrypted source maps to Sentry.
-Promotion requires all applicable jobs to succeed and rechecks the head
-of `main`. A failed run can leave unaliased deployments or unused immutable
-objects for later reconciliation. Staging without promotion still requires
-Vercel verification and skips both upload jobs.
+Application and staging checkouts omit generated `scummvm-shell/data/` and
+`scummvm-shell/scummvm.js`. Runtime inputs remain in the checkout. The build
+and staging jobs restore and validate the generated bundle or rebuild it
+before use. The security scan always checks the full snapshot. These jobs
+prefer a compatible hosted Node installation with pinned setup as a fallback.
+
+Staging starts the frozen pnpm install before restoring the CLI cache.
+It verifies the [installed Vercel CLI](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/install-cli.sh) and
+the pinned Sentry CLI concurrently. It requires both tools when promoting
+and restores and validates the runtime while pnpm is installing. This path
+uses Node built-ins and reuses the tracked catalog even on a cache miss.
+The install must succeed before application scripts prepare public assets. With the full immutable
+catalog, staging runs `pnpm run prepare:base` to prepare runtime files,
+artwork and game progress while restoring the social cards. The shared
+workflow then restores the previous manifest. Staging requires preparation to finish before reading Production
+settings and generating cards. Local `pnpm run prepare` runs both phases
+in sequence. Only background task exit statuses cross steps. A missing result blocks the build.
+Staging also saves the public manifest in a commit-specific cache for later
+handoffs. A cache miss or save failure never substitutes for verification. The CLI cache
+key covers the OS, architecture, Node major, shared npm lockfile, installer and digest algorithm.
+Before adding the CLI to the path, the job compares every restored file,
+executable bit and symbolic link against the reviewed Linux x64 tree digest.
+A miss or mismatch uses a separate fresh installation with lifecycle scripts
+disabled and a one-day release cooldown. Only matching trees can seed the
+cache. A fresh install must also match before use. Review CLI updates and
+the Linux tree digest in the shared repository before updating the pin.
+
+The Production broker reconciles the Infisical runtime allowlist before
+staging. A source diff cannot detect changes to write-only Vercel secrets.
+Staging without promotion leaves Production bindings unchanged. The settings
+job verifies the project and passes only public settings to the build,
+including the Sentry DSN and Dropbox app key. For the full immutable catalog,
+staging prepares assets once and sets the local build command to `next build`.
+
+The build runs `vercel build --prod --standalone` in GitHub Actions. Keep
+`--standalone` so server functions include their dependencies. The build
+rejects function configurations with file references back to the build
+workspace. Only `.vercel/output` goes into the prebuilt archive.
+
+The [deployment broker](https://github.com/tsilva/.github/blob/6b6b4fb4544daeea17d180e5155eb70f8e0a5dd9/.github/actions/production-delivery/fleet_delivery.py)
+checks the artifact ID, repository, commit, run, attempt and digest. It
+extracts the archive on a separate runner and stages the verified package
+with `--skip-domain` and `--no-wait`. The build has no access to the
+deployment token or the Infisical reader. The broker checks the returned
+deployment identity and waits for Vercel to report readiness.
+
+After runtime sync, a [read-only job](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/observe)
+looks for the encrypted maps and, when enabled, the public artifact. It
+requires unique, unexpired artifacts for the same repository, main commit,
+run and attempt. The two isolated publishers can start while Vercel
+submission finishes. The observer uses an extra runner while waiting.
+It has no OIDC access and never downloads or executes the artifacts.
+
+Staging requires all artifact IDs and a successful submission. Do not retry
+submission inside the job. Verification checks the commit, run, attempt, manifests, empty
+alias list and function inventory. Before promotion the job compares both
+artifact IDs, the manifest digest and the incremental flag against the
+final staging outputs. It requires successful sync, staging, verification
+and all applicable publishers. The promotion action rechecks the head of
+`main`, then verifies the alias immediately after promotion and retries
+after one and two seconds before backing off. It logs poll count and timing.
+
+A failed run can leave an unaliased deployment, Sentry maps or unused
+immutable objects. Rerun the whole delivery for a new attempt. Staging
+without promotion requires Vercel verification and skips both publishers
+and the observer.
 Vercel's automatic Git deployments are disabled.
 
 After `vercel build`, the staging job packages the homepage, compatibility
@@ -83,6 +169,9 @@ hashes and regenerates missing, changed or damaged cards. The integration test
 checks the files produced by this build against the manifest and rewrites
 without regenerating them. Standalone tests still generate their own cards.
 Only successful build jobs on main pushes save a new CI card cache.
+Production caches cards by the card and artwork manifests, rendering scripts
+and dependency lockfile. An unchanged cache key avoids saving another copy on
+each commit. Restored files still pass the same input and image hash checks.
 
 Automatic delivery accepts only successful main-push CI from this repository,
 for the same SHA as the delivery run and the current head of `main`. The CI
@@ -115,8 +204,11 @@ to server entrypoints when the compiler omits them. The shared Sentry handoff se
 before staging. The trusted uploader obtains the upload credential through
 Infisical OIDC and waits for Sentry to process the exact commit's maps.
 Promotion requires that upload and the existing staged runtime checks to
-pass. The GitHub Production environment supplies `VERCEL_TOKEN` for Vercel
-operations.
+pass. The pinned broker reads `VERCEL_TOKEN` through GitHub OIDC from
+`scummweb-vercel-broker` in Infisical (`prod`, root). Application builds
+receive public settings only. To stage without promotion, use the
+`stage_prebuilt` input on Production delivery. The nested prebuilt workflow
+accepts only the registered Production caller.
 
 The Infisical webhook relay can dispatch the same workflow on `main`.
 Its signed webhook is scoped to `prod`, `/`, and `secrets.modified`.
@@ -145,10 +237,7 @@ fonts. An unset or empty variable uses the legacy URLs.
 Production sets Next's asset prefix to
 `https://games.scummweb.tsilva.eu/site-assets/next`. After sealing source
 maps, packaging accepts only generated chunks, build manifests and font
-files. It checks the deployment ID and every direct Next script and
-stylesheet URL against the staged objects on the homepage, compatibility
-page and every game landing and play page before removing local copies.
-The story progress module also uses a content-addressed R2 path. Scripts
+files. It checks homepage references and removes staged copies. Scripts
 and stylesheets keep the native filenames and deployment query for lazy
 imports and version skew protection. CSS uses each font's SHA-256 as its
 `v` token across releases. Native paths require a separate SHA-256 check.
@@ -163,7 +252,10 @@ Vercel for Next files again. Roll back to a known deployment for immediate
 recovery and retain both sets of assets.
 
 The prebuilt job generates the bytes and SHA-256 manifest in the
-`scummweb-public-assets-<commit>-<attempt>` Actions artifact. The dedicated
+`scummweb-public-assets-<commit>-<attempt>-<manifest-sha256>-<incremental>`
+Actions artifact. The last field is `true` or `false`. The independent
+verifier checks the digest against the downloaded manifest and also accepts
+the previous name ending at the attempt for older runs. The dedicated
 `public-asset-publish.yml` job receives that exact artifact, checks the local
 bytes, and calls the `scummweb-site-asset-publisher` Cloudflare Worker.
 The Worker source is in `cloudflare/site-asset-publisher.mjs`. Its
@@ -178,9 +270,20 @@ the stored metadata after writing. Deploy this compatible Worker before
 enabling the batch client. Keep these objects available for old pages and
 rollback targets. Artwork and game publishers retain their separate scopes.
 
-The publisher checks all local bytes, checks all storage metadata, and sends
-only missing objects. Temporary network failures, rate limits and selected
-server failures get at most two retries. A rerun reuses completed uploads.
+[Staging](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/r2-prebuilt/asset-handoff.mjs) checks the bytes of every
+file before the handoff. On the first attempt of an automatic release it
+can restore the cached manifest from the previous successful main delivery.
+It sends the complete new manifest plus files with a new key, digest, length,
+MIME type or cache policy. Deployment query changes alone do not change bytes.
+The index is a hint and never authorizes reuse. Missing or unusable indexes,
+manual deployments and reruns send a complete artifact.
+
+The isolated publisher validates all supplied files and checks every R2 key
+through the authenticated Worker. If an omitted object is absent or its
+metadata disagrees, publication stops before any write. For missing objects,
+rerun the entire workflow to send the full set. Conflicting immutable content
+requires a new key. The publisher sends only missing objects. Temporary network
+failures, rate limits and selected server failures get at most two retries. A rerun reuses completed uploads.
 The staging job sets `scummwebPublicManifest` in Vercel metadata and the
 verification job checks it before promotion.
 The digest identifies the public dependency list at
@@ -188,13 +291,13 @@ The digest identifies the public dependency list at
 delivery success. Protect staged deployments and unfinished publications
 during any independent cleanup. No deployment job prunes objects.
 
-Routine automatic releases use storage verification. Every release checks
+Routine automatic releases use incremental public verification. Every release checks
 local bytes and the R2 checksum, size, MIME type and cache metadata for each
 key, including readback on creation. A storage error blocks promotion. The
-publisher skips public downloads in this mode and records zero public checks.
+publisher checks the manifest, all writes and changed assets publicly. Uncertain history triggers full public checks.
 
 The Production workflow compares both sides of renames against the last
-successful automatic run. It requires a full public CDN check for changes to
+confirmed promotion. It requires a full public CDN check for changes to
 the Worker, URL generation, asset packaging, runtime inputs, Next or Vercel
 configuration, or dependencies listed in its delivery filter. An incomplete
 comparison or manual Production dispatch also selects full verification.
@@ -205,52 +308,75 @@ checks every manifest URL for status, size, SHA-256, MIME type, cache policy
 and CORS, plus byte ranges for player data. Standalone staging keeps its
 public checks without a publisher identity.
 
-After verifying promotion, the pinned [page refresh workflow](../.github/workflows/refresh-pages.yml)
-purges only `/` and `/compatibility` on `https://scummweb.tsilva.eu`.
-These are the two Cloudflare HTML cache entries for anonymous requests
-without query strings. The edge lifetime is ten minutes. Keep this list
-and the live checks in sync with changes to the HTML cache rule.
+After the Vercel alias is verified, [the pinned purge job](../.github/workflows/refresh-pages.yml)
+requests a Cloudflare purge for exactly `https://scummweb.tsilva.eu/` and
+`https://scummweb.tsilva.eu/compatibility`. The additional `invalidate` job verifies promotion
+and purges the entire `scummweb.tsilva.eu` hostname. This covers game
+landings, public player shells, and static pages such as the privacy notice.
+The region-specific consent API, callbacks, in-app browser rewrites,
+credentials and navigation payloads bypass the HTML cache. Use a 24-hour
+Cloudflare-only lifetime and revalidate in browsers. The response rule
+sets s-maxage to 86400 for eligible 200 HTML responses without Set-Cookie.
+Browsers revalidate. Keep PURGE in the cache eligibility method filter.
+Confirm a warm entry changes before expiry and both pages return HIT with
+the promoted version. Apply the same invalidation on rollback.
+Immutable assets remain
+available to older pages. The purge runs after each promotion, including
+manual Production delivery. Skipped deliveries and staging do not purge.
 
-The trusted job has no checkout or caller inputs. GitHub OIDC grants the
-existing Production build reader access to the isolated
-`scummweb-cache-production` project. Keep only the shared
-`CLOUDFLARE_CACHE_PURGE_TOKEN` at `/` in Production. Cloudflare grants
-Cache Purge on the entire `tsilva.eu` zone. The workflow sends a fixed
-list of two URLs and never passes the token to the build or Vercel.
-Review and authorize the replacement workflow commit in Infisical before
-updating the caller's full SHA pin. Retire superseded pins after migration.
+The trusted reader has no checkout, inputs or build artifacts. Keep the
+Production `CLOUDFLARE_CACHE_PURGE_TOKEN` at the root of the isolated
+`scummweb-cache-production` project. The token grants Cache Purge for the
+`tsilva.eu` zone. The original purge job limits use to those two URLs. The additional job
+uses the same revision as the cache contract and only the site hostname. Review
+and provision any replacement workflow pin in Infisical before changing
+its full SHA reference. Never expose the token to builds, Vercel or probes.
 
-A separate job fetches both canonical URLs without a cache-busting query,
-checks the staged deployment ID and looks for matching script and stylesheet
-URLs. A Cloudflare challenge on the first attempt emits a warning and
-requires a browser check of the affected page. Other persistent errors or
-stale pages fail verification. Lighthouse CI also exercises the homepage.
-Purge and probe failures happen after traffic moves. Check both URLs,
-repeat the targeted purge if needed and roll back if the site is broken.
-After a manual rollback, purge both URLs and verify the restored version.
+A separate read-only [browser check](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/release-audit/verify)
+starts after the page purge succeeds. It restores pnpm downloads, installs from
+the frozen lockfile and starts the browser. The status reader checks
+the current run, attempt and commit for successful promotion and purge
+jobs before either page loads. Partial retries preserve the original
+promotion version. Keep the job names in sync with the shared action.
 
-An old document can keep loading its immutable files while its manifest
-and objects are retained. A fresh navigation, a same-origin player document
-or a request to an unversioned API can reach the current release. Keep
-these interfaces compatible across the rollback window.
+The locked desktop collectors check both canonical URLs concurrently
+in separate browser contexts without query strings, scoring or stored
+traces. Each verifies the HTML deployment ID and checks Next scripts
+and stylesheets for the configured origin, deployment version,
+successful response and content type. Keep
+the page list aligned with the purge job and Cloudflare cache rules.
+A failed purge, stale page or persistent challenge fails delivery after
+traffic has moved. Check the alias and both pages before retrying failed
+jobs for that release. If broken, restore the previous deployment, purge
+the site hostname again and verify the restored version.
+
+The [publication job](../.github/workflows/public-asset-publish.yml) pins
+the [shared R2 action](https://github.com/tsilva/.github/tree/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/actions/publish-r2-assets)
+to a reviewed commit. ScummWEB still prepares the public files, selects the
+verification mode and requests hosted CDN verification. The shared action
+downloads the same run's artifact directly, validates it and publishes it
+without a checkout. Keep this job in the local reusable workflow so the Worker
+can verify its existing GitHub OIDC identity. The deployment verification,
+asset publication and Sentry upload run in parallel. All must pass before
+promotion. Changes to the action pin or publication workflow trigger a full
+CDN check. Promotion requires a receipt with the exact staged digest, object
+counts and selected verification mode. Full checks require a successful
+public check for each object. Routine releases verify every object in storage.
+To revert, restore the matching workflow, preparation hook and shared pin together.
 
 The production job summary records the deployment ID, commit, static output
 size and publication metrics. Uploaded counts and bytes exclude the manifest
 itself. Compare successful Production delivery runs from workflow start to
 completion separately from CI and the publisher step.
 
-If Cloudflare challenges the hosted public verifier, download the exact
-`scummweb-public-assets` artifact and run
-`node scripts/verify-public-release-assets.mjs --verify-public DIRECTORY`
-from an approved network that can read the public CDN. After all checks pass,
-set the repository's `SCUMMWEB_PUBLIC_VERIFIED_MANIFEST` Actions variable to the
-printed manifest digest. Within the eight-minute wait, dispatch
-`gh workflow run public-asset-receipt.yml --ref main -f run_id=RUN_ID -f manifest=DIGEST`
-using the waiting Production run ID. The job checks the independent receipt
-against that variable. Only a successful receipt on the same main commit
-for the exact run and digest can resolve a Cloudflare challenge. Rebuilding
-generates a different deployment ID and requires fresh verification. Storage
-readback and other delivery failures still block promotion.
+The broker validates the complete caller and prebuilt workflow digests.
+Keep their observer revision registered together with the CI snapshot.
+Update the storage and public verification actions together in the separate
+publisher workflow. The hosted publisher verifies the manifest, selected asset bytes and ranges
+after successful storage. Only an explicit Cloudflare challenge can trigger
+an independent hosted read, which must pass the same checks. A local process
+cannot authorize promotion.
+
 The catalog points to the exact gallery version. HTML on canonical site URLs
 continues to discover the current catalog. Cloudflare's terminal `v=` rule
 makes the versioned responses eligible and uses their origin cache lifetime.
@@ -297,7 +423,14 @@ in-game bug report in Sentry.
 
 ## Production performance audits
 
-Lighthouse CI runs after successful Production delivery, or by manual dispatch.
+[Lighthouse CI](../.github/workflows/lighthouse-ci.yml) runs daily at 04:17 UTC.
+The [shared workflow](https://github.com/tsilva/.github/blob/07d82597e9356dc62fcf76355a9f7afe85c689c7/.github/workflows/daily-lighthouse.yml)
+checks the last promotion, including its attempt, and skips an unchanged
+deployment with a successful audit receipt. Dispatch on main to force a
+measurement. A failed audit leaves the release eligible for another try.
+The comparison receipt lasts up to 90 days. Missing history triggers a
+new measurement. Category score drops produce warnings in the audit run.
+The daily audit is independent of the two-page release check.
 It uses the exact Lighthouse version pinned in the package lock, the standard
 simulated desktop settings, and three runs. Existing analytics request exclusions
 remain; application and Cloudflare bot-protection scripts are included.
@@ -306,10 +439,14 @@ The run summary lists every score and identifies Lighthouse's representative run
 using its median FCP/TTI selection. The `lighthouse` artifact retains every HTML
 and JSON report plus traces and network logs for seven days. Cookie and authorization
 values are removed in memory before artifacts are written. Automatic audits
-preserve and retry one stale opening navigation before scoring. All three
-scored samples must match the triggering Production deployment. Mixed or
-superseded deployments fail verification. Manual audits report the deployment
-actually measured. Run `node --test test/lighthouse-ci.test.mjs` for collector
+preserve stale opening reports separately. If Cloudflare serves one older
+release consistently, the browser closes and the collector waits for the
+bounded retry interval (up to 605 seconds, independent of the 24-hour TTL).
+With no usable Age it tries one immediate navigation before allowing a single
+bounded wait. A stale release requires investigating the purge.
+All three scored samples must match the selected Production deployment.
+Mixed, unavailable or newer assets and stale pages after the wait fail
+verification. Run `node --test test/lighthouse-ci.test.mjs` for collector
 validation without launching a browser.
 
 ## Runtime storage
@@ -341,6 +478,14 @@ archive for that build. The original URLs still redirect for older clients
 and bookmarks.
 The JavaScript, plugin index, source page, checksums and license notices stay
 on the application origin. The delivery job needs no bucket credentials.
+
+On a runtime cache miss, the preparation action can reuse the exact published
+engine cache for changes confined to the browser shell. It matches the tracked
+non-shell inputs and storage receipt, validates the bundle, checks the compiled
+JavaScript and R2 manifest, then runs the shell-only build. A missing cache or
+changed base takes the full build path. A checksum mismatch stops the job.
+When publishing another engine, update the cache key, base fingerprint and
+compiled JavaScript checksum together from the verified Actions build.
 
 For a new runtime, publish only missing keys from the matching GitHub Actions
 bundle before promotion. Preserve existing objects for older releases. Set
@@ -385,7 +530,10 @@ An incomplete inventory or unknown deployment stops planning. The report's
 default grace period is 30 days.
 
 Run **Runtime retention scan** from GitHub Actions when reviewing the bucket.
-It is an on-demand, read-only workflow. Each successful scan saves a report
+The owner can start this read-only workflow on current main after CI passes.
+The pinned inventory job checks all retained deployments and returns only
+deployment IDs with validated runtime references. The planner runs separately
+without provider credentials or OIDC access. Each successful scan saves a report
 artifact for up to 60 days and uses the prior report from a trusted main-branch
 workflow to carry forward the observed timestamps. If no report is available,
 a new observation starts the grace period.
@@ -465,11 +613,39 @@ This refreshes only that target from the bucket, preserving other fingerprints.
 Use the separate [artwork publishing flow](maintaining-scummweb.md#artwork-storage-and-publishing)
 for images.
 
-## Documentation-only changes
+## Automatic release filtering
 
 CI still runs on `main`. Before automatic delivery, GitHub compares the candidate
-with the previous successful automatic run. Changes confined to Markdown under
-`docs/` and the root documentation files listed in the workflow skip deployment.
+with the last confirmed promotion. Changes confined to Markdown under
+`docs/`, allowlisted root documents and recognized standalone tests skip deployment.
 The check considers both names of a renamed file. Mixed changes, missing history,
 divergent commits and comparisons of 300 or more files follow normal delivery.
 Manual and secret-change dispatches still require successful CI and bypass this filter.
+
+## Public HTML verification
+
+Production delivery checks Cloudflare's ordered cache rules and the
+registered purge targets while staging. Promotion requires a warm HIT on
+both `/` and `/compatibility`. After the targeted purge, prefer a cache hit
+for the promoted release at the original Cloudflare location before expiry.
+If routing changes completely, both browser contexts must return HITs for
+that release in two consecutive rounds before expiry. This verifies freshness
+at the new edge. A stale response blocks this fallback. The browser revalidates HTML. Query, cookie, authorization
+and range requests and Next.js data and router prefetch requests must bypass shared caching.
+Anonymous browser GETs with `Sec-Purpose: prefetch` can reuse warm HTML.
+Cloudflare can return HTTP 503 for cold prefetches without contacting the origin.
+Keep the separate live bundle check enabled.
+
+For a read-only check, run **Production delivery** on main with only
+`cache_audit` enabled. The scheduled check runs daily and validates the
+last promoted version even after a documentation-only change. Neither
+audit publishes or purges. Inspect the cache job summary for the release,
+location, cache age and bypass checks. Review provider drift against all
+affected hosts before updating the shared policy. Reuse an existing rule
+when the scope and exclusions match.
+
+## Early Hints
+
+Keep the public asset origin in the HTML response’s preconnect `Link` header.
+Cloudflare can send it in an HTTP 103 response while the page loads. A cached
+response may arrive first.

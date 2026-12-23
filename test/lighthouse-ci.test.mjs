@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { auditUrl, config, retryOpening, summarize, redactAuditData } from "../scripts/lighthouse-ci.mjs";
+import { auditUrl, config, retryDelay, summarize, redactAuditData } from "../scripts/lighthouse-ci.mjs";
 
 function report(fcp, interactive, score, deployment = "gha-123-1") {
   return { requestedUrl: "https://scummweb.tsilva.eu/", lighthouseVersion: "13.6.0", configSettings: { formFactor: "desktop" },
@@ -23,14 +23,41 @@ test("all samples must measure one expected Production deployment", () => {
   const missing = structuredClone(rows); missing[0].audits["network-requests"].details.items = [];
   assert.throws(() => summarize(missing), /Missing/);
 });
-test("only one stale opening may be retried before measuring a production deployment", () => {
+function documentLog(age, status = "HIT") {
+  return [{ method: "Network.responseReceived", params: { type: "Document", response: {
+    url: "https://scummweb.tsilva.eu/", status: 200, headers: {
+      "CF-Cache-Status": status, ...(age === undefined ? {} : { Age: age }),
+    },
+  } } }];
+}
+
+test("retry only a coherent cached older homepage and bound waits to one cache lifetime", () => {
   const prior = report(100, 200, 1, "gha-120-1");
-  assert.equal(retryOpening(prior, "gha-123-1", 1, false), true);
-  assert.equal(retryOpening(prior, "gha-123-1", 1, true), false);
-  assert.equal(retryOpening(prior, "gha-123-1", 2, false), false);
-  assert.equal(retryOpening(prior, "gha-120-1", 1, false), false);
+  const check = (log, retries = 0) => retryDelay(prior, log, "gha-123-1", 1, retries);
+  assert.equal(check(documentLog("336")), 269);
+  assert.equal(check(documentLog("601", "STALE")), 5);
+  assert.equal(check(documentLog()), 0);
+  assert.equal(check(documentLog("347"), 1), 258);
+  assert.equal(check(documentLog("unknown"), 1), 605);
+  assert.throws(() => check(documentLog(), 2), /does not match/);
+  assert.throws(() => check(documentLog("300", "MISS")), /cached HTML/);
+  assert.throws(() => check([]), /cached HTML/);
+  assert.throws(() => retryDelay(prior, documentLog("10"), "gha-123-1", 2, 0), /does not match/);
+  assert.throws(() => retryDelay(prior, documentLog("10"), "gha-99-1", 1, 0), /does not match/);
+  assert.equal(retryDelay(prior, [], "gha-120-1", 1, 0), null);
+  assert.equal(retryDelay(prior, [], "", 1, 0), null);
   prior.runtimeError = { code: "FAILED_DOCUMENT_REQUEST" };
-  assert.equal(retryOpening(prior, "gha-123-1", 1, false), false);
+  assert.throws(() => check(documentLog("10")), /Invalid desktop/);
+});
+
+test("broken or mixed assets fail even when the document was cached", () => {
+  const prior = report(100, 200, 1, "gha-120-1");
+  const items = prior.audits["network-requests"].details.items;
+  items.push({ statusCode: 404, url: "https://scummweb.tsilva.eu/_next/static/chunks/base.css?dpl=gha-123-1" });
+  const check = () => retryDelay(prior, documentLog("1"), "gha-123-1", 1, 0);
+  assert.throws(check, /unavailable/);
+  items[1].statusCode = 200;
+  assert.throws(check, /mixed/);
 });
 test("live audits recognize the R2 deployment and reject failed, foreign or mixed assets", () => {
   const rows = [report(100, 200, 1), report(200, 300, 1), report(300, 400, 1)];

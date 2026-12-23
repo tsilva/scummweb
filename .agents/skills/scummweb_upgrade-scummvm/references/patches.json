@@ -2377,6 +2377,20 @@
         "Check that the action stays hidden after skipping, when the original opening finishes naturally and during Continue."
       ],
       "retire_when": "Upstream exposes a single browser-facing skip window spanning the original Return to Zork opening."
+    },
+    {
+      "path": "patches/scummvm/zzzz-engine-input-poll.patch",
+      "status": "active",
+      "sha256": "bf2e68a142d4247a5d513f945ebe1795a143364c0646a2e8fff6e0a7deccffe0",
+      "purpose": "Observe or replay normalized input at the ScummVM event manager queue on an explicitly configured Emscripten instance.",
+      "invariants": [
+        "Keep the hook disabled by default and install it before the first poll. Never retain a view into the native stack.",
+        "Count empty polls, preserve system events and run native button and modifier updates after substitution."
+      ],
+      "verification": [
+        "Compare browser input polls, state checkpoints and headless replays. Test empty polls, mouse buttons, keys, mapped actions and rejected traces."
+      ],
+      "retire_when": "Upstream exposes equivalent opt-in post-mapping event capture and substitution with stable poll ordering."
     }
   ]
 }

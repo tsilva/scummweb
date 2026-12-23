@@ -1,39 +1,28 @@
 name: Lighthouse CI
 
 on:
-  workflow_run:
-    workflows: ["Production delivery"]
-    types: [completed]
+  schedule:
+    - cron: '17 4 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
-  group: lighthouse-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: production-lighthouse
+  cancel-in-progress: false
 
+# To verify the current release without deploying or purging, use
+# gh workflow run production-delivery.yml --ref main -f cache_audit=true
+# The cache check requires a warm HTML hit and live release assets.
+# This separate schedule scores the last promoted release.
 jobs:
+  # The shared browser uses its own locked dependencies for the audit.
+  # Scoring runs separately. Full and storage-only releases both check
+  # the two canonical pages after purging their cached HTML.
   audit:
-    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main')
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6.3.0
-        with:
-          node-version: 22
-      - name: Install locked dependencies without lifecycle scripts
-        uses: tsilva/.github/.github/actions/corepack-pnpm@8d641bed8870649b574620247d080acac86c9208
-        with:
-          pnpm-version: pnpm@10.27.0
-      - name: Audit Production and preserve redacted reports
-        if: always()
-        uses: tsilva/.github/.github/actions/deployment-lighthouse@8d641bed8870649b574620247d080acac86c9208
-        with:
-          url: https://scummweb.tsilva.eu/
-          expected-deployment: ${{ github.event_name == 'workflow_run' && format('gha-{0}-{1}', github.event.workflow_run.id, github.event.workflow_run.run_attempt) || '' }}
-          run-audit: ${{ job.status == 'success' }}
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
+    with:
+      shared-browser: true
+      url: https://scummweb.tsilva.eu/

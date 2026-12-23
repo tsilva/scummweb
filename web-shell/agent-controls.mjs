@@ -100,15 +100,25 @@ export function installAgentControls(scope, saveScope) {
     return boundary(completedFrame);
   };
 
-  scope.__scummwebAgentSaveResult = error => {
+  scope.__scummwebAgentSaveResult = async error => {
     if (pending?.operation !== "save" && pending?.operation !== "load") return;
     if (!error && usesIndexedSlots && pending.operation === "save"
       && !scope.__scummwebSaveStatus?.saves.some(save => save.slot === pending.value)) {
       error = "ScummVM did not confirm the saved slot";
     }
     if (!error && pending.operation === "save" && scope.__scummwebFlushSaveStorage) {
-      void scope.__scummwebFlushSaveStorage().then(() => finish(),
-        () => finish("Could not store the save on this device"));
-    } else finish(error);
+      // The native loop polls again synchronously. Retire the slot now so
+      // it yields while paused or continues normally while storage commits.
+      const request = pending;
+      request.operation = "flushing";
+      try {
+        await scope.__scummwebFlushSaveStorage();
+      } catch {
+        error = "Could not store the save on this device";
+      }
+      // The request may have timed out and another command may be pending.
+      if (pending !== request) return;
+    }
+    finish(error);
   };
 }

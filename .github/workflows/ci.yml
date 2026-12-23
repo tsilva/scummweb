@@ -20,9 +20,14 @@ concurrency:
 
 jobs:
   application:
-    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@main
+    uses: tsilva/.github/.github/workflows/node-pnpm-ci.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
     with:
       node-version: "22"
+      reuse-hosted-node: true
+      sparse-checkout: |
+        /*
+        !/scummvm-shell/data/
+        !/scummvm-shell/scummvm.js
       workspace-filters: |
         scummweb
         scummweb-agent-backbone
@@ -37,10 +42,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
 
-      - uses: tsilva/.github/.github/actions/setup-node-pnpm@4be5202c421b9b398c3e7a97670213abf63963ef
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
         with:
           node-version: "22"
+          reuse-hosted-node: "true"
           workspace-filters: scummweb
 
       - name: Prepare the ScummVM runtime
@@ -54,6 +65,7 @@ jobs:
           key: scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-${{ hashFiles('data/social-cards.json', 'pnpm-lock.yaml') }}
           restore-keys: |
             scummweb-ci-social-cards-${{ runner.os }}-${{ runner.arch }}-v1-
+            scummweb-social-cards-linux-v2-
             scummweb-social-cards-linux-v1-
 
       - name: Restore artwork for a cold social card cache
@@ -64,10 +76,16 @@ jobs:
           key: artwork-${{ runner.os }}-v1-${{ hashFiles('data/artwork-storage.json') }}
           restore-keys: artwork-${{ runner.os }}-v1-
 
-      - name: Prepare assets once and build the application
+      # Production compiles main once with its own public settings and deployment ID.
+      - name: Prepare assets on main and compile review builds
         env:
           SCUMMWEB_CACHE_SOCIAL_CARDS: "1"
-        run: pnpm build
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/main ]]; then
+            pnpm run prepare
+          else
+            pnpm build
+          fi
 
       - name: Test the prepared runtime and generated assets
         run: bash scripts/ci-tests.sh built
@@ -79,18 +97,26 @@ jobs:
           path: .next/cache/scummweb-social-cards
           key: ${{ steps.social-cards.outputs.cache-primary-key }}
 
+  # Keep the scan independent so it can overlap both suites. The shared
+  # release gate matches the job name, commit, run and attempt.
   production-scan:
     name: Production snapshot
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    uses: tsilva/.github/.github/workflows/secret-scanning.yml@4be5202c421b9b398c3e7a97670213abf63963ef
+    uses: tsilva/.github/.github/workflows/secret-scanning.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     with:
       current_files: true
 
   application-check:
     name: Dependency security and application gates
     needs: [application, build, production-scan]
-    if: ${{ always() }}
-    runs-on: ubuntu-latest
+    # Keep the named review check. A successful main push needs no extra
+    # runner, but unexpected skips and cancellations must still fail closed.
+    if: >-
+      always() && (github.event_name != 'push' || github.ref != 'refs/heads/main' ||
+      needs.application.result != 'success' || needs.build.result != 'success' ||
+      needs.production-scan.result != 'success')
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     permissions: {}
     steps:
       - name: Require successful application checks
@@ -106,13 +132,14 @@ jobs:
           fi
 
   review-dependencies:
-    uses: tsilva/.github/.github/workflows/dependency-review.yml@main
+    uses: tsilva/.github/.github/workflows/dependency-review.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
 
   dependency-review:
     name: Dependency review
     needs: review-dependencies
     if: ${{ always() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
     steps:
       - name: Require successful dependency review
         env:

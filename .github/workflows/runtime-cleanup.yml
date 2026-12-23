@@ -11,13 +11,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  inventory:
+    if: >-
+      github.repository == 'tsilva/scummweb' && github.ref == 'refs/heads/main' &&
+      github.actor_id == github.repository_owner_id && github.triggering_actor == github.repository_owner
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
+    with:
+      operation: inventory
+
   scan:
+    needs: inventory
     if: github.repository == 'tsilva/scummweb' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
-    environment:
-      name: Production
-      deployment: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -55,7 +65,7 @@ jobs:
 
       - name: Scan retained deployments and apply the 30-day grace period
         env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          RUNTIME_INVENTORY: ${{ needs.inventory.outputs.inventory }}
         run: |
           set -euo pipefail
           prior="$RUNNER_TEMP/prior-runtime-scan/runtime-report.json"

@@ -1,5 +1,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 import desktop from "lighthouse/core/config/desktop-config.js";
@@ -40,14 +41,30 @@ function measuredDeployment(report) {
   return [...ids][0];
 }
 
-export function retryOpening(report, expected, run, retried) {
-  if (!expected || run !== 1 || retried) return false;
-  try {
-    return measuredDeployment(report) !== expected;
-  } catch {
-    // Invalid reports must be preserved and fail the normal validation.
-    return false;
+// Keep this bound aligned with the homepage Cloudflare HTML rule.
+const homepageTtl = 600;
+const version = id => /^gha-([1-9]\d*)-([1-9]\d*)$/.exec(id);
+
+export function retryDelay(report, log, expected, run, retries) {
+  const actual = measuredDeployment(report);
+  if (!expected || actual === expected) return null;
+  const from = version(actual);
+  const to = version(expected);
+  const older = from && to && (BigInt(from[1]) < BigInt(to[1]) ||
+    (from[1] === to[1] && BigInt(from[2]) < BigInt(to[2])));
+  if (!older || run !== 1 || retries >= 2 || report.requestedUrl !== "https://scummweb.tsilva.eu/") {
+    throw new Error("Production changed or does not match the completed deployment.");
   }
+  const doc = log?.findLast(event => event.method === "Network.responseReceived" &&
+    event.params?.type === "Document" && event.params.response?.url === report.requestedUrl)?.params.response;
+  const headers = new Map(Object.entries(doc?.headers ?? {}).map(([key, value]) => [key.toLowerCase(), value]));
+  if (doc?.status !== 200 || !["HIT", "STALE", "UPDATING"].includes(headers.get("cf-cache-status"))) {
+    throw new Error("Unexpected release without evidence of cached HTML.");
+  }
+  const age = headers.get("age");
+  // A first HIT can lack Age. Recheck once before assuming the full lifetime.
+  if (!/^\d+$/.test(age)) return retries === 0 ? 0 : homepageTtl + 5;
+  return Math.max(0, homepageTtl - Number(age)) + 5;
 }
 
 export function summarize(reports, expectedDeployment = "") {
@@ -120,9 +137,11 @@ export async function runAudit() {
   const { ReportGenerator } = await import("lighthouse/report/generator/report-generator.js");
   const reports = [];
   const expected = process.env.LIGHTHOUSE_EXPECTED_DEPLOYMENT || "";
-  let retried = false;
+  let retries = 0;
+  let waited = false;
   while (reports.length < 3) {
     const run = reports.length + 1;
+    let delay;
     const chrome = await launch({ chromeFlags: ["--headless", "--no-sandbox", "--disable-dev-shm-usage"] });
     try {
       const result = await lighthouse(url, { port: chrome.port, logLevel: "error", channel: "cli" }, config);
@@ -131,21 +150,28 @@ export async function runAudit() {
         Trace: result.artifacts.Trace, DevtoolsLog: result.artifacts.DevtoolsLog,
         TraceError: result.artifacts.TraceError, DevtoolsLogError: result.artifacts.DevtoolsLogError,
       } });
-      // A stale opening navigation can trigger edge revalidation. Preserve
-      // that report and retry once before collecting the three scored runs.
-      const stale = retryOpening(safe.lhr, expected, run, retried);
-      const prefix = path.join(directory, stale ? "stale-opening" : "sample-" + run);
+      let invalid;
+      try {
+        delay = retryDelay(safe.lhr, safe.artifacts.DevtoolsLog, expected, run, retries);
+        if (delay !== null && waited) throw new Error("Homepage still stale after its cache lifetime.");
+      } catch (error) {
+        invalid = error;
+      }
+      const prefix = path.join(directory, invalid ? "failed-" + run :
+        delay === null ? "sample-" + run : "stale-opening-" + (retries + 1));
       await fs.writeFile(`${prefix}.report.json`, JSON.stringify(safe.lhr, null, 2) + "\n");
       await fs.writeFile(`${prefix}.report.html`, ReportGenerator.generateReportHtml(safe.lhr));
       await saveAssets(safe.artifacts, safe.lhr.audits, prefix);
-      if (stale) {
-        retried = true;
-        console.warn("::warning::First navigation served a previous deployment. Retrying once.");
-        continue;
-      }
-      reports.push(safe.lhr);
+      if (invalid) throw invalid;
+      if (delay === null) reports.push(safe.lhr);
     } finally {
       await chrome.kill();
+    }
+    if (delay !== null) {
+      retries++;
+      waited = delay > 0;
+      console.warn("::warning::Cached homepage served an earlier release. Retrying in " + delay + " seconds.");
+      await sleep(delay * 1000);
     }
   }
   const result = summarize(reports, expected);

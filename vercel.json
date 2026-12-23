@@ -1,4 +1,27 @@
 {
+  "headers": [
+    {
+      "source": "/:game([a-z0-9][a-z0-9-]*)",
+      "headers": [
+        { "key": "Link", "value": "<https://games.scummweb.tsilva.eu>; rel=preconnect" },
+        { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/:game([a-z0-9][a-z0-9-]*)/play",
+      "headers": [
+        { "key": "Link", "value": "<https://games.scummweb.tsilva.eu>; rel=preconnect" },
+        { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
+      ]
+    },
+    {
+      "source": "/bucket/:target/play",
+      "headers": [
+        { "key": "Link", "value": "<https://games.scummweb.tsilva.eu>; rel=preconnect" },
+        { "key": "Cloudflare-CDN-Cache-Control", "value": "public, max-age=86400" }
+      ]
+    }
+  ],
   "git": {
     "deploymentEnabled": false
   }

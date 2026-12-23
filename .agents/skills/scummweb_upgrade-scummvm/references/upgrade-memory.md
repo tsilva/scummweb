@@ -537,3 +537,11 @@ SCUMM can present an early frame before it calls the native startup loader.
 Keep the selected rotating checkpoint mounted until the native loader
 completes, including when a manual save uses the same numbered slot. Verify
 with distinct positions so an older same-slot save cannot pass the check.
+
+## Engine input recording
+
+Keep the opt-in input hook at the mapped queue in DefaultEventManager. Several
+polls, including empty ones, can occur within one game tick. Applying events
+after the manager updates mouse and keyboard state gives a different result.
+When porting, compare normal play with capture disabled, then replay an isolated
+session with the same clock policy and check the first different poll or state.

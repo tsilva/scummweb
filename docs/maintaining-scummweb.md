@@ -696,8 +696,18 @@ Legacy lossy FT speech and recompressed DIG/COMI bundles remain unsupported.
 
 ### Development commands
 
-Follow the [README quickstart](../README.md#run-locally) for a credential-free
-server. Development needs no private service credentials. `pnpm secrets:check` verifies credential absence without
+Use Node.js 22 (the CI-tested version) and pnpm 10.27.0.
+
+```bash
+git clone https://github.com/tsilva/scummweb.git
+cd scummweb
+pnpm install --frozen-lockfile
+pnpm run dev
+```
+
+Open `http://localhost:47831` and select **Beneath a Steel Sky → Play**.
+
+Development needs no private service credentials. `pnpm secrets:check` verifies credential absence without
 retrieving source values.
 
 The pinned patches in `patches/dependencies/` replace Rollup's `picomatch`
@@ -1127,6 +1137,8 @@ events; aggregate Data API counts alone are not a matched funnel. These changes
 do not configure an export or provision another service.
 
 Validate these names through the property’s reporting API after registration.
+
+## Artwork storage and publishing
 
 ### Artwork signing relay
 

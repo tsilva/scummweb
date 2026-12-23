@@ -9,26 +9,28 @@ runs:
       shell: bash
       run: |
         # Hash paths, modes and blob IDs from the checkout, before runtime outputs are generated.
-        digest=$(git ls-files --stage -z -- \
-          .github/actions/prepare-scummvm/action.yml \
-          .agents/skills/scummweb_upgrade-scummvm/references/patches.json \
-          .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py \
-          LICENSE app/save-backups/filesystem.mjs branding/scummvm-logo-master.png \
-          data/classic-freeware.json launcher-game-overrides.json lib/scummvm-shell-assets.js \
-          patches/scummvm web-shell \
-          public/brand/web-seo/android-chrome-192.png \
-          public/brand/web-seo/android-chrome-512.png \
-          public/brand/web-seo/android-chrome-maskable-512.png \
-          public/brand/web-seo/favicon/favicon.ico public/brand/web-seo/favicon/favicon.svg \
-          scripts/build_helpers.sh scripts/build_scummvm_web.sh scripts/create_launcher_metadata.mjs \
-          scripts/finalize_scummvm_dist.sh scripts/generate-runtime-assets.mjs scripts/generate_logo_assets.py \
-          scripts/install_classic_freeware.py scripts/manage_scummvm_assets.mjs scripts/normalize_game_archive.py \
-          scripts/read-legacy-word-notice.mjs scripts/scummvm-version.sh scripts/scummvm_make_cache.py scripts/stage_scummvm_web_shell.py \
-          scripts/write_scummvm_http_index.py scripts/write_source_info.py ':(glob)scripts/patch_scummvm_*' \
-          scummvm-shell/games.json scummvm-shell/index.html scummvm-shell/launcher \
-          scummvm-shell/logo-nav.png scummvm-shell/manifest.json scummvm-shell/scummvm.ini \
-          | sha256sum)
-        printf 'digest=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
+        base=(
+          data/runtime-storage.json
+          .agents/skills/scummweb_upgrade-scummvm/references/patches.json
+          .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py
+          LICENSE app/save-backups/filesystem.mjs branding/scummvm-logo-master.png
+          data/classic-freeware.json launcher-game-overrides.json lib/scummvm-shell-assets.js
+          patches/scummvm
+          public/brand/web-seo/android-chrome-192.png
+          public/brand/web-seo/android-chrome-512.png
+          public/brand/web-seo/android-chrome-maskable-512.png
+          public/brand/web-seo/favicon/favicon.ico public/brand/web-seo/favicon/favicon.svg
+          scripts/build_helpers.sh scripts/build_scummvm_web.sh scripts/create_launcher_metadata.mjs
+          scripts/finalize_scummvm_dist.sh scripts/generate-runtime-assets.mjs scripts/generate_logo_assets.py
+          scripts/install_classic_freeware.py scripts/manage_scummvm_assets.mjs scripts/normalize_game_archive.py
+          scripts/read-legacy-word-notice.mjs scripts/scummvm-version.sh scripts/scummvm_make_cache.py scripts/stage_scummvm_web_shell.py
+          scripts/write_scummvm_http_index.py scripts/write_source_info.py ':(glob)scripts/patch_scummvm_*'
+          scummvm-shell/games.json scummvm-shell/index.html scummvm-shell/launcher
+          scummvm-shell/logo-nav.png scummvm-shell/manifest.json scummvm-shell/scummvm.ini
+        )
+        base_digest=$(git ls-files --stage -z -- "${base[@]}" | sha256sum)
+        digest=$(git ls-files --stage -z -- "${base[@]}" web-shell .github/actions/prepare-scummvm/action.yml | sha256sum)
+        printf 'digest=%s\nbase=%s\n' "${digest%% *}" "${base_digest%% *}" >> "$GITHUB_OUTPUT"
 
     - name: Restore the runtime for these build inputs
       id: runtime
@@ -37,15 +39,33 @@ runs:
         path: dist
         key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
+    # The published build predates separate shell and engine fingerprints.
+    # Pin its exact main cache and all non-shell inputs, including the R2 receipt.
+    - name: Restore the published engine for a shell-only change
+      id: published
+      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == '2beec2c1362a924530df94b1ec5da6505bf784fc450c21fa40ee8d938fd672ab'
+      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      with:
+        path: dist
+        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-c58923ad2c7e1cb07354ee7575e6bdef7bc3af5091e474c1703d3b8a190fa915
+
     - name: Validate and stage the cached bundle
-      if: steps.runtime.outputs.cache-hit == 'true'
+      if: steps.runtime.outputs.cache-hit == 'true' || steps.published.outputs.cache-hit == 'true'
       shell: bash
       run: |
         node scripts/manage_scummvm_assets.mjs validate dist
+        if [[ "${{ steps.published.outputs.cache-hit }}" == true ]]; then
+          # Compiled glue is part of the source offer but is served outside R2's engine manifest.
+          echo '67a691b8a4fe32b4940caba842c3a90794fb658f420ee5854e15b06f418a7c95  dist/scummvm.js' | sha256sum -c -
+          node --input-type=module -e 'import { publishedRuntime } from "./scripts/externalize-runtime.mjs"; await publishedRuntime("dist")'
+        fi
         node scripts/manage_scummvm_assets.mjs sync dist scummvm-shell
+        if [[ "${{ steps.published.outputs.cache-hit }}" == true ]]; then
+          bash scripts/build_scummvm_web.sh --shell-only
+        fi
 
     - name: Install native build utilities
-      if: steps.runtime.outputs.cache-hit != 'true'
+      if: steps.runtime.outputs.cache-hit != 'true' && steps.published.outputs.cache-hit != 'true'
       shell: bash
       run: |
         packages=()
@@ -58,7 +78,7 @@ runs:
 
     - name: Prepare patched native source and cache keys
       id: native
-      if: steps.runtime.outputs.cache-hit != 'true'
+      if: steps.runtime.outputs.cache-hit != 'true' && steps.published.outputs.cache-hit != 'true'
       shell: bash
       run: |
         ./scripts/build_scummvm_web.sh --prepare-source

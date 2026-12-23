@@ -1,12 +1,12 @@
 {
-  "version": "sha-8a311f7667d6981963fc87eb",
+  "version": "sha-fe3e01a5621d7567f06e8c76",
   "files": {
-    "/scummvm.js": "sha-8b4766e8aca408bc32fa05bf",
-    "/scummvm.wasm": "sha-d75a4381ecd7fb2e2764292d",
+    "/scummvm.js": "sha-0c17b81064464ce615b38190",
+    "/scummvm.wasm": "sha-82307c5607755d65b894d6d1",
     "/scummvm_fs.js": "sha-2ad07c01f6a87d406c611213",
     "/audio-start-control.mjs": "sha-5be22420debc1de1477fe594",
     "/scummvm.ini": "sha-8c24e022760c52e6e07134cc",
     "/games.json": "sha-a6845e3d2c3e9dfe1ed83fd3",
-    "/scummvm.html": "sha-8a311f7667d6981963fc87eb"
+    "/scummvm.html": "sha-fe3e01a5621d7567f06e8c76"
   }
 }

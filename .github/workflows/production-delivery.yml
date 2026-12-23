@@ -1,24 +1,52 @@
 name: Production delivery
+run-name: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'Audit public HTML cache' || 'Production delivery' }}
 
 on:
+  schedule:
+    - cron: '47 3 * * *'
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      stage_prebuilt:
+        description: Stage without synchronization, asset publication or promotion
+        type: boolean
+        default: false
+      cache_audit:
+        type: boolean
+        description: Only audit public HTML caching without deployment or purge
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: production-secret-delivery
+  group: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) && 'cache-audit' || 'production-secret-delivery' }}
   cancel-in-progress: false
 
 jobs:
-  changes:
-    name: Check for documentation-only changes
+  # Both / and /compatibility need old and new HITs in a matching location.
+  # A manual release sends the full archive. Use cache_audit for a read-only check.
+  cache:
+    needs: changes
     if: >-
-      github.event_name == 'workflow_dispatch' ||
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      ((github.event_name == 'schedule' || inputs.cache_audit == true) ||
+       (needs.changes.result == 'success' && needs.changes.outputs.skip_delivery != 'true'))
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/cache-contract.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5
+    with:
+      audit: ${{ (github.event_name == 'schedule' || inputs.cache_audit == true) }}
+
+  changes:
+    name: Check for documentation or test changes
+    if: >-
+      (github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
@@ -32,77 +60,28 @@ jobs:
       actions: read
       contents: read
     outputs:
-      docs_only: ${{ steps.diff.outputs.docs_only }}
+      base: ${{ steps.diff.outputs.base }}
+      skip_delivery: ${{ steps.diff.outputs.skip_delivery }}
       storage_only: ${{ steps.diff.outputs.storage_only }}
-      snapshot_verified: ${{ steps.snapshot.outputs.verified }}
+      # Reuse only a completed scan from this commit and CI attempt.
+      snapshot_verified: ${{ steps.diff.outputs.verified }}
     steps:
-      - name: Compare with the last successful automatic delivery
+      - name: Compare with the last confirmed promotion
         id: diff
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
-        run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then exit 0; fi
-          repo="repos/$GITHUB_REPOSITORY"
-          runs="$repo/actions/workflows/production-delivery.yml/runs"
-          # Keep delivery enabled if history is unavailable or the comparison could be incomplete.
-          if base=$(gh api "$runs?event=workflow_run&branch=main&status=success&per_page=20" |
-              jq -r --argjson run "$GITHUB_RUN_NUMBER" --arg head "$GITHUB_SHA" '
-                first(.workflow_runs[] | select(.run_number < $run and .head_sha != $head) | .head_sha) // empty') &&
-             [[ "$base" =~ ^[0-9a-f]{40}$ ]] &&
-             gh api "$repo/compare/$base...$GITHUB_SHA" > "$RUNNER_TEMP/changes.json" &&
-             jq -e --arg base "$base" '
-               .status == "ahead" and .merge_base_commit.sha == $base and
-               (.files | type == "array" and length > 0 and length < 300)' "$RUNNER_TEMP/changes.json" >/dev/null
-          then
-            if jq -e '
-                def doc:
-                  test("^docs/.+[.]md\\z") or
-                  test("^(README|CONTRIBUTING|CHANGELOG|CODE_OF_CONDUCT|SECURITY|AGENTS|CLAUDE|SPECS|RELEASE_CHECKLIST|DESIGN_SYSTEM|CONTEXT|PLAN)[.]md\\z");
-                all(.files[]; (.filename | doc) and ((.previous_filename // .filename) | doc))' "$RUNNER_TEMP/changes.json" >/dev/null
-            then
-              echo "docs_only=true" >> "$GITHUB_OUTPUT"
-              echo "Only documentation changed. Skipping automatic delivery." >> "$GITHUB_STEP_SUMMARY"
-            elif jq -e '
-              # Check both sides of renames. Changes to asset generation, serving
-              # or storage require a fresh verification through the public CDN.
-              def delivery:
-                test("^(cloudflare/|[.]github/actions/prepare-scummvm/|web-shell/|data/runtime-|next[.]config[.]|vercel[.]json|pnpm-lock[.]yaml|package[.]json)") or
-                test("^scripts/(externalize-|prepare-public-|verify-public-|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)") or
-                test("^(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.]");
-              all(.files[]; (.filename | delivery | not) and ((.previous_filename // .filename) | delivery | not))' "$RUNNER_TEMP/changes.json" >/dev/null
-            then
-              echo "storage_only=true" >> "$GITHUB_OUTPUT"
-            fi
-          fi
+        uses: tsilva/.github/.github/actions/r2-prebuilt/changes@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
+        with:
+          extra-test-pattern: '^(agent-backbone/test/[A-Za-z0-9._-]+[.]test[.]js|scripts/test/[A-Za-z0-9._-]+[.]test[.]mjs)\z'
+          full-check-pattern: '^(web-shell/|data/runtime-|scripts/(externalize-|prepare-public-|verify-public-|confirm-release-cdn|public-release-|materialize-static-|generate-runtime-|manage_scummvm_assets)|(lib/(site-config|public-release-assets|scummvm-shell-assets)|app/shared-catalog-data)[.])'
 
-      - name: Confirm the snapshot scan from this CI attempt
-        id: snapshot
-        if: github.event_name == 'workflow_run' && steps.diff.outputs.docs_only != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CI_RUN: ${{ github.event.workflow_run.id }}
-          CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
-        shell: bash
-        run: |
-          # Missing evidence (including partial reruns) requires a fresh scan.
-          if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$CI_RUN/attempts/$CI_ATTEMPT/jobs?per_page=100" |
-            jq -e --arg sha "$GITHUB_SHA" --argjson run "$CI_RUN" --argjson attempt "$CI_ATTEMPT" '
-              any(.jobs[];
-                .name == "Production snapshot / Scan committed secrets" and
-                .run_id == $run and .run_attempt == $attempt and .head_sha == $sha and
-                .status == "completed" and .conclusion == "success")' >/dev/null
-          then
-            echo "verified=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "No matching snapshot scan. Running the delivery scan." >> "$GITHUB_STEP_SUMMARY"
-          fi
+      - name: Record intentional delivery skip
+        if: steps.diff.outputs.skip_delivery == 'true'
+        run: echo "Only documentation or test suites changed since the last promotion. Skipping delivery." >> "$GITHUB_STEP_SUMMARY"
 
   checks:
     name: Verify the exact Production CI run
     if: >-
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -114,25 +93,25 @@ jobs:
     permissions:
       contents: read
       actions: read
-    uses: tsilva/.github/.github/workflows/production-ci-check.yml@0838d117e99dd59e0b4c6cf1764ddbb949bb0415
+    uses: tsilva/.github/.github/workflows/production-ci-check.yml@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
     with:
       verify-caller-boundaries: false
 
   secrets:
     needs: changes
-    if: needs.changes.outputs.docs_only != 'true' && needs.changes.outputs.snapshot_verified != 'true'
+    if: needs.changes.outputs.skip_delivery != 'true' && needs.changes.outputs.snapshot_verified != 'true'
     name: Check committed secrets before production delivery
     uses: ./.github/workflows/secret-scanning.yml
 
-  sync:
+  publish:
     needs: [changes, checks, secrets]
     if: >-
       !cancelled() && needs.changes.result == 'success' &&
-      needs.changes.outputs.docs_only != 'true' && needs.checks.result == 'success' &&
+      needs.changes.outputs.skip_delivery != 'true' && needs.checks.result == 'success' &&
       (needs.secrets.result == 'success' ||
        (needs.secrets.result == 'skipped' && needs.changes.outputs.snapshot_verified == 'true')) &&
       github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
+      ((github.event_name == 'workflow_dispatch' && !inputs.cache_audit) ||
        (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
         github.event.workflow_run.event == 'push' &&
         github.event.workflow_run.conclusion == 'success' &&
@@ -145,31 +124,19 @@ jobs:
       contents: read
       actions: read
       id-token: write
-    uses: tsilva/.github/.github/workflows/production-runtime-sync.yml@main
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-
-  publish:
-    if: >-
-      !cancelled() && needs.sync.result == 'success' && needs.changes.result == 'success' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' && github.event.action == 'completed' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_sha == github.sha &&
-        github.event.workflow_run.path == '.github/workflows/ci.yml' &&
-        github.event.workflow_run.repository.id == github.repository_id &&
-        github.event.workflow_run.head_repository.id == github.repository_id))
-    needs: [sync, changes]
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
+    # Reviewed broker for the local release adapter: vercel-fleet.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
     uses: ./.github/workflows/prebuilt-delivery.yml
     with:
-      promote: true
+      promote: ${{ !inputs.stage_prebuilt }}
+      previous-release: ${{ needs.changes.outputs.base }}
       storage-only: ${{ needs.changes.outputs.storage_only == 'true' && vars.SCUMMWEB_FULL_CDN_CHECK != '1' }}
-    secrets:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+
+  invalidate:
+    needs: publish
+    if: >-
+      !cancelled() && !inputs.stage_prebuilt && !inputs.cache_audit &&
+      (needs.publish.result == 'success' || needs.publish.result == 'failure')
+    permissions:
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/refresh-public-pages.yml@49a12c42579682db8ed2978388d6a6cb8c3405f5

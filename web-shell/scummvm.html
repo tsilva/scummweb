@@ -603,6 +603,14 @@ function setupFilesystem() {
       }
     );
 }var Module={preRun:[setupFilesystem],postRun:[],print:function(){var e=document.getElementById("output");return e&&(e.value=""),function(t){arguments.length>1&&(t=Array.prototype.slice.call(arguments).join(" ")),console.log(t),e&&(e.value+=t+"\n",e.scrollTop=e.scrollHeight)}}(),printErr:function(e){arguments.length>1&&(e=Array.prototype.slice.call(arguments).join(" ")),console.error(e)},canvas:document.getElementById("canvas"),setStatus:function(e){if(console.log((new Date).toLocaleTimeString()+" "+e),Module.setStatus.last||(Module.setStatus.last={time:Date.now(),text:""}),e!==Module.setStatus.last.text){var t=e.match(/([^(]+)\((\d+(\.\d+)?)\/(\d+)\)/),n=Date.now();t&&n-Module.setStatus.last.time<30||(Module.setStatus.last.time=n,Module.setStatus.last.text=e,t?(e=t[1],progressElement.value=100*parseInt(t[2]),progressElement.max=100*parseInt(t[4]),progressElement.hidden=!1):(progressElement.value=null,progressElement.max=null,progressElement.hidden=!0),statusElement.style.display=e?"block":"none",statusElement.textContent=e&&statusElement.classList.contains("error")?e:e?scummwebLoadingStatus:"")}},totalDependencies:0,monitorRunDependencies:function(e){this.totalDependencies=Math.max(this.totalDependencies,e),Module.setStatus(e?"Preparing... ("+(this.totalDependencies-e)+"/"+this.totalDependencies+")":loadingDoneMessage())}};Module.setStatus("Downloading ScummVM...");
+/*__SCUMMWEB_ENGINE_INPUT__*/
+if (window.scummwebAgentControls && scummwebLaunchUrl.searchParams.get("recordInput") === "1" &&
+    !scummwebLaunchUrl.searchParams.has("saveQuery")) {
+  const trace = createEngineInput({ identity: agentSaveScope });
+  Module.scummwebInputPoll = trace.poll;
+  window.__scummwebPlayerMillis = trace.millis;
+  window.scummwebInputSnapshot = trace.snapshot;
+}
 window.onerror = function (message, source, line, column, error) {
   if (isExpectedRuntimeExit(error)) return true;
   statusElement.classList.add("error");

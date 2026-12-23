@@ -1,0 +1,112 @@
+name: Prepare ScummWEB for prebuilt delivery
+description: Application steps for the shared prebuilt workflow.
+inputs:
+  promote:
+    description: Selected release setting for promote
+    required: true
+  next:
+    description: Selected release setting for next
+    required: true
+  asset-mode:
+    description: Selected release setting for asset-mode
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Validate the public asset rollout
+      env:
+        MODE: ${{ inputs.asset-mode }}
+        NEXT: ${{ inputs.next }}
+      shell: bash
+      run: |
+        case "$MODE" in
+          ""|1|all) ;;
+          *) exit 1 ;;
+        esac
+        if [[ "$NEXT" == true && "$MODE" != all ]]; then exit 1; fi
+        echo "SCUMMWEB_IMMUTABLE_CATALOG=$MODE" >> "$GITHUB_ENV"
+        if [[ "$NEXT" == true ]]; then
+          echo "SCUMMWEB_R2_NEXT=1" >> "$GITHUB_ENV"
+        else
+          echo "SCUMMWEB_R2_NEXT=0" >> "$GITHUB_ENV"
+        fi
+
+    - name: Start installing locked application dependencies
+      id: dependencies
+      shell: bash
+      run: bash .github/staging/dependencies.sh start
+
+    - name: Restore the pinned Vercel CLI
+      id: cli-cache
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/verified-vercel-cli/node_modules
+        key: verified-vercel-cli-linux-x64-node24-${{ env.SHARED_CLI_KEY }}
+
+    - name: Check out the pinned Sentry CLI verifier
+      if: inputs.promote == 'true'
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        repository: tsilva/.github
+        ref: 06fa755dada20369912fb9d391a4d3055f4d1ac2
+        path: .sentry-handoff-tools
+        sparse-checkout: .github/actions/production-delivery/sentry_cli.sh
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+
+    - name: Verify the Vercel and Sentry tools in parallel
+      id: install
+      env:
+        PROMOTE: ${{ inputs.promote }}
+      shell: bash
+      run: |
+        set -euo pipefail
+        [[ "$SHARED_CLI_KEY" =~ ^[0-9a-f]{64}$ ]]
+        bash "$SHARED_STAGING_TOOLS/install-cli.sh" &
+        cli=$!
+        failed=0
+        if [[ "$PROMOTE" == true ]]; then
+          bash .sentry-handoff-tools/.github/actions/production-delivery/sentry_cli.sh || failed=1
+        fi
+        wait "$cli" || failed=1
+        exit "$failed"
+
+    - name: Save only the verified CLI installation
+      if: steps.install.outputs.save == 'true' && steps.cli-cache.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: ${{ runner.temp }}/verified-vercel-cli/node_modules
+        key: ${{ steps.cli-cache.outputs.cache-primary-key }}
+
+    # The runtime uses Node built-ins and the tracked catalog, even on a
+    # cache miss. Wait for pnpm before running any application scripts.
+    - name: Prepare the ScummVM runtime
+      uses: ./.github/actions/prepare-scummvm
+
+    - name: Require the application dependencies before asset generation
+      env:
+        DEPENDENCY_DIR: ${{ steps.dependencies.outputs.directory }}
+      shell: bash
+      run: bash .github/staging/dependencies.sh collect
+
+    - name: Start preparing public runtime files and artwork
+      id: base
+      if: inputs.asset-mode == 'all'
+      shell: bash
+      run: bash .github/staging/dependencies.sh start-base
+
+    - name: Restore social cards
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .next/cache/scummweb-social-cards
+        key: scummweb-social-cards-linux-v2-${{ hashFiles('data/social-cards.json', 'data/artwork-storage.json', 'pnpm-lock.yaml', 'scripts/generate-social-cards.mjs', 'lib/social-card-data.mjs') }}
+        restore-keys: |
+          scummweb-social-cards-linux-v2-
+          scummweb-social-cards-linux-v1-
+
+    - name: Require prepared assets before generating cards or reading Production
+      if: inputs.asset-mode == 'all'
+      env:
+        DEPENDENCY_DIR: ${{ steps.base.outputs.directory }}
+      shell: bash
+      run: bash .github/staging/dependencies.sh collect-base
