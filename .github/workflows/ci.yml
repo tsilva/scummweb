@@ -90,6 +90,30 @@ jobs:
       - name: Test the prepared runtime and generated assets
         run: bash scripts/ci-tests.sh built
 
+      - name: Stage an unpublished runtime for R2 verification
+        id: runtime-export
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository_id == '1194484994'
+        run: |
+          node scripts/manage_scummvm_assets.mjs validate scummvm-shell
+          export_needed=$(node --input-type=module -e '
+            import { runtimeNeedsPublication } from "./scripts/externalize-runtime.mjs";
+            console.log(await runtimeNeedsPublication("scummvm-shell"));
+          ')
+          if [[ "$export_needed" == true ]]; then
+            node scripts/manage_scummvm_assets.mjs sync scummvm-shell "$RUNNER_TEMP/scummvm-runtime"
+            node scripts/manage_scummvm_assets.mjs validate "$RUNNER_TEMP/scummvm-runtime"
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Export the validated public runtime
+        if: steps.runtime-export.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: scummvm-runtime-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/scummvm-runtime/
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Save rendered social cards from main
         if: steps.social-cards.outputs.cache-hit != 'true' && github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

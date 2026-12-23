@@ -487,8 +487,20 @@ changed base takes the full build path. A checksum mismatch stops the job.
 When publishing another engine, update the cache key, base fingerprint and
 compiled JavaScript checksum together from the verified Actions build.
 
-For a new runtime, publish only missing keys from the matching GitHub Actions
-bundle before promotion. Preserve existing objects for older releases. Set
+After the generated asset tests pass on a main push, CI compares the validated
+runtime with the current receipt. A mismatch exports the managed public files
+as `scummvm-runtime-<commit>-<attempt>` for three days. The export job has no
+bucket credentials. Check that the CI run succeeded for the intended main
+commit and attempt, then download and validate that exact artifact in an empty
+directory.
+
+```sh
+gh run download "$RUN_ID" --name "scummvm-runtime-$COMMIT-$ATTEMPT" --dir "$BUNDLE"
+node scripts/manage_scummvm_assets.mjs validate "$BUNDLE"
+```
+
+Publish only missing keys from that bundle before promotion. Preserve existing
+objects for older releases. Set
 `application/wasm` or `application/zip`, use long-lived immutable caching
 and allow cross-origin GET and byte ranges from the production site.
 Cloudflare caches successful versioned Wasm and ZIP downloads under

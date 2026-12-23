@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { getPublicReleaseUrl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
 import { walkPublicFiles } from "./prepare-public-site-assets.mjs";
 
@@ -57,6 +58,12 @@ function receipt(assets) {
     origin, files: assets.length, bytes: assets.reduce((sum, asset) => sum + asset.size, 0),
     manifestSha256: createHash("sha256").update(JSON.stringify(assets)).digest("hex"),
   };
+}
+
+// Export only validated bundles that still need public verification.
+export async function runtimeNeedsPublication(directory, published) {
+  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
+  return !isDeepStrictEqual(receipt(await runtimePlan(directory)), verified);
 }
 
 // Verify once per content-addressed runtime. Hosted runners can receive a

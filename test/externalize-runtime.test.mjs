@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { externalizeRuntime, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
+import { externalizeRuntime, runtimeNeedsPublication, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
 import { describePublicReleaseFile } from "../scripts/public-release-publication.mjs";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -63,6 +63,14 @@ function fixture(t) {
   };
   return { output, config, file, request };
 }
+
+test("CI exports a changed runtime even when its size and file count match the publication", async (t) => {
+  const { output, request } = fixture(t);
+  const directory = join(output, "static");
+  const published = await verifyPublicRuntime(directory, request);
+  assert.equal(await runtimeNeedsPublication(directory, published), false);
+  assert.equal(await runtimeNeedsPublication(directory, { ...published, manifestSha256: sha("previous") }), true);
+});
 
 test("only verified binaries and source leave the artifact, with exact public redirects", async (t) => {
   const { output, config, file, request } = fixture(t);
