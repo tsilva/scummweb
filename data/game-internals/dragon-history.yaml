@@ -1,0 +1,118 @@
+# English game-scripts/en/init in the bundled source archive defines these
+# zero-based slots, starting with gate and actroom. Only the last aroma flag
+# initiates the approach to the outro. It does not certify the ending.
+schema_version: 1
+game: dragon-history
+engine_id: draci
+telemetry: snapshot
+# objekty increments the hollow-tree counter even after both items are found.
+# agata.txt and mist track the password. lenoch.txt and objekty track repairs.
+# kronika.txt opens the recipe search. Only varime counts ingredients.
+variables:
+  searches: { bank: vars, index: 3 }
+milestones:
+  - id: tree
+    label: Found the slingshot in the hollow tree
+    when: { variable: searches, at_least: 2 }
+  - id: cigar
+    label: Found the cigar in the hollow tree
+    when: { variable: searches, at_least: 5 }
+  - id: fairy-tale
+    label: Learned that the goblins want a fairy tale
+    when: { bank: vars, index: 6, one_of: [1, 2] }
+  - id: high-shelf
+    label: Found the book out of reach
+    when: { bank: vars, index: 5, one_of: [1, 2] }
+  - id: book
+    label: Took the fairy tale book
+    when: { bank: vars, index: 6, equals: 2 }
+  - id: clouds
+    label: Cleared the clouds
+    when: { bank: vars, index: 7, equals: 1 }
+  - id: mirror
+    label: Cleaned the mirror
+    when: { bank: vars, index: 9, one_of: [1, 2] }
+  - id: cards
+    label: Received the cards
+    when: { bank: vars, index: 9, equals: 2 }
+  - id: door-clue
+    label: Heard the chair’s clue about the floor
+    when: { bank: vars, index: 10, one_of: [2, 3, 4] }
+  - id: beer
+    label: Poured the beer on the floor
+    when: { bank: vars, index: 10, one_of: [3, 4] }
+  - id: password
+    label: Learned the banquet hall password
+    when: { bank: vars, index: 10, equals: 4 }
+  - id: wings
+    label: Learned why the dragon has no wings
+    when: { bank: vars, index: 13, equals: 1 }
+  - id: ring
+    label: Found the ring
+    when: { bank: vars, index: 14, equals: 1 }
+  - id: knight
+    label: Glued the knight’s feet together
+    when: { bank: vars, index: 15, equals: 1 }
+  - id: trumpet
+    label: Heard Father blow the trumpet
+    when: { bank: vars, index: 16, equals: 1 }
+  - id: chest
+    label: Searched the chest
+    when: { bank: vars, index: 18, equals: 1 }
+  - id: challenge
+    label: Faced a challenge to prove magical qualifications
+    when: { bank: vars, index: 20, one_of: [1, 2] }
+  - id: qualification
+    label: Proved magical qualifications
+    when: { bank: vars, index: 20, equals: 2 }
+  - id: yeast
+    label: Took the yeast
+    when: { bank: vars, index: 21, equals: 1 }
+  - id: repair-deal
+    label: Agreed to repair the machine
+    when: { bank: vars, index: 22, equals: 2 }
+  - id: first-repair
+    label: Supplied the first of two machine parts
+    when: { bank: vars, index: 23, one_of: [1, 2, 3] }
+  - id: machine
+    label: Repaired the machine
+    when: { bank: vars, index: 23, one_of: [2, 3] }
+  - id: bottle-permission
+    label: Got permission to take the bottle
+    when: { bank: vars, index: 23, equals: 3 }
+  - id: darts
+    label: Handed over the darts
+    when: { bank: vars, index: 40, equals: 1 }
+  - id: troll
+    label: Used the gadget on the bridge troll
+    when: { bank: vars, index: 43, one_of: [2, 3] }
+  - id: shirt
+    label: Acquired the troll’s shirt
+    when: { bank: vars, index: 43, equals: 3 }
+  - id: stumps
+    label: Learned that the stumps need scratching
+    when: { bank: vars, index: 49, equals: 1 }
+  - id: needle
+    label: Found a hedgehog spine
+    when: { bank: vars, index: 48, equals: 1 }
+  - id: story
+    label: Put the goblins to sleep
+    when: { bank: vars, index: 52, equals: 1 }
+  - id: chronicle
+    label: Cured the chronicle
+    when: { bank: vars, index: 53, equals: 1 }
+  - id: recipe
+    label: Asked the chronicle how to dispose of the wand
+    when: { bank: vars, index: 51, equals: 1 }
+  - id: first-ingredient
+    label: Added the first ingredient to the soup
+    when: { bank: vars, index: 2, one_of: [1, 2, 3] }
+  - id: second-ingredient
+    label: Added both ingredients to the soup
+    when: { bank: vars, index: 2, one_of: [2, 3] }
+  - id: soup
+    label: Mixed the soup
+    when: { bank: vars, index: 2, equals: 3 }
+  - id: aroma
+    label: Sent the aroma in both directions
+    when: { bank: vars, index: 58, equals: 1 }

@@ -45,7 +45,7 @@ rebuilt tracked runtime and matching corresponding-source archive.
 
 After runtime validation and affected Brave QA, immediately preserve the complete
 `scummvm-shell/` bundle in a unique, ignored
-`.internal/evidence/<task>/verified-runtime/` snapshot. Include plugins, data,
+`.local/evidence/<task>/verified-runtime/` snapshot. Include plugins, data,
 catalog/config, shell, runtime manifests, licenses and corresponding-source files.
 Copy independent bytes; avoid links to mutable shared assets or build caches.
 

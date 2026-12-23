@@ -41,7 +41,7 @@ games and explaining its impact. Preserve other tasks' tabs and processes.
    obsolete test folders; this workflow performs no migration or history cleanup.
    Use new manual slots and retain originals.
 3. Keep reports, recovery archives, screenshots and task-owned path/PID receipts
-   under ignored `.internal/qa/` and `.internal/evidence/`, following `AGENTS.md`.
+   under ignored `.local/qa/` and `.local/evidence/`, following `AGENTS.md`.
    Keep personal metadata and run evidence out of maintained skills/public docs.
 
 ## Live acceptance matrix
@@ -69,11 +69,11 @@ From the repository root, using existing dependencies:
 
 ```sh
 node .agents/skills/scummweb_verify-dropbox/scripts/audit.mjs \
-  --cloud .internal/evidence/TASK/cloud-after.zip \
-  --browser .internal/evidence/TASK/native-after.zip \
-  --baseline-cloud .internal/evidence/TASK/cloud-before.zip \
-  --baseline-browser .internal/evidence/TASK/native-before.zip \
-  > .internal/evidence/TASK/archive-audit.json
+  --cloud .local/evidence/TASK/cloud-after.zip \
+  --browser .local/evidence/TASK/native-after.zip \
+  --baseline-cloud .local/evidence/TASK/cloud-before.zip \
+  --baseline-browser .local/evidence/TASK/native-before.zip \
+  > .local/evidence/TASK/archive-audit.json
 ```
 
 Only `--cloud` is required. Browser inputs accept native ZIPs from **Download backup**

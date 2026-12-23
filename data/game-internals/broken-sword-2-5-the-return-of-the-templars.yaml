@@ -1,0 +1,97 @@
+# Bundled data.b25c, system/room.lua InitRooms and rooms/*/scripts/default.lua.
+# FirstEnter starts true and is cleared on entry. The apartment and cafe also
+# receive flags from the newspaper basement and cathedral scripts.
+schema_version: 1
+game: broken-sword-2-5-the-return-of-the-templars
+engine_id: sword25
+telemetry: snapshot
+variables:
+  flower-seller: { bank: room_flags, key: "Str.TalkedToFlowerseller" }
+  newspaper-office: { bank: room_flags, key: "Frn.FirstEnter" }
+  irvine: { bank: room_flags, key: "Apt.KnowsIrvine" }
+  answerphone: { bank: room_flags, key: "Apt.UsedAnswerphone" }
+  scissors: { bank: room_flags, key: "Apt.TookScissors" }
+  hairpin: { bank: room_flags, key: "Apt.TookHairpin" }
+  park: { bank: room_flags, key: "Rou.FirstEnter" }
+  cashier: { bank: room_flags, key: "Nak.TalkedToCashier" }
+  watchman: { bank: room_flags, key: "Nag.WatchmanLeft" }
+  leroy: { bank: room_flags, key: "Lib.LeroyHasLeft" }
+  power: { bank: room_flags, key: "Lie.Shutdown" }
+  hotel: { bank: room_flags, key: "Huf.FirstEnter" }
+  phone: { bank: room_flags, key: "Fly.CalledMcLaugh" }
+  york: { bank: room_flags, key: "May.FirstEnter" }
+  key-tag: { bank: room_flags, key: "Por.GotKeyTag" }
+  excavation: { bank: room_flags, key: "Por.ArrudaLeft" }
+  corridor: { bank: room_flags, key: "Mlg.FirstEnter" }
+  baphomet: { bank: room_flags, key: "Cfo.FrenchBaphomet" }
+  asylum: { bank: room_flags, key: "Irr.FirstEnter" }
+  dog: { bank: room_flags, key: "Uba.MirandaHasDog" }
+  bomb: { bank: room_flags, key: "Uba.DiscoveredBomb" }
+  brick: { bank: room_flags, key: "Bru.SmashedBrick" }
+milestones:
+  - id: flower-seller
+    label: Spoke to the flower seller
+    when: { variable: flower-seller, equals: 1 }
+  - id: newspaper-office
+    label: Visited France Nationale
+    when: { variable: newspaper-office, equals: 0 }
+  - id: irvine
+    label: Learned about Irvine
+    when: { variable: irvine, equals: 1 }
+  - id: answerphone
+    label: Used the answering machine
+    when: { variable: answerphone, equals: 1 }
+  - id: scissors
+    label: Picked up the scissors
+    when: { variable: scissors, equals: 1 }
+  - id: hairpin
+    label: Picked up the hairpin
+    when: { variable: hairpin, equals: 1 }
+  - id: park
+    label: Visited Parc Rouge
+    when: { variable: park, equals: 0 }
+  - id: cashier
+    label: Spoke to the museum cashier
+    when: { variable: cashier, equals: 1 }
+  - id: watchman
+    label: Got the watchman out of the corridor
+    when: { variable: watchman, equals: 1 }
+  - id: leroy
+    label: Saw Leroy leave the library
+    when: { variable: leroy, equals: 1 }
+  - id: power
+    label: Cut power at the fuse box
+    when: { variable: power, equals: 1 }
+  - id: hotel
+    label: Entered the Hotel Ubu lobby
+    when: { variable: hotel, equals: 0 }
+  - id: phone
+    label: Called McLaugh
+    when: { variable: phone, equals: 1 }
+  - id: york
+    label: Reached the York map
+    when: { variable: york, equals: 0 }
+  - id: key-tag
+    label: Found the key tag
+    when: { variable: key-tag, equals: 1 }
+  - id: excavation
+    label: Saw Arruda leave the excavation
+    when: { variable: excavation, equals: 1 }
+  - id: corridor
+    label: Entered the McLaugh hallway
+    when: { variable: corridor, equals: 0 }
+  - id: baphomet
+    label: Learned about the French Baphomet
+    when: { variable: baphomet, equals: 1 }
+  - id: asylum
+    label: Entered the asylum
+    when: { variable: asylum, equals: 0 }
+  - id: dog
+    label: Reunited Miranda with the dog
+    when: { variable: dog, equals: 1 }
+  - id: bomb
+    label: Discovered the bomb
+    when: { variable: bomb, equals: 1 }
+  - id: brick
+    label: Broke the brick in the well
+    when: { variable: brick, equals: 1 }

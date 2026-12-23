@@ -1,0 +1,76 @@
+# Bundled ZILF build, V-SCORE in the source revision listed in SOURCE.txt.
+# https://github.com/historicalsource/zork2/blob/3da9661098809788a99cef00f00c865c6c204f96/2actions.zil
+# The signed status-line score measures rank or potential, not a winning ending.
+schema_version: 1
+game: zork-ii-the-wizard-of-frobozz
+engine_id: glk
+telemetry: snapshot
+scoring: highest_stage
+variables:
+  score: { bank: zcode_status, key: "score" }
+# Numeric checkpoints subdivide longer rank bands. They make no claim about
+# which puzzle was solved, since different actions can yield the same score.
+milestones:
+  - id: first-points
+    label: Earned the first points
+    when: { variable: score, between: [1, 20] }
+  - id: score-21
+    label: Reached 21 points
+    when: { variable: score, between: [21, 40] }
+  - id: score-41
+    label: Reached the rank of Amateur Adventurer
+    when: { variable: score, between: [41, 60] }
+  - id: score-61
+    label: Reached 61 points
+    when: { variable: score, between: [61, 80] }
+  - id: score-81
+    label: Reached the rank of Novice Adventurer
+    when: { variable: score, between: [81, 100] }
+  - id: score-101
+    label: Reached 101 points
+    when: { variable: score, between: [101, 120] }
+  - id: score-121
+    label: Reached 121 points
+    when: { variable: score, between: [121, 140] }
+  - id: score-141
+    label: Reached 141 points
+    when: { variable: score, between: [141, 160] }
+  - id: score-161
+    label: Reached the rank of Junior Adventurer
+    when: { variable: score, between: [161, 180] }
+  - id: score-181
+    label: Reached 181 points
+    when: { variable: score, between: [181, 200] }
+  - id: score-201
+    label: Reached 201 points
+    when: { variable: score, between: [201, 220] }
+  - id: score-221
+    label: Reached 221 points
+    when: { variable: score, between: [221, 240] }
+  - id: score-241
+    label: Reached the rank of Adventurer
+    when: { variable: score, between: [241, 260] }
+  - id: score-261
+    label: Reached 261 points
+    when: { variable: score, between: [261, 280] }
+  - id: score-281
+    label: Reached 281 points
+    when: { variable: score, between: [281, 300] }
+  - id: score-301
+    label: Reached 301 points
+    when: { variable: score, between: [301, 320] }
+  - id: score-321
+    label: Reached the rank of Master
+    when: { variable: score, between: [321, 340] }
+  - id: score-341
+    label: Reached 341 points
+    when: { variable: score, between: [341, 360] }
+  - id: score-361
+    label: Reached the rank of Wizard
+    when: { variable: score, between: [361, 380] }
+  - id: score-381
+    label: Reached 381 points
+    when: { variable: score, between: [381, 399] }
+  - id: score-400
+    label: Reached the rank of Master Adventurer
+    when: { variable: score, equals: 400 }

@@ -1,0 +1,32 @@
+# Bundled ZILF build, V-SCORE in the source revision listed in SOURCE.txt.
+# https://github.com/historicalsource/zork3/blob/3ec9ed412b5f3cafe65d83c727d07db1fe4a86a8/3actions.zil
+# The signed status-line score measures rank or potential, not a winning ending.
+schema_version: 1
+game: zork-iii-the-dungeon-master
+engine_id: glk
+telemetry: snapshot
+scoring: highest_stage
+variables:
+  score: { bank: zcode_status, key: "score" }
+milestones:
+  - id: score-1
+    label: Reached 1 of 7 potential
+    when: { variable: score, equals: 1 }
+  - id: score-2
+    label: Reached 2 of 7 potential
+    when: { variable: score, equals: 2 }
+  - id: score-3
+    label: Reached 3 of 7 potential
+    when: { variable: score, equals: 3 }
+  - id: score-4
+    label: Reached 4 of 7 potential
+    when: { variable: score, equals: 4 }
+  - id: score-5
+    label: Reached 5 of 7 potential
+    when: { variable: score, equals: 5 }
+  - id: score-6
+    label: Reached 6 of 7 potential
+    when: { variable: score, equals: 6 }
+  - id: score-7
+    label: Reached 7 of 7 potential
+    when: { variable: score, equals: 7 }

@@ -26,6 +26,7 @@ __pycache__/
 tmp/
 .runs/
 /INBOX.md
+/.local/
 /.internal/
 /data/.social-cards.lock/
 /data/artwork-storage.json.*.tmp
@@ -49,5 +50,3 @@ tmp/
 /scummvm-shell/doc/scummvm-source.zip
 
 /.runbox.yaml
-
-/.local/

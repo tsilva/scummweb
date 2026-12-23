@@ -57,7 +57,7 @@ remain distinct actions within the user's requested scope.
    sequence in the generation reference; do not claim a one-off WebP export is
    fully optimized. Generated filenames must end in `-hero`, `-cover` or `-poster`
    before the extension so the existing rendition and AVIF selectors recognize them.
-2. Run `pnpm run artwork:plan`. It preserves the active storage mapping, retains previously published records without local originals, and prepares a private upload plan and exact image copies. It generates a WebP preview up to 12 pixels per side from each new or changed original. Keep this evidence under the repository's ignored `.internal/` directory.
+2. Run `pnpm run artwork:plan`. It preserves the active storage mapping, retains previously published records without local originals, and prepares a private upload plan and exact image copies. It generates a WebP preview up to 12 pixels per side from each new or changed original. Keep this evidence under the Runbox profile’s approved `.internal/evidence/` staging directory.
 3. Use an authorized credential route to run `pnpm run publish:artwork`. The publisher targets the existing bucket's reserved `artwork/` namespace, creates content-addressed objects conditionally, and checks every object's bytes and metadata by readback. It does not overwrite or prune existing objects or change bucket settings.
 4. Run `pnpm run artwork:activate`. This verifies every public image's checksum, length, MIME type, and immutable cache metadata before atomically switching the tracked storage manifest.
 5. After activation and before the application build, run the [responsive cover check](#responsive-cover-check) for every changed cover.

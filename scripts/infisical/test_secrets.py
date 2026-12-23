@@ -120,38 +120,5 @@ class SecretTests(unittest.TestCase):
             execute.assert_not_called()
 
 
-    def test_issue_tool_rejects_private_dotenv_fallback(self):
-        script = ROOT / 'scripts/list_sentry_issues.mjs'
-        code = """
-          import fs from 'node:fs';
-          const exists = fs.existsSync;
-          const read = fs.readFileSync;
-          fs.existsSync = path => String(path).endsWith('.env') || exists(path);
-          fs.readFileSync = (path, ...args) => String(path).endsWith('.env')
-            ? 'SENTRY_AUTH_TOKEN=dummy-stale-only\\n' : read(path, ...args);
-          process.env.SENTRY_AUTH_TOKEN = '';
-          globalThis.fetch = () => { throw new Error('Unexpected provider request'); };
-          await import(process.argv[1]);
-        """
-        result = subprocess.run(
-            ["node", "--input-type=module", "-e", code, str(script)],
-            capture_output=True, text=True,
-        )
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("SENTRY_AUTH_TOKEN", result.stderr)
-        self.assertNotIn("Unexpected provider request", result.stderr)
-        self.assertNotIn("dummy-stale-only", result.stderr)
-
-
-
-
-
-
-
-
-
-
-
-
 if __name__ == "__main__":
     unittest.main()

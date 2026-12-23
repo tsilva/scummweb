@@ -24,6 +24,12 @@ Rules support numeric `room_id`, `room_ready`, direct bank predicates,
 `all`, `any`, and references to earlier milestones. Snapshot rules can scan
 contiguous ranges, for example
 `{ bank: globals, start: 228, length: 35, mask: 0x0fff, includes: 795 }`.
+For an inclusive band of up to 128 consecutive integers, use
+`{ variable: score, between: [26, 50] }`. The compiler expands the band
+to a list of accepted values. For a signed 32-bit counter that keeps
+increasing after an event, use a positive threshold such as
+`{ variable: searches, at_least: 5 }`. The compiler translates this to
+bit masks that cover every value from the threshold through 2,147,483,647.
 
 - Omit `scoring` for independent checklist outcomes. A verified
   `completion_milestone` reports `won: true` and 100% even if the ending
@@ -65,7 +71,9 @@ use raw evaluator telemetry.
 Cards can show the highest verified percentage observed for each copy and map
 revision, including [activity synced through Dropbox](dropbox-save-sync.md#recently-played-across-devices).
 Visible cards also check for progress in their saves. Continue opens the latest
-eligible save.
+eligible save. Changing a map starts a new revision for that game. The
+next verified observation supplies the new percentage. Game saves are
+unaffected.
 For the bundled English DOS CD edition of Flight of the Amazon Queen, a
 decodable selected Continue save takes precedence. The decoder covers native
 v0 and v1 saves for CEM10. Other existing saves contribute after you resume.
@@ -73,6 +81,27 @@ Imported editions need a matching fingerprint. Copies without verified
 progress have no bar.
 
 ## Map coverage
+
+All 14 bundled full games have maps. The following snapshot maps apply
+to the bundled copies only. Their percentages describe the checkpoints
+verified in the current state. A full checklist or maximum score alone
+does not certify a winning ending.
+
+| Game | Evidence used for progress |
+| --- | --- |
+| Broken Sword 2.5 | Scripted conversations, actions and first visits in Lua `room_flags` |
+| Dragon History | Puzzle stages, repeat searches, repairs and ingredients in the native `vars` array |
+| Drascula | Chapter-specific flags for ingredients, castle access, machine assembly and escape. After a flag reset, `story.chapter` proves required earlier steps. |
+| Lure of the Temptress | Saved discoveries in `room_flags`, inventory ownership in `hotspot_rooms` and puzzle values in `value_fields` |
+| Mystery House | Puzzle variables and locations in `item_rooms`, including the inventory |
+| Nippon Safes, Inc. | Character-specific global flags, the separate record of completed parts and the shared credits |
+| Sfinx and Sołtys | Separate pickup and use in `sprite_scenes` when scripts leave a usable item in inventory (scene 0) before retiring it (scene -1). Other items count only on use. |
+| Zork I, II and III | Signed Z-machine V3 `zcode_status.score` for ranks and intermediate score thresholds in I and II and the seven points of potential in III |
+
+Inventory checks can change when an object is spent or dropped. In Nippon
+Safes the completed parts persist separately from ordinary save slots.
+Loading an earlier slot keeps those parts while restoring the active
+character's flags.
 
 Use the [map directory](../data/game-internals/) for the exact edition and
 rules, or `/game-progress/index.json` for available launch slugs. Fate of

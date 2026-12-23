@@ -14,7 +14,6 @@
     "publish:games": "python3 scripts/upload_games_to_r2.py",
     "record:preview": "node ./scripts/record_preview_stream.mjs",
     "verify": "./scripts/verify_scummvm_web.sh",
-    "sentry:issues": "node scripts/list_sentry_issues.mjs",
     "lint": "find app lib scripts test -type f \\( -name '*.js' -o -name '*.mjs' \\) -print0 | xargs -0 node scripts/check-js-syntax.mjs && pnpm run check:backbone",
     "test": "node --test test/*.test.mjs",
     "dev": "pnpm run prepare && node scripts/dev-server.mjs next dev",

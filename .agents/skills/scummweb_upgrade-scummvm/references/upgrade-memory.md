@@ -259,6 +259,15 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
 
 ## Evaluator-only telemetry
 
+- Use the interpreter's status format for scores. V3 Z-code can use the same
+  globals for a clock. Verify signed points, time mode and restored scores.
+- Check that snapshot lookups have no gameplay side effects. CGE2's engine
+  lookup changes the selected object, so read its sprite queues directly.
+  Read Sword25 scalar fields with raw Lua lookups and balance the stack.
+- Trace reused flag banks to their owning chapter or character. Nippon Safes
+  also saves completed parts outside normal slots. Test a missing parts file,
+  a character change and an earlier save after completing a part.
+
 - Patch 16 reports Queen room variables after display update only when an external evaluator opts in. Keep pending transitions and cutaways distinct from a ready room. Preserve the bounded transition queue and explicit overflow failure so a polling consumer cannot silently miss an endpoint. This telemetry is evaluator data, not player observations.
 - Keep indexed game variables in a separate queue so existing room consumers remain compatible. Take a baseline at first presentation, queue changed writes at the setter to catch values that revert between polls, and replace the baseline on restore because Queen's deserializer writes the array directly. Verify both queues after rebuilding the native plugin.
 - Include Emscripten headers before ScummVM headers that define forbidden C-library symbols. Parenthesize JavaScript object literals containing commas inside `EM_ASM`, since the C preprocessor does not group macro arguments by JavaScript braces.

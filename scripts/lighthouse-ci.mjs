@@ -126,7 +126,7 @@ export async function runAudit() {
   const installed = require("lighthouse/package.json").version;
   if (installed !== packageJson.devDependencies.lighthouse) throw new Error("Lighthouse must match the exact repository pin.");
   const url = auditUrl(process.env.LIGHTHOUSE_URL || "https://scummweb.tsilva.eu/");
-  const directory = path.resolve(".internal/evidence/lighthouse-ci");
+  const directory = path.resolve(".local/evidence/lighthouse-ci");
   await fs.mkdir(directory, { recursive: true });
   const configPath = path.join(directory, "config.json");
   await fs.writeFile(configPath, JSON.stringify(config));

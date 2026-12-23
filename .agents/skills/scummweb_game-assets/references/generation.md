@@ -152,8 +152,8 @@ enables the existing optimizer without renaming a live preview or pretending the
 encoding step was another creative generation.
 
 For previews store an export copy under ignored
-`.internal/evidence/generated-artwork/<source-filename>` so inventory can verify
-availability; keep masters and per-run evidence under ignored `.internal/evidence/`.
+`.local/evidence/generated-artwork/<source-filename>` so inventory can verify
+availability; keep masters and per-run evidence under ignored `.local/evidence/`.
 Local applied or
 upload inputs use ignored `scummvm-shell/launcher/`. Keep the registry and source
 credits in Git, but do not commit binaries, private prompts containing local

@@ -1,0 +1,57 @@
+# Lure game.cpp handleBootParam, scripts.cpp checkHasBook, res_struct.h
+# FieldName and luredefs.h ROOMNUM_* constants. Inventory owner is PLAYER_ID
+# (0x3e8). Game::playerChangeRoom sets HOTSPOTFLAG_FOUND in saved RoomData.
+schema_version: 1
+game: lure-of-the-temptress
+engine_id: lure
+telemetry: snapshot
+variables:
+  bottle-owner: { bank: hotspot_rooms, key: "10000" }
+  knife-owner: { bank: hotspot_rooms, key: "10003" }
+  book-owner: { bank: hotspot_rooms, key: "10019" }
+# The starting hotspot table places the knife and bottle together in room 3.
+# FightsManager::enemyKilled identifies the axe fight in 6. The town hall
+# door script identifies 14. Visiting either room proves no combat outcome.
+milestones:
+  - id: outer-cell
+    label: Reached the outer cell
+    when: { bank: room_flags, index: 2, mask: 0x80, equals: 0x80 }
+  - id: supplies
+    label: Reached the room with the bottle and knife
+    when: { bank: room_flags, index: 3, mask: 0x80, equals: 0x80 }
+  - id: bottle
+    label: Took the bottle
+    when: { variable: bottle-owner, equals: 1000 }
+  - id: knife
+    label: Acquired the knife
+    when: { variable: knife-owner, equals: 1000 }
+  - id: rack
+    label: Entered the rack room
+    when: { bank: room_flags, index: 4, mask: 0x80, equals: 0x80 }
+  - id: filled
+    label: Filled the bottle
+    when: { bank: value_fields, index: 18, equals: 1 }
+  - id: sack
+    label: Cut the sack
+    when: { bank: value_fields, index: 20, equals: 1 }
+  - id: book
+    label: Acquired the book
+    when: { variable: book-owner, equals: 1000 }
+  - id: arena
+    label: Reached the axe fight location
+    when: { bank: room_flags, index: 6, mask: 0x80, equals: 0x80 }
+  - id: town-hall-door
+    label: Reached the town hall entrance
+    when: { bank: room_flags, index: 14, mask: 0x80, equals: 0x80 }
+  - id: shop
+    label: Entered the village shop
+    when: { bank: room_flags, index: 35, mask: 0x80, equals: 0x80 }
+  - id: cave
+    label: Reached the cave
+    when: { bank: room_flags, index: 38, mask: 0x80, equals: 0x80 }
+  - id: cellar
+    label: Reached the cellar
+    when: { bank: room_flags, index: 42, mask: 0x80, equals: 0x80 }
+  - id: hall
+    label: Entered the dining hall
+    when: { bank: room_flags, index: 45, mask: 0x80, equals: 0x80 }

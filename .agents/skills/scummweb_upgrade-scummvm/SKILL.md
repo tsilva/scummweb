@@ -81,7 +81,7 @@ checks explicitly unverified; do not fabricate gameplay coverage.
 Before finishing, update reusable lessons in `upgrade-memory.md` and affected
 ledger entries: cause, constraint, preservation decision, retirement condition
 and regression check. Keep transcripts, measurements, screenshots and per-run
-reports in ignored `.internal/`, not in skill memory. Update authoritative docs
+reports in ignored `.local/`, not in skill memory. Update authoritative docs
 when commands or behavior change. Run `upgrade_check.py --offline` after edits.
 
 Report old/new engine and SDK pins, patch ports/retirements, completed and missing

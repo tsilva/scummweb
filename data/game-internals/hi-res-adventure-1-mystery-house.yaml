@@ -1,0 +1,88 @@
+# Apple II MYSTHOUS.DSK, ADVENTURE item table at 0x100 and commands at
+# 0x3c00/0x3d00. Room 254 is inventory. Room 253 is also used at startup
+# for hidden items, so test the revealed state instead of absence.
+schema_version: 1
+game: hi-res-adventure-1-mystery-house
+engine_id: adl
+telemetry: snapshot
+# GET WATER swaps 14 for 15 at either faucet. POUR WATER restores 14.
+# LIGHT CANDLE needs 13 and 19, replacing 19 with 18. Only 18 triggers
+# the fire in room 16. GET NOTE in 41 requires variable 11 to be set.
+# Key 22 opens the trunk. Key 30 unlocks the front door.
+milestones:
+  - id: cabinet
+    label: Moved the kitchen cabinet
+    when: { bank: vars, index: 13, equals: 1 }
+  - id: hammer
+    label: Took the sledgehammer
+    when: { bank: item_rooms, index: 42, equals: 254 }
+  - id: passage
+    implies: [hammer]
+    label: Broke through the kitchen wall
+    when: { bank: item_rooms, index: 12, equals: 4 }
+  - id: water
+    label: Filled the pitcher with water
+    when: { bank: item_rooms, index: 15, equals: 254 }
+  - id: matches
+    label: Took the matches
+    when: { bank: item_rooms, index: 13, equals: 254 }
+  - id: candle
+    label: Took the candle
+    when: { bank: item_rooms, index: 19, equals: 254 }
+  - id: lit-candle
+    label: Lit the candle
+    implies: [matches, candle]
+    when: { bank: item_rooms, index: 18, equals: 254 }
+  - id: fire
+    implies: [water, lit-candle]
+    label: Extinguished the fire
+    when: { bank: item_rooms, index: 21, equals: 16 }
+  - id: knife
+    label: Took the butter knife
+    when: { bank: item_rooms, index: 16, equals: 254 }
+  - id: picture
+    implies: [knife]
+    label: Loosened the picture with the butter knife
+    when: { bank: vars, index: 8, equals: 1 }
+  - id: button
+    label: Revealed the hidden button
+    implies: [picture]
+    when: { bank: item_rooms, index: 37, equals: 35 }
+  - id: trapdoor
+    label: Located the trapdoor
+    when: { any: [{ bank: item_rooms, index: 40, equals: 39 }, { bank: item_rooms, index: 41, equals: 39 }] }
+  - id: trunk-key
+    label: Found the key to the trunk
+    when: { bank: item_rooms, index: 22, equals: 254 }
+  - id: trunk
+    implies: [trunk-key]
+    label: Unlocked the trunk
+    when: { bank: vars, index: 10, equals: 1 }
+  - id: gun
+    label: Took the gun
+    when: { bank: item_rooms, index: 45, equals: 254 }
+  - id: attacker
+    implies: [gun]
+    label: Stopped the attacker in the attic
+    when: { bank: vars, index: 11, equals: 1 }
+  - id: attic-note
+    label: Collected the note in the attic
+    implies: [attacker]
+    when: { bank: item_rooms, index: 49, equals: 254 }
+  - id: towel
+    label: Took the towel
+    when: { bank: item_rooms, index: 39, equals: 254 }
+  - id: algae
+    implies: [towel]
+    label: Wiped away the algae
+    when: { bank: item_rooms, index: 31, one_of: [21, 254] }
+  - id: exposed-jewels
+    implies: [algae]
+    label: Revealed the jewels behind the bricks
+    when: { bank: item_rooms, index: 32, one_of: [21, 254] }
+  - id: jewels
+    label: Recovered the jewels
+    when: { bank: item_rooms, index: 32, equals: 254 }
+  - id: front-key
+    label: Found the key to the front door
+    when: { bank: item_rooms, index: 30, equals: 254 }

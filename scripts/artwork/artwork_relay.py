@@ -214,7 +214,7 @@ class Server(ThreadingHTTPServer):
         pass
 
 
-def server(bridge, port):
+def server(bridge, port, *, unix_server=None):
     class Handler(BaseHTTPRequestHandler):
         def setup(self):
             super().setup()
@@ -254,6 +254,8 @@ def server(bridge, port):
             self.end_headers()
             self.wfile.write(raw)
 
+    if unix_server is not None:
+        return unix_server(Handler)
     return Server(("127.0.0.1", port), Handler)
 
 
@@ -292,15 +294,20 @@ def load_plan(manifest_path, active_path, logical=None):
     return plan
 
 
-def main():
-    if len(sys.argv) != 5:
-        raise ValueError("Expected policy, manifest, active mapping and logical selector")
-    policy = json.loads(Path(sys.argv[1]).read_text())
+def policy_from(path):
+    policy = json.loads(Path(path).read_text())
     if (set(policy) != {"version", "listen_port", "credential_sha256", "check_object"}
             or type(policy["version"]) is not int or policy["version"] != 1
             or type(policy["listen_port"]) is not int or not 1024 <= policy["listen_port"] <= 65535
             or not re.fullmatch(r"[a-f0-9]{64}", policy["credential_sha256"])):
         raise ValueError("Invalid signing policy")
+    return policy
+
+
+def main():
+    if len(sys.argv) != 5:
+        raise ValueError("Expected policy, manifest, active mapping and logical selector")
+    policy = policy_from(sys.argv[1])
     manifest, active, logical = sys.argv[2:]
     plan = None if manifest == "/dev/null" else load_plan(manifest, active, None if logical == "/dev/null" else logical)
     with server(Bridge(policy, plan), policy["listen_port"]) as http:

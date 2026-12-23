@@ -25,8 +25,11 @@ class Client:
             raise ValueError("Expected placeholder-only game client")
         proxy = os.environ.get("HTTP_PROXY", "")
         parsed_proxy = urllib.parse.urlsplit(proxy)
-        if parsed_proxy.scheme != "http" or parsed_proxy.netloc.rsplit("@", 1)[-1] != PROXY_ADDRESS or parsed_proxy.path or parsed_proxy.query or parsed_proxy.fragment:
-            raise ValueError("Expected native Vault proxy")
+        address = os.environ.get("SCUMMWEB_GAME_PROXY_ADDRESS", PROXY_ADDRESS)
+        if (parsed_proxy.scheme != "http" or parsed_proxy.hostname != "127.0.0.1"
+                or parsed_proxy.netloc.rsplit("@", 1)[-1] != address
+                or not parsed_proxy.port or parsed_proxy.path or parsed_proxy.query or parsed_proxy.fragment):
+            raise ValueError("Expected reviewed local proxy")
         if base != RELAY_BASE:
             raise ValueError("Unexpected game relay")
         self.base = base
@@ -38,7 +41,7 @@ class Client:
     def call(self, operation):
         request = urllib.request.Request(self.base + "/games/" + operation, data=b"{}", method="POST",
             headers={"Content-Type": "application/json", "X-Scummweb-R2-Credential": PLACEHOLDER})
-        request.set_proxy(PROXY_ADDRESS, "http")
+        request.set_proxy(self.proxy.netloc.rsplit("@", 1)[-1], "http")
         if self.proxy.username is not None:
             value = urllib.parse.unquote(self.proxy.username) + ":" + urllib.parse.unquote(self.proxy.password or "")
             request.add_header("Proxy-Authorization", "Basic " + base64.b64encode(value.encode()).decode())

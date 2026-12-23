@@ -1,0 +1,122 @@
+# Native room actions in rooms.cpp and animation.cpp, named by the bundled
+# Packet.001 room tables. Flags reset between chapters. See also the talk
+# sequences in create_drascula/staticdata.h, especially 1/3, 2/31 and 6/14.
+# The brew clears 38 and sets 36, which opens exit 173. Chapter 4 ends
+# with a branch (axe) tied to the rope. Room 53 requires all three fittings.
+schema_version: 1
+game: drascula-the-vampire-strikes-back
+engine_id: drascula
+telemetry: snapshot
+variables:
+  chapter: { bank: story, key: "chapter" }
+# In room 45 the fourth tower starts hidden. The werewolf flag reveals
+# it, allowing access to the screws in 55. See updateVisible in objects.cpp.
+milestones:
+  - id: booking
+    label: Booked a room with the bartender
+    when: { all: [{ variable: chapter, equals: 1 }, { bank: flags, index: 0, equals: 1 }] }
+  - id: chapter-2
+    label: Reached chapter 2
+    implies: [booking]
+    when: { variable: chapter, one_of: [2, 3, 4, 5, 6] }
+  - id: gum
+    label: Found the bubble gum
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 34, equals: 1 }] }
+  - id: candle
+    label: Picked up the candle
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 35, equals: 1 }] }
+  - id: tissues
+    label: Found the tissues
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 7, equals: 1 }] }
+  - id: cigarettes
+    label: Collected the cigarettes
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 26, equals: 1 }] }
+  - id: leaves
+    label: Cut the leaves with the golden sickle
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 37, equals: 1 }] }
+  - id: ingredients
+    label: Gathered all five ingredients
+    implies: [gum, candle, tissues, cigarettes, leaves]
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 38, equals: 1 }] }
+  - id: brew
+    label: Received the anti-vampire brew
+    implies: [ingredients]
+    when: { all: [{ variable: chapter, equals: 2 }, { bank: flags, index: 36, equals: 1 }] }
+  - id: chapter-3
+    label: Reached chapter 3
+    implies: [brew]
+    when: { variable: chapter, one_of: [3, 4, 5, 6] }
+  - id: blockade
+    label: Reached the monster in the passage
+    when: { all: [{ variable: chapter, equals: 3 }, { bank: flags, index: 2, equals: 1 }] }
+  - id: chapter-4
+    implies: [blockade]
+    label: Reached chapter 4
+    when: { variable: chapter, one_of: [4, 5, 6] }
+  - id: rope
+    label: Took the rope outside the castle
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 10, equals: 1 }] }
+  - id: magpie
+    label: Distracted the magpie with a coin
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 26, equals: 1 }] }
+  - id: castle-key
+    label: Collected the key from the magpie
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 27, equals: 1 }] }
+  - id: castle-door
+    label: Unlocked the castle door
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 28, equals: 1 }] }
+  - id: axe
+    label: Took the axe by the fireplace
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 13, equals: 1 }] }
+  - id: branch
+    label: Cut the branch with the axe
+    when: { all: [{ variable: chapter, equals: 4 }, { bank: flags, index: 24, equals: 1 }] }
+  - id: chapter-5
+    label: Reached chapter 5
+    implies: [rope, magpie, castle-key, castle-door, axe, branch]
+    when: { variable: chapter, one_of: [5, 6] }
+  - id: bone
+    label: Took the bone from the skeleton
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 13, equals: 1 }] }
+  - id: werewolf
+    label: Gave the bone to the werewolf
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 6, equals: 1 }] }
+  - id: screws
+    label: Picked up the screws
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 8, equals: 1 }] }
+  - id: installed-screws
+    label: Fitted the screws to Frankenstein
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 3, equals: 1 }] }
+  - id: brain
+    label: Installed the brain
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 4, equals: 1 }] }
+  - id: plug
+    label: Connected the wall plug
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 2, equals: 1 }] }
+  - id: machine
+    label: Prepared the machine
+    implies: [bone, werewolf, screws, installed-screws, brain, plug]
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 2, equals: 1 }, { bank: flags, index: 3, equals: 1 }, { bank: flags, index: 4, equals: 1 }] }
+  - id: activation
+    label: Brought Frankenstein to life
+    implies: [machine]
+    when: { all: [{ variable: chapter, equals: 5 }, { bank: flags, index: 1, equals: 1 }] }
+  - id: chapter-6
+    label: Reached chapter 6
+    implies: [activation]
+    when: { variable: chapter, equals: 6 }
+  - id: torch
+    label: Moved the torch to open the way
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 8, equals: 1 }] }
+  - id: pendulum
+    label: Faced the descending pendulum
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 3, equals: 1 }] }
+  - id: escape
+    label: Escaped from the pendulum
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 2, equals: 1 }] }
+  - id: bartender
+    label: Got the drink from the bartender
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 10, equals: 1 }] }
+  - id: drink
+    label: Gave Drascula the drink
+    when: { all: [{ variable: chapter, equals: 6 }, { bank: flags, index: 6, equals: 1 }] }

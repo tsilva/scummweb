@@ -36,22 +36,20 @@ Version-1 demo plans retain their existing behavior. Changes to the
 integrity-pinned publisher require trusted owner review before Runbox access;
 preparing a plan does not approve that change.
 
-## Optional Runbox connection
+## Runbox publishing access
 
 The game connection needs separate trusted provisioning and owner review. It is
 independent of the artwork connection. Never reuse an artwork profile to publish
 game data, restore a retired credential wrapper, or inject raw storage keys as a
 fallback. Normal development and builds need no publishing connection.
 
-The [profile example](game-publishing-runbox.example.yaml) describes the proposed
-game-only connection. Merge its named profile into the canonical configuration
-only through reviewed setup, preserving all existing profiles and approvals.
-The example does not create a remote service or authorize itself. Its new access
-bundle must contain only the loopback game relay: POST `/games/check`,
-`/games/publish` and `/games/status`, with the existing ScummWEB Development `/`
-R2 pair attached only to `X-Scummweb-R2-Credential`. No service key enters the
-publishing client. Trusted provisioning must pin the credential fingerprint,
-canonical source, runtime, public CA and reviewed Runbox release.
+The reviewed `game-publish` profile uses Runvault for POST `/games/check`,
+`/games/publish` and `/games/status`. Runbox starts the plan-bound signer under
+its service lock. Runvault reads the existing ScummWEB Development `/` R2 pair
+and sends it to the signer over an owner-only Unix socket. The publishing client
+uses the scoped session and its public placeholder. Trusted provisioning pins
+the credential fingerprint, canonical source, runtime, public CA and Runbox
+release.
 
 The owner-only signer policy contains version `1`, port `61788`, the credential
 SHA-256, the exact source binding declared in `relay.py`, and the pinned check
@@ -90,8 +88,8 @@ or signatures enter its arguments, environment or temporary files. Redirects
 and legacy protocols fail; diagnostics expose only phase and numeric status.
 Changed files, foreign destinations and arbitrary upload bodies fail explicitly.
 
-The client sends only a placeholder and empty protocol requests through the
-native proxy. Upload work runs in the trusted signer, with bounded status polling
+The client sends a placeholder and empty protocol requests through Runvault.
+Upload work runs in the trusted signer, with bounded status polling
 so the proxy never has to carry the game ZIP. The client is sandboxed; the signer
 and other processes running as the same host user remain trusted. There are no
 delete, prune, force, bucket-listing or bucket-administration operations.

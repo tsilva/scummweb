@@ -71,7 +71,7 @@ export async function inventoryBundled(root = rootDir) {
   const localHashes = {};
   for (const entry of registry.assets) {
     // Active local inputs take precedence; a private candidate is only a copy.
-    for (const name of [`scummvm-shell${entry.asset}`, `.internal/evidence/generated-artwork/${path.basename(entry.asset)}`]) {
+    for (const name of [`scummvm-shell${entry.asset}`, `.local/evidence/generated-artwork/${path.basename(entry.asset)}`]) {
       const bytes = await fs.readFile(path.join(root, name)).catch((error) => {
         if (error.code !== "ENOENT") throw error;
         return null;

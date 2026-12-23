@@ -1,0 +1,121 @@
+# Bundled English CGE.INI and corresponding .spr Take scripts.
+# Use the saved scene after SEND -1 -1. Scene 0 only means the item is carried.
+schema_version: 1
+game: so-tys
+engine_id: cge
+telemetry: snapshot
+variables:
+  bottle: { bank: sprite_scenes, key: "1105" }
+  periscope: { bank: sprite_scenes, key: "1120" }
+  dentures: { bank: sprite_scenes, key: "3003" }
+  sausage: { bank: sprite_scenes, key: "3004" }
+  newspaper: { bank: sprite_scenes, key: "3007" }
+  lens: { bank: sprite_scenes, key: "4007" }
+  cigarettes: { bank: sprite_scenes, key: "5009" }
+  wine: { bank: sprite_scenes, key: "6012" }
+  bucket: { bank: sprite_scenes, key: "9005" }
+  feather: { bank: sprite_scenes, key: "9009" }
+  wedge: { bank: sprite_scenes, key: "10007" }
+  net: { bank: sprite_scenes, key: "11105" }
+  ladder: { bank: sprite_scenes, key: "12109" }
+  key: { bank: sprite_scenes, key: "13012" }
+  gloves: { bank: sprite_scenes, key: "14008" }
+  tranquillizer: { bank: sprite_scenes, key: "14016" }
+  axe: { bank: sprite_scenes, key: "18003" }
+  handle: { bank: sprite_scenes, key: "19003" }
+  toothpaste: { bank: sprite_scenes, key: "20004" }
+  rail: { bank: sprite_scenes, key: "23011" }
+  rake: { bank: sprite_scenes, key: "23012" }
+# Count KEEP separately only where it leaves a usable inventory item before
+# a later action sends that sprite away. The retired sprite retains both steps.
+milestones:
+  - id: bottle
+    label: Put the empty bottle in place
+    when: { variable: bottle, equals: -1 }
+  - id: periscope
+    label: Knocked down the periscope with the stone
+    when: { variable: periscope, equals: -1 }
+  - id: dentures
+    label: Handed over the false teeth
+    when: { variable: dentures, equals: -1 }
+  - id: sausage
+    label: Fed the dog the sausage
+    when: { variable: sausage, equals: -1 }
+  - id: take-newspaper
+    label: Took the newspaper
+    when: { variable: newspaper, one_of: [0, -1] }
+  - id: newspaper
+    label: Used the newspaper
+    when: { variable: newspaper, equals: -1 }
+  - id: lens
+    label: Broke the glass to reveal the lens
+    when: { variable: lens, equals: -1 }
+  - id: cigarettes
+    label: Used the cigarettes
+    when: { variable: cigarettes, equals: -1 }
+  - id: wine
+    label: Gave the caretaker the wine
+    when: { variable: wine, equals: -1 }
+  - id: bucket
+    label: Used the bucket to get poultry feed
+    when: { variable: bucket, equals: -1 }
+  - id: feather
+    label: Used the feather
+    when: { variable: feather, equals: -1 }
+  - id: wedge
+    label: Removed the wedge to release the cart
+    when: { variable: wedge, equals: -1 }
+  - id: take-net
+    label: Took the tennis net
+    when: { variable: net, one_of: [0, -1] }
+  - id: net
+    label: Used the tennis net
+    when: { variable: net, equals: -1 }
+  - id: take-ladder
+    label: Took the ladder
+    when: { variable: ladder, one_of: [0, -1] }
+  - id: ladder
+    label: Set up the ladder
+    when: { variable: ladder, equals: -1 }
+  - id: take-key
+    label: Took the little key
+    when: { variable: key, one_of: [0, -1] }
+  - id: key
+    label: Used the little key
+    when: { variable: key, equals: -1 }
+  - id: take-gloves
+    label: Took the gloves
+    when: { variable: gloves, one_of: [0, -1] }
+  - id: gloves
+    label: Used the gloves
+    when: { variable: gloves, equals: -1 }
+  - id: tranquillizer
+    label: Used the tranquillizer
+    when: { variable: tranquillizer, equals: -1 }
+  - id: take-axe
+    label: Took the axe
+    when: { variable: axe, one_of: [0, -1] }
+  - id: axe
+    label: Used the axe
+    when: { variable: axe, equals: -1 }
+  - id: take-handle
+    label: Took the handle
+    when: { variable: handle, one_of: [0, -1] }
+  - id: handle
+    label: Repaired the tool with the handle
+    when: { variable: handle, equals: -1 }
+  - id: toothpaste
+    label: Used the toothpaste
+    when: { variable: toothpaste, equals: -1 }
+  - id: take-rail
+    label: Took the loose rail
+    when: { variable: rail, one_of: [0, -1] }
+  - id: rail
+    label: Used the loose rail
+    when: { variable: rail, equals: -1 }
+  - id: take-rake
+    label: Took the rake
+    when: { variable: rake, one_of: [0, -1] }
+  - id: rake
+    label: Used the rake
+    when: { variable: rake, equals: -1 }

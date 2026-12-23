@@ -56,7 +56,7 @@ Keep native patches in `patches/scummvm/*.patch` and generated-runtime adapters
 under `scripts/patch_scummvm_*`; extend the checker when introducing a new kind.
 Do not bypass a failed patch or memory check to complete an upgrade. Run the
 skill's `scripts/upgrade_check.py --offline` before rebuilding; builds and tests
-enforce coverage. Keep per-run evidence in ignored `.internal/`.
+enforce coverage. Keep per-run evidence in ignored `.local/`.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

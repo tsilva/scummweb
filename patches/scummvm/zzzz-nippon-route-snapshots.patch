@@ -1,0 +1,70 @@
+diff --git a/engines/parallaction/saveload.h b/engines/parallaction/saveload.h
+--- a/engines/parallaction/saveload.h
++++ b/engines/parallaction/saveload.h
+@@ -57,6 +57,12 @@
+ };
+ 
+ class SaveLoad_ns : public SaveLoad {
++#ifdef __EMSCRIPTEN__
++	int _storyParts = -1;
++public:
++	int storyParts();
++private:
++#endif
+ 	Parallaction_ns *_vm;
+ 
+ protected:
+diff --git a/engines/parallaction/saveload.cpp b/engines/parallaction/saveload.cpp
+--- a/engines/parallaction/saveload.cpp
++++ b/engines/parallaction/saveload.cpp
+@@ -238,7 +238,22 @@
+ 	return SaveLoad::saveGame();
+ }
+ 
++#ifdef __EMSCRIPTEN__
++// The separate completion record survives ordinary slot restores and character changes.
++int SaveLoad_ns::storyParts() {
++	if (_storyParts < 0) {
++		bool complete[3];
++		getGamePartProgress(complete, ARRAYSIZE(complete));
++		_storyParts = complete[0] | (complete[1] << 1) | (complete[2] << 2);
++	}
++	return _storyParts;
++}
++#endif
++
+ void SaveLoad_ns::setPartComplete(const char *part) {
++#ifdef __EMSCRIPTEN__
++	_storyParts = -1;
++#endif
+ 	Common::String s;
+ 	bool alreadyPresent = false;
+ 
+@@ -265,7 +280,8 @@
+ 	assert(complete && size >= 3);
+ 
+ 	Common::InSaveFile *inFile = getInSaveFile(SPECIAL_SAVESLOT);
+-	Common::String s = inFile->readLine();
++	// Before the first completed part there is no special slot.
++	Common::String s = inFile ? inFile->readLine() : Common::String();
+ 	delete inFile;
+ 
+ 	complete[0] = s.contains("dino");
+diff --git a/engines/parallaction/parallaction.cpp b/engines/parallaction/parallaction.cpp
+--- a/engines/parallaction/parallaction.cpp
++++ b/engines/parallaction/parallaction.cpp
+@@ -369,6 +369,14 @@
+ 		ScummWebTelemetry::Sample sample(_currentLocationIndex);
+ 		sample.bank("global_flag_word", &g_globalFlags, 1);
+ 		sample.bank("location_flag_words", _localFlags, ARRAYSIZE(_localFlags));
++		if (sample && getGameType() == GType_Nippon && _saveLoad) {
++			const char *name = _char.getBaseName();
++			const int part = !scumm_stricmp(name, "dino") ? 1 : !scumm_stricmp(name, "donna") ? 2 :
++				!scumm_stricmp(name, "dough") ? 3 : 0;
++			sample.variable("story", "character", part);
++			sample.variable("story", "parts", static_cast<SaveLoad_ns *>(_saveLoad)->storyParts());
++			sample.variable("story", "credits", !scumm_stricmp(_location._name, "final"));
++		}
+ 	}
+ #endif
+ }

@@ -808,8 +808,7 @@ Automatic browser Sentry reporting requires the Diagnostics choice. With permiss
 
 ### Sentry issue reads
 
-`pnpm sentry:issues -- --days 14 --limit 10` uses the process's explicitly configured
-Sentry credentials, organization and project. It never opens dotenv files. Failed authentication stops the read.
+Use the shared Sentry MCP issue search for `tsilva/scummweb`.
 
 ### Bug report collection
 
@@ -1141,6 +1140,12 @@ Validate these names through the property’s reporting API after registration.
 ## Artwork storage and publishing
 
 ### Artwork signing relay
+
+Verify access with `runbox --profile artwork-check check --online`.
+The `artwork-publish` and
+`artwork-publish-one` profiles use the same Runvault broker. Runbox starts the
+plan-bound signer under its service lock. Runvault supplies the existing
+ScummWEB Development R2 credentials over an owner-only Unix socket.
 
 The signing relay limits requests to the approved immutable artwork plan.
 Access verification performs HEAD for one pinned existing object and reads no

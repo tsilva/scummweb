@@ -1,0 +1,103 @@
+# Bundled English CGE.INI and matching .SPR interaction scripts.
+# Keys are decimal scene:object references. SEND -1 -1 retires the sprite,
+# including replacements by inventory miniatures. KEEP alone is scene 0.
+schema_version: 1
+game: sfinx
+engine_id: cge2
+telemetry: snapshot
+variables:
+  candy: { bank: sprite_scenes, key: "1:22" }
+  cat: { bank: sprite_scenes, key: "3:4" }
+  milk: { bank: sprite_scenes, key: "3:11" }
+  sand: { bank: sprite_scenes, key: "3:16" }
+  sausages: { bank: sprite_scenes, key: "3:20" }
+  twine: { bank: sprite_scenes, key: "3:21" }
+  screen: { bank: sprite_scenes, key: "4:13" }
+  carpet: { bank: sprite_scenes, key: "6:1" }
+  tube: { bank: sprite_scenes, key: "7:17" }
+  prescription: { bank: sprite_scenes, key: "7:25" }
+  measure: { bank: sprite_scenes, key: "11:9" }
+  rat: { bank: sprite_scenes, key: "12:22" }
+  blood-sausage: { bank: sprite_scenes, key: "12:26" }
+  ice: { bank: sprite_scenes, key: "14:19" }
+  plan: { bank: sprite_scenes, key: "16:40" }
+  pliers: { bank: sprite_scenes, key: "18:16" }
+  balloon: { bank: sprite_scenes, key: "19:12" }
+  plate: { bank: sprite_scenes, key: "23:12" }
+  alien: { bank: sprite_scenes, key: "23:214" }
+  suspenders: { bank: sprite_scenes, key: "24:19" }
+# Count KEEP separately only where it leaves a usable inventory item before
+# a later action sends that sprite away. The retired sprite retains both steps.
+milestones:
+  - id: take-candy
+    label: Took the candy
+    when: { variable: candy, one_of: [0, -1] }
+  - id: candy
+    label: Used the candy
+    when: { variable: candy, equals: -1 }
+  - id: cat
+    label: Moved the cat from the yard
+    when: { variable: cat, equals: -1 }
+  - id: milk
+    label: Used the bottle of milk
+    when: { variable: milk, equals: -1 }
+  - id: sand
+    label: Sifted the gravel and sand
+    when: { variable: sand, equals: -1 }
+  - id: sausages
+    label: Separated the sausages from the string
+    when: { variable: sausages, equals: -1 }
+  - id: twine
+    label: Used the twine
+    when: { variable: twine, equals: -1 }
+  - id: screen
+    label: Packed up the projector screen
+    when: { variable: screen, equals: -1 }
+  - id: take-carpet
+    label: Took the carpet
+    when: { variable: carpet, one_of: [0, -1] }
+  - id: carpet
+    label: Moved the carpet to the yard
+    when: { variable: carpet, equals: -1 }
+  - id: tube
+    label: Inflated the inner tube
+    when: { variable: tube, equals: -1 }
+  - id: prescription
+    label: Exchanged the prescription for glasses
+    when: { variable: prescription, equals: -1 }
+  - id: measure
+    label: Collected the tape measure
+    when: { variable: measure, equals: -1 }
+  - id: rat
+    label: Caught the rat
+    when: { variable: rat, equals: -1 }
+  - id: blood-sausage
+    label: Handed over the blood sausage
+    when: { variable: blood-sausage, equals: -1 }
+  - id: ice
+    label: Used the ice cube in a drink
+    when: { variable: ice, equals: -1 }
+  - id: plan
+    label: Collected the city plan
+    when: { variable: plan, equals: -1 }
+  - id: pliers
+    label: Used the dental pliers
+    when: { variable: pliers, equals: -1 }
+  - id: balloon
+    label: Used the balloon
+    when: { variable: balloon, equals: -1 }
+  - id: plate
+    label: Put the plate in place
+    when: { variable: plate, equals: -1 }
+  - id: take-alien
+    label: Took the alien
+    when: { variable: alien, one_of: [0, -1] }
+  - id: alien
+    label: Delivered the alien
+    when: { variable: alien, equals: -1 }
+  - id: take-suspenders
+    label: Took the suspenders
+    when: { variable: suspenders, one_of: [0, -1] }
+  - id: suspenders
+    label: Used the suspenders
+    when: { variable: suspenders, equals: -1 }

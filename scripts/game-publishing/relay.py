@@ -357,7 +357,7 @@ class Bridge:
             return self.result or {"ok": True, "state": "running" if self.started else "prepared"}
 
 
-def server(bridge, port):
+def server(bridge, port, *, unix_server=None):
     class Server(ThreadingHTTPServer):
         daemon_threads = True
 
@@ -390,6 +390,8 @@ def server(bridge, port):
             self.end_headers()
             self.wfile.write(body)
 
+    if unix_server is not None:
+        return unix_server(Handler)
     return Server(("127.0.0.1", port), Handler)
 
 

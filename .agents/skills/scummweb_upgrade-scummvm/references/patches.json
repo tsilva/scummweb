@@ -389,6 +389,33 @@
       "retire_when": "Upstream exposes comparable read-only room and variable snapshots, including an edition-specific Elvira II finale outcome."
     },
     {
+      "path": "patches/scummvm/zzzz-bundled-story-snapshots.patch",
+      "status": "active",
+      "sha256": "853adcf89efd5557c9b3aedea8a360aa2c5f3ff27079541d03079d988a0438f6",
+      "purpose": "Expose saved puzzle, chapter and status-line state for bundled full game progress.",
+      "invariants": [
+        "Keep all banks opt-in. Sample signed V3 scores only for score-based Z-code, alongside the shared Glk timing bank.",
+        "Preserve Lua stack and use raw room reads. Inspect both CGE queues without changing CGE2 selection state. Preserve native item, chapter and hotspot identifiers."
+      ],
+      "verification": [
+        "Run the bundled milestone tests and verify initial, changed and restored snapshots in each affected engine. Check that timed and non-Z-code Glk games do not report scores."
+      ],
+      "retire_when": "Upstream exposes equivalent opt-in story data for all affected engines and restore checks pass."
+    },
+    {
+      "path": "patches/scummvm/zzzz-nippon-route-snapshots.patch",
+      "status": "active",
+      "sha256": "d8b59904306a7eea3010d296976f2de7c9538fb6347456a70f9de08334e5947e",
+      "purpose": "Distinguish the three Nippon Safes character routes and the shared finale in opt-in story snapshots.",
+      "invariants": [
+        "Global flag bits change meaning between characters. Read the existing native part record only on demand and invalidate the cache at part completion. A missing record means no completed parts."
+      ],
+      "verification": [
+        "Test same-bit outcomes for each character and verify the missing, partial and complete special slot on launch, character change and restore."
+      ],
+      "retire_when": "Upstream provides equivalent character and saved part state alongside the location flags."
+    },
+    {
       "path": "patches/scummvm/20-extend-native-game-telemetry.patch",
       "status": "active",
       "sha256": "ecacb6a2799790c155a2b8f5fd2c34e7e2a1ab60f6012ac950a6bf6235def5a5",

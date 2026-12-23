@@ -1,0 +1,179 @@
+diff --git a/engines/glk/zcode/zcode.h b/engines/glk/zcode/zcode.h
+--- a/engines/glk/zcode/zcode.h
++++ b/engines/glk/zcode/zcode.h
+@@ -65,6 +65,17 @@
+ 	 */
+ 	InterpreterType getInterpreterType() const override { return INTERPRETER_ZCODE; }
+ 
++#ifdef __EMSCRIPTEN__
++	// V3's status line stores signed points in the second global, except in timed games.
++	bool readStoryScore(int16 &points) const {
++		if (!zmp || h_version != V3 || (h_config & CONFIG_TIME) || h_globals < 64 ||
++				uint(h_globals) + 4 > h_dynamic_size || h_dynamic_size > story_size)
++			return false;
++		points = static_cast<int16>(READ_BE_UINT16(zmp + h_globals + 2));
++		return true;
++	}
++#endif
++
+ 	/**
+ 	 * Execute the game
+ 	 */
+diff --git a/engines/glk/events.cpp b/engines/glk/events.cpp
+--- a/engines/glk/events.cpp
++++ b/engines/glk/events.cpp
+@@ -28,6 +28,9 @@
+ #include "glk/selection.h"
+ #include "glk/sound.h"
+ #include "glk/windows.h"
++#ifdef __EMSCRIPTEN__
++#include "glk/zcode/zcode.h"
++#endif
+ #include "graphics/cursorman.h"
+ 
+ namespace Glk {
+@@ -117,6 +120,11 @@
+ 			ScummWebTelemetry::Sample sample;
+ 			sample.variable("event_state", "frame_counter", _frameCounter);
+ 			sample.variable("event_state", "timer_interval_ms", _timerMilli);
++			if (sample && g_vm->getInterpreterType() == INTERPRETER_ZCODE) {
++				int16 points;
++				if (static_cast<ZCode::ZCode *>(g_vm)->readStoryScore(points))
++					sample.variable("zcode_status", "score", points);
++			}
+ 		}
+ #endif
+ 
+diff --git a/engines/drascula/drascula.cpp b/engines/drascula/drascula.cpp
+--- a/engines/drascula/drascula.cpp
++++ b/engines/drascula/drascula.cpp
+@@ -602,6 +602,7 @@
+ 		{
+ 			ScummWebTelemetry::Sample sample(_roomNumber);
+ 			sample.bank("flags", flags, NUM_FLAGS);
++			sample.variable("story", "chapter", currentChapter);
+ 		}
+ #endif
+ 
+diff --git a/engines/adl/adl.cpp b/engines/adl/adl.cpp
+--- a/engines/adl/adl.cpp
++++ b/engines/adl/adl.cpp
+@@ -854,6 +854,13 @@
+ 		{
+ 			ScummWebTelemetry::Sample sample(_state.room);
+ 			sample.bank("vars", _state.vars.data(), _state.vars.size());
++			if (sample) {
++				int16 rooms[256];
++				Common::fill(rooms, rooms + ARRAYSIZE(rooms), int16(-1));
++				for (const auto &item : _state.items)
++					rooms[item.id] = item.room;
++				sample.bank("item_rooms", rooms, ARRAYSIZE(rooms));
++			}
+ 		}
+ #endif
+ 		gameLoop();
+diff --git a/engines/lure/game.cpp b/engines/lure/game.cpp
+--- a/engines/lure/game.cpp
++++ b/engines/lure/game.cpp
+@@ -289,6 +289,20 @@
+ 			{
+ 				ScummWebTelemetry::Sample sample(room.roomNumber());
+ 				sample.bank("value_fields", fields.telemetryData(), fields.size());
++				if (sample) {
++					byte flags[256] = {};
++					for (const auto &entry : res.roomData()) {
++						if (entry->roomNumber < ARRAYSIZE(flags))
++							flags[entry->roomNumber] = entry->flags;
++					}
++					sample.bank("room_flags", flags, ARRAYSIZE(flags));
++					const uint16 ids[] = {BOTTLE_HOTSPOT_ID, 0x2713, BOOK_ID};
++					for (uint16 id : ids) {
++						const HotspotData *item = res.getHotspot(id);
++						if (item)
++							sample.variable("hotspot_rooms", Common::String::format("%u", id).c_str(), item->roomNumber);
++					}
++				}
+ 			}
+ #endif
+ 			system.delayMillis(10);
+diff --git a/engines/cge/cge_main.cpp b/engines/cge/cge_main.cpp
+--- a/engines/cge/cge_main.cpp
++++ b/engines/cge/cge_main.cpp
+@@ -1431,6 +1431,16 @@
+ 		{
+ 			ScummWebTelemetry::Sample sample(_now);
+ 			sample.bank("flags", _flag, ARRAYSIZE(_flag));
++			if (sample) {
++				// CGE.INI object references. SEND moves used items to scene -1.
++				const int refs[] = {1105, 1120, 3003, 3004, 3007, 4007, 5009, 6012, 9005,
++					9009, 10007, 11105, 12109, 13012, 14008, 14016, 18003, 19003, 20004, 23011, 23012};
++				for (int ref : refs) {
++					const Sprite *sprite = locate(ref);
++					if (sprite)
++						sample.variable("sprite_scenes", Common::String::format("%d", ref).c_str(), sprite->_scene);
++				}
++			}
+ 		}
+ #endif
+ 		if (_flag[3]) // Flag FINIS
+diff --git a/engines/cge2/cge2_main.cpp b/engines/cge2/cge2_main.cpp
+--- a/engines/cge2/cge2_main.cpp
++++ b/engines/cge2/cge2_main.cpp
+@@ -534,6 +534,19 @@
+ #ifdef __EMSCRIPTEN__
+ 	if (_gamePhase == kPhaseInGame) {
+ 		ScummWebTelemetry::Sample sample(_now);
++		if (sample) {
++			// References in CGE.INI use scene:object. Engine locate() mutates _taken.
++			const int refs[] = {0x0116, 0x0304, 0x030b, 0x0310, 0x0314, 0x0315, 0x040d,
++				0x0601, 0x0711, 0x0719, 0x0b09, 0x0c16, 0x0c1a, 0x0e13, 0x1028, 0x1210,
++				0x130c, 0x170c, 0x17d6, 0x1813};
++			for (int ref : refs) {
++				const Sprite *sprite = _vga->_showQ->locate(ref);
++				if (!sprite)
++					sprite = _spare->locate(ref);
++				if (sprite)
++					sample.variable("sprite_scenes", Common::String::format("%d:%d", ref >> 8, ref & 255).c_str(), sprite->_scene);
++			}
++		}
+ 	}
+ #endif
+ 	if (_gamePhase == kPhaseInGame)
+diff --git a/engines/sword25/kernel/kernel_script.cpp b/engines/sword25/kernel/kernel_script.cpp
+--- a/engines/sword25/kernel/kernel_script.cpp
++++ b/engines/sword25/kernel/kernel_script.cpp
+@@ -301,6 +301,34 @@
+ 	{
+ 		ScummWebTelemetry::Sample sample;
+ 		if (sample) {
++			// InitRooms initializes every room. Read scalar flags without invoking Lua metamethods.
++			static const struct { const char *room, *field; } fields[] = {
++				{"Str", "TalkedToFlowerseller"}, {"Frn", "FirstEnter"}, {"Apt", "KnowsIrvine"},
++				{"Apt", "UsedAnswerphone"}, {"Apt", "TookScissors"}, {"Apt", "TookHairpin"},
++				{"Rou", "FirstEnter"}, {"Nak", "TalkedToCashier"}, {"Nag", "WatchmanLeft"},
++				{"Lib", "LeroyHasLeft"}, {"Lie", "Shutdown"}, {"Huf", "FirstEnter"},
++				{"Fly", "CalledMcLaugh"}, {"May", "FirstEnter"}, {"Por", "GotKeyTag"},
++				{"Por", "ArrudaLeft"}, {"Mlg", "FirstEnter"}, {"Cfo", "FrenchBaphomet"},
++				{"Irr", "FirstEnter"}, {"Uba", "MirandaHasDog"}, {"Uba", "DiscoveredBomb"},
++				{"Bru", "SmashedBrick"}
++			};
++			lua_pushliteral(L, "Rooms");
++			lua_rawget(L, LUA_GLOBALSINDEX);
++			if (lua_istable(L, -1)) {
++				for (const auto &field : fields) {
++					lua_pushstring(L, field.room);
++					lua_rawget(L, -2);
++					if (lua_istable(L, -1)) {
++						lua_pushstring(L, field.field);
++						lua_rawget(L, -2);
++						if (lua_isboolean(L, -1))
++							sample.variable("room_flags", Common::String::format("%s.%s", field.room, field.field).c_str(), lua_toboolean(L, -1));
++						lua_pop(L, 1);
++					}
++					lua_pop(L, 1);
++				}
++			}
++			lua_pop(L, 1);
+ 			lua_pushvalue(L, LUA_GLOBALSINDEX);
+ 			lua_pushnil(L);
+ 			for (uint i = 0; i < ScummWebTelemetry::kMaxBankSize && lua_next(L, -2); ++i) {

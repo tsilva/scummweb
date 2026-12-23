@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { deflateSync, gzipSync, gunzipSync } from 'node:zlib';
+import { getBundledGameLibrary } from '../lib/catalog.mjs';
+import { compileGameProgress } from '../lib/game-progress/compile.mjs';
 import { generateGameProgress } from '../scripts/generate-game-progress.mjs';
 import { readQueenSaveSnapshot } from '../lib/game-progress/queen-save.mjs';
 import { getStoryProgressRevision, observeStoryProgress } from '../app/game-player/story-progress.mjs';
@@ -27,6 +29,218 @@ test('publishes a revision checked browser tracker for each mapped game', () => 
     assert.throws(() => createTracker(game, '0'.repeat(64)), /revision is unavailable/);
   }
   assert.throws(() => createTracker('unknown-game', '0'.repeat(64)), /revision is unavailable/);
+});
+
+const { games } = getBundledGameLibrary(JSON.parse(await readFile('scummvm-shell/games.json', 'utf8')));
+
+test('every bundled full game has a story progress revision', () => {
+  for (const { slug, title } of games) {
+    if (!title.endsWith(' (Demo)')) assert.ok(getStoryProgressRevision(index, slug, true), title);
+  }
+});
+
+function snapshotChecks(target, initial) {
+  const { slug, engineId } = games.find(game => game.target === target);
+  const tracker = trackerFor(slug);
+  assert.equal(getStoryProgressRevision(index, slug, false), undefined, slug);
+  const read = (banks, engine_id = engineId) => {
+    tracker.acceptSnapshot({ engine_id }, { banks, room_id: null, sample_time_ms: 1 });
+    return tracker.report();
+  };
+  assert.equal(read({}, 'other').reason, 'engine_mismatch');
+  assert.equal(read({}).reason, 'missing_game_variables');
+  assert.deepEqual(read(initial).reached, [], slug);
+  return (change, expected) => {
+    const banks = structuredClone(initial);
+    change(banks);
+    const report = read(banks);
+    assert.deepEqual(report.reached, expected, slug);
+    assert.equal(report.won, undefined);
+    assert.deepEqual(read(initial).reached, [], slug);
+  };
+}
+
+test('Dragon History tracks repeat searches and intermediate puzzle stages', () => {
+  const vars = Array(61).fill(0);
+  for (const index of [12, 38, 39, 47]) vars[index] = 1;
+  const dragon = snapshotChecks('draci', { vars });
+  for (const searches of [-1, 0, 1, 2, 3, 4, 5, 6, 32, 32767, 0x7fffffff]) {
+    const expected = searches < 2 ? [] : searches < 5 ? ['tree'] : ['tree', 'cigar'];
+    dragon(b => { b.vars[3] = searches; }, expected);
+  }
+  dragon(b => { b.vars[5] = 2; b.vars[6] = 2; }, ['fairy-tale', 'high-shelf', 'book']);
+  for (const [index, start, ids] of [
+    [2, 1, ['first-ingredient', 'second-ingredient', 'soup']],
+    [9, 1, ['mirror', 'cards']],
+    [10, 2, ['door-clue', 'beer', 'password']],
+    [20, 1, ['challenge', 'qualification']],
+    [23, 1, ['first-repair', 'machine', 'bottle-permission']],
+    [43, 2, ['troll', 'shirt']],
+  ]) {
+    for (let i = 0; i <= ids.length; i++) {
+      dragon(b => { b.vars[index] = start + i - 1; }, ids.slice(0, i));
+    }
+  }
+});
+
+test('Drascula scopes reused flags to each chapter and retains proven prerequisites after resets', () => {
+  const check = snapshotChecks('drascula', { story: { chapter: 1 }, flags: Array(50).fill(0) });
+  const chapter = (number, flags, expected) => check(b => {
+    b.story.chapter = number;
+    for (const flag of flags) b.flags[flag] = 1;
+  }, expected);
+  const two = ['booking', 'chapter-2'];
+  const ingredients = [...two, 'gum', 'candle', 'tissues', 'cigarettes', 'leaves', 'ingredients'];
+  const three = [...ingredients, 'brew', 'chapter-3'];
+  const four = [...three, 'blockade', 'chapter-4'];
+  const five = [...four, 'rope', 'magpie', 'castle-key', 'castle-door', 'axe', 'branch', 'chapter-5'];
+  const ready = [...five, 'bone', 'werewolf', 'screws', 'installed-screws', 'brain', 'plug', 'machine'];
+  const six = [...ready, 'activation', 'chapter-6'];
+  chapter(1, [34], []);
+  chapter(1, [0], ['booking']);
+  chapter(2, [34], [...two, 'gum']);
+  chapter(2, [37], [...two, 'leaves']);
+  chapter(2, [38], ingredients);
+  chapter(2, [36], [...ingredients, 'brew']);
+  chapter(3, [], three);
+  chapter(3, [2], [...three, 'blockade']);
+  chapter(4, [26, 27, 28, 13, 24], [...four, 'magpie', 'castle-key', 'castle-door', 'axe', 'branch']);
+  chapter(4, [10], [...four, 'rope']);
+  chapter(5, [13, 6, 8, 3], [...five, 'bone', 'werewolf', 'screws', 'installed-screws']);
+  chapter(5, [4, 2], [...five, 'brain', 'plug']);
+  chapter(5, [4, 3, 2], ready);
+  chapter(5, [1], [...ready, 'activation']);
+  chapter(6, [], six);
+  chapter(6, [8, 3], [...six, 'torch', 'pendulum']);
+  chapter(6, [2, 10], [...six, 'escape', 'bartender']);
+  chapter(6, [6], [...six, 'drink']);
+});
+
+test('Mystery House distinguishes held tools, revealed items and completed puzzles', () => {
+  const item_rooms = Array(256).fill(253);
+  item_rooms[13] = 4;
+  item_rooms[19] = 16;
+  item_rooms[45] = 40;
+  item_rooms[49] = 41;
+  const house = snapshotChecks('hires1', { vars: Array(14).fill(0), item_rooms });
+  house(b => { b.item_rooms[37] = 35; b.item_rooms[45] = 254; }, ['knife', 'picture', 'button', 'gun']);
+  house(b => { b.item_rooms[42] = 254; b.item_rooms[15] = 254; }, ['hammer', 'water']);
+  house(b => { b.item_rooms[19] = 254; }, ['candle']);
+  house(b => { b.item_rooms[13] = 254; }, ['matches']);
+  house(b => { b.item_rooms[18] = 254; }, ['matches', 'candle', 'lit-candle']);
+  house(b => { b.item_rooms[12] = 4; b.item_rooms[21] = 16; },
+    ['hammer', 'passage', 'water', 'matches', 'candle', 'lit-candle', 'fire']);
+  house(b => { b.item_rooms[49] = 254; }, ['gun', 'attacker', 'attic-note']);
+  house(b => { b.item_rooms[22] = 254; }, ['trunk-key']);
+  house(b => { b.item_rooms[30] = 254; }, ['front-key']);
+  house(b => { b.vars[10] = 1; b.vars[11] = 1; }, ['trunk-key', 'trunk', 'gun', 'attacker']);
+  house(b => { b.item_rooms[32] = 21; }, ['towel', 'algae', 'exposed-jewels']);
+  house(b => { b.item_rooms[32] = 254; }, ['towel', 'algae', 'exposed-jewels', 'jewels']);
+});
+
+test('bundled adventures recompute progress from saved room flags and objects', () => {
+  const lure = snapshotChecks('lure', {
+    room_flags: [0, 128, ...Array(44).fill(0)], value_fields: Array(21).fill(0),
+    hotspot_rooms: { 10000: 3, 10003: 3, 10019: 258 },
+  });
+  lure(b => { b.room_flags[2] = 0x81; b.hotspot_rooms[10000] = 1000; }, ['outer-cell', 'bottle']);
+  lure(b => { b.room_flags[3] = 0x80; b.room_flags[6] = 0x7f; }, ['supplies']);
+  lure(b => { b.room_flags[6] = 0x81; b.room_flags[14] = 0x80; }, ['arena', 'town-hall-door']);
+
+  const fields = [
+    'Str.TalkedToFlowerseller', 'Frn.FirstEnter', 'Apt.KnowsIrvine', 'Apt.UsedAnswerphone', 'Apt.TookScissors',
+    'Apt.TookHairpin', 'Rou.FirstEnter', 'Nak.TalkedToCashier', 'Nag.WatchmanLeft', 'Lib.LeroyHasLeft',
+    'Lie.Shutdown', 'Huf.FirstEnter', 'Fly.CalledMcLaugh', 'May.FirstEnter', 'Por.GotKeyTag', 'Por.ArrudaLeft',
+    'Mlg.FirstEnter', 'Cfo.FrenchBaphomet', 'Irr.FirstEnter', 'Uba.MirandaHasDog', 'Uba.DiscoveredBomb', 'Bru.SmashedBrick',
+  ];
+  const room_flags = Object.fromEntries(fields.map(key => [key, Number(key.endsWith('.FirstEnter'))]));
+  const sword = snapshotChecks('sword25', { room_flags });
+  sword(b => { b.room_flags['Frn.FirstEnter'] = 0; b.room_flags['Bru.SmashedBrick'] = 1; }, ['newspaper-office', 'brick']);
+});
+
+test('CGE and CGE2 distinguish carried objects from used ones in the bundled intro saves', async () => {
+  // Locate a known sprite by filename so a different thumbnail or header won't shift the records.
+  for (const [game, filename, nameOffset, stride, pickups, other] of [
+    ['soltys', '03szcze', 22, 39, {
+      3007: 'newspaper', 11105: 'net', 12109: 'ladder', 13012: 'key', 14008: 'gloves',
+      18003: 'axe', 19003: 'handle', 23011: 'rail', 23012: 'rake',
+    }, '1105'],
+    ['sfinx', '01cuki', 39, 48, {
+      '1:22': 'candy', '6:1': 'carpet', '23:214': 'alien', '24:19': 'suspenders',
+    }, '3:11'],
+  ]) {
+    const save = gunzipSync(await readFile(`scummvm-shell/launcher/skip-intro/${game}/${game}.001`));
+    const offset = save.indexOf(filename) - nameOffset;
+    assert.ok(offset >= 0, filename);
+    const sprite_scenes = {};
+    for (let i = offset; i + 2 < save.length; i += stride) {
+      const ref = save.readUInt16LE(i);
+      sprite_scenes[game === 'soltys' ? ref : `${ref >> 8}:${ref & 255}`] = save.readInt8(i + 2);
+    }
+    const check = snapshotChecks(game, { sprite_scenes });
+    check(b => { b.sprite_scenes[other] = 0; }, []);
+    for (const [key, id] of Object.entries(pickups)) {
+      assert.ok(sprite_scenes[key] > 0, key);
+      check(b => { b.sprite_scenes[key] = 0; }, [`take-${id}`]);
+      check(b => { b.sprite_scenes[key] = -1; }, [`take-${id}`, id]);
+    }
+  }
+});
+
+test('Nippon Safes interprets shared flags per character and keeps finished parts', () => {
+  const check = snapshotChecks('nippon-amiga', { global_flag_word: [0], story: { character: 1, parts: 0, credits: 0 } });
+  const dino = ['newspaper', 'ticket', 'magnet', 'dino-story'];
+  const donna = ['cd', 'warrant', 'exchange', 'donna-story'];
+  const doug = ['intercom', 'bird', 'buddha', 'parachute', 'doug-story'];
+  check(b => { b.global_flag_word[0] = 0x190000; }, ['newspaper']);
+  check(b => { b.story.character = 2; b.global_flag_word[0] = 0x190000; }, ['cd']);
+  check(b => { b.story.character = 3; b.global_flag_word[0] = 0x100000; }, ['bird']);
+  check(b => { b.story.character = 3; b.global_flag_word[0] = 0x80000; }, ['parachute']);
+  check(b => { b.global_flag_word[0] = 0x2000; }, ['ticket']);
+  check(b => { b.story.character = 2; b.story.parts = 1; b.global_flag_word[0] = 0x2000; }, [...dino, 'warrant']);
+  check(b => { b.story.character = 3; b.story.parts = 2; b.global_flag_word[0] = 0x200000; }, [...donna, 'buddha']);
+  check(b => { b.story.parts = 7; }, [...dino, ...donna, ...doug]);
+  check(b => { b.story.parts = 7; b.story.credits = 1; }, [...dino, ...donna, ...doug, 'final']);
+});
+
+test('Zork uses signed native score thresholds and never infers a win from points', () => {
+  for (const [target, thresholds] of [
+    ['zork1', [1, 26, 51, 76, 101, 126, 151, 176, 201, 226, 251, 276, 301, 316, 331, 341, 350]],
+    ['zork2', [1, 21, 41, 61, 81, 101, 121, 141, 161, 181, 201, 221, 241, 261, 281, 301, 321, 341, 361, 381, 400]],
+    ['zork3', [1, 2, 3, 4, 5, 6, 7]],
+  ]) {
+    const check = snapshotChecks(target, { zcode_status: { score: 0 } });
+    const ids = [];
+    for (let score = -1; score <= thresholds.at(-1); score++) {
+      if (thresholds.includes(score)) ids.push(score === 1 && target !== 'zork3' ? 'first-points' : `score-${score}`);
+      check(b => { b.zcode_status.score = score; }, ids);
+    }
+  }
+});
+
+test('score bands and positive signed counter thresholds must be bounded', () => {
+  const compile = predicate => compileGameProgress('example', `
+schema_version: 1
+game: example
+engine_id: glk
+telemetry: snapshot
+variables:
+  score: { bank: zcode_status, key: score }
+milestones:
+  - id: rank
+    label: Rank
+    when: { variable: score, ${predicate} }
+`);
+  assert.deepEqual(compile('between: [1, 3]').milestones[0].when.one_of, [1, 2, 3]);
+  assert.throws(() => compile('between: [2, 1]'));
+  assert.throws(() => compile('between: [0, 128]'));
+  for (const value of [-1, 0, 1.5, 0x80000000]) {
+    assert.throws(() => compile(`at_least: ${value}`));
+  }
+  assert.equal(compile('at_least: 1').milestones[0].when.any.length, 31);
+  assert.deepEqual(compile('at_least: 2147483647').milestones[0].when.any, [
+    { bank: 'zcode_status', key: 'score', mask: -1, equals: 0x7fffffff },
+  ]);
 });
 
 test('home story progress retains a verified milestone per copy and revision', async () => {

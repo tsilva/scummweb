@@ -56,7 +56,7 @@ across platforms, languages and editions; keep edition identity separate.
 | Public fingerprint | `data/bundled-game-files.json`: regenerate the selected target from the verified hosted ZIP. A local fingerprint supports preparation, not proof of publication. |
 | Artwork | Logical hero, portrait cover and existing original screenshot gallery, with provenance/credits and verified storage mappings. Follow the artwork requirements below. |
 | Compatibility | Append the exact tested edition to `data/game-compatibility.json`; preserve full-game/other-edition records. Record startup, input and save limitations accurately; regenerate `docs/game-testing.md`. |
-| Documentation | Update relevant maintained guidance and README first-use links when needed; keep run logs, screenshots and assessments in ignored `.internal/`. Public docs contain reusable behavior/provenance, not private evidence paths. |
+| Documentation | Update relevant maintained guidance and README first-use links when needed; keep run logs, screenshots and assessments in ignored `.local/`. Public docs contain reusable behavior/provenance, not private evidence paths. |
 
 For private imports, keep game data outside the public catalog/bucket and follow
 the game-assets skill's ZIP handoff procedure if packaging was requested.
