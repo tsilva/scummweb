@@ -956,6 +956,8 @@ game frame. Cover both loss before the first frame and loss during gameplay.
 The browsing hero and launch screen share `GameHeroScene`: the selected game's
 title, edition metadata, summary, artwork source, crop and viewport geometry
 stay fixed during launch. The homepage also shows the selected game's title.
+The hero image uses the same scanline spacing as gameplay, with up to 16%
+darkening instead of 24%. The mask leaves text and controls clear.
 The reserved action area changes from Play/Continue to **Loading game…**.
 During a network transfer it shows **Downloading game…** with the amount
 received and the total when available, each in MB with one decimal place. The

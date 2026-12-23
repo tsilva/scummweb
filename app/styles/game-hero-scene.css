@@ -26,6 +26,10 @@
   pointer-events: none;
 }
 
+.game-hero-artwork:not(:empty) {
+  background: #000;
+}
+
 .game-hero-scene .game-hero-image {
   --artwork-fit: cover;
   --artwork-position: var(--hero-image-position, center);
@@ -35,6 +39,10 @@
   height: 100%;
   object-fit: var(--artwork-fit);
   object-position: var(--artwork-position);
+  /* Match the player’s scanline spacing with a lighter dip between rows. */
+  mask-image: linear-gradient(#000 35%, rgb(0 0 0 / 84%) 80%, #000);
+  mask-size: 100% 3px;
+  mask-size: 100% clamp(2px, round(nearest, 0.45%, 1px), 6px);
   transform: none;
   filter: none;
   pointer-events: none;
