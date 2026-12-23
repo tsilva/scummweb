@@ -694,3 +694,77 @@ test("local game changes and history restoration keep metadata and structured da
     assert.deepEqual(rendered.props.data, isHomePage ? seo.buildHomeStructuredData(catalog) : seo.buildGameStructuredData(game));
   }
 });
+
+test("ScummBench links are opt-in, update outside edit mode and disconnect independently", async () => {
+  const values = new Map(), hooks = [], effects = [];
+  const file = { name: "scummweb-library.json", requestPermission: async () => "granted" };
+  let handle, projection, written, cursor;
+  const Sync = await component("scummbench-sync", {
+    react: {
+      useState(value) {
+        const i = cursor++;
+        if (!(i in hooks)) hooks[i] = value;
+        return [hooks[i], next => { hooks[i] = next; }];
+      },
+      useEffect(callback, deps) {
+        const i = cursor++;
+        if (!hooks[i] || deps.some((d, j) => d !== hooks[i][j])) effects.push(callback);
+        hooks[i] = deps;
+      },
+    },
+    "../scummbench-library.mjs": {
+      catalogKey: "shared", selectionFile: file.name,
+      scummbenchSelection: () => ({ fingerprints: [] }),
+      savedLibrary: async () => projection,
+      selectionHandle: async value => value === undefined ? handle : (handle = value),
+      writeSelection: async (target, selection) => {
+        assert.equal(target, file);
+        written = [...selection.fingerprints];
+      },
+    },
+  }, {
+    window: { addEventListener() {}, showSaveFilePicker: async () => file },
+    navigator: { locks: { request: async (_, action) => action() } },
+    localStorage: {
+      getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
+      removeItem: key => values.delete(key),
+    },
+  });
+  const catalog = [];
+  async function render(added, editing = true) {
+    projection = { ids: added ? ["demo", "full"] : ["demo"], selection: { fingerprints: added ? ["hash"] : [] } };
+    const items = added ? [{ versions: [{ source: { id: "private", fingerprint: "hash" } }] }] : [];
+    cursor = 0;
+    const tree = Sync({ catalog, items, editing });
+    for (const effect of effects.splice(0)) effect();
+    await new Promise(resolve => setImmediate(resolve));
+    function find(node, label) {
+      if (node?.type === "button" && node.props.children === label) return node;
+      for (const child of [].concat(node?.props?.children ?? [])) {
+        const found = find(child, label);
+        if (found) return found;
+      }
+    }
+    return label => find(tree, label).props.onClick();
+  }
+  await render(true);
+  const click = await render(true);
+  assert.equal(values.size, 0);
+  assert.equal(written, undefined);
+  await click("Connect ScummBench");
+  assert.equal(values.get("shared"), '["demo","full"]');
+  await click("Connect local player");
+  assert.deepEqual(written, ["hash"]);
+  await render(false, false);
+  assert.deepEqual(written, []);
+  assert.equal(values.get("shared"), '["demo"]');
+  await render(true, false);
+  assert.deepEqual(written, ["hash"]);
+  await (await render(true))("Disconnect ScummBench");
+  assert.equal(values.has("shared"), false);
+  assert.deepEqual(written, ["hash"]);
+  await (await render(true))("Disconnect local player");
+  assert.deepEqual(written, []);
+  assert.equal(handle, null);
+  assert.equal(values.size, 0);
+});

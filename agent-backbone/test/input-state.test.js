@@ -34,3 +34,35 @@ test('only private trials sample telemetry at a parked boundary', () => {
     } finally { port1.close(); port2.close(); }
   }
 });
+
+test('a matching tick parks before the next scheduled release and cannot resume', t => {
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (const finish of [true, false]) {
+    const { port1, port2 } = new MessageChannel();
+    try {
+      const signal = new Int32Array(new SharedArrayBuffer(4));
+      const reply = message => {
+        port1.postMessage(message);
+        Atomics.store(signal, 0, 1);
+      };
+      const session = controller({ port: port2, signal, warmup: 0, sample: () => ({}),
+        shouldStop: () => now === 125 }, { capture: () => frame }, frame, 1);
+      now = 0;
+      reply([{ type: 'key', key: 'a', hold_ms: 1000 }]);
+      assert.equal(session.stopping(), false);
+      assert.equal(receiveMessageOnPort(port1).message.stop, null);
+      session.drive();
+      now = 100;
+      assert.equal(session.stopping(), false);
+      now = 125;
+      reply(finish ? 'finish' : [{ type: 'wait', ms: 5 }]);
+      if (finish) assert.equal(session.stopping(), true);
+      else assert.throws(session.stopping, /Cannot resume/);
+      const { message } = receiveMessageOnPort(port1);
+      assert.equal(message.tick, 3);
+      assert.deepEqual(message.stop, { elapsed_ms: 125, interrupted: true });
+      assert.deepEqual(session.inputs, [['key', 4, 1]]);
+    } finally { port1.close(); port2.close(); }
+  }
+});

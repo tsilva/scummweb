@@ -1959,3 +1959,13 @@ html:not([data-playback="supported"][data-save-storage="checking"]) .hero-action
     padding-inline: 1.25rem;
   }
 }
+
+.bench-sync {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--ghost-border);
+  border-radius: 0.4rem;
+  background: var(--surface-low);
+}
+.bench-sync p { color: var(--ink-muted); margin: 0.65rem 0; }
+.bench-sync .secondary-button { margin: 0 0.5rem 0.25rem 0; }

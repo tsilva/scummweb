@@ -7,12 +7,17 @@ const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
 // isolation boundary for game state, not a sandbox for untrusted submissions.
 export function validate(recording, identity) {
   const { tick, commands, input, checks, display } = recording;
-  if (!input?.events?.length || !input.clock?.length || !int(tick, 1, 200000) ||
+  // A headless trial can end before the first SDL command. Some games
+  // position the pointer at startup, producing native motion packets.
+  const noCommands = recording.source === "headless-v1" && commands?.length === 0;
+  if ((!noCommands && (!input?.events?.length || !commands?.length)) ||
+      !input?.clock?.length || !int(tick, 1, 200000) ||
       !Array.isArray(checks) || checks.length !== tick ||
-      !Array.isArray(commands) || !commands.length || commands.length > 100000 ||
+      !Array.isArray(commands) || commands.length > 100000 ||
       !/^[0-9a-f]{64}$/.test(recording.digest))
     throw Error("Incomplete recording");
   createEngineInput({ replay: input, identity });
+  if (noCommands && input.events.some(row => row[1] !== 3)) throw Error("Unexpected input without SDL commands");
   if (display && (!["width", "height", "innerWidth", "innerHeight", "cssWidth", "cssHeight"]
       .every(key => int(display[key], 1, 16384)) || !Number.isFinite(display.ratio) ||
       display.ratio < 0.25 || display.ratio > 8)) throw Error("Invalid display");

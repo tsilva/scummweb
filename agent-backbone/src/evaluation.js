@@ -32,6 +32,8 @@ export const conditionSchema = z.object({ all: z.array(z.union([roomPredicate, g
     }
   });
 const nativeTime = z.number().finite().nonnegative();
+// A frozen headless observation can span many native queues (e.g. a 10s wait).
+const maxSampleRecords = 4096;
 const variablesSchema = z.object({ schema_version: z.literal(1), ...fields,
   native_time_ms: nativeTime }).strict();
 const gameVariableRecords = z.array(z.discriminatedUnion('event', [
@@ -39,7 +41,7 @@ const gameVariableRecords = z.array(z.discriminatedUnion('event', [
     banks: z.record(bankName, z.array(gameValue).min(1).max(4096)) }).strict(),
   z.object({ event: z.literal('game_variables_change'), native_time_ms: nativeTime, bank: bankName,
     index: slot, previous: gameValue, value: gameValue }).strict(),
-])).max(256);
+])).max(maxSampleRecords);
 
 export function parseCondition(json) {
   return conditionSchema.parse(typeof json === 'string' ? JSON.parse(json) : json);
@@ -50,15 +52,57 @@ export function enableEvaluation() {
   globalThis.__scummwebEvaluationEnabled = true;
 }
 
-export function readEvaluation(usesSnapshots) {
-  if (globalThis.__scummwebEvaluationOverflow) throw new Error('Evaluation transition queue overflow');
-  if (globalThis.__scummwebEvaluationGameVariableOverflow) throw new Error('Game variable telemetry queue overflow');
-  return { current: globalThis.__scummwebEvaluationState ?? null,
-    identity: globalThis.__scummwebEvaluationGame ?? null,
-    events: (globalThis.__scummwebEvaluationEvents ?? []).splice(0),
-    gameVariableEngine: globalThis.__scummwebEvaluationGameVariableEngine ?? null,
-    gameVariableEvents: globalThis.__scummwebEvaluationGameVariableEvents?.splice(0) ?? null,
-    ...(usesSnapshots && { progressTelemetry: globalThis.scummwebTelemetry?.read() }) };
+// This function also runs standalone in the browser, where it owns the queues.
+export function readEvaluation(usesSnapshots, host = globalThis, buffered) {
+  if (host.__scummwebEvaluationOverflow || host.__scummwebEvaluationEvents?.length > 256)
+    throw new Error('Evaluation transition queue overflow');
+  if (host.__scummwebEvaluationGameVariableOverflow || host.__scummwebEvaluationGameVariableEvents?.length > 256)
+    throw new Error('Game variable telemetry queue overflow');
+  return { current: host.__scummwebEvaluationState ?? null,
+    identity: host.__scummwebEvaluationGame ?? null,
+    gameVariableEngine: host.__scummwebEvaluationGameVariableEngine ?? null,
+    ...(buffered ?? {
+      events: (host.__scummwebEvaluationEvents ?? []).splice(0),
+      gameVariableEvents: host.__scummwebEvaluationGameVariableEvents?.splice(0) ?? null,
+    }),
+    ...(usesSnapshots && { progressTelemetry: host.scummwebTelemetry?.read() }) };
+}
+
+// Replay drains both native queues on every completed tick. Mirror the records
+// before that drain, including warmup ticks, until the next frozen observation.
+export function headlessEvaluation(host, { deferFirst = false, condition } = {}) {
+  const events = [], writes = [];
+  const detector = condition === undefined ? undefined : new RunEvaluation({ condition });
+  let matched = false;
+  function collect(queue, pending) {
+    if (!queue?.length) return;
+    if (queue.length > 256 || pending.length + queue.length > maxSampleRecords)
+      throw new Error('Evaluation sample queue overflow');
+    pending.push(...queue);
+  }
+  return {
+    beforeTick() {
+      const rooms = host.__scummwebEvaluationEvents ?? [];
+      const changes = host.__scummwebEvaluationGameVariableEvents ?? null;
+      collect(rooms, events);
+      collect(changes, writes);
+      // Indexed telemetry may not exist yet during engine startup. The frozen
+      // sample still has to provide the baseline before a trial may proceed.
+      if (!detector || (detector.gamePredicates.length && changes === null)) return;
+      const tick = readEvaluation(false, host, { events: rooms, gameVariableEvents: changes });
+      matched = Boolean(detector.inspect(tick).variables);
+    },
+    shouldStop: () => matched,
+    sample() {
+      // With a startup gesture the first frame is internal to the driver.
+      if (deferFirst && !matched) {
+        deferFirst = false;
+        return;
+      }
+      return readEvaluation(false, host, { events: events.splice(0),
+        gameVariableEvents: host.__scummwebEvaluationGameVariableEvents ? writes.splice(0) : null });
+    },
+  };
 }
 
 export class RunEvaluation extends EventEmitter {
@@ -135,11 +179,12 @@ export class RunEvaluation extends EventEmitter {
     return { events, match };
   }
 
-  async accept(payload, updateProgress) {
-    if (this.result) return;
+  // Synchronous so a live worker can park inside the native boundary.
+  // The receiving evaluator independently checks the complete frozen sample.
+  inspect(payload) {
     // Validate the whole read before accepting any of it. Partial malformed telemetry cannot win.
     const current = payload.current === null ? null : variablesSchema.parse(payload.current);
-    const samples = z.array(variablesSchema).max(256).parse(payload.events);
+    const samples = z.array(variablesSchema).max(maxSampleRecords).parse(payload.events);
     if (current) samples.push(current);
     let nativeTime = this.lastNativeTime;
     for (const variables of samples) {
@@ -153,13 +198,19 @@ export class RunEvaluation extends EventEmitter {
     if (current && engineId !== current.engine_id) throw new Error('Evaluation engine identities disagree');
     const game = this.acceptGameVariables(payload.gameVariableEvents, engineId);
     this.lastNativeTime = nativeTime;
-    for (const event of game?.events ?? []) {
-      this.emit('telemetry', { ...event, timestamp: new Date().toISOString(), engine_id: engineId });
-    }
     const latest = current ?? (engineId && { engine_id: engineId });
     const candidates = samples.length || !latest ? samples : [latest];
     const variables = this.gamePredicates.length ? (game?.match && latest) :
       candidates.find(sample => this.condition?.all.every(({ variable, equals }) => sample[variable] === equals));
+    return { variables, latest, samples, game, engineId, identity, progressTelemetry };
+  }
+
+  async accept(payload, updateProgress) {
+    if (this.result) return;
+    const { variables, latest, samples, game, engineId, identity, progressTelemetry } = this.inspect(payload);
+    for (const event of game?.events ?? []) {
+      this.emit('telemetry', { ...event, timestamp: new Date().toISOString(), engine_id: engineId });
+    }
     this.current = variables ?? latest ?? samples.at(-1);
     let progressChanged = false;
     if (this.progressProvider) {
@@ -219,13 +270,16 @@ export class RunEvaluation extends EventEmitter {
 }
 
 // Exclusive creation prevents accidentally appending a new trial to an old result.
-export async function evaluationReporter(logPath, resultPath) {
+export async function evaluationReporter(logPath, resultPath, { resume = false } = {}) {
   if (path.resolve(logPath) === path.resolve(resultPath)) throw new Error('Evaluation log and result paths must differ');
   await mkdir(path.dirname(logPath), { recursive: true, mode: 0o700 });
   await mkdir(path.dirname(resultPath), { recursive: true, mode: 0o700 });
-  const result = await open(resultPath, 'wx', 0o600);
+  const result = await open(resultPath, resume ? 'r+' : 'wx', 0o600);
   let log;
-  try { log = await open(logPath, 'wx', 0o600); }
+  try {
+    if (resume && (await result.stat()).size) throw Error('Trial is already sealed');
+    log = await open(logPath, resume ? 'a' : 'wx', 0o600);
+  }
   catch (error) { await result.close(); throw error; }
   let tail = Promise.resolve();
   const append = event => (tail = tail.then(() => log.writeFile(JSON.stringify(event) + '\n')));

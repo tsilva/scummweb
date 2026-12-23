@@ -15,7 +15,7 @@ export default function PrivacyPage() {
     <main className={styles.page}>
       <Link className={styles.back} href="/">Back to ScummWEB</Link>
       <h1>ScummWEB Privacy Policy</h1>
-      <p>Last reviewed <time dateTime="2026-12-11">11 December 2026</time></p>
+      <p>Last reviewed <time dateTime="2026-12-23">23 December 2026</time></p>
       <a className={styles.controllerLink} href="#privacy-correspondence">Controller and privacy requests</a>
 
       <section aria-labelledby="local-data">
@@ -29,6 +29,21 @@ export default function PrivacyPage() {
           Your browser stores your privacy choices, the date, and the notice version until you change your choices,
           clear site data, or we ask you to choose again. When you open an external ZIP link, its host receives
           request data such as your IP address under its own privacy terms.
+        </p>
+      </section>
+
+      <section aria-labelledby="scummbench-sync">
+        <h2 id="scummbench-sync">Optional ScummBench library sharing</h2>
+        <p>
+          If you connect ScummBench, ScummWEB stores the catalog IDs of included games and recognized imports
+          in your browser and shares those IDs with scummbench.tsilva.eu in the same browser profile.
+          You can stop sharing in <strong>Manage library</strong>.
+        </p>
+        <p>
+          Connecting a local player separately lets ScummWEB remember and update a file you choose on your
+          computer. The file lists archive fingerprints so the player can find matching games.
+          Disconnecting the local player clears that list and forgets the file. Clearing browser data alone
+          leaves the file on disk. Neither connection uploads game files or saves.
         </p>
       </section>
 

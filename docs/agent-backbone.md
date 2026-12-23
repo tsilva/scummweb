@@ -96,9 +96,9 @@ path inspects the scene to pick a target or action.
 
 `planGestures` checks the entire batch before the first SDL command, including
 bounds, alias expansion, duplicate physical keys and the 20 second budget.
-Each gesture starts and ends with all keys and buttons released. The cursor
+Each completed gesture leaves all keys and buttons released. The cursor
 stays at its destination. The scheduler interpolates drags and supplies
-press, dwell and release times. A failed dispatch retires its isolated worker.
+press, dwell and release times. ScummBench can replace a lost worker through verified replay.
 Waiting advances game time. Capturing reads the parked frame without a tick.
 The old absolute input adapter remains available to diagnostic callers only.
 New headless recordings mark `orderedShift: true`. Each engine derives Shift
@@ -116,14 +116,58 @@ stops the operation. Longer sessions take longer to reproduce.
 The private MCP journal keeps the returned image. Replay checkpoints always
 refer to the live game.
 
+## Sharing local games with ScummBench
+
+Choose **Manage library → Connect ScummBench** once to display included
+games and recognized saved imports on scummbench.tsilva.eu in this browser
+profile. The embedded ScummWEB page shares catalog IDs with that site through
+browser messaging. **Disconnect ScummBench** removes that selection.
+
+Agent play needs local access to the original ZIPs and ISOs. Choose
+**Connect local player** and save `scummweb-library.json` in the archive
+folder. Set the local ScummBench dashboard's `library` setting or the
+`SCUMMBENCH_LIBRARY` environment variable to the folder's absolute path.
+ScummWEB updates the fingerprint selection when you change your library.
+Remote links, browser permissions, paths, game bytes and saves
+stay out of the file. Reimport a legacy entry if it has no fingerprint.
+
+If permission expires, reconnect the same file. **Disconnect local player**
+writes an empty selection and forgets the handle. Keep the lookup cache
+`.scummbench-sync.json` private. Selection changes apply on discovery and
+launch. Keep the same game selected for recovery and replay.
+
+Browsers without direct file writing offer **Download local selection**.
+Refresh this snapshot and run `scummbench library --games DIR --manifest FILE`
+after changes. The automatic selection takes precedence over manual indexing.
+
+The headless backbone uses the app's archive checks and edition matching.
+It rechecks the fingerprint at launch, mounts only the selected archive under
+`/local-game` in memory and uses ScummVM's recursive auto-detection with
+plugins from the installed engine. Large games need enough memory for their
+expanded files. Each session starts with fresh saves. Detection, input support
+and native progress vary by title. The bundled replay server still accepts
+only its verified bundled fixtures.
+
 ## Headless development sessions
 
 ScummBench's `mcp --games /absolute/games` and batch `headless` command use `agent-backbone/src/headless.js` with
 the [input-enabled runtime and extracted game directories](engine-replay.md).
 There is no standalone agent launcher here. All player MCP sessions are headless and have no browser profile or native save slots.
-Only private trials enable native evaluation in the worker. They drain queued
-transitions at frozen boundaries and send samples privately to ScummBench.
-Ordinary play and replay leave evaluation disabled.
+The recorder drains native events every completed tick for deterministic replay.
+Private trials pass `{ condition }` to the headless pool. The worker checks
+room transitions, variable baselines and writes before each drain, starting
+during warmup. The first matching completed tick freezes the game immediately,
+even inside a wait or while a button or key is held. Only finalization may
+follow. Replay uses the recorded input prefix without adding a release.
+ScummBench independently checks the frozen sample with the same evaluator.
+The private receipt identifies the terminal tick. Gesture elapsed time uses
+the virtual clock from the preceding parked frame.
+Each native queue holds up to 256 records per tick. A private observation can
+collect up to 4,096 records of each kind across ticks. Overflow fails the trial.
+Ordinary play and replay omit the private sample. If a trial ends before the
+first input, headless replay still verifies its clock, ticks, frames and digest.
+With zero SDL commands, only native pointer motion is allowed in the mapped
+events because some games position the cursor during startup.
 
 Each worker instantiates its own Wasm memory, filesystem, plugin, input queue
 and fixed-rate mixer. Game files are checked against the selected edition.
@@ -132,6 +176,16 @@ During stretches without native ticks, the first timer yield after 250 virtual
 milliseconds supplies a checkpoint for the interactive trace format
 `headless-v1`. Replaying it uses the same rule. Browser recordings retain their
 original clock and boundary behavior.
+
+At each frozen live frame the worker supplies private `native` evidence.
+It contains the fixture identity, SDL commands with their engine step numbers
+since the previous freeze, and a cumulative digest covering virtual ticks,
+clock reads, input polls, commands and native telemetry. Only the digest of
+telemetry leaves the worker on this path. `session.lost` signals an unexpected
+worker failure. ScummBench uses the same profile and verified gesture prefix
+in a fresh worker before continuing. It checks the accumulated commands against
+the complete `headless-v1` recording on finalization. A disposable menu
+preview never adds commands to the live recording.
 
 The worker reconstructs indexed, RGB565 and RGBA game surfaces from full-width
 dirty strips and encodes native resolution PNGs. Cursor sprites, GUI overlays

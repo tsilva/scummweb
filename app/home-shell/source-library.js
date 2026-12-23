@@ -626,7 +626,7 @@ export default function SourceLibrary({ catalog: initialCatalog, artwork: initia
                 <noscript><a href="/#library">Browse the game library</a></noscript>
                 <p role="status">Loading game library…</p>
               </>}
-            </section> : <LibraryView items={groups} heading={libraryHeading} notice={notice}
+            </section> : <LibraryView items={groups} syncCatalog={catalogPending || loading || busy ? null : catalog} heading={libraryHeading} notice={notice}
               onRemove={removeLibraryVersions} onUndo={undoRemoval} removal={removals.at(-1)}
               onAddGame={() => chooseArchive()} importDisabled={disabled} selectedKey={selection || (!isHomePage ? featuredKey : null)}>
               {catalogPending && <noscript><a href="/compatibility">Browse game compatibility</a></noscript>}

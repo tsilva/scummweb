@@ -61,8 +61,33 @@ export function fixture(base, directory, target) {
     if (bytes.length !== size || crc32(bytes) !== crc) throw Error("Wrong game edition for " + target);
     files.push([game.path + "/" + name, bytes]);
   }
+  return identify(base, target, args, files);
+}
+
+// Keep the browser replay server restricted to bundled fixtures. Only the
+// local headless worker may resolve an operator-indexed archive.
+export async function headlessFixture(base, directory, target) {
+  if (!/^local-[a-f0-9]{64}$/.test(target)) return fixture(base, directory, target);
+  const { openLibraryGame } = await import("../../agent-backbone/src/headless-library.js");
+  const { files: archive, engine } = await openLibraryGame(directory, target);
+  const files = [...base.files];
+  const plugins = Object.keys(json("data/plugins/index.json")).sort();
+  const selected = engine ? ["lib" + engine + ".so"] : plugins;
+  for (const name of selected) {
+    if (!plugins.includes(name) || !/^lib[a-z0-9_-]+\.so$/.test(name)) throw Error("Unavailable game engine");
+    files.push(["/data/plugins/" + name, read("data/plugins/" + name)]);
+  }
+  const ini = "[scummvm]\nsavepath=/home/web_user/.local/share/scummvm/saves\nrandom_seed=12345\nsubtitles=true\ngui_return_to_launcher_at_exit=false\n";
+  files.push(["/home/web_user/scummvm.ini", Buffer.from(ini)], ...archive);
+  const args = ["--config=/home/web_user/scummvm.ini", "--no-fullscreen"];
+  if (["grim", "freescape"].includes(engine)) args.push("--renderer=software");
+  args.push("--path=/local-game", "--recursive", "--auto-detect");
+  return identify(base, target, args, files);
+}
+
+function identify(base, target, args, files) {
   const index = files.map(([name, bytes]) => [name, bytes.length, digest(bytes)]);
   const host = ["../scripts/replay/session.mjs", "../web-shell/engine-input.mjs"].map(name => digest(read(name)));
   const identity = digest(JSON.stringify([base.version, host, args, index]));
-  return { target, args, identity, index, files };
+  return { target, args, identity, index, files, host };
 }

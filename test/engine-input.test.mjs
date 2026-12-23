@@ -65,6 +65,18 @@ test("recording unsupported inputs or backwards time never interrupts live play"
 });
 
 
+test("a headless trial may end before any input while retaining its complete clock and checkpoints", () => {
+  const trace = { source: "headless-v1", digest: "a".repeat(64), input: { ...record(), events: [] },
+    tick: 1, commands: [], checks: [[1, 5, 4, 3, 5, 0, 0, 0, 0]] };
+  validate(trace, identity);
+  validate({ ...trace, input: { ...trace.input, events: [[1, ...move]] } }, identity);
+  for (const change of [
+    { source: undefined }, { commands: [[1, "key", 44, 1]] }, { input: record() },
+    { input: { ...trace.input, events: [[1, 4, ...move.slice(1)]] } },
+    { input: { ...trace.input, clock: [] } }, { checks: [] }
+  ]) assert.throws(() => validate({ ...trace, ...change }, identity));
+});
+
 test("the SDL verifier rejects malformed drive commands before invoking Wasm", () => {
   const valid = {
     digest: "a".repeat(64), input: record(), tick: 1,

@@ -4,13 +4,14 @@ import { createRequire } from "node:module";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
+import { replayWitness } from "../../agent-backbone/src/replay-witness.js";
 import { orderedKeyboard, shiftedAscii } from "../../agent-backbone/src/gestures.js";
 import { sampleFrames, indexedFrame } from "../../agent-backbone/src/headless-frame.js";
 import { validate } from "./validate.mjs";
-import { fixture as loadFixture, root } from "./fixtures.mjs";
+import { headlessFixture, root } from "./fixtures.mjs";
 
 const { recording, compiled, js, params, cachedData, base, games, target: game, live, frames } = workerData;
-const fixture = workerData.fixture ?? loadFixture(base, games, game);
+const fixture = workerData.fixture ?? await headlessFixture(base, games, game);
 if (base && recording) validate(recording, fixture.identity);
 const surface = (live || frames) && indexedFrame();
 const display = recording?.display ?? {
@@ -100,12 +101,18 @@ document.baseURI = location.href;
 document.location = location;
 location.toString = () => location.href;
 
-// Only private evaluation workers enable native telemetry. Replay and
-// ordinary headless play never load the evaluation module.
-if (live?.evaluate) {
-  const { enableEvaluation, readEvaluation } = await import("../../agent-backbone/src/evaluation.js");
-  enableEvaluation();
-  live.sample = () => readEvaluation(false);
+// Replay records native telemetry in all modes. Only private trials also
+// forward it to the evaluator at frozen observations.
+if (live?.evaluation) {
+  const { headlessEvaluation } = await import("../../agent-backbone/src/evaluation.js");
+  Object.assign(live, headlessEvaluation(global, live.evaluation));
+}
+
+if (live) {
+  live.witness = replayWitness(fixture.identity);
+  // These are the exact components of the fixture ID. Only virtual paths,
+  // lengths and hashes cross the worker boundary, never the file contents.
+  live.fixture = { version: base.version, host: fixture.host, args: fixture.args, index: fixture.index };
 }
 
 // Use the hosted player's non-modal compatibility notices. A modal before
@@ -116,14 +123,28 @@ global.__scummwebPostCompatibilityWarning = message => console.warn(message);
 const headless = live || recording?.source === "headless-v1";
 const orderedShift = Boolean(live) || (headless && recording?.orderedShift === true);
 const keyboard = orderedShift ? orderedKeyboard() : shiftedAscii;
+const localArchive = fixture.target.startsWith("local-");
+let detectedEngine;
 const M = session({ fixture, canvas, recording,
   ...(live && controller(live, surface, canvas, display.ratio)),
-  ready() { start = wall(); },
+  ready() {
+    if (localArchive && !detectedEngine) throw Error("No game detected in local archive");
+    start = wall();
+  },
   finish(result) {
     if (orderedShift) result.orderedShift = true;
     parentPort.postMessage({ ...result, playMs: wall() - start });
   }
 });
+if (localArchive) {
+  // Use the same native launch signal as the browser. A launcher window
+  // or a detection error is never a successful opening observation.
+  M.print = line => {
+    const match = /^User picked target '.*' \(engine ID '([^']+)'/.exec(line);
+    if (match) detectedEngine = match[1];
+    if (line.startsWith("WARNING: ScummVM could not find any game")) throw Error("No game detected in local archive");
+  };
+}
 if (frames) {
   const boundary = global.__scummwebAgentBoundary;
   let tick = 0, index = 0;
@@ -148,7 +169,14 @@ if (frames) {
     return boundary(done);
   };
 }
-if (live || recording?.source === "headless-v1") checkpointAtYields(M, global);
+if (live) {
+  const millis = global.__scummwebPlayerMillis;
+  global.__scummwebPlayerMillis = () => live.witness.clock(millis());
+  checkpointAtYields(M, global, () => {
+    live.beforeTick?.();
+    live.witness.tick(global);
+  });
+} else if (recording?.source === "headless-v1") checkpointAtYields(M, global);
 M.instantiateWasm = (imports, receive) => {
   const instance = new WebAssembly.Instance(compiled, imports);
   receive(instance, compiled);
@@ -161,8 +189,9 @@ const boot = compileFunction(js, params, { cachedData });
 // no host clipboard. Count the poll without recording any clipboard state.
 const poll = M.scummwebInputPoll;
 M.scummwebInputPoll = packet => {
-  if (packet[0] === 27 && fixture.target.startsWith('zork')) return poll(new Int32Array(10));
+  if (packet[0] === 27 && (fixture.target.startsWith('zork') || detectedEngine === 'glk')) packet = new Int32Array(10);
   const changed = headless && keyboard(packet);
+  live?.witness.poll(packet);
   return poll(packet) || changed;
 };
 boot(M, M.schedule, M.animate, createRequire(import.meta.url), root, root + "scummvm.js", {});

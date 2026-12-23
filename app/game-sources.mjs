@@ -241,6 +241,10 @@ export function removeGameSources(ids) {
   });
 }
 
+export function storedGameSources() {
+  return withGameStore("readonly", (store) => store.getAll());
+}
+
 export async function readGameSources(catalog, officialUrl) {
   let legacy;
   try {
@@ -259,7 +263,7 @@ export async function readGameSources(catalog, officialUrl) {
         // The converted entries are already saved.
       }
     }
-    return await withGameStore("readonly", (store) => store.getAll());
+    return await storedGameSources();
   } catch (error) {
     if (migrated.length) return migrated;
     throw error;

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, CircleCheck, ChevronDown, LoaderCircle, Plus, SlidersHorizontal } from "lucide-react";
 import { GamePoster } from "./library-cards";
+import ScummBenchSync from "./scummbench-sync";
 import GameSelectionLink from "./game-selection-link";
 import { defaultLibraryQuery, libraryFacet, queryLibrary } from "./library-query.mjs";
 import LibraryEditCard from "./library-edit-card";
@@ -13,12 +14,15 @@ import { removableLibraryVersions } from "./library-removal.mjs";
 // Keep browsing choices across client-side game routes in this tab.
 const browsing = { open: false, query: defaultLibraryQuery };
 
-export default function LibraryView({ items, heading, notice, onAddGame, importDisabled, selectedKey,
+export default function LibraryView({ items, syncCatalog, heading, notice, onAddGame, importDisabled, selectedKey,
   onRemove, onUndo, removal, children }) {
   const [open, setOpen] = useState(() => browsing.open);
   const [query, setQuery] = useState(() => browsing.query);
   const toggle = useRef(null);
   const [editing, setEditing] = useState(false);
+  useEffect(() => {
+    if (onRemove && new URLSearchParams(window.location.search).get("connect") === "scummbench") setEditing(true);
+  }, []);
   const [removing, setRemoving] = useState(null);
   const [fadingRemoval, setFadingRemoval] = useState(null);
   const [dismissedRemoval, setDismissedRemoval] = useState(null);
@@ -55,7 +59,7 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
   function finishEditing() {
     setEditing(false);
     setRemoving(null);
-    (hasImportedGames ? editButton.current : toggle.current)?.focus({ preventScroll: true });
+    editButton.current?.focus({ preventScroll: true });
   }
 
   async function removeVersions(item, versions) {
@@ -86,12 +90,13 @@ export default function LibraryView({ items, heading, notice, onAddGame, importD
           <SlidersHorizontal size={17} aria-hidden="true" />
           <ChevronDown size={16} aria-hidden="true" className={open ? "is-open" : undefined} />
         </button>
-        {onRemove && (hasImportedGames || editing) && <button ref={editButton} type="button" className={`secondary-button library-edit-toggle${editing ? " library-edit-done" : ""}`}
+        {onRemove && <button ref={editButton} type="button" className={`secondary-button library-edit-toggle${editing ? " library-edit-done" : ""}`}
           aria-pressed={editing} disabled={importDisabled} onClick={editing ? finishEditing : editLibrary}>
           {editing && <Check size={17} aria-hidden="true" />}{editing ? "Done" : "Manage library"}
         </button>}
       </div>
       {editing && <p className="library-edit-help" role="status">Remove imported games without deleting game files or saves. Included games stay in your library.</p>}
+      {onRemove && <ScummBenchSync items={items} catalog={syncCatalog} disabled={importDisabled} editing={editing} />}
       <div id="library-controls" className="library-controls" hidden={!open}
         onKeyDown={(event) => {
           if (event.key === "Escape") {

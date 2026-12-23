@@ -91,3 +91,28 @@ test('spectator previews are bounded, skip missing surfaces and never replace th
   short(125);
   assert.equal(captures, 6);
 });
+
+test('continuous native replay digests bind input timing, polls and telemetry across freezes', async () => {
+  const { replayWitness } = await import('../src/replay-witness.js');
+  const run = (clock = 9, event = 1, value = 3) => {
+    const witness = replayWitness('fixture');
+    witness.step([]);
+    witness.step([['button', 1, 1]]);
+    witness.clock(clock);
+    witness.clock(9);
+    const packet = new Int32Array([event, 1, 2]);
+    witness.poll(packet);
+    packet.fill(0);
+    witness.tick({ performance: { now: () => 10 }, __scummwebGameTelemetry: { value } });
+    const first = witness.freeze();
+    witness.step([['button', 1, 0]]);
+    return [first, witness.freeze()];
+  };
+  const baseline = run();
+  assert.deepEqual(run(), baseline);
+  assert.deepEqual(baseline.map(point => point.commands), [[[2, 'button', 1, 1]], [[3, 'button', 1, 0]]]);
+  for (const other of [run(8), run(9, 2), run(9, 1, 4)]) {
+    assert.notEqual(other[0].digest, baseline[0].digest);
+    assert.notEqual(other[1].digest, baseline[1].digest);
+  }
+});

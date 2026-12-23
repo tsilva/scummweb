@@ -48,13 +48,13 @@ export async function createHeadlessPool(games) {
   const js = glue.toString();
   const params = ['Module', 'setTimeout', 'requestAnimationFrame', 'require', '__dirname', '__filename', 'module'];
   const cachedData = compileFunction(js, params, { produceCachedData: true }).cachedData;
-  function launch(target, recording, frames, warmup, abort, video, evaluate = false, history) {
+  function launch(target, recording, frames, warmup, abort, video, evaluation, history) {
     abort?.throwIfAborted();
     const { port1, port2 } = new MessageChannel();
     const signal = new Int32Array(new SharedArrayBuffer(4));
     const worker = new Worker(new URL('../../scripts/replay/worker.mjs', import.meta.url), {
       workerData: { compiled, js, params, cachedData, base, games, target, recording, frames,
-        live: recording ? null : { port: port2, signal, warmup, evaluate, history },
+        live: recording ? null : { port: port2, signal, warmup, evaluation, history },
         video: video && { port: port2, signal, interval: video.interval } },
       transferList: recording && !video ? [] : [port2], stdout: true, stderr: true
     });
@@ -117,19 +117,23 @@ export async function createHeadlessPool(games) {
         pending = null;
       }
     }
-    return { request, close };
+    return { request, close, get lost() { return Boolean(failure && !closing); } };
   }
   return {
     async start(target, warmup, abort, evaluate = false, startup = [], { history = false } = {}) {
-      const session = launch(target, null, null, warmup, abort, undefined, evaluate,
+      const evaluation = evaluate && { deferFirst: startup.length > 0, condition: evaluate.condition };
+      const session = launch(target, null, null, warmup, abort, undefined, evaluation,
         history && { startup: startup.length > 0 });
       try {
         let first = await session.request();
         const driver = inputProfile(target).menu
-          ? menuPreview(() => launch(target, null, null, warmup, abort, undefined, evaluate), first, session)
+          ? menuPreview(() => launch(target, null, null, warmup, abort), first, session)
           : { act: session.request, close: session.close };
-        if (startup.length) first = await driver.act(planGestures(target, startup, first));
-        return { first, ...driver,
+        if (startup.length && !first.stop) {
+          const opening = await driver.act(planGestures(target, startup, first));
+          first = { ...opening, fixture: first.fixture };
+        }
+        return { first, ...driver, get lost() { return session.lost; },
           async readFrames(times) {
             if (!history || !Array.isArray(times) || !times.length || times.length > 8 ||
                 !times.every((t, i) => Number.isSafeInteger(t) && t >= 0 && (!i || t >= times[i-1])))

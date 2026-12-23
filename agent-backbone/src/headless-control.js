@@ -75,7 +75,7 @@ export function stepPreviews(ms, surface, port) {
 
 // Park inside the synchronous engine boundary. No timer, audio or virtual
 // clock work is possible while the player owns the turn.
-export function controller({ port, signal, warmup, sample, history }, surface, canvas, ratio) {
+export function controller({ port, signal, warmup, sample, shouldStop, witness, fixture, history }, surface, canvas, ratio) {
   const inputs = [];
   const state = inputState();
   const frames = history && frameHistory();
@@ -86,25 +86,29 @@ export function controller({ port, signal, warmup, sample, history }, surface, c
     drive() {
       while (pending.queue.length && pending.queue[0].ms <= performance.now() - start)
         inputs.push(pending.queue.shift().input);
+      witness?.step(inputs);
     },
     stopping() {
       start ??= performance.now();
       if (++tick > 200000) throw Error('Tick limit');
       const elapsed = performance.now() - start;
+      const interrupted = pending.queue.length > 0 || elapsed < pending.ms;
+      const stop = shouldStop?.() ? { elapsed_ms: elapsed, interrupted } : null;
       if (frames && origin !== undefined) frames.sample(performance.now() - origin, surface);
-      if (pending.queue.length || elapsed < pending.ms) {
+      if (!stop && interrupted) {
         preview?.(elapsed);
         return false;
       }
-      if (frames && origin === undefined && !skipOpening) {
+      if (frames && origin === undefined && (!skipOpening || stop)) {
         origin = performance.now();
         frames.sample(0, surface);
       }
       skipOpening = false;
       const before = process.hrtime.bigint();
       const frame = surface.capture();
-      port.postMessage({ ...frame, tick, ...(origin !== undefined && { history: frames.bounds() }),
-        ...(sample && { evaluation: sample() }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
+      port.postMessage({ ...frame, tick, ...(origin !== undefined && { history: frames.bounds() }), ...(fixture && { fixture }), ...(witness && { native: witness.freeze() }),
+        ...(sample && { evaluation: sample(), stop }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
+      fixture = undefined;
       let message;
       for (;;) {
         while (!Atomics.exchange(signal, 0, 0)) Atomics.wait(signal, 0, 0);
@@ -116,6 +120,7 @@ export function controller({ port, signal, warmup, sample, history }, surface, c
         catch { port.postMessage({ samples: null }); }
       }
       if (message === 'finish') return true;
+      if (stop) throw Error('Cannot resume a terminal tick');
       pending = scheduleActions(message.preview ? message.actions : message, frame, canvas, ratio, state);
       preview = message.preview ? stepPreviews(pending.ms, surface, port) : undefined;
       start = performance.now();
@@ -127,11 +132,14 @@ export function controller({ port, signal, warmup, sample, history }, surface, c
 // Some engines wait for input inside a cutscene without completing a
 // native tick. In interactive traces only, checkpoint at a timer yield
 // after 250 virtual ms without a tick. Reproduce the same boundary in replay.
-export function checkpointAtYields(M, host) {
+export function checkpointAtYields(M, host, beforeTick) {
   let last;
   const boundary = host.__scummwebAgentBoundary;
   host.__scummwebAgentBoundary = host.__scummwebAgentFrameBoundary = done => {
-    if (done) last = host.performance.now();
+    if (done) {
+      last = host.performance.now();
+      beforeTick?.();
+    }
     return boundary(done);
   };
   const schedule = M.schedule;
