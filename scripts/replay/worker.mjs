@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
+import { shiftedAscii } from "../../agent-backbone/src/gestures.js";
 import { sampleFrames, indexedFrame } from "../../agent-backbone/src/headless-frame.js";
 import { validate } from "./validate.mjs";
 import { fixture as loadFixture, root } from "./fixtures.mjs";
@@ -107,6 +108,9 @@ if (live?.evaluate) {
   live.sample = () => readEvaluation(false);
 }
 
+// Use the hosted player's non-modal compatibility notices. A modal before
+// the first frame would otherwise block all input, including the initial poll.
+global.__scummwebPostCompatibilityWarning = message => console.warn(message);
 const M = session({ fixture, canvas, recording,
   ...(live && controller(live, surface, canvas, display.ratio)),
   ready() { start = wall(); },
@@ -147,4 +151,12 @@ M.instantiateWasm = (imports, receive) => {
 // Run only the locally built, pinned Emscripten glue. No executable code
 // or paths are accepted from the recording.
 const boot = compileFunction(js, params, { cachedData });
+// GLK emits clipboard change notifications in an isolated document with
+// no host clipboard. Count the poll without recording any clipboard state.
+const poll = M.scummwebInputPoll;
+M.scummwebInputPoll = packet => {
+  if (packet[0] === 27 && fixture.target.startsWith('zork')) return poll(new Int32Array(10));
+  const changed = (live || recording?.source === 'headless-v1') && shiftedAscii(packet);
+  return poll(packet) || changed;
+};
 boot(M, M.schedule, M.animate, createRequire(import.meta.url), root, root + "scummvm.js", {});

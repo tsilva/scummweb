@@ -3,6 +3,43 @@ import { compileFunction } from 'node:vm';
 import { isDeepStrictEqual } from 'node:util';
 import { runtime } from '../../scripts/replay/fixtures.mjs';
 
+import { inputProfile, planGestures } from './gestures.js';
+export { inputProfile, planGestures };
+
+// Some original interfaces draw their menu only while a button is down.
+// Show that exact unlabelled frame from an isolated copy, never a speculative
+// click on the live game. A later selection is one complete drag on the live
+// worker. Escape simply dismisses the preview. Reject divergent copies.
+function menuPreview(launch, first, session) {
+  const history = [];
+  let current = first, preview;
+  const close = async () => { await Promise.all([session.close(), preview?.close()]); };
+  return {
+    close,
+    async act(actions, observe) {
+      current = await session.request(actions, observe);
+      history.push(actions);
+      return current;
+    },
+    async menu(gesture) {
+      preview = launch();
+      const timeout = setTimeout(preview.close, 40000);
+      try {
+        let frame = await preview.request();
+        for (const actions of history) frame = await preview.request(actions);
+        if (frame.tick !== current.tick || !isDeepStrictEqual(frame.png, current.png))
+          throw Error('Menu preview could not reproduce the current frame');
+        // End the disposable worker while parked, without sending the
+        // release over a potentially active menu item.
+        const release = gesture.queue.at(-1);
+        if (release.input[0] !== 'button' || release.input[2] !== 0) throw Error('Invalid menu gesture');
+        const held = await preview.request([{ ...gesture, ms: release.ms, queue: gesture.queue.slice(0, -1) }]);
+        if (held.width !== current.width || held.height !== current.height) throw Error('Menu dimensions changed');
+        return { ...current, png: held.png };
+      } finally { clearTimeout(timeout); await preview.close(); preview = undefined; }
+    }
+  };
+}
 export const inputCapabilities = ['mouse', 'keyboard'];
 
 export async function createHeadlessPool(games) {
@@ -77,11 +114,15 @@ export async function createHeadlessPool(games) {
     return { request, close };
   }
   return {
-    async start(target, warmup, abort, evaluate = false) {
+    async start(target, warmup, abort, evaluate = false, startup = []) {
       const session = launch(target, null, null, warmup, abort, undefined, evaluate);
       try {
-        const first = await session.request();
-        return { first, act: session.request, close: session.close,
+        let first = await session.request();
+        const driver = inputProfile(target).menu
+          ? menuPreview(() => launch(target, null, null, warmup, abort, undefined, evaluate), first, session)
+          : { act: session.request, close: session.close };
+        if (startup.length) first = await driver.act(planGestures(target, startup, first));
+        return { first, ...driver,
           async finish() {
             const { playMs, ...recording } = await session.request('finish');
             return { ...recording, source: 'headless-v1' };

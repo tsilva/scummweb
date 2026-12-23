@@ -1,3 +1,4 @@
+import { validScanCode } from '../../agent-backbone/src/gestures.js';
 import { createEngineInput } from "../../web-shell/engine-input.mjs";
 
 const int = (v, min, max) => Number.isSafeInteger(v) && v >= min && v <= max;
@@ -24,7 +25,7 @@ export function validate(recording, identity) {
     if (!Array.isArray(row) || row.length !== 4) throw Error("Invalid SDL command");
     const [step, kind, x, y] = row;
     if (!int(step, previous, 100000000) || !(
-      (kind === "key" && (int(x, 4, 82) || x === 225) && int(y, 0, 1)) ||
+      (kind === "key" && validScanCode(x) && int(y, 0, 1)) ||
       (kind === "button" && int(x, 1, 5) && int(y, 0, 1)) ||
       (kind === "move" && int(x, 0, 32767) && int(y, 0, 32767))
     )) throw Error("Invalid SDL input");

@@ -13,10 +13,45 @@ function chunk(type, bytes) {
 // palette. Keep indices so a palette-only fade also changes the next capture.
 // This is the game surface, without the launcher overlay or pointer sprite.
 export function indexedFrame() {
-  let width, height, indices, palette, plane, colorsTexture;
+  let width, height, indices, palette, plane, colorsTexture, rgb, overlay;
   return {
     upload(texture, target, level, x, y, w, h, format, type, data) {
-      if (!data || level || type !== 5121) return;
+      if (!data || level) return;
+      // Software renderers upload full-width rows of RGB565 or RGBA.
+      // The SDL overlay and cursor have independent textures.
+      if (w === 1280 && h === 960 && format === 6408) overlay = texture;
+      if (texture === overlay && overlay) return;
+      if (w >= 160 && !x &&
+          ((format === 6407 && type === 33635) || (format === 6408 && type === 5121 && (h > 1 || texture === plane)))) {
+        if (texture !== plane) {
+          if (y || h < 100 || w > 2048 || h > 1536) return;
+          plane = texture;
+          width = w;
+          height = h;
+          indices = palette = colorsTexture = undefined;
+          rgb = Buffer.alloc((w * 3 + 1) * h);
+        }
+        if (!rgb || y < 0 || y + h > height || w !== width) return;
+        const packed = type === 33635;
+        for (let row = y, i = 0; row < y + h; row++) {
+          let offset = (w * 3 + 1) * row + 1;
+          for (let col = 0; col < w; col++) {
+            if (packed) {
+              const n = data[i++];
+              rgb[offset++] = (n >> 11) * 255 / 31;
+              rgb[offset++] = ((n >> 5) & 63) * 255 / 63;
+              rgb[offset++] = (n & 31) * 255 / 31;
+            } else {
+              rgb[offset++] = data[i++];
+              rgb[offset++] = data[i++];
+              rgb[offset++] = data[i++];
+              i++;
+            }
+          }
+        }
+        return;
+      }
+      if (type !== 5121) return;
       if (format === 6408 && w === 256 && h === 1) {
         // A newly allocated game plane is immediately followed by its
         // palette. A cursor may upload a different palette in the same tick.
@@ -34,16 +69,23 @@ export function indexedFrame() {
         colorsTexture = palette = undefined;
         width = w;
         height = h;
+        rgb = undefined;
         indices = Buffer.alloc(w * h);
       }
       indices.set(data.subarray(0, w * h), y * w);
     },
     capture() {
-      if (!indices || palette?.length !== 1024) throw Error('No indexed frame');
+      if (!rgb && (!indices || palette?.length !== 1024)) throw Error('No indexed frame');
       const header = Buffer.alloc(13);
       header.writeUInt32BE(width);
       header.writeUInt32BE(height, 4);
       header[8] = 8;
+      if (rgb) {
+        header[9] = 2;
+        const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header),
+          chunk('IDAT', deflateSync(rgb, { level: 1 })), chunk('IEND', Buffer.alloc(0))]);
+        return { width, height, png };
+      }
       header[9] = 3;
       const colors = Buffer.alloc(768);
       for (let i = 0; i < 256; i++) palette.copy(colors, 3 * i, 4 * i, 4 * i + 3);

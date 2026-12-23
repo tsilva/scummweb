@@ -36,10 +36,18 @@ export function fixture(base, directory, target) {
   const files = [...base.files];
   const plugin = "data/plugins/lib" + game.engineId + ".so";
   files.push(["/" + plugin, read(plugin)]);
-  const ini = read("scummvm.ini").toString().replace("[scummvm]", "[scummvm]\nrandom_seed=12345");
+  let ini = read("scummvm.ini").toString().replace("[scummvm]", "[scummvm]\nrandom_seed=12345");
+  // The headless image is the raw game plane. Disable letterboxing for
+  // native aspect ratios that do not match the SDL window.
+  if (['hires1','myst-demo','phantasmagoria-demo','zork1','zork2','zork3'].includes(target))
+    ini = ini.replace('[' + target + ']', '[' + target + ']\nstretch_mode=stretch');
   files.push(["/home/web_user/scummvm.ini", Buffer.from(ini)]);
-  const skip = game.skipIntro;
   const args = ["--config=/home/web_user/scummvm.ini", "--no-fullscreen"];
+  // Headless sessions need a rendered software surface, not GPU draw calls.
+  if (['grim', 'freescape'].includes(game.engineId)) args.push('--renderer=software');
+  // The EMI demo checkpoint requires a save section absent on a cold
+  // software-renderer start. Start that edition from its original intro.
+  const skip = target === 'monkey4-demo' ? undefined : game.skipIntro;
   if (skip?.strategy === "save-slot") {
     args.push("--save-slot=" + skip.slot);
     for (const file of skip.saveFiles)

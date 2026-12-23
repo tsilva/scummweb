@@ -85,15 +85,31 @@ test browser installed, run `node --test --test-concurrency=1 agent-backbone/int
 Native macOS window tests additionally require `SCUMMWEB_TEST_NATIVE_VIEWER=1`.
 No model calls, game assets or personal run data belong in the fixtures.
 
-## Stateful input
+## Player input v2
 
-ScummBench decodes the four player tuples. The backbone validates absolute
-mouse and keyboard states and computes transitions per game. Move before
-changing buttons so a release can finish a drag. Wait and capture preserve
-held state. Headless input scales to
-the engine surface and uses SDL codes. A press allows 80 ms for polling,
-other input transitions allow 16 ms. Headless screenshots read a parked
-frame and never request an extra tick.
+ScummBench decodes seven tuples into hover (`mm`), click (`mc`), drag (`md`),
+key or chord (`kp`), text (`kt`), wait (`w`) and capture (`s`). Its public MCP
+returns an opening image and a final observation for every batch.
+`agent-backbone/src/gestures.js` owns the physical key maps, timing and
+per-edition control names. Aliases identify fixed bindings. Nothing in this
+path inspects the scene to pick a target or action.
+
+`planGestures` checks the entire batch before the first SDL command, including
+bounds, alias expansion, duplicate physical keys and the 20 second budget.
+Each gesture starts and ends with all keys and buttons released. The cursor
+stays at its destination. The scheduler interpolates drags and supplies
+press, dwell and release times. A failed dispatch retires its isolated worker.
+Waiting advances game time. Capturing reads the parked frame without a tick.
+The old absolute input adapter remains available to diagnostic callers only.
+
+For hold menus, an isolated worker reproduces the current tick and
+image from the session history. It shows the game's own held-button image
+and is discarded immediately. The live worker stays parked with no held input.
+ScummBench remembers the preview location until a left click becomes a single
+drag from there with the edition's native button, or Escape cancels without advancing. Reproduction failure
+stops the operation. Longer sessions take longer to reproduce.
+The private MCP journal keeps the returned image. Replay checkpoints always
+refer to the live game.
 
 ## Headless development sessions
 
@@ -112,10 +128,15 @@ milliseconds supplies a checkpoint for the interactive trace format
 `headless-v1`. Replaying it uses the same rule. Browser recordings retain their
 original clock and boundary behavior.
 
-The worker reconstructs indexed game surfaces from full-width dirty strips and
-their own palettes. It encodes the native resolution PNG on a turn boundary.
-Cursor sprites, GUI overlays, scaling effects and true-color surfaces are
-outside this diagnostic. Inspect frames for menus, black screens or stale
+The worker reconstructs indexed, RGB565 and RGBA game surfaces from full-width
+dirty strips and encodes native resolution PNGs. Cursor sprites, GUI overlays
+and scaling effects are outside this diagnostic. Grim and Freescape use the
+software renderer. The Escape from Monkey Island demo starts at the original
+intro because its bundled save cannot load on a cold software-renderer start.
+The player waits through initial blank frames on selected editions. Broken
+Sword's demo requires Escape to dismiss its black splash. The player records
+this startup press and release before the first observation.
+Inspect frames for menus, black screens or stale
 content before treating a game as playable. A matching replay alone cannot
 establish useful gameplay. ScummBench compares the recorded native trace and
 every captured PNG in a fresh worker. The standalone replay CLI checks the

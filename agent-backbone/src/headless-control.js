@@ -16,6 +16,17 @@ export function scheduleActions(actions, frame, canvas, ratio, state = inputStat
   let ms = 0;
   const add = (...input) => queue.push({ ms, input });
   for (const action of actions) {
+    if (action.type === 'gesture') {
+      for (const event of action.queue) {
+        const [kind, x, y] = event.input;
+        const input = kind === 'move'
+          ? ['move', Math.round(x * canvas.width / ratio / frame.width), Math.round(y * canvas.height / ratio / frame.height)]
+          : event.input;
+        queue.push({ ms: ms + event.ms, input });
+      }
+      ms += action.ms;
+      continue;
+    }
     if (action.type === 'wait') { ms += action.ms; continue; }
     if (action.type === 'mouse' || action.type === 'keyboard') {
       const events = transitions(state, action);
