@@ -39,8 +39,11 @@ export async function savedLibrary(catalog, read) {
   return { ids: [...ids].sort(), selection: scummbenchSelection(items) };
 }
 
-// Store just the file handle. No folder grant, save data or game archive.
-export async function selectionHandle(value) {
+// Keep the two opt-in local transports separate in browser storage.
+export const selectionHandle = value => setting("file", value);
+export const playerLink = value => setting("player", value);
+
+async function setting(key, value) {
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open("scummweb.scummbench", 1);
     request.onupgradeneeded = () => request.result.createObjectStore("settings");
@@ -51,7 +54,7 @@ export async function selectionHandle(value) {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction("settings", value === undefined ? "readonly" : "readwrite");
       const store = tx.objectStore("settings");
-      const request = value === undefined ? store.get("file") : value ? store.put(value, "file") : store.delete("file");
+      const request = value === undefined ? store.get(key) : value ? store.put(value, key) : store.delete(key);
       tx.oncomplete = () => resolve(request.result);
       tx.onabort = () => reject(tx.error);
     });
@@ -78,4 +81,29 @@ export async function writeSelection(handle, selection, initial = false) {
     await stream.abort().catch(() => {});
     throw error;
   }
+}
+
+export function newPlayerLink(input) {
+  const match = /^([1-9]\d{0,4})-([a-f0-9]{24})$/.exec(input.trim());
+  if (!match || Number(match[1]) > 65535) throw Error("Invalid pairing code");
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
+  return { link: { port: Number(match[1]), token }, code: match[2] };
+}
+
+export async function sendSelection({ port, token, disconnect }, selection, code) {
+  if (!Number.isInteger(port) || port < 1 || port > 65535 || !/^[a-f0-9]{64}$/.test(token))
+    throw Error("Invalid local player");
+  const response = await fetch(`http://127.0.0.1:${port}/api/library/sync`, {
+    method: "POST", mode: "cors", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+    signal: AbortSignal.timeout(code ? 60000 : 8000),
+    headers: {
+      "Content-Type": "application/json", Authorization: `Bearer ${token}`,
+      ...(code && { "X-ScummBench-Pair": code }),
+    },
+    body: JSON.stringify(disconnect ? { disconnect: true } :
+      { format: selection.format, fingerprints: selection.fingerprints }),
+  });
+  if (response.status === 403) return false;
+  if (response.status !== 204) throw Error("Local player unavailable");
+  return true;
 }

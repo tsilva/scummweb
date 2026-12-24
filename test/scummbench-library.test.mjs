@@ -149,3 +149,35 @@ test("static bridge sends only the opted-in catalog to the exact ScummBench pare
   events.storage({ key: catalogKey });
   assert.equal(messages.at(-1).ids, null);
 });
+
+test("the paired transport sends only fingerprints to a literal loopback port and never follows redirects", async t => {
+  const { newPlayerLink, sendSelection } = await import("../app/scummbench-library.mjs");
+  const suffix = "a".repeat(24);
+  for (const port of ["0", "65536", "127.0.0.1:80", "8080/path", "123@evil.test"]) {
+    assert.throws(() => newPlayerLink(port + "-" + suffix));
+  }
+  const { link, code } = newPlayerLink(" 47833-" + suffix + "\n");
+  assert.match(link.token, /^[a-f0-9]{64}$/);
+  assert.ok(!Object.hasOwn(link, "code"));
+  const selection = { format: "scummweb-selection-v1", fingerprints: ["c".repeat(64)] };
+  const requests = [];
+  let status = 204;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, "http://127.0.0.1:47833/api/library/sync");
+    assert.equal(options.credentials, "omit");
+    assert.equal(options.referrerPolicy, "no-referrer");
+    assert.equal(options.redirect, "error");
+    assert.equal(options.headers.Authorization, "Bearer " + link.token);
+    requests.push([JSON.parse(options.body), options.headers["X-ScummBench-Pair"]]);
+    return { status };
+  });
+  assert.ok(await sendSelection(link, { ...selection, name: "private.zip" }, code));
+  assert.ok(await sendSelection(link, selection));
+  assert.ok(await sendSelection({ ...link, disconnect: true }));
+  assert.deepEqual(requests, [[selection, suffix], [selection, undefined], [{ disconnect: true }, undefined]]);
+  status = 403;
+  assert.equal(await sendSelection(link, selection), false);
+  status = 503;
+  await assert.rejects(sendSelection(link, selection));
+  await assert.rejects(sendSelection({ ...link, port: "123@evil.test" }, selection));
+});

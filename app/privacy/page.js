@@ -40,10 +40,11 @@ export default function PrivacyPage() {
           You can stop sharing in <strong>Manage library</strong>.
         </p>
         <p>
-          Connecting a local player separately lets ScummWEB remember and update a file you choose on your
-          computer. The file lists archive fingerprints so the player can find matching games.
-          Disconnecting the local player clears that list and forgets the file. Clearing browser data alone
-          leaves the file on disk. Neither connection uploads game files or saves.
+          Pairing a local player stores a connection key and port in this browser. ScummWEB sends archive
+          fingerprints to the paired dashboard on this computer so it can find matching games in your
+          chosen folder. You can also choose a file for ScummWEB to update directly on supported browsers.
+          Disconnecting clears the selection when the player or file is available. Clearing browser data
+          alone leaves the selection on disk. These connections never upload your games or saves.
         </p>
       </section>
 

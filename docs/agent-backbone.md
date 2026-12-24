@@ -123,11 +123,25 @@ games and recognized saved imports on scummbench.tsilva.eu in this browser
 profile. The embedded ScummWEB page shares catalog IDs with that site through
 browser messaging. **Disconnect ScummBench** removes that selection.
 
-Agent play needs local access to the original ZIPs and ISOs. Choose
-**Connect local player** and save `scummweb-library.json` in the archive
-folder. Set the local ScummBench dashboard's `library` setting or the
-`SCUMMBENCH_LIBRARY` environment variable to the folder's absolute path.
-ScummWEB updates the fingerprint selection when you change your library.
+For agent play, keep the original ZIPs and ISOs in a trusted, writable
+folder. Start the local dashboard with `scummbench dashboard --library
+/absolute/archives` or set its private `library` setting. Use the same port
+each time. Open the printed 127.0.0.1 address, choose **Pair local player**
+and copy the five-minute code. Under **Manage library** on
+[ScummWEB](https://scummweb.tsilva.eu/?connect=scummbench#library), paste
+the code and choose **Pair local player**. Allow local network access if
+prompted. This works independently of the hosted catalog connection.
+
+The paired browser sends the current fingerprint list to the dashboard
+when you change the saved library. The dashboard writes
+`scummweb-library.json` beside your originals. When offline, the last list
+remains active until ScummWEB retries with the library open. **Disconnect
+paired player** clears the list on reconnection. The dashboard can also
+revoke the link. Replacing a pairing invalidates the previous browser key.
+
+Alternatively, on browsers with file writing, choose **Connect local player**
+and save `scummweb-library.json` in the archive folder. Point the dashboard
+or stdio MCP at the same folder with `SCUMMBENCH_LIBRARY`.
 Remote links, browser permissions, paths, game bytes and saves
 stay out of the file. Reimport a legacy entry if it has no fingerprint.
 
@@ -136,7 +150,7 @@ writes an empty selection and forgets the handle. Keep the lookup cache
 `.scummbench-sync.json` private. Selection changes apply on discovery and
 launch. Keep the same game selected for recovery and replay.
 
-Browsers without direct file writing offer **Download local selection**.
+For a manual snapshot, browsers without direct file writing offer **Download local selection**.
 Refresh this snapshot and run `scummbench library --games DIR --manifest FILE`
 after changes. The automatic selection takes precedence over manual indexing.
 

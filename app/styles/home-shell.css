@@ -1969,3 +1969,12 @@ html:not([data-playback="supported"][data-save-storage="checking"]) .hero-action
 }
 .bench-sync p { color: var(--ink-muted); margin: 0.65rem 0; }
 .bench-sync .secondary-button { margin: 0 0.5rem 0.25rem 0; }
+.bench-sync input {
+  max-width: 100%;
+  margin: 0 0.5rem 0.25rem 0;
+  padding: 0.65rem 0.8rem;
+  color: inherit;
+  background: var(--surface-low);
+  border: 1px solid var(--ghost-border);
+  border-radius: 0.4rem;
+}

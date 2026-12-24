@@ -698,7 +698,8 @@ test("local game changes and history restoration keep metadata and structured da
 test("ScummBench links are opt-in, update outside edit mode and disconnect independently", async () => {
   const values = new Map(), hooks = [], effects = [];
   const file = { name: "scummweb-library.json", requestPermission: async () => "granted" };
-  let handle, projection, written, cursor;
+  let handle, projection, written, cursor, player, offline, retry;
+  const sent = [];
   const Sync = await component("scummbench-sync", {
     react: {
       useState(value) {
@@ -714,6 +715,13 @@ test("ScummBench links are opt-in, update outside edit mode and disconnect indep
     },
     "../scummbench-library.mjs": {
       catalogKey: "shared", selectionFile: file.name,
+      newPlayerLink: () => ({ link: { port: 47833, token: "private" }, code: "once" }),
+      playerLink: async value => value === undefined ? player : (player = value),
+      sendSelection: async (link, selection, code) => {
+        if (offline) throw Error("offline");
+        sent.push([link.disconnect ? "disconnect" : selection.fingerprints.join(","), code]);
+        return true;
+      },
       scummbenchSelection: () => ({ fingerprints: [] }),
       savedLibrary: async () => projection,
       selectionHandle: async value => value === undefined ? handle : (handle = value),
@@ -723,7 +731,8 @@ test("ScummBench links are opt-in, update outside edit mode and disconnect indep
       },
     },
   }, {
-    window: { addEventListener() {}, showSaveFilePicker: async () => file },
+    document: { hidden: false },
+    window: { addEventListener() {}, showSaveFilePicker: async () => file, setInterval(fn) { retry = fn; } },
     navigator: { locks: { request: async (_, action) => action() } },
     localStorage: {
       getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value),
@@ -739,13 +748,18 @@ test("ScummBench links are opt-in, update outside edit mode and disconnect indep
     for (const effect of effects.splice(0)) effect();
     await new Promise(resolve => setImmediate(resolve));
     function find(node, label) {
+      if (node?.type === "input" && node.props["aria-label"] === label) return node;
       if (node?.type === "button" && node.props.children === label) return node;
       for (const child of [].concat(node?.props?.children ?? [])) {
         const found = find(child, label);
         if (found) return found;
       }
     }
-    return label => find(tree, label).props.onClick();
+    return (label, text) => {
+      const props = find(tree, label).props;
+      assert.ok(!props.disabled);
+      return text ? props.onChange({ target: { value: text } }) : props.onClick();
+    };
   }
   await render(true);
   const click = await render(true);
@@ -767,4 +781,41 @@ test("ScummBench links are opt-in, update outside edit mode and disconnect indep
   assert.deepEqual(written, []);
   assert.equal(handle, null);
   assert.equal(values.size, 0);
+  assert.deepEqual(sent, []);
+
+  (await render(true))("Local pairing code", "47833-" + "a".repeat(24));
+  await (await render(true))("Pair local player");
+  assert.deepEqual(sent, [["hash", "once"]]);
+  assert.ok(![...values.values()].includes("private"));
+  offline = true;
+  await render(false, false);
+  await render(false, false);
+  assert.equal(sent.length, 1);
+  retry();
+  await render(false, false);
+  offline = false;
+  retry();
+  await render(false, false);
+  assert.deepEqual(sent.at(-1), ["", undefined]);
+  await render(true, false);
+  assert.deepEqual(sent.at(-1), ["hash", undefined]);
+  offline = true;
+  await (await render(true))("Disconnect paired player");
+  assert.equal(player.disconnect, true);
+  offline = false;
+  await render(false, false);
+  assert.deepEqual(sent.at(-1), ["disconnect", undefined]);
+  assert.equal(player, null);
+  assert.equal(values.size, 0);
+  await render(true, false);
+  assert.equal(sent.length, 4);
+
+  (await render(true))("Local pairing code", "47833-" + "a".repeat(24));
+  await (await render(true))("Pair local player");
+  offline = true;
+  await render(false, false);
+  await (await render(false))("Forget offline link");
+  assert.equal(player, null);
+  assert.equal(values.size, 0);
+  assert.equal(sent.length, 5);
 });
