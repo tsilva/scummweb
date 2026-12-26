@@ -39,7 +39,9 @@ test("browser export selects a moved ZIP without exporting file names, URLs, IDs
   assert.deepEqual(await indexLibrary(root, manifest), { missing: 0, unreadable: 1 });
   const target = "local-" + source.fingerprint;
   assert.deepEqual(await listLibrary(root), [{ target, slug: "the-secret-of-monkey-island" }]);
-  assert.deepEqual(await openLibraryGame(root, target), { engine: "scumm", files: [["/local-game/story.dat", Uint8Array.of(42)]] });
+  assert.deepEqual(await openLibraryGame(root, target), {
+    slug: "the-secret-of-monkey-island", engine: "scumm", files: [["/local-game/story.dat", Uint8Array.of(42)]]
+  });
   await indexLibrary(root);
   assert.deepEqual((await listLibrary(root)).map(g => g.slug).sort(), ["the-secret-of-monkey-island", "the-secret-of-monkey-island-demo"]);
   await writeFile(game, await archive(43));
