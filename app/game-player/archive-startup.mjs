@@ -33,18 +33,42 @@ export function createArchiveStartup() {
       let timer;
       let disposed = false;
 
-      function restartTimer() {
-        if (frameBoot.graphicsLost || disposed) return;
-        window.clearTimeout(timer);
+      const page = window.document;
+      let remaining = idleTimeoutMs;
+      let startedAt;
+
+      function onVisibilityChange() {
+        if (page?.hidden) {
+          if (timer !== undefined) {
+            remaining = Math.max(0, remaining - (window.performance.now() - startedAt));
+            window.clearTimeout(timer);
+            timer = undefined;
+          }
+          return;
+        }
+        if (timer !== undefined || disposed || frameBoot.graphicsLost || frameBoot.ready || !isCurrent()) return;
+        startedAt = window.performance?.now?.();
         const activeTimer = window.setTimeout(() => {
           if (timer !== activeTimer || frameBoot.ready || !isCurrent()) return;
+          if (page?.hidden) return onVisibilityChange();
+          stopTimer();
           if (onTimeout()) return;
           setError(archiveBootTimeoutMessage);
-        }, idleTimeoutMs);
+        }, remaining);
         timer = activeTimer;
       }
 
+      function restartTimer() {
+        if (frameBoot.graphicsLost || disposed) return;
+        window.clearTimeout(timer);
+        timer = undefined;
+        remaining = idleTimeoutMs;
+        page?.addEventListener("visibilitychange", onVisibilityChange);
+        onVisibilityChange();
+      }
+
       function stopTimer() {
+        page?.removeEventListener("visibilitychange", onVisibilityChange);
         window.clearTimeout(timer);
         timer = undefined;
         frame?.removeEventListener("load", restartTimer);

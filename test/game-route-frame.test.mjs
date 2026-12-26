@@ -1626,3 +1626,45 @@ test("Phantasmagoria's reviewed package limits are confined to its demo target",
     assert.equal(other.archiveOptions[0].expandedLimit, undefined);
   }
 });
+
+test("the archive watchdog counts visible startup time and ignores queued background callbacks", () => {
+  const document = new EventTarget();
+  let time = 0;
+  let id = 0;
+  const timers = new Map();
+  const window = {
+    document, performance: { now: () => time },
+    setTimeout(callback, delay) { timers.set(++id, { callback, delay }); return id; },
+    clearTimeout(key) { timers.delete(key); },
+  };
+  const { createArchiveStartup } = loadArchiveStartup(window);
+  const errors = [];
+  const observer = createArchiveStartup().observeFrame({
+    frame: { addEventListener() {}, removeEventListener() {} }, frameBoot: {},
+    isCurrent: () => true, usesArchive: true, prepared: true,
+    onTimeout: () => false, setError: value => errors.push(value),
+  });
+  const visibility = hidden => {
+    document.hidden = hidden;
+    document.dispatchEvent(new Event("visibilitychange"));
+  };
+  observer.start();
+  const old = timers.get(id);
+  time = 30_000;
+  visibility(true);
+  time += 300_000;
+  old.callback();
+  assert.equal(errors.length, 0);
+  assert.equal(timers.size, 0);
+  visibility(false);
+  assert.equal(timers.get(id).delay, 90_000);
+  old.callback();
+  assert.equal(errors.length, 0);
+  time += 90_000;
+  timers.get(id).callback();
+  assert.equal(errors.length, 1);
+  observer.dispose();
+  visibility(true);
+  visibility(false);
+  assert.equal(timers.size, 0);
+});

@@ -932,7 +932,9 @@ resource reports identify only scripts created by the player, while runtime
 exceptions and failures of those dependencies remain visible.
 
 The startup watchdog reports slow launches while retaining the runtime frame
-and prepared game files. Timeout reports include the pending startup step
+and prepared game files. Its two-minute idle budget pauses while the page
+is hidden and resumes with the remaining time when it becomes visible.
+Timeout reports include the pending startup step
 as `startup_waiting_for`, without adding game file or save details. Frame
 navigation recovery continues while ZIP preparation finishes. A late,
 validated ready signal clears that timeout and cancels its watchdog. With
