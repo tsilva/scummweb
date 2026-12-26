@@ -75,7 +75,7 @@ export function stepPreviews(ms, surface, port) {
 
 // Park inside the synchronous engine boundary. No timer, audio or virtual
 // clock work is possible while the player owns the turn.
-export function controller({ port, signal, warmup, sample, shouldStop, witness, fixture, history }, surface, canvas, ratio) {
+export function controller({ port, signal, warmup, sample, shouldStop, witness, fixture, history, checkpoint }, surface, canvas, ratio) {
   const inputs = [];
   const state = inputState();
   const frames = history && frameHistory();
@@ -106,7 +106,9 @@ export function controller({ port, signal, warmup, sample, shouldStop, witness, 
       skipOpening = false;
       const before = process.hrtime.bigint();
       const frame = surface.capture();
-      port.postMessage({ ...frame, tick, ...(origin !== undefined && { history: frames.bounds() }), ...(fixture && { fixture }), ...(witness && { native: witness.freeze() }),
+      port.postMessage({ ...frame, tick, ...checkpoint?.(),
+        ...(origin !== undefined && { history: frames.bounds() }),
+        ...(fixture && { fixture }), ...(witness && { native: witness.freeze() }),
         ...(sample && { evaluation: sample(), stop }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
       fixture = undefined;
       let message;

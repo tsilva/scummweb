@@ -1,3 +1,4 @@
+import { validateBlocks } from "./headless-trace.mjs";
 import { validScanCode } from '../../agent-backbone/src/gestures.js';
 import { createEngineInput } from "../../web-shell/engine-input.mjs";
 
@@ -10,14 +11,20 @@ export function validate(recording, identity) {
   // A headless trial can end before the first SDL command. Some games
   // position the pointer at startup, producing native motion packets.
   const noCommands = recording.source === "headless-v1" && commands?.length === 0;
-  if ((!noCommands && (!input?.events?.length || !commands?.length)) ||
-      !input?.clock?.length || !int(tick, 1, 200000) ||
+  if ((!noCommands && !commands?.length) || !int(tick, 1, 200000) ||
       !Array.isArray(checks) || checks.length !== tick ||
       !Array.isArray(commands) || commands.length > 100000 ||
       !/^[0-9a-f]{64}$/.test(recording.digest))
     throw Error("Incomplete recording");
-  createEngineInput({ replay: input, identity });
-  if (noCommands && input.events.some(row => row[1] !== 3)) throw Error("Unexpected input without SDL commands");
+  if (input?.version === 2 && recording.source === "headless-v1") {
+    validateBlocks(input, identity, noCommands);
+    const last = checks.at(-1);
+    if (input.polls !== last?.[2] || input.reads !== last?.[3]) throw Error("Incomplete native trace");
+  } else {
+    if (!input?.clock?.length || (!noCommands && !input.events?.length)) throw Error("Incomplete recording");
+    createEngineInput({ replay: input, identity });
+    if (noCommands && input.events.some(row => row[1] !== 3)) throw Error("Unexpected input without SDL commands");
+  }
   if (display && (!["width", "height", "innerWidth", "innerHeight", "cssWidth", "cssHeight"]
       .every(key => int(display[key], 1, 16384)) || !Number.isFinite(display.ratio) ||
       display.ratio < 0.25 || display.ratio > 8)) throw Error("Invalid display");

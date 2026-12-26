@@ -1,6 +1,7 @@
 import { parentPort, workerData } from "node:worker_threads";
 import { compileFunction } from "node:vm";
 import { createRequire } from "node:module";
+import { headlessTrace, historyDigest } from "./headless-trace.mjs";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
@@ -125,7 +126,9 @@ const orderedShift = Boolean(live) || (headless && recording?.orderedShift === t
 const keyboard = orderedShift ? orderedKeyboard() : shiftedAscii;
 const localArchive = fixture.target.startsWith("local-");
 let detectedEngine;
-const M = session({ fixture, canvas, recording,
+const trace = live || recording?.input.version === 2 ? headlessTrace(fixture.identity, recording?.input) : undefined;
+if (live) live.checkpoint = trace.checkpoint;
+const M = session({ fixture, canvas, recording, trace, history: historyDigest(),
   ...(live && controller(live, surface, canvas, display.ratio)),
   ready() {
     if (localArchive && !detectedEngine) throw Error("No game detected in local archive");

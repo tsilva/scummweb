@@ -198,7 +198,11 @@ clock reads, input polls, commands and native telemetry. Only the digest of
 telemetry leaves the worker on this path. `session.lost` signals an unexpected
 worker failure. ScummBench uses the same profile and verified gesture prefix
 in a fresh worker before continuing. It checks the accumulated commands against
-the complete `headless-v1` recording on finalization. A disposable menu
+the complete `headless-v1` recording on finalization. Each parked frame
+also supplies newly completed private `blocks` for the host to journal and
+a `traceFailed` flag. The final partial block is returned at finish.
+See the [headless input format](engine-replay.md#how-verification-works).
+Keep these fields out of player observations. A disposable menu
 preview never adds commands to the live recording.
 
 The worker reconstructs indexed, RGB565 and RGBA game surfaces from full-width

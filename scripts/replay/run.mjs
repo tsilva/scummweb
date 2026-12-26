@@ -26,7 +26,7 @@ let index = 0, passed = 0, gameMs = 0;
 const round = Math.round;
 async function execute(file) {
   const begin = performance.now();
-  if (statSync(file).size > 16000000) throw Error("Oversized trace");
+  if (statSync(file).size > 64 * 1024 * 1024) throw Error("Oversized trace");
   const recording = JSON.parse(readFileSync(file, "utf8"));
   const { target, input, source, display, ...expected } = recording;
   const data = fixture(base, values.games, target);
@@ -46,7 +46,7 @@ async function execute(file) {
   let timeout;
   try {
     const { playMs, input: ignored, target: actualTarget, ...actual } = await new Promise((resolve, reject) => {
-      timeout = setTimeout(() => reject(Error("Replay timeout")), 60000);
+      timeout = setTimeout(() => reject(Error("Replay timeout")), 600000);
       worker.once("error", reject);
       worker.once("exit", code => reject(Error("Early exit " + code + " " + log)));
       worker.once("message", resolve);
@@ -58,7 +58,7 @@ async function execute(file) {
     delete expected.commands;
     delete actual.checks;
     delete expected.checks;
-    console.log(JSON.stringify({ target, source, pass, inputs: input.events.length, ...actual,
+    console.log(JSON.stringify({ target, source, pass, inputs: input.eventCount ?? input.events.length, ...actual,
       loadMs: round(total - playMs), playMs: round(playMs), totalMs: round(total),
       ...(!pass && { expected }) }));
   } finally {

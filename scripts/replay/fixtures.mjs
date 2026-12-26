@@ -87,7 +87,7 @@ export async function headlessFixture(base, directory, target) {
 
 function identify(base, target, args, files) {
   const index = files.map(([name, bytes]) => [name, bytes.length, digest(bytes)]);
-  const host = ["../scripts/replay/session.mjs", "../web-shell/engine-input.mjs"].map(name => digest(read(name)));
+  const host = ["../scripts/replay/session.mjs", "../scripts/replay/headless-trace.mjs", "../web-shell/engine-input.mjs"].map(name => digest(read(name)));
   const identity = digest(JSON.stringify([base.version, host, args, index]));
   return { target, args, identity, index, files, host };
 }

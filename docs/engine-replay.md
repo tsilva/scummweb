@@ -45,7 +45,7 @@ The runner compiles the core once per batch. Each recording gets a new worker,
 Wasm instance, seeded configuration and in-memory filesystem. The launcher
 uses the bundled checkpoint or boot parameter when available. Start with one
 worker and measure memory on representative games before increasing concurrency.
-Each input must fit in 16 MB of JSON. A worker times out after 60 seconds of
+Each CLI input must fit in 64 MiB of JSON. A worker times out after 600 seconds of
 wall time. The CLI exits unsuccessfully if any trace fails.
 
 Each JSON line reports a result. `loadMs` includes fixture checks, worker
@@ -61,6 +61,22 @@ The event manager observes the mapped queue before updating mouse, button or
 modifier state. Empty polls count. Packets preserve the poll ordinal, event
 type, key, character, flags, repeat, pointer position, relative motion and
 custom action. The trace also records run-length encoded millisecond reads.
+
+The Node worker hashes UTF-8 telemetry incrementally, with one newline between
+records and no final newline. Browser diagnostics still use Web Crypto and
+version 1 input. New headless captures use version 2 input within the
+`headless-v1` schedule. The fixture identity includes the headless codec.
+Keep the matching checkout for older recordings.
+
+Each `input.blocks` entry is base64-encoded zlib-compressed JSON containing
+`[pollCount, clockRuns, events]`. Poll ordinals are local to the block and
+start at one. Clock values are absolute and may repeat at a block boundary.
+All blocks except the last contain exactly 16,384 native calls, counting both
+polls and clock reads. The worker limits traces to 8,192 blocks and 16 MiB of
+encoded block text. Each block expands to at most 2 MiB. Validation checks
+packet fields, clock ordering, totals and the final tick counters. Replay
+compares the expanded native data as it is produced. An unsupported event
+or exceeded bound invalidates the recording.
 
 The ordinary player keeps recording off. An isolated agent launch with a valid
 `agentSaveScope` and `recordInput=1` exposes `window.scummwebInputSnapshot()`

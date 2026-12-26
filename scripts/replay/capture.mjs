@@ -62,7 +62,20 @@ async function start() {
     inputs.push(["button", 1, down]);
     n++;
   }
-  window.Module = session({ fixture, canvas, inputs, stopping: () => stop, drive: suite ? drive : undefined,
+  // Browser diagnostics use the one-shot Web Crypto API.
+  const parts = [];
+  const history = {
+    push(line) {
+      if (parts.length) parts.push("\n");
+      parts.push(line);
+    },
+    async digest() {
+      const bytes = await new Blob(parts).arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-256", bytes);
+      return Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
+    }
+  };
+  window.Module = session({ fixture, history, canvas, inputs, stopping: () => stop, drive: suite ? drive : undefined,
     ready() {
       button.disabled = false;
       status.textContent = "Recording " + target + " locally. Click the canvas or press a key.";

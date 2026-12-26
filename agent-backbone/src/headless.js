@@ -1,6 +1,7 @@
 import { MessageChannel, Worker } from 'node:worker_threads';
 import { compileFunction } from 'node:vm';
 import { isDeepStrictEqual } from 'node:util';
+import { validate } from '../../scripts/replay/validate.mjs';
 import { runtime } from '../../scripts/replay/fixtures.mjs';
 
 import { inputProfile, planGestures } from './gestures.js';
@@ -131,7 +132,7 @@ export async function createHeadlessPool(games) {
           : { act: session.request, close: session.close };
         if (startup.length && !first.stop) {
           const opening = await driver.act(planGestures(target, startup, first));
-          first = { ...opening, fixture: first.fixture };
+          first = { ...opening, fixture: first.fixture, blocks: [...first.blocks, ...opening.blocks] };
         }
         return { first, ...driver, get lost() { return session.lost; },
           async readFrames(times) {
@@ -144,7 +145,9 @@ export async function createHeadlessPool(games) {
           },
           async finish() {
             const { playMs, ...recording } = await session.request('finish');
-            return { ...recording, source: 'headless-v1' };
+            recording.source = 'headless-v1';
+            validate(recording, first.native.identity);
+            return recording;
           } };
       } catch (error) { await session.close(); throw error; }
     },

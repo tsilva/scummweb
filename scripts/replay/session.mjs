@@ -2,9 +2,8 @@ import { createEngineInput } from "../../web-shell/engine-input.mjs";
 
 // One disposable browser document or Node worker per engine. No host state
 // (including timer overrides) survives a session.
-export function session({ fixture, canvas, recording, ready, finish, stopping, drive, inputs = [] }) {
-  const { identity, target, files } = fixture;
-  const trace = createEngineInput({ identity });
+export function session({ fixture, canvas, recording, ready, finish, stopping, drive, history, trace = createEngineInput({ identity: fixture.identity }), inputs = [] }) {
+  const { target, files } = fixture;
   const commands = [];
   let stepId = 0, cursor = 0, windowPtr;
   function applyInput() {
@@ -29,7 +28,6 @@ export function session({ fixture, canvas, recording, ready, finish, stopping, d
   let tick = 0, first, now = 0, spins = 0, ended = false;
   let audio, nextAudio, blocks = 0, textures = 0, samples = 0, events = 0;
   let previous, pixels = 2166136261, sound = 2166136261;
-  const history = [];
   const checks = [];
   let pollCount = 0, clockCount = 0;
   let realMillis = 0;
@@ -120,9 +118,7 @@ export function session({ fixture, canvas, recording, ready, finish, stopping, d
     const input = trace.snapshot();
     if (recording && (cursor !== recording.commands.length || JSON.stringify(input) !== JSON.stringify(recording.input)))
       throw Error("Native event or clock mismatch");
-    const bytes = new TextEncoder().encode(history.join("\n"));
-    crypto.subtle.digest("SHA-256", bytes).then(hash => {
-      const digest = Array.from(new Uint8Array(hash), x => x.toString(16).padStart(2, "0")).join("");
+    Promise.resolve(history.digest()).then(digest => {
       finish({ ...result, digest, commands, input, checks: recording?.checks || checks });
     });
     return -1;
