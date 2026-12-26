@@ -1,3 +1,4 @@
+import { addGameRoutes } from "../../lib/catalog.mjs";
 import { readFileSync, realpathSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { crc32 } from "node:zlib";
@@ -7,7 +8,7 @@ import { fileURLToPath } from "node:url";
 export const root = fileURLToPath(new URL("../../scummvm-shell/", import.meta.url));
 const read = name => readFileSync(join(root, name));
 const json = name => JSON.parse(read(name));
-const games = json("games.json").games;
+const games = addGameRoutes(json("games.json").games);
 const bundles = json("../data/bundled-game-files.json").games;
 const data = json("data/index.json");
 const digest = value => createHash("sha256").update(value).digest("hex");
@@ -61,7 +62,7 @@ export function fixture(base, directory, target) {
     if (bytes.length !== size || crc32(bytes) !== crc) throw Error("Wrong game edition for " + target);
     files.push([game.path + "/" + name, bytes]);
   }
-  return identify(base, target, args, files);
+  return { ...identify(base, target, args, files), slug: game.slug };
 }
 
 // Keep the browser replay server restricted to bundled fixtures. Only the
@@ -69,7 +70,7 @@ export function fixture(base, directory, target) {
 export async function headlessFixture(base, directory, target) {
   if (!/^local-[a-f0-9]{64}$/.test(target)) return fixture(base, directory, target);
   const { openLibraryGame } = await import("../../agent-backbone/src/headless-library.js");
-  const { files: archive, engine } = await openLibraryGame(directory, target);
+  const { files: archive, engine, slug } = await openLibraryGame(directory, target);
   const files = [...base.files];
   const plugins = Object.keys(json("data/plugins/index.json")).sort();
   const selected = engine ? ["lib" + engine + ".so"] : plugins;
@@ -82,7 +83,7 @@ export async function headlessFixture(base, directory, target) {
   const args = ["--config=/home/web_user/scummvm.ini", "--no-fullscreen"];
   if (["grim", "freescape"].includes(engine)) args.push("--renderer=software");
   args.push("--path=/local-game", "--recursive", "--auto-detect");
-  return identify(base, target, args, files);
+  return { ...identify(base, target, args, files), slug };
 }
 
 function identify(base, target, args, files) {

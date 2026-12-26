@@ -5,6 +5,7 @@ import { headlessTrace, historyDigest } from "./headless-trace.mjs";
 import { session } from "./session.mjs";
 import { createHash } from "node:crypto";
 import { controller, checkpointAtYields } from "../../agent-backbone/src/headless-control.js";
+import { headlessProgress } from "../../agent-backbone/src/headless-progress.js";
 import { replayWitness } from "../../agent-backbone/src/replay-witness.js";
 import { orderedKeyboard, shiftedAscii } from "../../agent-backbone/src/gestures.js";
 import { sampleFrames, indexedFrame } from "../../agent-backbone/src/headless-frame.js";
@@ -122,12 +123,13 @@ global.__scummwebPostCompatibilityWarning = message => console.warn(message);
 // Keep the historical translation for existing headless recordings.
 // Browser traces do not pass through the synthetic keyboard adapter.
 const headless = live || recording?.source === "headless-v1";
+const story = headless && base ? await headlessProgress(fixture.slug) : undefined;
 const orderedShift = Boolean(live) || (headless && recording?.orderedShift === true);
 const keyboard = orderedShift ? orderedKeyboard() : shiftedAscii;
 const localArchive = fixture.target.startsWith("local-");
 let detectedEngine;
 const trace = live || recording?.input.version === 2 ? headlessTrace(fixture.identity, recording?.input) : undefined;
-if (live) live.checkpoint = trace.checkpoint;
+if (live) live.checkpoint = () => ({ ...trace.checkpoint(), story: story?.read() });
 const M = session({ fixture, canvas, recording, trace, history: historyDigest(),
   ...(live && controller(live, surface, canvas, display.ratio)),
   ready() {
@@ -136,7 +138,7 @@ const M = session({ fixture, canvas, recording, trace, history: historyDigest(),
   },
   finish(result) {
     if (orderedShift) result.orderedShift = true;
-    parentPort.postMessage({ ...result, playMs: wall() - start });
+    parentPort.postMessage({ ...result, ...(story && { story: story.read() }), playMs: wall() - start });
   }
 });
 if (localArchive) {
@@ -176,10 +178,11 @@ if (live) {
   const millis = global.__scummwebPlayerMillis;
   global.__scummwebPlayerMillis = () => live.witness.clock(millis());
   checkpointAtYields(M, global, () => {
+    story?.sample(global);
     live.beforeTick?.();
     live.witness.tick(global);
   });
-} else if (recording?.source === "headless-v1") checkpointAtYields(M, global);
+} else if (recording?.source === "headless-v1") checkpointAtYields(M, global, () => story?.sample(global));
 M.instantiateWasm = (imports, receive) => {
   const instance = new WebAssembly.Instance(compiled, imports);
   receive(instance, compiled);

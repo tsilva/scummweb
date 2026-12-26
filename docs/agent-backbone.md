@@ -167,6 +167,17 @@ only its verified bundled fixtures.
 ScummBench's `mcp --games /absolute/games` and batch `headless` command use `agent-backbone/src/headless.js` with
 the [input-enabled runtime and extracted game directories](engine-replay.md).
 There is no standalone agent launcher here. All player MCP sessions are headless and have no browser profile or native save slots.
+
+Headless workers load the detected game's [progress map](game-progress.md)
+with the same compiler, revision and tracker used in the browser. At engine
+ticks they evaluate changed native snapshots against the engine and edition
+requirements. Private frames include optional `story` data with the game slug,
+map revision and the first tick of each new percentage high. A tracked zero
+is valid. Unsupported games or editions can run without readings.
+Pool verification returns independently computed readings after matching
+the native trace. This diagnostic data stays outside recording identity,
+player observations and scoring. Consumers may display tick and percentage
+to spectators without exposing game variables or future milestones.
 The recorder drains native events every completed tick for deterministic replay.
 Private trials pass `{ condition }` to the headless pool. The worker checks
 room transitions, variable baselines and writes before each drain, starting

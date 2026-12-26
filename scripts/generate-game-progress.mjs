@@ -7,6 +7,16 @@ import { compileGameProgress } from '../lib/game-progress/compile.mjs';
 const mapsDir = new URL('../data/game-internals/', import.meta.url);
 const trackerFile = new URL('../lib/game-progress/tracker.mjs', import.meta.url);
 
+// Both the browser bundle and headless workers use the same compiled map
+// and revision. Never accept a path supplied by a recording.
+export async function loadGameProgress(game, tracker) {
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(game)) throw Error('Invalid game slug');
+  const map = compileGameProgress(game, await readFile(new URL(game + '.yaml', mapsDir), 'utf8'));
+  const revision = createHash('sha256').update(tracker ?? await readFile(trackerFile, 'utf8'))
+    .update(JSON.stringify(map)).digest('hex');
+  return { map, revision };
+}
+
 export async function generateGameProgress(outputDir) {
   const tracker = await readFile(trackerFile, 'utf8');
   const games = {};
@@ -14,8 +24,7 @@ export async function generateGameProgress(outputDir) {
   for (const file of (await readdir(mapsDir)).sort()) {
     if (!file.endsWith('.yaml')) continue;
     const game = file.slice(0, -5);
-    const map = compileGameProgress(game, await readFile(new URL(file, mapsDir), 'utf8'));
-    const revision = createHash('sha256').update(tracker).update(JSON.stringify(map)).digest('hex');
+    const { map, revision } = await loadGameProgress(game, tracker);
     games[game] = { revision, telemetry: map.telemetry, edition_specific: Boolean(map.edition) };
     maps[game] = { revision, map };
   }

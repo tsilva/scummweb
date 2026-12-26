@@ -144,7 +144,7 @@ export async function createHeadlessPool(games) {
             return samples;
           },
           async finish() {
-            const { playMs, ...recording } = await session.request('finish');
+            const { playMs, story, ...recording } = await session.request('finish');
             recording.source = 'headless-v1';
             validate(recording, first.native.identity);
             return recording;
@@ -162,8 +162,9 @@ export async function createHeadlessPool(games) {
           frames.at(-1).tick !== recording.tick) throw Error('Incomplete headless trace');
       const replay = launch(recording.target, recording, frames, null, abort, video);
       try {
-        const { playMs, ...actual } = await replay.request();
+        const { playMs, story, ...actual } = await replay.request();
         if (!isDeepStrictEqual(actual, expected)) throw Error('Replay mismatch');
+        return story;
       } finally { await replay.close(); }
     }
   };

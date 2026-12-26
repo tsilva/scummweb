@@ -170,5 +170,5 @@ export async function openLibraryGame(directory, target) {
   for (const { path, data, blob } of entries) {
     files.push(['/local-game/' + path, data ?? new Uint8Array(await blob.arrayBuffer())]);
   }
-  return { files, engine: game.engineId };
+  return { files, engine: game.engineId, slug: game.slug };
 }
