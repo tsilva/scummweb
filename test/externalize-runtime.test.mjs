@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import vm from "node:vm";
-import { externalizeRuntime, runtimeNeedsPublication, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
+import { externalizeRuntime, publishPlayerScripts, runtimeNeedsPublication, runtimePlan, verifyPublicRuntime } from "../scripts/externalize-runtime.mjs";
 import { describePublicReleaseFile } from "../scripts/public-release-publication.mjs";
 
 const sha = (data) => createHash("sha256").update(data).digest("hex");
@@ -129,19 +129,33 @@ test("the full rollout pins the player and cloud loaders to their published byte
     assert.equal(redirect.headers["Cache-Control"], "no-cache");
   }
   assert.ok(player.includes(published.get("/scummvm.js").url));
-  assert.ok(player.includes(published.get("/scummvm_fs.js").url));
-  assert.ok(player.includes(published.get("/data/plugins/index.json").url));
+  const map = published.get("/player/assets.js").body;
+  let previous = -1;
+  for (const name of ["assets", "launch", "controls", "exit"]) {
+    const file = published.get(`/player/${name}.js`);
+    assert.equal(file.contentType, "text/javascript");
+    assert.equal(file.sha256, sha(file.body));
+    const integrity = `integrity="sha256-${Buffer.from(file.sha256, "hex").toString("base64")}" crossorigin="anonymous"`;
+    assert.ok(player.includes(`href="${file.url}" ${integrity}>`));
+    const index = player.indexOf(`src="${file.url}" ${integrity}></script>`);
+    assert.ok(index > previous);
+    previous = index;
+    assert.ok(!player.includes(file.body));
+  }
+  assert.ok(player.includes('<script id=scummweb-runtime-assets src="'));
+  await assert.rejects(publishPlayerScripts(player, assert.fail), /Unexpected player script/);
+  assert.ok(map.includes(published.get("/scummvm_fs.js").url));
+  assert.ok(map.includes(published.get("/data/plugins/index.json").url));
   assert.ok(cloud.includes(published.get("/cloud-service.mjs").url));
   assert.ok(published.get("/cloud-service.mjs").body.includes(published.get("/cloud-transfer-fetch.mjs").url));
   assert.equal(published.get("/cloud-service.mjs").body, readFileSync(file("cloud-service.mjs"), "utf8"));
   assert.equal(JSON.parse(published.get("/runtime-assets.json").body).urls["/scummvm.js"],
     published.get("/scummvm.js").url);
   const wasm = `${r2Url("scummvm.wasm", "scummvm.wasm")}?v=${sha("scummvm.wasm")}`;
-  assert.ok(player.includes(wasm));
+  assert.ok(map.includes(wasm));
   const location = new URL("/scummvm.html?v=build", site);
   const context = vm.createContext({ URL, scummwebLaunchUrl: location });
-  const map = player.match(/<script id=scummweb-runtime-assets>([^<]+)<\/script>/)[1];
-  const resolver = player.match(/function buildVersionedAssetUrl\(assetPath\) \{[\s\S]+?\n\}/)[0];
+  const resolver = published.get("/player/launch.js").body.match(/function buildVersionedAssetUrl\(assetPath\) \{[\s\S]+?\n\}/)[0];
   vm.runInContext(`${map}\n${resolver}`, context);
   assert.equal(context.buildVersionedAssetUrl(new URL("scummvm.wasm", published.get("/scummvm.js").url).href), wasm);
   assert.equal(context.buildVersionedAssetUrl("https://other.example/scummvm.wasm"),

@@ -459,7 +459,9 @@ test("blocked save storage disables launch until Continue can read the saved gam
   } finally {
     blockedTarget = null;
   }
-  assert.match(renderToStaticMarkup(LaunchButton(catalog)), /href="[^"]*#continue">Continue<\/a>/);
+  const ready = renderToStaticMarkup(LaunchButton(catalog));
+  assert.match(ready, /launch-button" rel="nofollow" href="[^"]*#continue">Continue<\/a>/);
+  assert.match(ready, /start-fresh-button" rel="nofollow" href="[^"]+"/);
   assert.match(renderToStaticMarkup(LaunchButton({ version })), />Continue<\/button>/);
 });
 

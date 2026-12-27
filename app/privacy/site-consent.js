@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ConsentControls } from "../../lib/privacy-consent/controls";
+import { shouldShowPrompt } from "./region-check.mjs";
 import { consentPurposes, consentStore } from "./consent-config.mjs";
 
 export default function SiteConsent({ children }) {
@@ -14,35 +15,15 @@ export default function SiteConsent({ children }) {
   useEffect(() => {
     if (!needsRegionCheck || consentStore.getSnapshot()) return;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3000);
     let active = true;
-
-    async function checkPromptRegion() {
-      try {
-        const response = await fetch("/api/privacy-prompt", { cache: "no-store", signal: controller.signal });
-        const result = response.ok ? await response.json() : null;
-        if (!active) return;
-        const showPrompt = result?.showPrompt !== false;
-        // Where no prompt is required, analytics and diagnostics start enabled.
-        // The stored choice keeps Settings and later visits consistent.
-        if (!showPrompt && !consentStore.getSnapshot()) {
-          consentStore.decide(Object.fromEntries(consentPurposes.map(({ id }) => [id, true])));
-        }
-        setShowFirstVisitPrompt(showPrompt);
-      } catch {
-        if (active) setShowFirstVisitPrompt(true);
-      } finally {
-        clearTimeout(timeout);
+    void shouldShowPrompt().then((showPrompt) => {
+      if (!active || consentStore.getSnapshot()) return;
+      if (!showPrompt) {
+        consentStore.decide(Object.fromEntries(consentPurposes.map(({ id }) => [id, true])));
       }
-    }
-
-    void checkPromptRegion();
-    return () => {
-      active = false;
-      clearTimeout(timeout);
-      controller.abort();
-    };
+      setShowFirstVisitPrompt(showPrompt);
+    });
+    return () => { active = false; };
   }, [needsRegionCheck]);
 
   return <ConsentControls title="Help improve ScummWEB"

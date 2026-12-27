@@ -472,6 +472,7 @@ test("selection links cancel route fetching only when the current library handle
   select = null;
   prevented = false;
   link = Link({ game: queen });
+  assert.equal(link.props.prefetch, false, "off-library cards wait for deliberate navigation");
   link.props.onNavigate(event);
   assert.equal(prevented, false, "links outside a library retain Next.js navigation");
 });

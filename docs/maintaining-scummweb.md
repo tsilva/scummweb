@@ -679,6 +679,12 @@ pnpm run build:scummvm --shell-only
 
 ### Game pages and search discovery
 
+Keep game landing pages discoverable. Links that launch or restart a game
+use `rel="nofollow"` to discourage crawling player URLs with launch parameters.
+Keep normal links to the library, games, compatibility and privacy pages.
+Disable automatic Next.js route prefetch for these controls. Intentional
+artwork loading on focus or pointer interaction stays independent.
+
 [`app/recognized-games.mjs`](../app/recognized-games.mjs) projects catalog
 and import recognition into game landing pages, play routes, and the sitemap.
 Keep existing URLs and separate demo identities. Import-only pages require
@@ -1045,7 +1051,10 @@ ScummWEB supplies those values in `app/privacy/consent-config.mjs` and
 see the prompt if they are in the EEA or UK, or if their location is unknown.
 `/api/privacy-prompt` reads Cloudflare's `CF-IPCountry` header. Its uncached
 response includes the prompt decision and `countryKnown`, which indicates
-whether the header contained a usable country code. Enable IP Geolocation on the
+whether the header contained a usable country code. Concurrent mounts in one
+document reuse the in-flight request. Discard its result after settlement.
+Only a known country and an explicit negative prompt flag allow automatic
+enablement. A stored choice always takes precedence. Enable IP Geolocation on the
 Cloudflare zone to supply that header. A missing header or failed lookup defaults
 to showing the prompt. Settings → Privacy and the privacy policy offer the
 controls worldwide. Analytics and browser diagnostics require opt-in where the

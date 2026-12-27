@@ -118,6 +118,7 @@ export function prepareInitialActions(container, readSave, getEdition = editionK
         restart.textContent = "Start from beginning";
         primary.after(restart);
       }
+      restart.rel = "nofollow";
       restart.href = href;
       restart.hidden = !canContinue;
       if (state.source) { restart.removeAttribute("href"); restart.setAttribute("aria-disabled", "true"); }

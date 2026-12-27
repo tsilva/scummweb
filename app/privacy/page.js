@@ -13,7 +13,7 @@ export const metadata = {
 export default function PrivacyPage() {
   return (
     <main className={styles.page}>
-      <Link className={styles.back} href="/">Back to ScummWEB</Link>
+      <Link prefetch={false} className={styles.back} href="/">Back to ScummWEB</Link>
       <h1>ScummWEB Privacy Policy</h1>
       <p>Last reviewed <time dateTime="2026-12-23">23 December 2026</time></p>
       <a className={styles.controllerLink} href="#privacy-correspondence">Controller and privacy requests</a>

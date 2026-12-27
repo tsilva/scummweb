@@ -97,6 +97,36 @@ function replaceOnce(source, marker, replacement, file) {
 const versionOf = (content) => `sha-${createHash("sha256").update(content).digest("hex").slice(0, 24)}`;
 const inlineJson = (value) => JSON.stringify(value).replaceAll("<", "\\u003c");
 
+// Keep the document, URL, storage and parser order on the application origin.
+// Only the four reviewed classic script bodies leave the staged HTML.
+export async function publishPlayerScripts(html, addPublicFile) {
+  const blocks = [
+    ["assets", "globalThis.SCUMMWEB_RUNTIME_ASSETS="],
+    ["launch", "const scummwebInlineFrame ="],
+    ["controls", "var statusElement=document.getElementById("],
+    ["exit", "(function(){\nconst exitTo=new URLSearchParams("],
+  ];
+  const scripts = [...html.matchAll(/<script( id=scummweb-runtime-assets)?>([\s\S]*?)<\/script>/g)];
+  const hints = [];
+  let previous = -1;
+  for (const [name, prefix] of blocks) {
+    const matches = scripts.filter(([, , body]) => body.trimStart().startsWith(prefix));
+    assert.equal(matches.length, 1, `Unexpected player script: ${name}`);
+    const match = matches[0];
+    assert.ok(match.index > previous, "Unexpected player script order");
+    previous = match.index;
+    const [, attributes = "", body] = match;
+    const path = `/player/${name}.js`;
+    const digest = createHash("sha256").update(body).digest();
+    const url = await addPublicFile(path, body);
+    assert.equal(url, publicReleaseAsset(path, digest.toString("hex")).url, "Unexpected player script URL");
+    const integrity = `integrity="sha256-${digest.toString("base64")}" crossorigin="anonymous"`;
+    hints.push(`<link rel="preload" as="script" href="${url}" ${integrity}>`);
+    html = html.replace(match[0], () => `<script${attributes} src="${url}" ${integrity}></script>`);
+  }
+  return replaceOnce(html, /<\/head>/, () => hints.join("") + "</head>", "player script preloads");
+}
+
 async function pinRuntimeUrls(directory, assets, addPublicFile) {
   const urls = Object.fromEntries(assets.map(({ path, key, sha }) => [
     `/${path}`, `${origin}/${key}${addPublicFile ? `?v=${sha}` : ""}`,
@@ -179,6 +209,7 @@ async function pinRuntimeUrls(directory, assets, addPublicFile) {
       player = replaceOnce(player, /href="?scummvm-192\.png\?v=[^" >]+"?/,
         () => `href="${iconUrl}"`, names[0]);
     }
+    player = await publishPlayerScripts(player, addPublicFile);
   }
   const cloudVersion = versionOf(pinnedCloud);
   const cloudAssets = {

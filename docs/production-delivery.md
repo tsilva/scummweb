@@ -245,6 +245,15 @@ Any existing key with different bytes stops the release. Preserve every
 key referenced by a retained manifest, including shared Next paths. The
 publisher is never on the visitor request path.
 
+With the full rollout, the player document stays on the app origin for
+legacy handoffs, frame messaging and browser storage. Packaging extracts
+the asset map, launch code, controls and exit code into four versioned
+classic scripts under `/player/` in the same R2 release manifest. Their
+preloads and parser-blocking tags use matching SHA-256 integrity and
+anonymous CORS settings. A missing, duplicated or reordered hook blocks
+packaging. Keep the player document out of shared caches. Its launch and
+save parameters can vary between visits.
+
 Legacy player script and data URLs redirect without caching to their
 verified immutable objects. Standalone staging keeps Next assets local.
 Set `SCUMMWEB_DISABLE_R2_NEXT=1` before a new Production build to use

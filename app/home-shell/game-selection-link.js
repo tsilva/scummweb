@@ -19,7 +19,7 @@ export default function GameSelectionLink({ game, children, onPointerEnter, onPo
   };
   const releaseHero = () => cancelPreload.current?.();
   useEffect(() => () => cancelPreload.current?.(), []);
-  return <Link {...props} href={href} prefetch={selectGame ? false : undefined} scroll={false}
+  return <Link {...props} href={href} prefetch={false} scroll={false}
     onPointerEnter={(event) => { warmHero(); onPointerEnter?.(event); }}
     onPointerLeave={(event) => { releaseHero(); onPointerLeave?.(event); }}
     onPointerDown={(event) => { warmHero(); onPointerDown?.(event); }}

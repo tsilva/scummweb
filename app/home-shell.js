@@ -44,7 +44,7 @@ export default function HomeShell({
       <DashboardNav overlaysHero={pageMode !== "compatibility"}>
         <div className="nav-cluster nav-cluster-left">
           <div className="nav-brand-group">
-            <BrandLink className="nav-brand" href="/" aria-label="ScummWEB home">
+            <BrandLink prefetch={isHomePage ? undefined : false} className="nav-brand" href="/" aria-label="ScummWEB home">
               <img
                 alt=""
                 aria-hidden="true"
@@ -62,8 +62,8 @@ export default function HomeShell({
           </div>
 
           <div className="nav-links" aria-label="Main">
-            <LibraryLink className="nav-library-link" href={pageMode === "compatibility" ? "/#library" : "#library"}>Library</LibraryLink>
-            <Link href="/compatibility" prefetch={isHomePage ? false : undefined} aria-current={pageMode === "compatibility" ? "page" : undefined}>Compatibility</Link>
+            <LibraryLink prefetch={pageMode === "compatibility" ? false : undefined} className="nav-library-link" href={pageMode === "compatibility" ? "/#library" : "#library"}>Library</LibraryLink>
+            <Link href="/compatibility" prefetch={false} aria-current={pageMode === "compatibility" ? "page" : undefined}>Compatibility</Link>
             <a href={SCUMMVM_OFFICIAL_SITE_URL} rel="noreferrer" target="_blank">
               ScummVM
             </a>

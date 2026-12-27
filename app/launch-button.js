@@ -62,7 +62,7 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
     onClick={() => { void launchSource(canContinue ? version.action.onContinue : version.action.onClick); }}>
     {version.locate ? version.locateLabel : needsAccess ? "Allow file access" : label}
   </button> : unavailable ? <button type="button" className="launch-button game-unavailable" disabled>Game not included</button>
-    : <a className="launch-button" href={canContinue ? `${href}#continue` : href} onClick={launchBundled}>{label}</a>;
+    : <a className="launch-button" rel="nofollow" href={canContinue ? `${href}#continue` : href} onClick={launchBundled}>{label}</a>;
 
   return <>
     {updating ? <button type="button" className="launch-button launch-button-pending"
@@ -72,7 +72,7 @@ export default function LaunchButton({ game: bundledGame, version, entryPoint, o
     {canContinue && !primaryOnly && (version
       ? <button type="button" className="secondary-button start-fresh-button" disabled={updating || version.action.disabled}
         onClick={() => { void launchSource(version.action.onClick); }}>Start from beginning</button>
-      : <a className="secondary-button start-fresh-button" href={updating ? undefined : href}
+      : <a className="secondary-button start-fresh-button" rel={updating ? undefined : "nofollow"} href={updating ? undefined : href}
         aria-disabled={updating || undefined} onClick={launchBundled}>Start from beginning</a>)}
     {!canContinue && browseHref && (version || unavailable || !primaryOnly)
       && <a className="secondary-button browse-games-button" href={browseHref}>Browse Games</a>}

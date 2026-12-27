@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GET as privacyPrompt } from "../app/api/privacy-prompt/route.js";
+import { shouldShowPrompt } from "../app/privacy/region-check.mjs";
 import { createConsentStore } from "../lib/privacy-consent/store.mjs";
 import { setGoogleAnalyticsAllowed } from "../app/analytics-startup.mjs";
 import { DEFAULT_SITE_URL, GOOGLE_ANALYTICS_ID } from "../lib/site-config.mjs";
@@ -81,4 +82,32 @@ test("Google tag stays unloaded before consent and cancels a pending load on wit
   const queueLength = target.dataLayer.length;
   target.gtag("event", "after withdrawal");
   assert.equal(target.dataLayer.length, queueLength);
+});
+
+test("overlapping consent mounts share only the pending lookup", async () => {
+  let calls = 0;
+  const request = async (url, options) => {
+    calls++;
+    assert.equal(url, "/api/privacy-prompt");
+    assert.equal(options.cache, "no-store");
+    assert.ok(options.signal instanceof AbortSignal);
+    return Response.json({ countryKnown: true, showPrompt: false });
+  };
+  const first = shouldShowPrompt(request);
+  assert.equal(shouldShowPrompt(request), first);
+  assert.equal(await first, false);
+  assert.equal(calls, 1);
+  assert.equal(await shouldShowPrompt(request), false);
+  assert.equal(calls, 2);
+});
+
+test("unknown, incomplete and failed region results never grant consent", async () => {
+  for (const request of [
+    async () => Response.json({ countryKnown: true, showPrompt: true }),
+    async () => Response.json({ countryKnown: false, showPrompt: false }),
+    async () => Response.json({ showPrompt: false }),
+    async () => Response.json({ countryKnown: true, showPrompt: false }, { status: 500 }),
+    async () => new Response("invalid"),
+    async () => { throw new Error("offline"); },
+  ]) assert.equal(await shouldShowPrompt(request), true);
 });
