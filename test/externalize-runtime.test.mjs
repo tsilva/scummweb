@@ -98,6 +98,30 @@ test("only verified binaries and source leave the artifact, with exact public re
 
 const r2Url = (body, name) => `https://games.scummweb.tsilva.eu/runtime/${sha(body)}-${name}`;
 
+test("redirects supersede exact version rules without removing other headers or local assets", async (t) => {
+  const { output, config, request } = fixture(t);
+  const version = {
+    src: "^/scummvm\\.wasm(?:/)?$", continue: true,
+    has: [{ type: "query", key: "v", value: "sha-" + "0".repeat(24) }],
+    headers: { "Cache-Control": "public, max-age=31536000, immutable" },
+  };
+  const keep = [
+    { ...version, src: "^/scummvm\\.js$" },
+    { ...version, src: "^/data/.*$" },
+    { ...version, headers: { ...version.headers, Link: "source" } },
+    { ...version, has: [{ type: "header", key: "v" }] },
+    { ...version, missing: [{ type: "cookie", key: "session" }] },
+    { handle: "filesystem" },
+  ];
+  writeFileSync(config, JSON.stringify({ version: 3, routes: [
+    version, { ...version, src: "^\\/data\\/plugins\\/libsky\\.so$" }, ...keep,
+  ] }));
+  await externalizeRuntime(output, await verifyPublicRuntime(join(output, "static"), request));
+  const { routes } = JSON.parse(readFileSync(config));
+  assert.deepEqual(routes.slice(paths.length), keep);
+  assert.ok(routes.slice(0, paths.length).every(route => route.status === 307 && route.headers.Link.includes("COPYING")));
+});
+
 test("the full rollout pins the player and cloud loaders to their published bytes", async (t) => {
   const { output, file, request } = fixture(t);
   mkdirSync(file("launcher/notices"), { recursive: true });

@@ -5,7 +5,7 @@ import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { materializeStaticLandings } from "../scripts/materialize-static-landings.mjs";
 import { describePublicReleaseFile } from "../scripts/public-release-publication.mjs";
-import { externalizeSocialCards } from "../scripts/verify-public-release-assets.mjs";
+import { externalizeSocialCards, socialCardRoutes } from "../scripts/verify-public-release-assets.mjs";
 
 const slug = "beneath-a-steel-sky";
 const landing = `/${slug}`;
@@ -118,15 +118,43 @@ test("removes staged social-card copies and redirects direct URLs and Next.js al
   };
   const configPath = join(outputDir, "config.json");
   writeFileSync(configPath, JSON.stringify({ ...JSON.parse(readFileSync(configPath, "utf8")),
-    routes: [{ handle: "filesystem" }, route],
+    routes: [{ handle: "filesystem" }, route,
+      { ...route, src: route.src.replace("social-card\\.png", "opengraph-image") }],
   }));
   assert.deepEqual(await externalizeSocialCards(outputDir, [{ source, ...asset }]), { files: 1, bytes: body.length });
   assert.ok(!existsSync(path));
   const config = JSON.parse(readFileSync(configPath, "utf8"));
   const redirects = config.routes.filter(({ status }) => status === 307);
-  assert.equal(redirects.length, 2);
-  for (const [index, path] of [`/${source}`, `/${slug}/social-card.png`].entries()) {
-    assert.match(path, new RegExp(redirects[index].src));
-    assert.equal(redirects[index].headers.Location, asset.url);
+  assert.equal(redirects.length, 1);
+  assert.deepEqual(redirects[0].headers, { Location: asset.url, "Cache-Control": "no-cache" });
+  const pattern = new RegExp(redirects[0].src);
+  for (const path of ["/" + source, landing + "/social-card.png", landing + "/opengraph-image", landing + "/opengraph-image/"]) {
+    assert.match(path, pattern);
   }
+  for (const path of ["/opengraph-image", landing, landing + "/play", landing + "/social-cardXpng",
+    landing + "/social-card.png.rsc", landing + "/opengraph-image.segments/_tree.segment.rsc", "/" + source + "x"]) {
+    assert.doesNotMatch(path, pattern);
+  }
+});
+
+test("card redirects stay specific to the verified object and original aliases", () => {
+  const cards = ["sky", "sky-demo"].map(name => {
+    const source = "social-cards/" + name + "-" + "a".repeat(64) + ".jpg";
+    return { source, ...describePublicReleaseFile("/" + source, name) };
+  });
+  const aliases = cards.map(({ source }, i) => ({
+    src: i ? "^\\/sky-demo\\/social-card\\.png$" : "^/sky/social-card\\.png$",
+    dest: "/" + source, check: true,
+  }));
+  const home = { src: "^/opengraph-image$", dest: "/brand/cover.jpg" };
+  const routes = socialCardRoutes([home, ...aliases], cards);
+  assert.deepEqual(routes.slice(2), [home]);
+  for (const [index, name] of ["sky", "sky-demo"].entries()) {
+    const matched = routes.filter(({ src }) => new RegExp(src).test("/" + name + "/social-card.png"));
+    assert.deepEqual(matched.map(x => x.headers.Location), [cards[index].url]);
+  }
+  for (const change of [{ src: "^/.*$" }, { has: [{ type: "cookie", key: "session" }] }]) {
+    assert.throws(() => socialCardRoutes([{ ...aliases[0], ...change }], cards), /Unexpected social-card alias/);
+  }
+  assert.throws(() => socialCardRoutes(aliases, [{ ...cards[0], url: cards[1].url }]), /Unexpected social-card URL/);
 });

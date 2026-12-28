@@ -269,6 +269,21 @@ export async function externalizeRuntime(output = ".vercel/output", published, a
       redirects.push({ path: name.slice(1), url });
     }
   }
+  // An unconditional redirect ends routing before Next's version header
+  // can run. Drop only the exact, single-purpose rules for those files.
+  const shadowed = new Set(redirects.map(({ path }) => "^/" + path.replaceAll(".", "\\.")));
+  const before = config.routes.length;
+  config.routes = config.routes.filter((route) => {
+    const condition = route.has?.[0];
+    if (route.continue !== true || route.has?.length !== 1 || condition.type !== "query" ||
+        condition.key !== "v" || !/^sha-[a-f0-9]{24}$/.test(condition.value) ||
+        route.headers?.["Cache-Control"] !== "public, max-age=31536000, immutable" ||
+        Object.keys(route.headers).length !== 1 ||
+        Object.keys(route).some(key => !["src", "headers", "has", "continue"].includes(key))) return true;
+    const src = route.src.replaceAll("\\/", "/");
+    return !src.endsWith("$") || !shadowed.has(src.slice(0, -1).replace(/\(\?:\/\)\?$/, ""));
+  });
+  console.log("Removed redundant runtime header rules:", before - config.routes.length);
   config.routes.unshift(...redirects.map(({ path, url }) => ({
     src: `^/${path.replaceAll(".", "\\.")}$`,
     status: 307,

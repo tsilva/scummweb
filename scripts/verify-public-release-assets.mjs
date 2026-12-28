@@ -3,9 +3,39 @@ import assert from "node:assert/strict";
 import { mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describePublicReleaseFile, sha256Of, verifyPublicReleaseAsset, writeReleaseObject } from "./public-release-publication.mjs";
-import { immutableCacheControl } from "../lib/public-release-assets.mjs";
+import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
 
 const catalogMime = "application/json; charset=utf-8";
+
+// Keep the full set of Next aliases for development. In the verified R2
+// artifact all three paths terminate at the same content-addressed URL.
+export function socialCardRoutes(routes, cards) {
+  const targets = new Map();
+  for (const { source, url, sha256 } of cards) {
+    const path = "/" + source;
+    assert.equal(url, publicReleaseAsset(path, sha256).url, "Unexpected social-card URL");
+    assert.ok(!targets.has(path), "Duplicate social-card path");
+    targets.set(path, { url, paths: [path.replaceAll(".", "\\.")] });
+  }
+  const remaining = routes.filter((route) => {
+    const target = targets.get(route.dest?.replace(/\$rscsuff$/, ""));
+    if (!target) return true;
+    const src = route.src.replaceAll("\\/", "/")
+      .replace("(?<rscsuff>\\.rsc|\\.segments/.+\\.segment\\.rsc)?", "")
+      .replace("(?<rscsuff>\\.rsc)?", "");
+    // Never move a broad or conditional rewrite ahead of normal routing.
+    assert.ok(!route.has?.length && !route.missing?.length && /^\^\/[a-z0-9-]+\/(?:social-card\\\.png|opengraph-image)(?:\(\?:\/\)\?)?\$$/.test(src),
+      "Unexpected social-card alias: " + src);
+    target.paths.push(src.slice(1, -1));
+    return false;
+  });
+  const redirects = Array.from(targets.values(), ({ url, paths }) => ({
+    src: "^(?:" + paths.join("|") + ")$",
+    status: 307,
+    headers: { Location: url, "Cache-Control": "no-cache" },
+  }));
+  return [...redirects, ...remaining];
+}
 
 export async function externalizeSocialCards(output, files) {
   const configPath = join(output, "config.json");
@@ -16,17 +46,9 @@ export async function externalizeSocialCards(output, files) {
     "Expected a staged social-card directory");
   const cards = files.filter(({ source }) => /^social-cards\/[\w-]+-[a-f0-9]{64}\.jpg$/.test(source));
   assert.ok(cards.length > 0, "Missing published social cards");
-  const byPath = new Map(cards.map((card) => [`/${card.source}`, card]));
-  const redirect = (url) => ({ status: 307, headers: { Location: url, "Cache-Control": "no-cache" } });
-  config.routes = config.routes.map((route) => {
-    const card = byPath.get(route.dest?.replace(/\$rscsuff$/, ""));
-    if (!card) return route;
-    const src = route.src.replace("(?<rscsuff>\\.rsc|\\.segments/.+\\.segment\\.rsc)?", "");
-    return { src, ...redirect(card.url) };
-  });
-  config.routes.unshift(...cards.map(({ source, url }) => ({
-    src: `^/${source.replaceAll(".", "\\.")}$`, ...redirect(url),
-  })));
+  const previous = config.routes.length;
+  config.routes = socialCardRoutes(config.routes, cards);
+  console.log("Social card redirects:", cards.length, "aliases folded:", previous + cards.length - config.routes.length);
   for (const { source } of cards) {
     if (config.overrides) delete config.overrides[source];
     await unlink(join(staticDir, source));

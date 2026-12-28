@@ -398,8 +398,14 @@ renders an initial list and full summary counts. Searching, filtering, or
 scrolling near the end of the list requests the versioned compatibility
 snapshot. Saved-game settings load the shared catalog when opened.
 With the full immutable rollout, the staged artifact replaces current
-social-card copies and legacy social-card aliases with redirects to verified
-R2 objects. Earlier versioned R2 URLs and existing deployments remain
+social-card copies and both legacy social-card aliases with one exact
+307 rule per verified R2 image. Local Next rewrites remain available.
+The packager also removes single-purpose version headers shadowed by
+unconditional runtime redirects. Keep the matching version checks for
+files still served at the origin and preserve source-offer links.
+Review the rule counts printed during staging and verify the direct JPEG
+and both game aliases resolve to the same immutable URL. Earlier
+versioned R2 URLs and existing deployments remain
 available for rollback.
 
 After each rollout, verify Cloudflare hits and browser cache headers for the
