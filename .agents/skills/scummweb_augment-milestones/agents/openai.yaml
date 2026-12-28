@@ -1,0 +1,4 @@
+interface:
+  display_name: "scummweb: Augment Milestones"
+  short_description: "Expand and verify recoverable story progress"
+  default_prompt: "Use $scummweb_augment-milestones to find and verify additional story milestones for the selected games and report coverage changes."

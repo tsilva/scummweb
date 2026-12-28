@@ -921,8 +921,8 @@ interface, and [patch 20](../patches/scummvm/20-extend-native-game-telemetry.pat
 adds engine providers. The [native state reference](native-telemetry.md)
 lists additional banks and edition limits. Use `ScummWebTelemetry::Sample` at a native
 update boundary when adding a provider. Verify an initial sample and a change
-in an actual game. For edition identity and story rules, see the
-[map guide](game-progress.md).
+in an actual game. For edition identity and story rules, see
+[`$scummweb_augment-milestones`](../.agents/skills/scummweb_augment-milestones/SKILL.md).
 
 ## Rebuilding and upgrading ScummVM
 

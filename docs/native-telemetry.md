@@ -8,14 +8,8 @@ loaded them. ScummWEB adds no milestone IDs or progress counters to saves.
 
 ## Choosing evidence
 
-Check the exact edition. Record a sample before an action, after it, after
-leaving the room or using the item, and after loading both earlier and later
-saves into a fresh session. Include a route that skips the action if possible.
-Use a field for [scoring](game-progress.md#what-counts-toward-progress) only
-when these checks distinguish the outcomes. For example, an object's current
-parent can prove that the player holds it. After a drop, the same parent
-might be indistinguishable from the initial state. A separate persistent
-attribute or a later mandatory consequence can still establish the pickup.
+Follow [`$scummweb_augment-milestones`](../.agents/skills/scummweb_augment-milestones/SKILL.md) for field selection,
+scoring and save recovery checks.
 
 Each sample replaces the previous one. A bank can be absent during startup,
 when a table is empty, or when an edition uses a different representation.

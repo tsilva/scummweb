@@ -19,7 +19,8 @@
   `/scummvm.html#sky` as the baseline. Keep unrelated generated-asset changes.
 - End demo titles with `(Demo)`. Store platform, language, and edition separately.
   Serve game assets directly from the bucket.
-- Keep story maps in `data/game-internals/`. Follow the [map and tracker guide](docs/game-progress.md).
+- Use [$scummweb_augment-milestones](.agents/skills/scummweb_augment-milestones/SKILL.md)
+  for story maps, milestone evidence, progress scoring and recovery checks.
   Keep gameplay procedures and experiments in the sibling `agentscumm` repo.
 - Follow the global browser policy. Use `./scripts/verify_scummvm_web.sh`
   only when the user explicitly selects Chrome or Chromium.
