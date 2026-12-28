@@ -1,13 +1,13 @@
-import { getSiteUrl } from "./site-config";
+import { getSiteUrl } from "../lib/site-config.mjs";
 
 export default function robots() {
-  const siteUrl = getSiteUrl();
-
+  const discoveryOnly = { allow: "/", disallow: ["/?*", "/*/play$", "/*/play?", "/scummvm.html", "/index.html"] };
   return {
-    rules: {
-      userAgent: "*",
-      allow: "/",
-    },
-    sitemap: `${siteUrl}/sitemap.xml`,
+    rules: [
+      { userAgent: "meta-webindexer", ...discoveryOnly },
+      { userAgent: "ClaudeBot", ...discoveryOnly },
+      { userAgent: "*", allow: "/" },
+    ],
+    sitemap: `${getSiteUrl()}/sitemap.xml`,
   };
 }

@@ -4,6 +4,7 @@ import { mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describePublicReleaseFile, sha256Of, verifyPublicReleaseAsset, writeReleaseObject } from "./public-release-publication.mjs";
 import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
+import { legacyAssetRoutes, pastCardPath } from "./legacy-asset-routes.mjs";
 
 const catalogMime = "application/json; charset=utf-8";
 
@@ -15,7 +16,9 @@ export function socialCardRoutes(routes, cards) {
     const path = "/" + source;
     assert.equal(url, publicReleaseAsset(path, sha256).url, "Unexpected social-card URL");
     assert.ok(!targets.has(path), "Duplicate social-card path");
-    targets.set(path, { url, paths: [path.replaceAll(".", "\\.")] });
+    const old = pastCardPath(path);
+    const paths = old ? [path, old] : [path];
+    targets.set(path, { url, paths: paths.map(value => value.replaceAll(".", "\\.")) });
   }
   const remaining = routes.filter((route) => {
     const target = targets.get(route.dest?.replace(/\$rscsuff$/, ""));
@@ -37,7 +40,7 @@ export function socialCardRoutes(routes, cards) {
   return [...redirects, ...remaining];
 }
 
-export async function externalizeSocialCards(output, files) {
+export async function externalizeSocialCards(output, files, extraRoutes = []) {
   const configPath = join(output, "config.json");
   const config = JSON.parse(await readFile(configPath, "utf8"));
   const staticDir = join(output, "static");
@@ -49,6 +52,7 @@ export async function externalizeSocialCards(output, files) {
   const previous = config.routes.length;
   config.routes = socialCardRoutes(config.routes, cards);
   console.log("Social card redirects:", cards.length, "aliases folded:", previous + cards.length - config.routes.length);
+  config.routes.unshift(...extraRoutes);
   for (const { source } of cards) {
     if (config.overrides) delete config.overrides[source];
     await unlink(join(staticDir, source));
@@ -93,7 +97,7 @@ async function stageRelease(output, directory) {
     await externalizeRuntime(output, undefined, full ? addRuntimeFile : undefined);
     if (full) {
       // The pinned shared workflow appends Next files after this base plan.
-      const { files, bytes } = await externalizeSocialCards(output, siteFiles);
+      const { files, bytes } = await externalizeSocialCards(output, siteFiles, legacyAssetRoutes(siteFiles));
       console.log(`Matched ${files} staged social cards. Removed ${bytes} duplicate bytes behind legacy redirects.`);
     }
   }

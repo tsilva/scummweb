@@ -676,3 +676,26 @@ when the scope and exclusions match.
 Keep the public asset origin in the HTML response’s preconnect `Link` header.
 Cloudflare can send it in an HTTP 103 response while the page loads. A cached
 response may arrive first.
+
+## Regional privacy decision and retired asset paths
+
+Deploy `cloudflare/privacy-prompt.mjs` as a standalone Worker on the exact
+`https://scummweb.tsilva.eu/api/privacy-prompt` route. Leave development and
+preview URLs, request logging and bindings off. Fail open to the Vercel
+handler if the Worker is unavailable. Both implementations share the decision
+function. The edge uses Cloudflare's country metadata, ignores client country
+headers and returns only the two booleans. Unknown locations show the prompt.
+Never cache a decision or store a location. Test with
+`node --test test/privacy*.test.mjs` and check for a private, no-store JSON
+response on the public URL. Roll back by detaching this single route. If
+changing the policy, review and release both implementations together.
+
+The static packager maps exact retired card, artwork, manifest and touch-icon
+paths to verified assets. Keep new aliases narrow and preserve genuine 404s.
+Test with `node --test test/legacy-asset-routes.test.mjs`. After promotion,
+verify temporary redirects, image types and manifest links. Invalidate stale
+negative responses for the retired paths on promotion or rollback.
+
+The robots policy asks Meta-WebIndexer and ClaudeBot to avoid duplicate player
+and query URLs. Game pages and the sitemap remain available. Link preview and
+ordinary search agents use the general policy.
