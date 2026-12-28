@@ -723,3 +723,17 @@ negative responses for the retired paths on promotion or rollback.
 The robots policy asks Meta-WebIndexer and ClaudeBot to avoid duplicate player
 and query URLs. Game pages and the sitemap remain available. Link preview and
 ordinary search agents use the general policy.
+
+### Public images and player cache verification
+
+Full CDN builds compare the 21 listed brand images and root icons against both
+the static build and the immutable publication before omitting the copies.
+Exact temporary redirects retain old links, including the root social preview.
+The game progress module and manifest keep their same-origin contracts.
+Origin-only builds retain the files. A failed CDN check blocks staging.
+
+After a successful promotion and hostname purge, run
+`node scripts/verify-player-cache.mjs RUN_ID` with the numeric Production delivery
+run ID. The read-only check requests a public player shell. It requires the promoted run marker, a Cloudflare hit and
+browser revalidation. Query, cookie, React component and in-app browser probes
+must bypass the shared HTML cache. This check never launches a game.

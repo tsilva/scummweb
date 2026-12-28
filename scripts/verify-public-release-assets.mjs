@@ -61,6 +61,67 @@ export async function externalizeSocialCards(output, files, extraRoutes = []) {
   return { files: cards.length, bytes: cards.reduce((sum, { size }) => sum + size, 0) };
 }
 
+// The manifest and game progress module have separate compatibility contracts.
+export const publicImages = [
+  "brand/icon/icon-1024.png",
+  "brand/in-app-browser-doorway.webp",
+  "brand/logo/logo-1024.png",
+  "brand/logo/logo-nav-142.png",
+  "brand/web-seo/android-chrome-192.png",
+  "brand/web-seo/android-chrome-512.png",
+  "brand/web-seo/android-chrome-maskable-512.png",
+  "brand/web-seo/apple-touch-icon.png",
+  "brand/web-seo/favicon/favicon-16.png",
+  "brand/web-seo/favicon/favicon-32.png",
+  "brand/web-seo/favicon/favicon-48.png",
+  "brand/web-seo/favicon/favicon.ico",
+  "brand/web-seo/favicon/favicon.svg",
+  "brand/web-seo/og-image-1200x630.jpg",
+  "favicon.ico",
+  "favicon.svg",
+  "logo-nav.png",
+  "logo.svg",
+  "scummvm-192.png",
+  "scummvm-512.png",
+  "scummvm-maskable-512.png"
+];
+
+export async function externalizeImages(output, directory, files) {
+  const configPath = join(output, "config.json");
+  const config = JSON.parse(await readFile(configPath, "utf8"));
+  const root = await realpath(join(output, "static"));
+  const redirects = [];
+  let bytes = 0;
+  // Validate the entire set before changing the disposable Vercel artifact.
+  for (const source of publicImages) {
+    const matches = files.filter(file => file.source === source);
+    assert.equal(matches.length, 1, "Missing or duplicate image: " + source);
+    const file = matches[0];
+    const path = join(root, source);
+    assert.equal(await realpath(path), path);
+    const data = await readFile(path);
+    const digest = sha256Of(data);
+    const { key, url } = publicReleaseAsset("/" + source, digest);
+    assert.ok(file.sha256 === digest && file.sourceSha256 === digest && file.size === data.length &&
+      file.url === url && file.key === key, "Mismatched image: " + source);
+    assert.equal(sha256Of(await readFile(join(directory, key))), digest, "Changed publication: " + source);
+    const aliases = source === "brand/web-seo/og-image-1200x630.jpg" ? "|/opengraph-image/?" : "";
+    redirects.push({
+      src: "^(?:/" + source.replaceAll(".", "\\.") + aliases + ")$",
+      status: 307,
+      headers: { Location: url, "Cache-Control": "no-cache" },
+    });
+    bytes += data.length;
+  }
+  config.routes.unshift(...redirects);
+  for (const source of publicImages) {
+    if (config.overrides) delete config.overrides[source];
+    await unlink(join(root, source));
+  }
+  await writeFile(configPath, JSON.stringify(config) + "\n");
+  return bytes;
+}
+
 async function catalogFiles() {
   const { getCompatibilitySnapshot, getGalleryArtworkSnapshot, getSharedCatalogSnapshot } = await import("../app/shared-catalog-data.js");
   return [getGalleryArtworkSnapshot(), getSharedCatalogSnapshot(), getCompatibilitySnapshot()].map(({ body, ...asset }) => ({
@@ -96,6 +157,8 @@ async function stageRelease(output, directory) {
     };
     await externalizeRuntime(output, undefined, full ? addRuntimeFile : undefined);
     if (full) {
+      const imageBytes = await externalizeImages(output, directory, siteFiles);
+      console.log("Matched public image bytes removed behind exact redirects:", imageBytes);
       // The pinned shared workflow appends Next files after this base plan.
       const { files, bytes } = await externalizeSocialCards(output, siteFiles, legacyAssetRoutes(siteFiles));
       console.log(`Matched ${files} staged social cards. Removed ${bytes} duplicate bytes behind legacy redirects.`);

@@ -56,3 +56,51 @@ test("retired launcher artwork redirects only exact paths to matching R2 objects
     assert.equal(matches(routes, path)[0].headers.Location, artworkObjectUrl(path));
   }
 });
+
+test("only sealed public image copies leave the prebuilt artifact", async t => {
+  const { mkdir, mkdtemp, writeFile, readFile, rm, access } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { dirname, join } = await import("node:path");
+  const { externalizeImages, publicImages } = await import("../scripts/verify-public-release-assets.mjs");
+  const { sha256Of, writeReleaseObject } = await import("../scripts/public-release-publication.mjs");
+  const output = await mkdtemp(join(tmpdir(), "scummweb-images-"));
+  t.after(() => rm(output, { recursive: true, force: true }));
+  const files = [];
+  const config = join(output, "config.json");
+  const overrides = { "game-progress/v1.mjs": {} };
+  for (const source of publicImages) {
+    const data = await readFile(join("public", source));
+    const sha256 = sha256Of(data);
+    const file = { source, sha256, sourceSha256: sha256, size: data.length, ...publicReleaseAsset("/" + source, sha256) };
+    const path = join(output, "static", source);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, data);
+    await writeReleaseObject(output, file, data);
+    overrides[source] = {};
+    files.push(file);
+  }
+  await writeFile(config, JSON.stringify({ routes: [{ handle: "filesystem" }], overrides }));
+  const run = () => externalizeImages(output, output, files);
+  await assert.rejects(() => externalizeImages(output, output, files.slice(1)), /Missing/);
+  const last = files.at(-1);
+  await writeFile(join(output, last.key), "wrong bytes");
+  await assert.rejects(run, /Changed publication/);
+  await access(join(output, "static", files[0].source));
+  await writeFile(join(output, last.key), await readFile(join("public", last.source)));
+  await assert.rejects(() => externalizeImages(output, output, [...files.slice(0,-1), {...last, url:"https://example.org"}]), /Mismatched/);
+  assert.equal(await run(), files.reduce((total, file) => total + file.size, 0));
+  const result = JSON.parse(await readFile(config, "utf8"));
+  assert.deepEqual(Object.keys(result.overrides), ["game-progress/v1.mjs"]);
+  assert.deepEqual(result.routes.pop(), { handle: "filesystem" });
+  for (const file of files) {
+    await assert.rejects(access(join(output, "static", file.source)), { code: "ENOENT" });
+    const [route] = matches(result.routes, "/" + file.source);
+    assert.equal(route.status, 307);
+    assert.equal(route.headers.Location, file.url);
+    assert.equal(route.headers["Cache-Control"], "no-cache");
+  }
+  assert.equal(matches(result.routes, "/opengraph-image")[0].headers.Location,
+    files.find(file => file.source.endsWith(".jpg")).url);
+  for (const path of ["/logoXsvg", "/logo.svg/other", "/game-progress/v1.mjs", "/brand/unknown.png"])
+    assert.deepEqual(matches(result.routes, path), []);
+});
