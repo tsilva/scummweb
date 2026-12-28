@@ -687,11 +687,18 @@ function. The edge uses Cloudflare's country metadata, ignores client country
 headers and returns only the two booleans. Unknown locations show the prompt.
 Never cache a decision or store a location. Test with
 `node --test test/privacy*.test.mjs` and check for a private, no-store JSON
-response on the public URL. Roll back by detaching this single route. If
+response on the public URL. Compare a post-deployment hour of successful
+Cloudflare requests on the exact host and path with the same production
+hour in Vercel Functions. Older fallback calls can remain in longer windows.
+Roll back by detaching this single route. If
 changing the policy, review and release both implementations together.
 
 The static packager maps exact retired card, artwork, manifest and touch-icon
-paths to verified assets. Keep new aliases narrow and preserve genuine 404s.
+paths to verified assets. For additional launcher WebPs, confirm the exact old
+path still resolves in the published artwork manifest and verify the CDN
+response type, size and digest before adding it to `scripts/legacy-asset-routes.mjs`.
+Keep other paths as genuine 404s. The temporary redirects still count as
+origin requests when they reach Vercel.
 Test with `node --test test/legacy-asset-routes.test.mjs`. After promotion,
 verify temporary redirects, image types and manifest links. Invalidate stale
 negative responses for the retired paths on promotion or rollback.
