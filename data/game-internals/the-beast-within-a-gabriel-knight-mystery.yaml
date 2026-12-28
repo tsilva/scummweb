@@ -17,6 +17,28 @@ variables:
   chapter: { bank: globals, index: 115 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # changeScore awards, by saved flag number and script.
+  read-the-european-wolf-sign: { bank: globals, index: 201, mask: 0x0001 } # 831, rm2341
+  examined-the-tags: { bank: globals, index: 202, mask: 0x0100 } # 839, rm2342
+  posted-the-first-envelope: { bank: globals, index: 202, mask: 0x0010 } # 843, rm4110
+  spliced-the-tape: { bank: globals, index: 204, mask: 0x8000 } # 864, Walkman
+  examined-the-werewolf-book: { bank: globals, index: 205, mask: 0x8000 } # 880, invInitCode
+  read-the-ludwig-letter: { bank: globals, index: 205, mask: 0x4000 } # 881, invInitCode
+  examined-victors-journal: { bank: globals, index: 205, mask: 0x2000 } # 882, invInitCode
+  examined-christians-journal: { bank: globals, index: 205, mask: 0x1000 } # 883, invInitCode
+  examined-von-glowers-card: { bank: globals, index: 207, mask: 0x0002 } # 926, invInitCode
+  entered-the-crime-scene: { bank: globals, index: 208, mask: 0x2000 } # 930, crimeRm
+  examined-the-pictures: { bank: globals, index: 208, mask: 0x0080 } # 936, rm4640
+  posted-the-second-envelope: { bank: globals, index: 209, mask: 0x0400 } # 949, rm4110
+  examined-the-mask: { bank: globals, index: 209, mask: 0x0008 } # 956, rm3340
+  examined-von-zells-book: { bank: globals, index: 209, mask: 0x0001 } # 959, rm4642
+  examined-gabriels-second-letter: { bank: globals, index: 211, mask: 0x0400 } # 981, invInitCode
+  examined-the-left-plaque-at-wahnfried: { bank: globals, index: 213, mask: 0x0004 } # 1021, wahnLPlaque
+  obtained-the-ludwig-biography: { bank: globals, index: 214, mask: 0x0008 } # 1036, srLibRoom
+  obtained-the-dallmeier-note: { bank: globals, index: 214, mask: 0x0004 } # 1037, rm1313
+  obtained-the-chaphill-note: { bank: globals, index: 215, mask: 0x2000 } # 1042, rm1313
+  examined-the-silver-heart: { bank: globals, index: 219, mask: 0x0040 } # 1113, rm7349
+  lit-the-pilot-light: { bank: globals, index: 220, mask: 0x0020 } # 1130, rm11940
   # changeScore awards by script flag number and source.
   read-the-newspaper: { bank: globals, index: 203, mask: 0x4000 } # 849, rm2143
   examined-the-ubergrau-letter: { bank: globals, index: 203, mask: 0x2000 } # 850, invInitCode
@@ -60,6 +82,18 @@ milestones:
   - id: read-grace-letter
     label: Read Grace's first letter
     when: { flag: read-grace-letter }
+  - id: read-the-european-wolf-sign
+    label: Read the European wolf sign
+    when: { flag: read-the-european-wolf-sign }
+  - id: examined-the-tags
+    label: Examined the tags
+    when: { flag: examined-the-tags }
+  - id: posted-the-first-envelope
+    label: Posted the first envelope
+    when: { flag: posted-the-first-envelope }
+  - id: spliced-the-tape
+    label: Spliced the tape
+    when: { flag: spliced-the-tape }
   - id: collected-zoo-hair
     label: Collected the hair at the zoo
     when: { flag: collected-zoo-hair }
@@ -72,18 +106,51 @@ milestones:
   - id: examined-occult-symbols
     label: Examined the occult symbols
     when: { flag: examined-occult-symbols }
+  - id: examined-the-werewolf-book
+    label: Examined the werewolf book
+    when: { flag: examined-the-werewolf-book }
+  - id: read-the-ludwig-letter
+    label: Read the Ludwig letter
+    when: { flag: read-the-ludwig-letter }
+  - id: examined-victors-journal
+    label: Examined Victor's journal
+    when: { flag: examined-victors-journal }
+  - id: examined-christians-journal
+    label: Examined Christian's journal
+    when: { flag: examined-christians-journal }
+  - id: examined-von-glowers-card
+    label: Examined von Glower's card
+    when: { flag: examined-von-glowers-card }
   - id: prepared-package
     label: Prepared Grace's package
     when: { flag: prepared-package }
   - id: got-mayor-note
     label: Obtained the mayor's note
     when: { flag: got-mayor-note }
+  - id: entered-the-crime-scene
+    label: Entered the crime scene
+    when: { flag: entered-the-crime-scene }
+  - id: examined-the-pictures
+    label: Examined the pictures
+    when: { flag: examined-the-pictures }
+  - id: posted-the-second-envelope
+    label: Posted the second envelope
+    when: { flag: posted-the-second-envelope }
+  - id: examined-the-mask
+    label: Examined the mask
+    when: { flag: examined-the-mask }
+  - id: examined-von-zells-book
+    label: Examined von Zell's book
+    when: { flag: examined-von-zells-book }
   - id: got-magazine
     label: Obtained the magazine
     when: { flag: got-magazine }
   - id: combined-recorder-and-magazine
     label: Combined the tape recorder and magazine
     when: { flag: combined-recorder-and-magazine }
+  - id: examined-gabriels-second-letter
+    label: Examined Gabriel's second letter
+    when: { flag: examined-gabriels-second-letter }
   - id: played-tour-stop-910
     label: Played the entry hall tour recording
     when: { flag: played-tour-stop-910 }
@@ -108,6 +175,18 @@ milestones:
   - id: examined-wahnfried-plaque
     label: Examined the Wahnfried plaque
     when: { flag: examined-wahnfried-plaque }
+  - id: examined-the-left-plaque-at-wahnfried
+    label: Examined the left plaque at Wahnfried
+    when: { flag: examined-the-left-plaque-at-wahnfried }
+  - id: obtained-the-ludwig-biography
+    label: Obtained the Ludwig biography
+    when: { flag: obtained-the-ludwig-biography }
+  - id: obtained-the-dallmeier-note
+    label: Obtained the Dallmeier note
+    when: { flag: obtained-the-dallmeier-note }
+  - id: obtained-the-chaphill-note
+    label: Obtained the Chaphill note
+    when: { flag: obtained-the-chaphill-note }
   - id: read-diary-translation
     label: Read the diary translation
     when: { flag: read-diary-translation }
@@ -123,6 +202,9 @@ milestones:
   - id: read-the-third-grace-letter
     label: Read the third Grace letter
     when: { flag: read-the-third-grace-letter }
+  - id: examined-the-silver-heart
+    label: Examined the silver heart
+    when: { flag: examined-the-silver-heart }
   - id: examined-the-chandelier-diagram
     label: Examined the chandelier diagram
     when: { flag: examined-the-chandelier-diagram }
@@ -132,6 +214,9 @@ milestones:
   - id: read-the-von-glower-letter
     label: Read the Von Glower letter
     when: { flag: read-the-von-glower-letter }
+  - id: lit-the-pilot-light
+    label: Lit the pilot light
+    when: { flag: lit-the-pilot-light }
   - id: winning-ending
     label: Defeated Von Glower
     when: { all: [{ room: ending }, { any: [{ variable: previous-room, equals: 1300 }, { all: [{ variable: previous-room, equals: 12 }, { variable: chapter, equals: 7 }] }] }] }

@@ -259,6 +259,12 @@ browser-integration lessons. Store verified conclusions, not guesses or raw QA.
 
 ## Evaluator-only telemetry
 
+- DreamWeb saves changes by real location, object type and index. Travel can
+  alias the same location and replacements reuse a record. Rebuild removal
+  bits from the bounded table on every sample. Recheck the sentinel, room
+  stride and placement polarity against both old and newly written saves.
+  A path or free object with the same index must never mark a set object.
+
 Recheck script 600 when updating Mother Goose Deluxe. Only the complete goal list has a stable index order. Read egoSeen and egoTold again after restore. Possession changes on swaps and replay can reset egoReturned. For variable-length inventory, project occupied IDs into a fixed membership bank before matching independent pickups.
 
 - When checking inventory telemetry, follow the restored list and distinguish

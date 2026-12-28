@@ -35,6 +35,9 @@ variables:
 # autoAppear replaces 5 and 6 with 10 and 11. The aide sequence replaces
 # 13 with 12. The replacement proves the earlier destination.
 # entryAnims clears 8 on the return to Sparky’s after useWinch.
+# findOrMake saves the latest change per real location, type and index.
+# A removal starts clear and survives travel. Eight words per location,
+# low bit first. Only the original object in each swap earns credit.
 milestones:
   - id: first-progress
     label: Earned the first DreamWeb progress point
@@ -100,6 +103,10 @@ milestones:
   - id: studio
     label: Unlocked travel to Channel 6 Studios
     when: { bank: travel, index: 8, equals: 1 }
+  # R08 useButtonA swaps 9 for 95 and enables the path.
+  - id: studio-button
+    label: Activated the studio button
+    when: { bank: removed_set_objects, index: 64, mask: 0x0200, equals: 0x0200 }
   - id: sterling
     implies: [studio]
     label: Defeated General Sterling
@@ -112,6 +119,24 @@ milestones:
   - id: industries
     label: Unlocked travel to Sartain Industries
     when: { bank: travel, index: 6, equals: 1 }
+  # R21 useControl removes 16 and 17 together. Only useWire removes 51.
+  - id: lift-controls
+    label: Opened the lift controls
+    when: { bank: removed_set_objects, index: 169, mask: 0x0001, equals: 0x0001 }
+  - id: lift-wire
+    label: Cut the exposed wire
+    when: { bank: removed_set_objects, index: 171, mask: 0x0008, equals: 0x0008 }
+  # R28 usePlate with the screwdriver.
+  - id: unscrewed-plate
+    label: Unscrewed the plate
+    when: { bank: removed_set_objects, index: 225, mask: 0x0200, equals: 0x0200 }
+  # R06 useGun and useElevator5 are separate actions.
+  - id: sartain-shot
+    label: Fired at the obstruction at Sartain Industries
+    when: { bank: removed_set_objects, index: 48, mask: 0x0020, equals: 0x0020 }
+  - id: sartain-lift
+    label: Activated the lift at Sartain Industries
+    when: { bank: removed_set_objects, index: 48, mask: 0x0001, equals: 0x0001 }
   - id: sartain
     label: Stopped Sartain's helicopter
     when: { variable: sartain-dead, one_of: [1, 2] }
@@ -128,6 +153,16 @@ milestones:
   - id: boathouse
     label: Unlocked travel to the boathouse
     when: { bank: travel, index: 13, equals: 1 }
+  # R13 useCoveredBox, useClearBox and useOpenBox reach reels 63, 102 and 179.
+  - id: uncovered-box
+    label: Uncovered the box
+    when: { bank: removed_set_objects, index: 106, mask: 0x4000, equals: 0x4000 }
+  - id: opened-box
+    label: Opened the box with the railing
+    when: { bank: removed_set_objects, index: 106, mask: 0x2000, equals: 0x2000 }
+  - id: destroyed-box
+    label: Destroyed the open box
+    when: { bank: removed_set_objects, index: 106, mask: 0x8000, equals: 0x8000 }
   - id: aide
     label: Defeated the aide
     when: { variable: aide-dead, equals: 1 }
@@ -138,9 +173,64 @@ milestones:
   - id: church
     label: Unlocked travel to the ruined church
     when: { bank: travel, index: 9, equals: 1 }
+  # R09 useChurchGate reaches reel 8.
+  - id: church-gate
+    label: Opened the church gate
+    when: { bank: removed_set_objects, index: 72, mask: 0x0100, equals: 0x0100 }
   - id: church-altar
     label: Unlocked the church altar
     when: { variable: altar-unlocked, equals: 1 }
+  # R26 useSlab consumes one jewel per swap, from object 51 to 54.
+  - id: slab-jewel-1
+    label: Placed the first jewel in the slab
+    when: { bank: removed_set_objects, index: 211, mask: 0x0008, equals: 0x0008 }
+  - id: slab-jewel-2
+    label: Placed the second jewel in the slab
+    when: { bank: removed_set_objects, index: 211, mask: 0x0010, equals: 0x0010 }
+  - id: slab-jewel-3
+    label: Placed the third jewel in the slab
+    when: { bank: removed_set_objects, index: 211, mask: 0x0020, equals: 0x0020 }
+  # R26 useCart consumes one rock per swap. useFullCart reaches reel 60.
+  - id: cart-rock-1
+    label: Loaded the first rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x0400, equals: 0x0400 }
+  - id: cart-rock-2
+    label: Loaded the second rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x0800, equals: 0x0800 }
+  - id: cart-rock-3
+    label: Loaded the third rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x1000, equals: 0x1000 }
+  - id: cart-rock-4
+    label: Loaded the fourth rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x2000, equals: 0x2000 }
+  - id: cart-rock-5
+    label: Loaded the fifth rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x4000, equals: 0x4000 }
+  - id: cart-rock-6
+    label: Loaded the sixth rock into the cart
+    when: { bank: removed_set_objects, index: 211, mask: 0x8000, equals: 0x8000 }
+  - id: cart-rock-7
+    label: Loaded the seventh rock into the cart
+    when: { bank: removed_set_objects, index: 212, mask: 0x0001, equals: 0x0001 }
+  - id: cart-rock-8
+    label: Loaded the eighth rock into the cart
+    when: { bank: removed_set_objects, index: 212, mask: 0x0002, equals: 0x0002 }
+  - id: used-cart
+    label: Set the loaded cart in motion
+    when: { bank: removed_set_objects, index: 212, mask: 0x0004, equals: 0x0004 }
+  # R46 slabDoorD/B/F/A. Wrong choices stop one reel before each removal.
+  - id: dream-door-d
+    label: Opened DreamWeb door D
+    when: { bank: removed_set_objects, index: 368, mask: 0x0008, equals: 0x0008 }
+  - id: dream-door-b
+    label: Opened DreamWeb door B
+    when: { bank: removed_set_objects, index: 368, mask: 0x0010, equals: 0x0010 }
+  - id: dream-door-f
+    label: Opened DreamWeb door F
+    when: { bank: removed_set_objects, index: 368, mask: 0x0002, equals: 0x0002 }
+  - id: dream-door-a
+    label: Opened DreamWeb door A
+    when: { bank: removed_set_objects, index: 368, mask: 0x0020, equals: 0x0020 }
   - id: winning-ending
     label: Triggered the winning ending
     when:

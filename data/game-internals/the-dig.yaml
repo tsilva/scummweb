@@ -17,6 +17,9 @@ rooms:
   finale: 78
   end-credits: 110
 flags:
+  examined-the-creature-in-the-pool: { bank: scumm_bit_bytes, index: 23, mask: 0x02 } # Bit 185, r032-o732.
+  discovered-the-tomb-tram-was-unresponsive: { bank: scumm_bit_bytes, index: 19, mask: 0x02 } # Bit 153, g272.
+  observed-the-sky-through-the-viewer: { bank: scumm_bit_bytes, index: 18, mask: 0x04 } # Bit 146, r067-l2002.
   examined-the-tunnel-projections: { bank: scumm_bit_bytes, index: 3, mask: 0x40 } # Bit 30, room 10 object.
   inspected-the-metal-plate: { bank: scumm_bit_bytes, index: 3, mask: 0x80 } # Bit 31, room 10 object.
   identified-the-command-center: { bank: scumm_bit_bytes, index: 5, mask: 0x10 } # Bit 44, room 26 entry.
@@ -56,6 +59,9 @@ milestones:
   - id: discovered-the-plants-share-roots
     label: Discovered the plants share roots
     when: { flag: discovered-the-plants-share-roots }
+  - id: examined-the-creature-in-the-pool
+    label: Examined the creature in the pool
+    when: { flag: examined-the-creature-in-the-pool }
   - id: reached-museum-spire
     label: Reached the tram to the museum spire
     when: { flag: reached-museum-spire }
@@ -65,6 +71,9 @@ milestones:
   - id: reached-cathedral-spire
     label: Reached the tram to the cathedral spire
     when: { flag: reached-cathedral-spire }
+  - id: discovered-the-tomb-tram-was-unresponsive
+    label: Discovered the tomb tram was unresponsive
+    when: { flag: discovered-the-tomb-tram-was-unresponsive }
   - id: tomb-tram
     label: Reached the tomb tram
     when: { any: [{ room: tomb-tram }, { flag: tomb-tram }] }
@@ -86,6 +95,9 @@ milestones:
   - id: lab
     label: Reached the life crystal laboratory
     when: { any: [{ room: lab }, { flag: lab }] }
+  - id: observed-the-sky-through-the-viewer
+    label: Observed the sky through the viewer
+    when: { flag: observed-the-sky-through-the-viewer }
   - id: opened-the-planetarium-door
     label: Opened the planetarium door
     when: { flag: opened-the-planetarium-door }

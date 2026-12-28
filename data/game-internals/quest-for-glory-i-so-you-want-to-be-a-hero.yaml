@@ -9,6 +9,45 @@ edition:
 telemetry: snapshot
 completion_milestone: winning-ending
 flags:
+  # SolvePuzzle awards, by saved flag number and script.
+  signed-the-adventurers-log-book: { bank: globals, index: 395, mask: 0x0800 } # 724, rm311
+  checked-the-guild-board: { bank: globals, index: 395, mask: 0x0200 } # 726, rm311
+  bought-fetch-from-zara: { bank: globals, index: 388, mask: 0x0008 } # 620, rm314
+  bought-open-from-zara: { bank: globals, index: 388, mask: 0x0004 } # 621, rm314
+  bought-flame-dart-from-zara: { bank: globals, index: 388, mask: 0x0002 } # 622, rm314
+  learned-calm-from-the-scroll: { bank: globals, index: 388, mask: 0x0200 } # 614, rm10
+  learned-detect-magic-from-the-scroll: { bank: globals, index: 388, mask: 0x0020 } # 618, rm60
+  learned-trigger-from-the-scroll: { bank: globals, index: 388, mask: 0x0010 } # 619, rm83
+  started-the-game-with-erasmus: { bank: globals, index: 388, mask: 0x0080 } # 616, wizGame
+  learned-dazzle-from-erasmus: { bank: globals, index: 388, mask: 0x0040 } # 617, wizGame
+  took-fruit-from-the-tree: { bank: globals, index: 390, mask: 0x0400 } # 645, rm10
+  gathered-magic-mushrooms: { bank: globals, index: 393, mask: 0x2000 } # 690, rm70
+  picked-up-the-acorn: { bank: globals, index: 393, mask: 0x0100 } # 695, rm76
+  gave-mushrooms-to-the-healer: { bank: globals, index: 391, mask: 0x0002 } # 670, rm55
+  gave-claws-to-the-healer: { bank: globals, index: 391, mask: 0x0001 } # 671, rm55
+  gave-a-troll-beard-to-the-healer: { bank: globals, index: 392, mask: 0x8000 } # 672, rm55
+  gave-flowers-to-the-healer: { bank: globals, index: 392, mask: 0x4000 } # 673, rm55
+  gave-the-acorn-to-the-healer: { bank: globals, index: 392, mask: 0x1000 } # 675, rm55
+  entered-the-house-with-the-cat-as-a-thief: { bank: globals, index: 388, mask: 0x0001 } # 623, rm313
+  searched-the-desk-in-the-house-with-the-cat: { bank: globals, index: 389, mask: 0x8000 } # 624, rm313
+  found-silver-in-the-couch: { bank: globals, index: 389, mask: 0x4000 } # 625, rm313
+  took-the-hidden-silver: { bank: globals, index: 389, mask: 0x2000 } # 626, rm313
+  took-the-pearls: { bank: globals, index: 389, mask: 0x1000 } # 627, rm313
+  took-the-candlesticks: { bank: globals, index: 389, mask: 0x0800 } # 628, rm313
+  entered-the-house-with-the-safe-as-a-thief: { bank: globals, index: 389, mask: 0x0200 } # 630, rm321
+  found-silver-in-the-desk: { bank: globals, index: 389, mask: 0x0100 } # 631, rm321
+  moved-the-portrait: { bank: globals, index: 389, mask: 0x0080 } # 632, rm321
+  opened-the-safe: { bank: globals, index: 389, mask: 0x0040 } # 633, rm321
+  took-the-silver-from-the-safe: { bank: globals, index: 389, mask: 0x0020 } # 634, rm321
+  took-the-vase: { bank: globals, index: 389, mask: 0x0010 } # 635, rm321
+  took-the-candelabra: { bank: globals, index: 389, mask: 0x0008 } # 636, rm321
+  took-the-box: { bank: globals, index: 389, mask: 0x0004 } # 637, rm321
+  defeated-a-goblin-as-a-fighter: { bank: globals, index: 396, mask: 0x0200 } # 742, goblinArena
+  defeated-a-saurus-as-a-fighter: { bank: globals, index: 396, mask: 0x0400 } # 741, saurusArena
+  defeated-a-brigand-as-a-fighter: { bank: globals, index: 396, mask: 0x0800 } # 740, brigandArena
+  defeated-an-ogre-as-a-fighter: { bank: globals, index: 396, mask: 0x1000 } # 739, ogreArena
+  defeated-a-mantray-as-a-fighter: { bank: globals, index: 396, mask: 0x2000 } # 738, mantrayArena
+  defeated-the-minotaur-as-a-fighter: { bank: globals, index: 396, mask: 0x4000 } # 737, minotaurArena
   # SolvePuzzle awards by script flag number and source.
   rented-a-room: { bank: globals, index: 395, mask: 0x2000 } # 722, rentARoom
   started-work-at-the-stables: { bank: globals, index: 391, mask: 0x0200 } # 662, rm40
@@ -44,15 +83,126 @@ flags:
   banished-baba-yaga: { bank: globals, index: 360, mask: 0x0004 } # 173, rm22
   winning-ending: { bank: globals, index: 395, mask: 0x0002 } # 734, EndGame or EndGame2
 milestones:
+  - id: signed-the-adventurers-log-book
+    label: Signed the Adventurer's Log Book
+    when: { flag: signed-the-adventurers-log-book }
+  - id: checked-the-guild-board
+    label: Checked the guild board
+    when: { flag: checked-the-guild-board }
+  - id: bought-fetch-from-zara
+    label: Bought Fetch from Zara
+    when: { flag: bought-fetch-from-zara }
+  - id: bought-open-from-zara
+    label: Bought Open from Zara
+    when: { flag: bought-open-from-zara }
+  - id: bought-flame-dart-from-zara
+    label: Bought Flame Dart from Zara
+    when: { flag: bought-flame-dart-from-zara }
   - id: rented-a-room
     label: Rented a room
     when: { flag: rented-a-room }
   - id: started-work-at-the-stables
     label: Started work at the stables
     when: { flag: started-work-at-the-stables }
+  - id: learned-calm-from-the-scroll
+    label: Learned Calm from the scroll
+    when: { flag: learned-calm-from-the-scroll }
+  - id: learned-detect-magic-from-the-scroll
+    label: Learned Detect Magic from the scroll
+    when: { flag: learned-detect-magic-from-the-scroll }
+  - id: learned-trigger-from-the-scroll
+    label: Learned Trigger from the scroll
+    when: { flag: learned-trigger-from-the-scroll }
+  - id: started-the-game-with-erasmus
+    label: Started the game with Erasmus
+    when: { flag: started-the-game-with-erasmus }
+  - id: learned-dazzle-from-erasmus
+    label: Learned Dazzle from Erasmus
+    when: { flag: learned-dazzle-from-erasmus }
+  - id: took-fruit-from-the-tree
+    label: Took fruit from the tree
+    when: { flag: took-fruit-from-the-tree }
+  - id: gathered-magic-mushrooms
+    label: Gathered magic mushrooms
+    when: { flag: gathered-magic-mushrooms }
+  - id: picked-up-the-acorn
+    label: Picked up the acorn
+    when: { flag: picked-up-the-acorn }
+  - id: gave-mushrooms-to-the-healer
+    label: Gave mushrooms to the healer
+    when: { flag: gave-mushrooms-to-the-healer }
+  - id: gave-claws-to-the-healer
+    label: Gave claws to the healer
+    when: { flag: gave-claws-to-the-healer }
+  - id: gave-a-troll-beard-to-the-healer
+    label: Gave a troll beard to the healer
+    when: { flag: gave-a-troll-beard-to-the-healer }
+  - id: gave-flowers-to-the-healer
+    label: Gave flowers to the healer
+    when: { flag: gave-flowers-to-the-healer }
+  - id: gave-the-acorn-to-the-healer
+    label: Gave the acorn to the healer
+    when: { flag: gave-the-acorn-to-the-healer }
+  - id: entered-the-house-with-the-cat-as-a-thief
+    label: Entered the house with the cat as a thief
+    when: { flag: entered-the-house-with-the-cat-as-a-thief }
+  - id: searched-the-desk-in-the-house-with-the-cat
+    label: Searched the desk in the house with the cat
+    when: { flag: searched-the-desk-in-the-house-with-the-cat }
+  - id: found-silver-in-the-couch
+    label: Found silver in the couch
+    when: { flag: found-silver-in-the-couch }
+  - id: took-the-hidden-silver
+    label: Took the hidden silver
+    when: { flag: took-the-hidden-silver }
+  - id: took-the-pearls
+    label: Took the pearls
+    when: { flag: took-the-pearls }
+  - id: took-the-candlesticks
+    label: Took the candlesticks
+    when: { flag: took-the-candlesticks }
+  - id: entered-the-house-with-the-safe-as-a-thief
+    label: Entered the house with the safe as a thief
+    when: { flag: entered-the-house-with-the-safe-as-a-thief }
+  - id: found-silver-in-the-desk
+    label: Found silver in the desk
+    when: { flag: found-silver-in-the-desk }
+  - id: moved-the-portrait
+    label: Moved the portrait
+    when: { flag: moved-the-portrait }
+  - id: opened-the-safe
+    label: Opened the safe
+    when: { flag: opened-the-safe }
+  - id: took-the-silver-from-the-safe
+    label: Took the silver from the safe
+    when: { flag: took-the-silver-from-the-safe }
+  - id: took-the-vase
+    label: Took the vase
+    when: { flag: took-the-vase }
+  - id: took-the-candelabra
+    label: Took the candelabra
+    when: { flag: took-the-candelabra }
+  - id: took-the-box
+    label: Took the box
+    when: { flag: took-the-box }
   - id: danced-with-the-fairies
     label: Danced with the fairies
     when: { flag: danced-with-the-fairies }
+  - id: defeated-a-goblin-as-a-fighter
+    label: Defeated a goblin as a fighter
+    when: { flag: defeated-a-goblin-as-a-fighter }
+  - id: defeated-a-saurus-as-a-fighter
+    label: Defeated a saurus as a fighter
+    when: { flag: defeated-a-saurus-as-a-fighter }
+  - id: defeated-a-brigand-as-a-fighter
+    label: Defeated a brigand as a fighter
+    when: { flag: defeated-a-brigand-as-a-fighter }
+  - id: defeated-an-ogre-as-a-fighter
+    label: Defeated an ogre as a fighter
+    when: { flag: defeated-an-ogre-as-a-fighter }
+  - id: defeated-a-mantray-as-a-fighter
+    label: Defeated a mantray as a fighter
+    when: { flag: defeated-a-mantray-as-a-fighter }
   - id: defeated-a-troll-as-a-fighter
     label: Defeated a troll as a fighter
     when: { flag: defeated-a-troll-as-a-fighter }
@@ -113,6 +263,9 @@ milestones:
   - id: uncovered-cave-passage
     label: Moved the rock blocking the cave passage
     when: { flag: uncovered-cave-passage }
+  - id: defeated-the-minotaur-as-a-fighter
+    label: Defeated the minotaur as a fighter
+    when: { flag: defeated-the-minotaur-as-a-fighter }
   - id: brigand-fortress
     label: Reached the brigand fortress
     when: { flag: brigand-fortress }

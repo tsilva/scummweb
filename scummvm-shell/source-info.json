@@ -1,5 +1,5 @@
 {
-  "generated_at_utc": "2026-12-23T21:43:21.360169Z",
+  "generated_at_utc": "2026-12-28T11:40:47.069880Z",
   "scummvm": {
     "version": "v2026.4.0",
     "commit": "7d2709da5136866589f7602f5f5a7b17de03420e",
@@ -8,9 +8,9 @@
   "corresponding_source": {
     "page": "/doc/scummvm-source.html",
     "archive": "/doc/scummvm-source.zip",
-    "archive_sha256": "84416b15ad7537eb84908dfe80021ff42c27dd93ef6c0c6431d044667013bc9c",
+    "archive_sha256": "347d69a8f03231d323998e2586cb0dd76621530294718f0abc234ae4650ba53d",
     "runtime_sha256": {
-      "scummvm.wasm": "6e9b57fd1d51a2904d5e5b59abf28fe707f2c4d53028ae29dbf06a9c931a947a",
+      "scummvm.wasm": "65a9a29a55aa52707d7ae31cfa854713239e3f0abc765993349cbe7f5952fa28",
       "scummvm.js": "0c17b81064464ce615b381909e4b709feea066c01fa8586192cf2f77dbabc181",
       "data/plugins/libaccess.so": "86eae27514953334aa2f5ca15cee0160a8dec96c43d6ce91c25cb6eda7619017",
       "data/plugins/libadl.so": "7aad0428daf6f225787857b5f40f72bc5829bd035c877afb1169e50e66770e7f",
@@ -25,7 +25,7 @@
       "data/plugins/libcruise.so": "a33f5619ad84c13e10ae58774530357789837073ff50775df53f50a1f59a276d",
       "data/plugins/libdraci.so": "ce9cf2d68525e6393f2ef2e2032bd0517a68b7a222dbf5a9039d95723fc1f251",
       "data/plugins/libdrascula.so": "cdd112ff4c6addfc94d250e0c9ea2f1ca9258a9aa8ad5fe5c907c796a9a57d25",
-      "data/plugins/libdreamweb.so": "930f94f6dc8c6f6446fafa9b4289a057a65b470edd8e26294a6ea597eeb6c572",
+      "data/plugins/libdreamweb.so": "c0bf5f71914927fea296a964136bfd13b480701e39a9d7a2d3a2f6a92e377644",
       "data/plugins/libfreescape.so": "dbcb3802f846beb84987e092c87596c5aeae61c9c567f6f8a40fed792fefd505",
       "data/plugins/libglk.so": "fdb029c292b906c3b388f3c3823f49abf6d0386a1395e9514a7ea37a8ca970e7",
       "data/plugins/libgnap.so": "62e6c2aace73cede67f1b585e8f2481608ad44519abae485b6d0f34dd395f4a0",

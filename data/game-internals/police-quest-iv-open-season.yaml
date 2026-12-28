@@ -22,6 +22,18 @@ variables:
 # Global 115 holds the single-award bits. Main.points sets them, except
 # for bit zero which grafWall sets explicitly after calling points.
 flags:
+  # points awards, by saved flag number and script.
+  examined-the-badge: { bank: puzzle_flags, index: 4, mask: 0x0080 } # 72, pqInv
+  read-the-newspaper: { bank: puzzle_flags, index: 7, mask: 0x2000 } # 114, pqInv
+  examined-the-folders: { bank: puzzle_flags, index: 7, mask: 0x1000 } # 115, pqInv
+  used-the-lighter-at-the-bar: { bank: puzzle_flags, index: 7, mask: 0x0200 } # 118, rm315
+  applied-glue-to-the-stick: { bank: puzzle_flags, index: 5, mask: 0x4000 } # 81, pqInv
+  applied-glue-to-the-mirror: { bank: puzzle_flags, index: 5, mask: 0x2000 } # 82, pqInv
+  recorded-the-dirt-in-the-notebook: { bank: puzzle_flags, index: 3, mask: 0x0002 } # 62, rm420
+  used-the-skeleton-key-on-the-dispenser: { bank: puzzle_flags, index: 4, mask: 0x0004 } # 77, rm625
+  entered-the-correct-computer-credentials: { bank: puzzle_flags, index: 4, mask: 0x0800 } # 68, compute
+  searched-the-closet: { bank: puzzle_flags, index: 5, mask: 0x0080 } # 88, rm790
+  switched-off-the-radio: { bank: puzzle_flags, index: 6, mask: 0x1000 } # 99, rm885
   # points awards by script flag number and source.
   examined-the-graffiti-close-up: { bank: puzzle_flags, index: 2, mask: 0x4000 } # 33, rm150
   showed-the-shoe: { bank: puzzle_flags, index: 3, mask: 0x0200 } # 54, rm315
@@ -60,6 +72,9 @@ flags:
   paid-for-glue: { bank: puzzle_flags, index: 7, mask: 0x4000 } # 113, rm115
   assembled-mirror: { bank: puzzle_flags, index: 5, mask: 0x8000 } # 80, pqInv
 milestones:
+  - id: examined-the-badge
+    label: Examined the badge
+    when: { flag: examined-the-badge }
   - id: noted-graffiti
     label: Recorded the graffiti at the crime scene
     when: { flag: noted-graffiti }
@@ -111,6 +126,12 @@ milestones:
   - id: read-funeral-memo
     label: Read the funeral memo
     when: { flag: read-funeral-memo }
+  - id: read-the-newspaper
+    label: Read the newspaper
+    when: { flag: read-the-newspaper }
+  - id: examined-the-folders
+    label: Examined the folders
+    when: { flag: examined-the-folders }
   - id: began-day-2
     label: Reached day two of the investigation
     when: { variable: day, one_of: [2, 3, 4, 5, 6] }
@@ -120,6 +141,9 @@ milestones:
   - id: showed-the-shoe
     label: Showed the shoe
     when: { flag: showed-the-shoe }
+  - id: used-the-lighter-at-the-bar
+    label: Used the lighter at the bar
+    when: { flag: used-the-lighter-at-the-bar }
   - id: inspected-the-license-plate
     label: Inspected the license plate
     when: { flag: inspected-the-license-plate }
@@ -129,6 +153,12 @@ milestones:
   - id: took-pretzels
     label: Picked up pretzels
     when: { flag: took-pretzels }
+  - id: applied-glue-to-the-stick
+    label: Applied glue to the stick
+    when: { flag: applied-glue-to-the-stick }
+  - id: applied-glue-to-the-mirror
+    label: Applied glue to the mirror
+    when: { flag: applied-glue-to-the-mirror }
   - id: assembled-mirror
     label: Attached the mirror to the stick
     when: { flag: assembled-mirror }
@@ -144,9 +174,18 @@ milestones:
   - id: examined-photo
     label: Examined the photograph
     when: { flag: examined-photo }
+  - id: recorded-the-dirt-in-the-notebook
+    label: Recorded the dirt in the notebook
+    when: { flag: recorded-the-dirt-in-the-notebook }
+  - id: used-the-skeleton-key-on-the-dispenser
+    label: Used the skeleton key on the dispenser
+    when: { flag: used-the-skeleton-key-on-the-dispenser }
   - id: began-day-4
     label: Reached day four of the investigation
     when: { variable: day, one_of: [4, 5, 6] }
+  - id: entered-the-correct-computer-credentials
+    label: Entered the correct computer credentials
+    when: { flag: entered-the-correct-computer-credentials }
   - id: ran-the-license-check
     label: Ran the license check
     when: { flag: ran-the-license-check }
@@ -183,6 +222,12 @@ milestones:
   - id: received-the-call-from-emmo
     label: Received the call from Emmo
     when: { flag: received-the-call-from-emmo }
+  - id: searched-the-closet
+    label: Searched the closet
+    when: { flag: searched-the-closet }
+  - id: switched-off-the-radio
+    label: Switched off the radio
+    when: { flag: switched-off-the-radio }
   - id: winning-ending
     label: Neutralized the assailant and reached the ending
     implies: [reached-confrontation]

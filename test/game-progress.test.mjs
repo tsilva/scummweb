@@ -561,9 +561,12 @@ test('one saved outcome does not also award its former location checks', () => {
   const game = 'leisure-suit-larry-6-shape-up-or-slip-out';
   const globals = { 12: 1, 175: 1 };
   const puzzle_flags = Array(19).fill(0);
-  assert.deepEqual(readState(game, { globals, puzzle_flags }).reached, ['given-gifts-1']);
-  puzzle_flags[16] = 0x8000;
-  assert.deepEqual(readState(game, { globals, puzzle_flags }).reached, ['spoke-to-shamara', 'given-gifts-1']);
+  assert.deepEqual(readState(game, { globals, puzzle_flags }).reached, []);
+  puzzle_flags[16] = 0x8080;
+  assert.deepEqual(readState(game, { globals, puzzle_flags }).reached,
+    ['spoke-to-shamara', 'shared-champagne-with-shamara']);
+  puzzle_flags[16] = 0x4000;
+  assert.deepEqual(readState(game, { globals, puzzle_flags }).reached, ['gave-shamara-the-bracelet']);
 });
 
 test('score bands and positive signed counter thresholds must be bounded', () => {
@@ -822,8 +825,30 @@ test('DreamWeb scores keyed snapshots and rebuilds progress after a restore', ()
     canMoveAltar: 0, manDead: 0, madmanFlag: 0 };
   let sampleTime = 0;
   const initialTravel = [1, 1, 0, 1, ...Array(12).fill(0)];
-  const accept = (room_id, vars, travel = initialTravel) => tracker.acceptSnapshot(identity,
-    { room_id, sample_time_ms: ++sampleTime, banks: { game_vars: vars, travel } });
+  const empty = Array(448).fill(0);
+  const accept = (room_id, vars, travel = initialTravel, removed = empty, target = tracker) =>
+    target.acceptSnapshot(identity, { room_id, sample_time_ms: ++sampleTime,
+      banks: { game_vars: vars, travel, removed_set_objects: removed } });
+
+  // One word spans the first six cart swaps. The next contains the last two and the launch.
+  const early = empty.with(26 * 8 + 3, 0x0400);
+  const late = early.with(26 * 8 + 3, 0xfc00).with(26 * 8 + 4, 7);
+  const loaded = Array.from({ length: 8 }, (_, i) => `cart-rock-${i + 1}`);
+  accept(26, start, initialTravel, empty.with(25 * 8 + 3, 0x0400).with(46 * 8, 5));
+  assert.deepEqual(tracker.report().reached, []);
+  accept(26, start, initialTravel, late.with(26 * 8 + 4, 3));
+  assert.deepEqual(tracker.report().reached, loaded);
+  for (const [changes, ids] of [[late, [...loaded, 'used-cart']], [early, ['cart-rock-1']], [empty, []]]) {
+    for (const target of [tracker, trackerFor('dreamweb')]) {
+      accept(24, start, initialTravel, changes, target);
+      assert.deepEqual(target.report().reached, ids);
+      assert.equal(target.report().percent, Math.round(100 * ids.length / 58));
+    }
+  }
+  accept(14, { ...start, madmanFlag: 1 });
+  assert.equal(tracker.report().won, true);
+  accept(14, start, initialTravel, []);
+  assert.equal(tracker.report().reason, 'missing_game_variables');
 
   for (const [slot, id] of [
     [2, 'louis-flat'], [4, 'pool-hall'], [5, 'regency'], [6, 'industries'], [7, 'chapel-house'],
@@ -1426,6 +1451,11 @@ test('Quest for Glory I editions track side quests independently and use the act
         tracker.acceptSnapshot(identity, { room_id, sample_time_ms: 1, banks: { globals } });
         return tracker.report();
       };
+      assert.deepEqual(accept(311, 724, 726).reached,
+        ['signed-the-adventurers-log-book', 'checked-the-guild-board']);
+      assert.deepEqual(accept(1, 724).reached, ['signed-the-adventurers-log-book']);
+      assert.deepEqual(accept(1, 633, 634).reached, ['opened-the-safe', 'took-the-silver-from-the-safe']);
+      assert.deepEqual(accept(1, 633).reached, ['opened-the-safe']);
       assert.deepEqual(accept(1, 681, 698).reached, ['gathered-green-fur', 'gathered-flying-water']);
       assert.deepEqual(accept(1, 689).reached, ['gathered-fairy-dust']);
       assert.equal(accept(600).won, false, 'Room entry precedes the verified award');
@@ -1978,6 +2008,11 @@ test('Shivers distinguishes spent awards from an uninitialized or cleared table'
     .fill(350, 430, 480).fill(625, 480, 490).fill(1000, 490, 493)
     .fill(1500, 493, 510).fill(2750, 510, 517).fill(6500, 517, 520).fill(300, 520, 527);
   assert.deepEqual(read(tracker), []);
+  globals[417] = globals[464] = globals[475] = 0;
+  assert.deepEqual(read(tracker), ['played-narration-11', 'monitor-view-1', 'monitor-view-12']);
+  globals[417] = 300;
+  globals[464] = globals[475] = 350;
+  assert.deepEqual(read(tracker), []);
   globals[493] = globals[360] = 0;
   assert.deepEqual(read(tracker), ['pulled-the-mailbox-chain', 'found-water-part']);
   globals[350] = 0;
@@ -2060,6 +2095,33 @@ function readState(game, banks, room_id = 1) {
   tracker.acceptSnapshot({ engine_id, ...edition }, { room_id, sample_time_ms: 1, banks });
   return tracker.report();
 }
+
+test('saved dialogue choices remain independent of the current SCUMM room and neighboring topics', () => {
+  for (const [game, first, second, ids] of [
+    ['full-throttle', 67, 69, ['asked-the-bartender-where-the-gang-went', 'asked-the-bartender-about-the-keys']],
+    ['day-of-the-tentacle', 95, 96, ['asked-red-edison-why-he-looked-familiar', 'asked-red-edison-about-ben-franklin']],
+    ['sam-and-max-hit-the-road', 27, 28, ['asked-the-carnival-owners-about-bruno', 'asked-the-carnival-owners-about-trixie']],
+    ['the-secret-of-monkey-island', 310, 311, ['asked-the-price-of-the-sword', 'asked-the-price-of-the-shovel']],
+  ]) {
+    const tracker = trackerFor(game);
+    const accept = (...flags) => {
+      const bits = Array(60).fill(0);
+      for (const flag of flags) bits[flag >> 3] |= 1 << (flag & 7);
+      const banks = {
+        scumm_bit_bytes: bits, running_scripts: { 138: 0, 439: 0 },
+        object_owners: { 119: 255, 523: 255 }, object_state: Array(840).fill(0),
+      };
+      tracker.acceptSnapshot({ engine_id: 'scumm', ...tracker.map.edition },
+        { room_id: 1, sample_time_ms: 1, banks });
+      const report = tracker.report();
+      assert.deepEqual(report, readState(game, banks));
+      return report.reached;
+    };
+    assert.deepEqual(accept(second, first), ids, game);
+    assert.deepEqual(accept(second), [ids[1]], game);
+    assert.deepEqual(accept(), [], game);
+  }
+});
 
 test('SCI32 puzzle words survive leaving a scene without granting skipped chapters or an ending', () => {
   const read = (game, words) => readState(game, {

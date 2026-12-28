@@ -2525,6 +2525,20 @@
         "Rebuild ADL, AGI and SCI. Run the native telemetry and progress suites and check fresh snapshots, dropped items, independent dialogue flags, unordered treasure pickups, Iceman dive and chapter transitions, and goal state after swaps and restores."
       ],
       "retire_when": "Upstream exposes equivalent current item, flag, treasure and goal fields on the same engines and editions."
+    },
+    {
+      "path": "patches/scummvm/zzzzzzzz-dreamweb-object-changes.patch",
+      "status": "active",
+      "sha256": "10e4381b52214ac5f20c00193c06098f265443094dcc243684458169a5fe6d40",
+      "purpose": "Expose DreamWeb\u2019s saved set-object removals for recoverable puzzle stages after the player leaves a room.",
+      "invariants": [
+        "Read the bounded change table only during the existing opt-in sample. Stop at the index sentinel and check real location and object bounds. Ignore paths, free objects and placements.",
+        "Index by real location and native set-object number, never by insertion order. Rebuild the bitset on each sample so a replacement or earlier save clears credit. Keep all existing fields and the native save layout."
+      ],
+      "verification": [
+        "Rebuild DreamWeb and run the native telemetry and game progress suites. Check an empty opening, changes with the same index in different locations, overwritten entries, successive cart stages and rollback across native saves."
+      ],
+      "retire_when": "The upstream sampler exposes equivalent current set-object changes by location and index on the same updates."
     }
   ]
 }

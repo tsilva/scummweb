@@ -16,6 +16,31 @@ rooms:
   forest-ending: 86
   end-credits: 90
 flags:
+  asked-the-carnival-owners-about-bumpus: { bank: scumm_bit_bytes, index: 3, mask: 0x04 } # Bit 26, g074.
+  asked-the-carnival-owners-about-bruno: { bank: scumm_bit_bytes, index: 3, mask: 0x08 } # Bit 27, g074.
+  asked-the-carnival-owners-about-trixie: { bank: scumm_bit_bytes, index: 3, mask: 0x10 } # Bit 28, g074.
+  asked-the-twine-museum-guide-about-bruno: { bank: scumm_bit_bytes, index: 5, mask: 0x02 } # Bit 41, r028-l205.
+  asked-about-the-flying-fish-guts: { bank: scumm_bit_bytes, index: 5, mask: 0x08 } # Bit 43, r028-l205.
+  asked-how-the-ball-of-twine-was-made: { bank: scumm_bit_bytes, index: 5, mask: 0x10 } # Bit 44, r028-l205.
+  asked-the-twine-museum-guide-about-bumpus: { bank: scumm_bit_bytes, index: 5, mask: 0x20 } # Bit 45, r028-l205.
+  asked-the-tool-bender-about-bruno: { bank: scumm_bit_bytes, index: 5, mask: 0x40 } # Bit 46, g082.
+  asked-the-tool-bender-about-bumpus: { bank: scumm_bit_bytes, index: 5, mask: 0x80 } # Bit 47, g082.
+  asked-about-the-bent-tools: { bank: scumm_bit_bytes, index: 6, mask: 0x02 } # Bit 49, g082.
+  asked-about-bigfoot-golf-handicaps: { bank: scumm_bit_bytes, index: 7, mask: 0x08 } # Bit 59, g078.
+  asked-about-bumpus-at-the-golf-course: { bank: scumm_bit_bytes, index: 7, mask: 0x10 } # Bit 60, g078.
+  identified-the-broken-golf-ball-retriever: { bank: scumm_bit_bytes, index: 7, mask: 0x40 } # Bit 62, g078.
+  learned-how-the-golf-course-became-a-driving-range: { bank: scumm_bit_bytes, index: 8, mask: 0x01 } # Bit 64, g078.
+  asked-about-the-missing-bigfoot-at-the-vortex: { bank: scumm_bit_bytes, index: 8, mask: 0x80 } # Bit 71, r040-l207.
+  asked-about-bumpus-at-the-vortex: { bank: scumm_bit_bytes, index: 9, mask: 0x01 } # Bit 72, r040-l207.
+  asked-about-bigfoots-backwards: { bank: scumm_bit_bytes, index: 9, mask: 0x02 } # Bit 73, r040-l207.
+  questioned-the-treatment-of-the-animals: { bank: scumm_bit_bytes, index: 9, mask: 0x80 } # Bit 79, r048-l202.
+  asked-about-hunting-trixie: { bank: scumm_bit_bytes, index: 10, mask: 0x01 } # Bit 80, r048-l202.
+  asked-what-bumpus-was-like: { bank: scumm_bit_bytes, index: 10, mask: 0x02 } # Bit 81, r048-l202.
+  asked-about-the-virtual-reality-equipment: { bank: scumm_bit_bytes, index: 10, mask: 0x04 } # Bit 82, r048-l202.
+  recognized-evelyn-morrison: { bank: scumm_bit_bytes, index: 10, mask: 0x20 } # Bit 85, g102.
+  asked-evelyn-about-the-hotel-business: { bank: scumm_bit_bytes, index: 11, mask: 0x01 } # Bit 88, g102.
+  asked-evelyn-about-the-bigfoot-guests: { bank: scumm_bit_bytes, index: 11, mask: 0x02 } # Bit 89, g102.
+  asked-evelyn-about-bumpus: { bank: scumm_bit_bytes, index: 11, mask: 0x04 } # Bit 90, g102.
   won-the-carnival-rat-game: { bank: scumm_bit_bytes, index: 26, mask: 0x40 } # Bit 214, room 17 local script 206.
   recovered-the-world-of-fish-magnet: { bank: scumm_bit_bytes, index: 27, mask: 0x10 } # Bit 220, room 28 local script 202.
   traded-the-mood-ring-for-the-potion: { bank: scumm_bit_bytes, index: 21, mask: 0x01 } # Bit 168, room 39 local script 202.
@@ -42,21 +67,84 @@ milestones:
   - id: carnival
     label: Reached the Kushman carnival
     when: { any: [{ room: carnival }, { flag: carnival-briefing }] }
+  - id: asked-the-carnival-owners-about-bumpus
+    label: Asked the carnival owners about Bumpus
+    when: { flag: asked-the-carnival-owners-about-bumpus }
+  - id: asked-the-carnival-owners-about-bruno
+    label: Asked the carnival owners about Bruno
+    when: { flag: asked-the-carnival-owners-about-bruno }
+  - id: asked-the-carnival-owners-about-trixie
+    label: Asked the carnival owners about Trixie
+    when: { flag: asked-the-carnival-owners-about-trixie }
   - id: won-the-carnival-rat-game
     label: Won the carnival rat game
     when: { flag: won-the-carnival-rat-game }
+  - id: asked-the-twine-museum-guide-about-bruno
+    label: Asked the twine museum guide about Bruno
+    when: { flag: asked-the-twine-museum-guide-about-bruno }
+  - id: asked-about-the-flying-fish-guts
+    label: Asked about the flying fish guts
+    when: { flag: asked-about-the-flying-fish-guts }
+  - id: asked-how-the-ball-of-twine-was-made
+    label: Asked how the ball of twine was made
+    when: { flag: asked-how-the-ball-of-twine-was-made }
+  - id: asked-the-twine-museum-guide-about-bumpus
+    label: Asked the twine museum guide about Bumpus
+    when: { flag: asked-the-twine-museum-guide-about-bumpus }
+  - id: asked-the-tool-bender-about-bruno
+    label: Asked the tool bender about Bruno
+    when: { flag: asked-the-tool-bender-about-bruno }
+  - id: asked-the-tool-bender-about-bumpus
+    label: Asked the tool bender about Bumpus
+    when: { flag: asked-the-tool-bender-about-bumpus }
+  - id: asked-about-the-bent-tools
+    label: Asked about the bent tools
+    when: { flag: asked-about-the-bent-tools }
   - id: recovered-the-world-of-fish-magnet
     label: Recovered the World of Fish magnet
     when: { flag: recovered-the-world-of-fish-magnet }
+  - id: asked-about-bigfoot-golf-handicaps
+    label: Asked about Bigfoot golf handicaps
+    when: { flag: asked-about-bigfoot-golf-handicaps }
+  - id: asked-about-bumpus-at-the-golf-course
+    label: Asked about Bumpus at the golf course
+    when: { flag: asked-about-bumpus-at-the-golf-course }
+  - id: identified-the-broken-golf-ball-retriever
+    label: Identified the broken golf ball retriever
+    when: { flag: identified-the-broken-golf-ball-retriever }
+  - id: learned-how-the-golf-course-became-a-driving-range
+    label: Learned how the golf course became a driving range
+    when: { flag: learned-how-the-golf-course-became-a-driving-range }
   - id: crossed-driving-range
     label: Made a path across the driving range
     when: { flag: crossed-driving-range }
+  - id: asked-about-the-missing-bigfoot-at-the-vortex
+    label: Asked about the missing Bigfoot at the vortex
+    when: { flag: asked-about-the-missing-bigfoot-at-the-vortex }
+  - id: asked-about-bumpus-at-the-vortex
+    label: Asked about Bumpus at the vortex
+    when: { flag: asked-about-bumpus-at-the-vortex }
+  - id: asked-about-bigfoots-backwards
+    label: Asked about Bigfoots backwards
+    when: { flag: asked-about-bigfoots-backwards }
   - id: bumpusville
     label: Reached Bumpusville
     when: { any: [{ room: bumpusville }, { flag: arrived-bumpusville }] }
   - id: traded-the-mood-ring-for-the-potion
     label: Traded the mood ring for the potion
     when: { flag: traded-the-mood-ring-for-the-potion }
+  - id: questioned-the-treatment-of-the-animals
+    label: Questioned the treatment of the animals
+    when: { flag: questioned-the-treatment-of-the-animals }
+  - id: asked-about-hunting-trixie
+    label: Asked about hunting Trixie
+    when: { flag: asked-about-hunting-trixie }
+  - id: asked-what-bumpus-was-like
+    label: Asked what Bumpus was like
+    when: { flag: asked-what-bumpus-was-like }
+  - id: asked-about-the-virtual-reality-equipment
+    label: Asked about the virtual reality equipment
+    when: { flag: asked-about-the-virtual-reality-equipment }
   - id: won-vr-key
     label: Won the key in virtual reality
     implies: [bumpusville]
@@ -65,6 +153,18 @@ milestones:
     label: Freed Bruno and Trixie from Bumpusville
     implies: [won-vr-key]
     when: { flag: freed-bruno }
+  - id: recognized-evelyn-morrison
+    label: Recognized Evelyn Morrison
+    when: { flag: recognized-evelyn-morrison }
+  - id: asked-evelyn-about-the-hotel-business
+    label: Asked Evelyn about the hotel business
+    when: { flag: asked-evelyn-about-the-hotel-business }
+  - id: asked-evelyn-about-the-bigfoot-guests
+    label: Asked Evelyn about the Bigfoot guests
+    when: { flag: asked-evelyn-about-the-bigfoot-guests }
+  - id: asked-evelyn-about-bumpus
+    label: Asked Evelyn about Bumpus
+    when: { flag: asked-evelyn-about-bumpus }
   - id: bigfoot-convention
     label: Reached the Bigfoot convention
     when: { room: bigfoot-convention }

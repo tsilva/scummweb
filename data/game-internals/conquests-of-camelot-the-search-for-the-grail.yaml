@@ -19,6 +19,32 @@ variables:
   gawaine-rescue: { bank: globals, index: 200 } # rm15 marks 2 only after sending Gawaine home.
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # SetScore awards, by saved flag number and script.
+  asked-merlin-about-the-scroll: { bank: globals, index: 264, mask: 0x4000 } # 225, Rm2
+  read-the-translation-of-the-jerusalem-scroll: { bank: globals, index: 264, mask: 0x2000 } # 226, Rm2
+  asked-merlin-about-the-grail: { bank: globals, index: 264, mask: 0x1000 } # 227, Rm2
+  asked-merlin-about-gawaine: { bank: globals, index: 264, mask: 0x0800 } # 228, Rm2
+  asked-merlin-about-launcelot: { bank: globals, index: 264, mask: 0x0400 } # 229, Rm2
+  asked-merlin-about-galahad: { bank: globals, index: 264, mask: 0x0200 } # 230, Rm2
+  asked-merlin-about-glastonbury-tor: { bank: globals, index: 269, mask: 0x2000 } # 306, Rm2
+  asked-merlin-about-the-lake: { bank: globals, index: 269, mask: 0x1000 } # 307, Rm2
+  asked-merlin-about-the-port: { bank: globals, index: 269, mask: 0x0800 } # 308, Rm2
+  arranged-to-put-on-armor: { bank: globals, index: 264, mask: 0x0080 } # 232, Rm4
+  requested-dinars: { bank: globals, index: 264, mask: 0x0040 } # 233, Rm5
+  requested-dirhams: { bank: globals, index: 264, mask: 0x0020 } # 234, Rm5
+  requested-copper-coins: { bank: globals, index: 264, mask: 0x0010 } # 235, Rm5
+  asked-the-treasurer-about-gawaine: { bank: globals, index: 264, mask: 0x0008 } # 236, Rm5
+  asked-the-queen-about-launcelot: { bank: globals, index: 264, mask: 0x0004 } # 237, Rm6
+  learned-the-symbol-of-athene: { bank: globals, index: 266, mask: 0x0080 } # 264, Rm82
+  learned-the-symbol-of-vesta: { bank: globals, index: 266, mask: 0x0040 } # 265, Rm82
+  learned-the-symbol-of-isis: { bank: globals, index: 266, mask: 0x0020 } # 266, Rm82
+  learned-the-symbol-of-astarte: { bank: globals, index: 266, mask: 0x0010 } # 267, Rm82
+  learned-the-symbol-of-ceres: { bank: globals, index: 266, mask: 0x0008 } # 268, Rm82
+  learned-the-symbol-of-venus: { bank: globals, index: 266, mask: 0x0004 } # 269, Rm82
+  examined-the-death-of-adonis: { bank: globals, index: 267, mask: 0x0040 } # 281, Rm69
+  examined-the-inscription-below-the-pentacle: { bank: globals, index: 267, mask: 0x0020 } # 282, Rm71
+  examined-the-hippolytus-mural: { bank: globals, index: 267, mask: 0x0010 } # 283, Rm72
+  examined-the-pygmalion-mosaic: { bank: globals, index: 267, mask: 0x0008 } # 284, Rm73
   # SetScore awards by script flag number and source.
   asked-the-hunter-about-the-black-knight: { bank: globals, index: 265, mask: 0x0080 } # 248, Rm11
   asked-about-the-old-ones: { bank: globals, index: 266, mask: 0x8000 } # 256, glastonburyTor
@@ -52,6 +78,51 @@ flags:
   rescued-galahad: { bank: globals, index: 262, mask: 0x0002 } # 206, Rm70
   exposed-temple-stairs: { bank: globals, index: 260, mask: 0x0002 } # 174, Rm72
 milestones:
+  - id: asked-merlin-about-the-scroll
+    label: Asked Merlin about the scroll
+    when: { flag: asked-merlin-about-the-scroll }
+  - id: read-the-translation-of-the-jerusalem-scroll
+    label: Read the translation of the Jerusalem scroll
+    when: { flag: read-the-translation-of-the-jerusalem-scroll }
+  - id: asked-merlin-about-the-grail
+    label: Asked Merlin about the Grail
+    when: { flag: asked-merlin-about-the-grail }
+  - id: asked-merlin-about-gawaine
+    label: Asked Merlin about Gawaine
+    when: { flag: asked-merlin-about-gawaine }
+  - id: asked-merlin-about-launcelot
+    label: Asked Merlin about Launcelot
+    when: { flag: asked-merlin-about-launcelot }
+  - id: asked-merlin-about-galahad
+    label: Asked Merlin about Galahad
+    when: { flag: asked-merlin-about-galahad }
+  - id: asked-merlin-about-glastonbury-tor
+    label: Asked Merlin about Glastonbury Tor
+    when: { flag: asked-merlin-about-glastonbury-tor }
+  - id: asked-merlin-about-the-lake
+    label: Asked Merlin about the lake
+    when: { flag: asked-merlin-about-the-lake }
+  - id: asked-merlin-about-the-port
+    label: Asked Merlin about the port
+    when: { flag: asked-merlin-about-the-port }
+  - id: arranged-to-put-on-armor
+    label: Arranged to put on armor
+    when: { flag: arranged-to-put-on-armor }
+  - id: requested-dinars
+    label: Requested dinars
+    when: { flag: requested-dinars }
+  - id: requested-dirhams
+    label: Requested dirhams
+    when: { flag: requested-dirhams }
+  - id: requested-copper-coins
+    label: Requested copper coins
+    when: { flag: requested-copper-coins }
+  - id: asked-the-treasurer-about-gawaine
+    label: Asked the treasurer about Gawaine
+    when: { flag: asked-the-treasurer-about-gawaine }
+  - id: asked-the-queen-about-launcelot
+    label: Asked the queen about Launcelot
+    when: { flag: asked-the-queen-about-launcelot }
   - id: asked-the-hunter-about-the-black-knight
     label: Asked the hunter about the Black Knight
     when: { flag: asked-the-hunter-about-the-black-knight }
@@ -99,6 +170,24 @@ milestones:
   - id: asked-the-scholar-about-jerusalem
     label: Asked the scholar about Jerusalem
     when: { flag: asked-the-scholar-about-jerusalem }
+  - id: learned-the-symbol-of-athene
+    label: Learned the symbol of Athene
+    when: { flag: learned-the-symbol-of-athene }
+  - id: learned-the-symbol-of-vesta
+    label: Learned the symbol of Vesta
+    when: { flag: learned-the-symbol-of-vesta }
+  - id: learned-the-symbol-of-isis
+    label: Learned the symbol of Isis
+    when: { flag: learned-the-symbol-of-isis }
+  - id: learned-the-symbol-of-astarte
+    label: Learned the symbol of Astarte
+    when: { flag: learned-the-symbol-of-astarte }
+  - id: learned-the-symbol-of-ceres
+    label: Learned the symbol of Ceres
+    when: { flag: learned-the-symbol-of-ceres }
+  - id: learned-the-symbol-of-venus
+    label: Learned the symbol of Venus
+    when: { flag: learned-the-symbol-of-venus }
   - id: asked-tamra-about-the-grail
     label: Asked Tamra about the Grail
     when: { flag: asked-tamra-about-the-grail }
@@ -135,6 +224,18 @@ milestones:
   - id: inspected-the-spiral-threshold
     label: Inspected the spiral threshold
     when: { flag: inspected-the-spiral-threshold }
+  - id: examined-the-death-of-adonis
+    label: Examined the death of Adonis
+    when: { flag: examined-the-death-of-adonis }
+  - id: examined-the-inscription-below-the-pentacle
+    label: Examined the inscription below the pentacle
+    when: { flag: examined-the-inscription-below-the-pentacle }
+  - id: examined-the-hippolytus-mural
+    label: Examined the Hippolytus mural
+    when: { flag: examined-the-hippolytus-mural }
+  - id: examined-the-pygmalion-mosaic
+    label: Examined the Pygmalion mosaic
+    when: { flag: examined-the-pygmalion-mosaic }
   - id: temple
     label: "Reached the temple passage"
     when: { any: [{ room: temple }, { variable: previous-room, equals: 76 }, { flag: temple-212 }] }

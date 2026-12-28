@@ -35,7 +35,7 @@ test('each compiled plugin includes its query gate and documented bank names', a
 
 test('the extended providers include every bank and named field used by their maps', async () => {
   for (const game of [
-    'code-name-iceman', 'escape-from-monkey-island', 'mickey-s-space-adventure', 'elvira-ii-the-jaws-of-cerberus',
+    'dreamweb', 'code-name-iceman', 'escape-from-monkey-island', 'mickey-s-space-adventure', 'elvira-ii-the-jaws-of-cerberus',
     'hi-res-adventure-1-mystery-house', 'mixed-up-mother-goose', 'mixed-up-mother-goose-deluxe',
     'troll-s-tale', 'winnie-the-pooh-in-the-hundred-acre-wood', 'elvira-mistress-of-the-dark',
   ]) {

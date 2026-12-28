@@ -18,6 +18,26 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # getPoints awards, by saved flag number and script.
+  picked-up-the-tweezers: { bank: globals, index: 134, mask: 0x0400 } # 117, bookstore
+  picked-up-the-magnifying-glass: { bank: globals, index: 134, mask: 0x0200 } # 118, bookstore
+  read-the-day-three-newspaper: { bank: globals, index: 135, mask: 0x0001 } # 143, bookstore
+  read-the-day-five-newspaper: { bank: globals, index: 136, mask: 0x4000 } # 145, bookstore
+  read-the-day-six-newspaper: { bank: globals, index: 136, mask: 0x2000 } # 146, bookstore
+  read-the-day-seven-newspaper: { bank: globals, index: 136, mask: 0x1000 } # 147, bookstore
+  read-the-day-ten-newspaper: { bank: globals, index: 136, mask: 0x0800 } # 148, bookstore
+  collected-the-scale-at-the-lake: { bank: globals, index: 135, mask: 0x4000 } # 129, rm470
+  read-the-counter-sign: { bank: globals, index: 135, mask: 0x0008 } # 140, rm250
+  raised-the-thermostat-above-74-degrees: { bank: globals, index: 138, mask: 0x0001 } # 191, thermoInset
+  removed-the-scale-from-the-veil: { bank: globals, index: 139, mask: 0x0800 } # 196, GKInvItem
+  read-wolfgangs-letter: { bank: globals, index: 139, mask: 0x0200 } # 198, tile1
+  read-moselys-letter: { bank: globals, index: 151, mask: 0x2000 } # 386, GKInvItem
+  picked-up-the-wallet: { bank: globals, index: 151, mask: 0x0040 } # 393, geddeTomb
+  read-sun-worshippers: { bank: globals, index: 154, mask: 0x0080 } # 440, rm520
+  read-peoples-republic-of-benin: { bank: globals, index: 154, mask: 0x0400 } # 437, rm520
+  read-ancient-roots-of-africa: { bank: globals, index: 154, mask: 0x0100 } # 439, rm520
+  read-the-primal-ones: { bank: globals, index: 154, mask: 0x0200 } # 438, rm520
+  recognized-the-wheel-within-a-wheel: { bank: globals, index: 154, mask: 0x0040 } # 441, rm520
   # getPoints awards by script flag number and source.
   read-the-first-newspaper: { bank: globals, index: 134, mask: 0x0100 } # 119, bookstore
   retrieved-the-german-book: { bank: globals, index: 134, mask: 0x0080 } # 120, startOfDay5
@@ -62,9 +82,30 @@ milestones:
   - id: traced-tattoo
     label: Traced the tattoo
     when: { flag: traced-tattoo }
+  - id: picked-up-the-tweezers
+    label: Picked up the tweezers
+    when: { flag: picked-up-the-tweezers }
+  - id: picked-up-the-magnifying-glass
+    label: Picked up the magnifying glass
+    when: { flag: picked-up-the-magnifying-glass }
   - id: read-the-first-newspaper
     label: Read the first newspaper
     when: { flag: read-the-first-newspaper }
+  - id: read-the-day-three-newspaper
+    label: Read the day three newspaper
+    when: { flag: read-the-day-three-newspaper }
+  - id: read-the-day-five-newspaper
+    label: Read the day five newspaper
+    when: { flag: read-the-day-five-newspaper }
+  - id: read-the-day-six-newspaper
+    label: Read the day six newspaper
+    when: { flag: read-the-day-six-newspaper }
+  - id: read-the-day-seven-newspaper
+    label: Read the day seven newspaper
+    when: { flag: read-the-day-seven-newspaper }
+  - id: read-the-day-ten-newspaper
+    label: Read the day ten newspaper
+    when: { flag: read-the-day-ten-newspaper }
   - id: retrieved-the-german-book
     label: Retrieved the German book
     when: { flag: retrieved-the-german-book }
@@ -83,6 +124,12 @@ milestones:
   - id: applied-hair-gel
     label: Applied hair gel
     when: { flag: applied-hair-gel }
+  - id: collected-the-scale-at-the-lake
+    label: Collected the scale at the lake
+    when: { flag: collected-the-scale-at-the-lake }
+  - id: read-the-counter-sign
+    label: Read the counter sign
+    when: { flag: read-the-counter-sign }
   - id: examined-the-bracelet
     label: Examined the bracelet
     when: { flag: examined-the-bracelet }
@@ -98,6 +145,21 @@ milestones:
   - id: entered-moselys-office
     label: Entered Mosely's office
     when: { flag: entered-moselys-office }
+  - id: raised-the-thermostat-above-74-degrees
+    label: Raised the thermostat above 74 degrees
+    when: { flag: raised-the-thermostat-above-74-degrees }
+  - id: removed-the-scale-from-the-veil
+    label: Removed the scale from the veil
+    when: { flag: removed-the-scale-from-the-veil }
+  - id: read-wolfgangs-letter
+    label: Read Wolfgang's letter
+    when: { flag: read-wolfgangs-letter }
+  - id: read-moselys-letter
+    label: Read Mosely's letter
+    when: { flag: read-moselys-letter }
+  - id: picked-up-the-wallet
+    label: Picked up the wallet
+    when: { flag: picked-up-the-wallet }
   - id: examined-the-snakeskin
     label: Examined the snakeskin
     when: { flag: examined-the-snakeskin }
@@ -113,6 +175,21 @@ milestones:
   - id: voodoo-ceremony
     label: "Reached the ceremony"
     when: { any: [{ room: voodoo-ceremony }, { flag: voodoo-ceremony-436 }, { flag: voodoo-ceremony-432 }, { flag: voodoo-ceremony-428 }] }
+  - id: read-sun-worshippers
+    label: Read Sun Worshippers
+    when: { flag: read-sun-worshippers }
+  - id: read-peoples-republic-of-benin
+    label: Read People's Republic of Benin
+    when: { flag: read-peoples-republic-of-benin }
+  - id: read-ancient-roots-of-africa
+    label: Read Ancient Roots of Africa
+    when: { flag: read-ancient-roots-of-africa }
+  - id: read-the-primal-ones
+    label: Read The Primal Ones
+    when: { flag: read-the-primal-ones }
+  - id: recognized-the-wheel-within-a-wheel
+    label: Recognized the wheel within a wheel
+    when: { flag: recognized-the-wheel-within-a-wheel }
   - id: placed-a-tile-on-the-wall
     label: Placed a tile on the wall
     when: { flag: placed-a-tile-on-the-wall }

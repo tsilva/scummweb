@@ -1,0 +1,20 @@
+diff --git a/engines/dreamweb/stubs.cpp b/engines/dreamweb/stubs.cpp
+--- a/engines/dreamweb/stubs.cpp
++++ b/engines/dreamweb/stubs.cpp
+@@ -776,4 +776,16 @@
+ #define REPORT(name) sample.variable("game_vars", #name, _vars._##name)
+ 			sample.bank("travel", _roomsCanGo, ARRAYSIZE(_roomsCanGo));
++			// findOrMake keeps one current value per (location, type, index).
++			// Use the saved real location, independent of visitation order.
++			const uint wordsPerRoom = ARRAYSIZE(_setDat) / 16;
++			uint16 removed[ARRAYSIZE(g_roomData) * wordsPerRoom] = {};
++			for (const Change &change : _listOfChanges) {
++				if (change.index == 0xff)
++					break;
++				if (change.type == 0 && change.value == 0xff &&
++						change.location < ARRAYSIZE(g_roomData) && change.index < ARRAYSIZE(_setDat))
++					removed[change.location * wordsPerRoom + change.index / 16] |= 1U << (change.index % 16);
++			}
++			sample.bank("removed_set_objects", removed, ARRAYSIZE(removed));
+ 			sample.indexed("object_on", ARRAYSIZE(_exData), [&](uint i) { return _exData[i].turnedOn; });
+ 			sample.indexed("object_types", ARRAYSIZE(_exData), [&](uint i) { return _exData[i].mapad[0]; });

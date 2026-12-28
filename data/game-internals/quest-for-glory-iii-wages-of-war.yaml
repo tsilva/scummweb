@@ -17,6 +17,26 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # solvePuzzle awards, by saved flag number and script.
+  bought-skins: { bank: globals, index: 513, mask: 0x0010 } # 219, leatherVendor
+  bought-a-waterskin: { bank: globals, index: 513, mask: 0x0008 } # 220, leatherVendor
+  bought-a-fine-spear: { bank: globals, index: 513, mask: 0x0002 } # 222, weaponTalker
+  bought-a-fine-dagger: { bank: globals, index: 514, mask: 0x1000 } # 227, weaponTalker
+  bought-oil: { bank: globals, index: 513, mask: 0x0001 } # 223, oilTalker
+  bought-honey: { bank: globals, index: 514, mask: 0x8000 } # 224, honeyTalker
+  bought-a-tinderbox: { bank: globals, index: 514, mask: 0x4000 } # 225, sanfordTalker
+  bought-the-bird: { bank: globals, index: 514, mask: 0x2000 } # 226, sanfordTalker
+  bought-rope: { bank: globals, index: 514, mask: 0x0800 } # 228, rm250
+  bought-beads: { bank: globals, index: 514, mask: 0x0100 } # 231, rm250
+  bought-a-robe: { bank: globals, index: 514, mask: 0x0010 } # 235, rm260
+  received-a-magic-staff: { bank: globals, index: 514, mask: 0x0004 } # 237, rm280
+  read-the-notice-board: { bank: globals, index: 515, mask: 0x0100 } # 247, rm300
+  filled-the-waterskin-at-the-pool: { bank: globals, index: 516, mask: 0x2000 } # 258, rm390
+  dipped-the-orchid-in-the-pool: { bank: globals, index: 516, mask: 0x1000 } # 259, rm390
+  entered-the-hut-through-the-hole: { bank: globals, index: 516, mask: 0x0020 } # 266, rm420
+  stole-the-magic-spear: { bank: globals, index: 519, mask: 0x8000 } # 304, rm640
+  countered-the-cage-spell: { bank: globals, index: 519, mask: 0x0200 } # 310, rm650
+  shot-the-juggling-light: { bank: globals, index: 519, mask: 0x0100 } # 311, rm650
   # solvePuzzle awards by script flag number and source.
   knocked-over-the-fruit: { bank: globals, index: 513, mask: 0x0020 } # 218, rm230
   handed-over-the-horn: { bank: globals, index: 516, mask: 0x0001 } # 271, rm450
@@ -50,9 +70,57 @@ milestones:
   - id: knocked-over-the-fruit
     label: Knocked over the fruit
     when: { flag: knocked-over-the-fruit }
+  - id: bought-skins
+    label: Bought skins
+    when: { flag: bought-skins }
+  - id: bought-a-waterskin
+    label: Bought a waterskin
+    when: { flag: bought-a-waterskin }
+  - id: bought-a-fine-spear
+    label: Bought a fine spear
+    when: { flag: bought-a-fine-spear }
+  - id: bought-a-fine-dagger
+    label: Bought a fine dagger
+    when: { flag: bought-a-fine-dagger }
+  - id: bought-oil
+    label: Bought oil
+    when: { flag: bought-oil }
+  - id: bought-honey
+    label: Bought honey
+    when: { flag: bought-honey }
+  - id: bought-a-tinderbox
+    label: Bought a tinderbox
+    when: { flag: bought-a-tinderbox }
+  - id: bought-the-bird
+    label: Bought the bird
+    when: { flag: bought-the-bird }
+  - id: bought-rope
+    label: Bought rope
+    when: { flag: bought-rope }
+  - id: bought-beads
+    label: Bought beads
+    when: { flag: bought-beads }
+  - id: bought-a-robe
+    label: Bought a robe
+    when: { flag: bought-a-robe }
+  - id: received-a-magic-staff
+    label: Received a magic staff
+    when: { flag: received-a-magic-staff }
+  - id: read-the-notice-board
+    label: Read the notice board
+    when: { flag: read-the-notice-board }
+  - id: filled-the-waterskin-at-the-pool
+    label: Filled the waterskin at the pool
+    when: { flag: filled-the-waterskin-at-the-pool }
+  - id: dipped-the-orchid-in-the-pool
+    label: Dipped the orchid in the pool
+    when: { flag: dipped-the-orchid-in-the-pool }
   - id: simbani-village
     label: Reached the Simbani village
     when: { flag: simbani-village }
+  - id: entered-the-hut-through-the-hole
+    label: Entered the hut through the hole
+    when: { flag: entered-the-hut-through-the-hole }
   - id: heard-simbani-story
     label: Heard the Simbani storyteller’s story
     when: { flag: heard-simbani-story }
@@ -86,6 +154,15 @@ milestones:
   - id: arranged-leopardman-meeting
     label: Persuaded Johari to take you to her village
     when: { flag: arranged-leopardman-meeting }
+  - id: stole-the-magic-spear
+    label: Stole the magic spear
+    when: { flag: stole-the-magic-spear }
+  - id: countered-the-cage-spell
+    label: Countered the cage spell
+    when: { flag: countered-the-cage-spell }
+  - id: shot-the-juggling-light
+    label: Shot the juggling light
+    when: { flag: shot-the-juggling-light }
   - id: got-magic-drum
     label: Acquired the magic drum
     when: { flag: got-magic-drum }

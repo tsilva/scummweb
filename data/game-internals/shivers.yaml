@@ -192,6 +192,152 @@ milestones:
       all:
         - { variable: active-award-table, equals: 350 }
         - { bank: globals, index: 519, equals: 0 }
+  # Each exhibit narration has one award, shared by its alternate controls.
+  - id: played-narration-11
+    label: Played the narration in exhibit 11
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 417, equals: 0 } # 67, rm11v040
+  - id: played-narration-12
+    label: Played the narration in exhibit 12
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 418, equals: 0 } # 68, rm12v01, rm12v12
+  - id: played-narration-13
+    label: Played the narration in exhibit 13
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 419, equals: 0 } # 69, rm13v522
+  - id: played-narration-20
+    label: Played the narration in exhibit 20
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 420, equals: 0 } # 70, rm20v040
+  - id: played-narration-21
+    label: Played the narration in exhibit 21
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 421, equals: 0 } # 71, rm21v270, rm21v380
+  - id: played-narration-22
+    label: Played the narration in exhibit 22
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 422, equals: 0 } # 72, rm22v020
+  - id: played-narration-23
+    label: Played the narration in exhibit 23
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 423, equals: 0 } # 73, rm23v010, rm23v800
+  - id: played-narration-24
+    label: Played the narration in exhibit 24
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 424, equals: 0 } # 74, rm24v400
+  - id: played-narration-29
+    label: Played the narration in exhibit 29
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 425, equals: 0 } # 75, rm29v230
+  - id: played-narration-30
+    label: Played the narration in exhibit 30
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 426, equals: 0 } # 76, rm30v010
+  - id: played-narration-31
+    label: Played the narration in exhibit 31
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 427, equals: 0 } # 77, rm31v430
+  - id: played-narration-32
+    label: Played the narration in exhibit 32
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 428, equals: 0 } # 78, rm32v010
+  # rm35v170 MonitorProp.handleEvent calls a different writer per camera.
+  - id: monitor-view-1
+    label: Selected monitor view 1
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 464, equals: 0 } # 114, rm35v170
+  - id: monitor-view-2
+    label: Selected monitor view 2
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 465, equals: 0 } # 115, rm35v170
+  - id: monitor-view-3
+    label: Selected monitor view 3
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 466, equals: 0 } # 116, rm35v170
+  - id: monitor-view-4
+    label: Selected monitor view 4
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 467, equals: 0 } # 117, rm35v170
+  - id: monitor-view-5
+    label: Selected monitor view 5
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 468, equals: 0 } # 118, rm35v170
+  - id: monitor-view-6
+    label: Selected monitor view 6
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 469, equals: 0 } # 119, rm35v170
+  - id: monitor-view-7
+    label: Selected monitor view 7
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 470, equals: 0 } # 120, rm35v170
+  - id: monitor-view-8
+    label: Selected monitor view 8
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 471, equals: 0 } # 121, rm35v170
+  - id: monitor-view-9
+    label: Selected monitor view 9
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 472, equals: 0 } # 122, rm35v170
+  - id: monitor-view-10
+    label: Selected monitor view 10
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 473, equals: 0 } # 123, rm35v170
+  - id: monitor-view-11
+    label: Selected monitor view 11
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 474, equals: 0 } # 124, rm35v170
+  - id: monitor-view-12
+    label: Selected monitor view 12
+    when:
+      all:
+        - { variable: active-award-table, equals: 350 }
+        - { bank: globals, index: 475, equals: 0 } # 125, rm35v170
   - id: found-water-part
     label: Found a part of the Water vessel
     when:

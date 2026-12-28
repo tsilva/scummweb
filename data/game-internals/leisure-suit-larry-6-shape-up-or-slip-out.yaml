@@ -15,8 +15,30 @@ rooms:
 variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
-  shamara-gifts: { bank: globals, index: 175 } # rm720 increments after each gift.
 flags:
+  # changeScore awards, by saved flag number and script.
+  opened-the-sunglasses-case: { bank: puzzle_flags, index: 9, mask: 0x0080 } # 152, LL6Inv
+  took-the-sunglasses-out-of-the-case: { bank: puzzle_flags, index: 9, mask: 0x0040 } # 153, LL6Inv
+  retrieved-the-polishing-cloth: { bank: puzzle_flags, index: 9, mask: 0x0020 } # 154, LL6Inv
+  made-the-swimsuit: { bank: puzzle_flags, index: 9, mask: 0x0008 } # 156, LL6Inv
+  removed-the-diamond-from-the-collar: { bank: puzzle_flags, index: 9, mask: 0x0010 } # 155, LL6Inv
+  picked-up-a-spare-key: { bank: puzzle_flags, index: 10, mask: 0x4000 } # 161, rm200
+  took-the-inflatable-beaver: { bank: puzzle_flags, index: 10, mask: 0x0100 } # 167, rm230
+  inflated-the-beaver: { bank: puzzle_flags, index: 13, mask: 0x0001 } # 223, rm560
+  took-the-pearl: { bank: puzzle_flags, index: 12, mask: 0x0400 } # 197, rm380
+  took-the-belt: { bank: puzzle_flags, index: 12, mask: 0x0002 } # 206, rm420
+  removed-the-flashlight-batteries: { bank: puzzle_flags, index: 10, mask: 0x8000 } # 160, LL6Inv
+  gave-thunder-the-handcuffs: { bank: puzzle_flags, index: 13, mask: 0x8000 } # 208, rm420, rm430
+  got-a-beer: { bank: puzzle_flags, index: 16, mask: 0x0001 } # 271, rm840
+  lit-the-lamp: { bank: puzzle_flags, index: 9, mask: 0x0002 } # 158, LL6Inv
+  gave-shamara-the-bracelet: { bank: puzzle_flags, index: 16, mask: 0x4000 } # 257, rm720
+  gave-shamara-the-orchid: { bank: puzzle_flags, index: 16, mask: 0x2000 } # 258, rm720
+  gave-shamara-the-pearl: { bank: puzzle_flags, index: 16, mask: 0x1000 } # 259, rm720
+  gave-shamara-the-diamond: { bank: puzzle_flags, index: 16, mask: 0x0800 } # 260, rm720
+  gave-shamara-the-sculpture: { bank: puzzle_flags, index: 16, mask: 0x0400 } # 261, rm720
+  whispered-to-shamara: { bank: puzzle_flags, index: 16, mask: 0x0200 } # 262, rm720
+  gave-shamara-the-lamp: { bank: puzzle_flags, index: 16, mask: 0x0100 } # 263, rm720
+  shared-champagne-with-shamara: { bank: puzzle_flags, index: 16, mask: 0x0080 } # 264, rm720
   # changeScore awards by script flag number and source.
   used-the-wrench-on-the-tank: { bank: puzzle_flags, index: 11, mask: 0x2000 } # 178, fixHoleScr
   removed-the-filter: { bank: puzzle_flags, index: 11, mask: 0x0800 } # 180, fixHoleScr
@@ -121,6 +143,30 @@ milestones:
   - id: got-glasses
     label: Got the glasses
     when: { flag: got-glasses }
+  - id: opened-the-sunglasses-case
+    label: Opened the sunglasses case
+    when: { flag: opened-the-sunglasses-case }
+  - id: took-the-sunglasses-out-of-the-case
+    label: Took the sunglasses out of the case
+    when: { flag: took-the-sunglasses-out-of-the-case }
+  - id: retrieved-the-polishing-cloth
+    label: Retrieved the polishing cloth
+    when: { flag: retrieved-the-polishing-cloth }
+  - id: made-the-swimsuit
+    label: Made the swimsuit
+    when: { flag: made-the-swimsuit }
+  - id: removed-the-diamond-from-the-collar
+    label: Removed the diamond from the collar
+    when: { flag: removed-the-diamond-from-the-collar }
+  - id: picked-up-a-spare-key
+    label: Picked up a spare key
+    when: { flag: picked-up-a-spare-key }
+  - id: took-the-inflatable-beaver
+    label: Took the inflatable beaver
+    when: { flag: took-the-inflatable-beaver }
+  - id: inflated-the-beaver
+    label: Inflated the beaver
+    when: { flag: inflated-the-beaver }
   - id: acquired-bracelet
     label: Obtained the bracelet
     when: { flag: acquired-bracelet }
@@ -193,6 +239,12 @@ milestones:
   - id: opened-the-shock-treatment-door
     label: Opened the shock treatment door
     when: { flag: opened-the-shock-treatment-door }
+  - id: took-the-pearl
+    label: Took the pearl
+    when: { flag: took-the-pearl }
+  - id: took-the-belt
+    label: Took the belt
+    when: { flag: took-the-belt }
   - id: took-down-plants
     label: Took down the plants
     when: { flag: took-down-plants }
@@ -229,12 +281,21 @@ milestones:
   - id: received-flashlight
     label: Received the flashlight from Curtis
     when: { flag: received-flashlight }
+  - id: removed-the-flashlight-batteries
+    label: Removed the flashlight batteries
+    when: { flag: removed-the-flashlight-batteries }
   - id: took-handcuffs
     label: Took the handcuffs
     when: { flag: took-handcuffs }
   - id: offered-a-beer
     label: Offered a beer
     when: { flag: offered-a-beer }
+  - id: gave-thunder-the-handcuffs
+    label: Gave Thunder the handcuffs
+    when: { flag: gave-thunder-the-handcuffs }
+  - id: got-a-beer
+    label: Got a beer
+    when: { flag: got-a-beer }
   - id: knocked-on-the-door
     label: Knocked on the door
     when: { flag: knocked-on-the-door }
@@ -280,33 +341,37 @@ milestones:
   - id: lit-the-match
     label: Lit the match
     when: { flag: lit-the-match }
+  - id: lit-the-lamp
+    label: Lit the lamp
+    when: { flag: lit-the-lamp }
   - id: spoke-to-shamara
     label: Spoke to Shamara
     when: { flag: spoke-to-shamara }
-  - id: given-gifts-1
-    label: Gave Shamara 1 gift
-    when: { variable: shamara-gifts, one_of: [1, 2, 3, 4, 5, 6, 7, 8] }
-  - id: given-gifts-2
-    label: Gave Shamara 2 gifts
-    when: { variable: shamara-gifts, one_of: [2, 3, 4, 5, 6, 7, 8] }
-  - id: given-gifts-3
-    label: Gave Shamara 3 gifts
-    when: { variable: shamara-gifts, one_of: [3, 4, 5, 6, 7, 8] }
-  - id: given-gifts-4
-    label: Gave Shamara 4 gifts
-    when: { variable: shamara-gifts, one_of: [4, 5, 6, 7, 8] }
-  - id: given-gifts-5
-    label: Gave Shamara 5 gifts
-    when: { variable: shamara-gifts, one_of: [5, 6, 7, 8] }
-  - id: given-gifts-6
-    label: Gave Shamara 6 gifts
-    when: { variable: shamara-gifts, one_of: [6, 7, 8] }
-  - id: given-gifts-7
-    label: Gave Shamara 7 gifts
-    when: { variable: shamara-gifts, one_of: [7, 8] }
-  - id: given-gifts-8
-    label: Gave Shamara 8 gifts
-    when: { variable: shamara-gifts, equals: 8 }
+  # Each rm720 gift script sets its own award before incrementing global 175.
+  - id: gave-shamara-the-bracelet
+    label: Gave Shamara the bracelet
+    when: { flag: gave-shamara-the-bracelet }
+  - id: gave-shamara-the-orchid
+    label: Gave Shamara the orchid
+    when: { flag: gave-shamara-the-orchid }
+  - id: gave-shamara-the-pearl
+    label: Gave Shamara the pearl
+    when: { flag: gave-shamara-the-pearl }
+  - id: gave-shamara-the-diamond
+    label: Gave Shamara the diamond
+    when: { flag: gave-shamara-the-diamond }
+  - id: gave-shamara-the-sculpture
+    label: Gave Shamara the sculpture
+    when: { flag: gave-shamara-the-sculpture }
+  - id: whispered-to-shamara
+    label: Whispered to Shamara
+    when: { flag: whispered-to-shamara }
+  - id: gave-shamara-the-lamp
+    label: Gave Shamara the lamp
+    when: { flag: gave-shamara-the-lamp }
+  - id: shared-champagne-with-shamara
+    label: Shared champagne with Shamara
+    when: { flag: shared-champagne-with-shamara }
   - id: winning-ending
     label: "Reached the finale"
     when: { all: [{ room: ending }, { variable: previous-room, equals: 720 }] }

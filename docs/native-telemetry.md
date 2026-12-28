@@ -44,7 +44,7 @@ before reusing a rule in another game.
 | cruise | `object_states`, `scene` | Loaded overlay and object variable index, state table cursor and dialogue object |
 | draci | `item_status` | Item status by native index |
 | drascula | `inventory` | Inventory slots including the final chapter sample |
-| dreamweb | `object_locations`, `object_types`, `object_on` | Dynamic object location, first map byte and switch state |
+| dreamweb | `object_locations`, `object_types`, `object_on`, `travel`, `game_vars`, `removed_set_objects` | Dynamic objects, destinations, saved variables and current set-object removals. Each real location has eight 16-bit words. Object n uses bit n % 16 (low bit first) in word 8 × location + floor(n / 16). Placements, free objects and path changes leave the bit clear. |
 | freescape | `game_bits` | Packed state word |
 | glk | `zcode_globals`, `zcode_parents`, `zcode_attributes` | Zork I to III. Signed globals start at variable 16 in slot zero. Object zero is reserved. Attributes 0 to 15 are stored most significant bit first |
 | gnap | `inventory_bits` | Carried item mask |

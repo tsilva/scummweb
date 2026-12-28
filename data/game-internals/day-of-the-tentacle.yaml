@@ -13,6 +13,14 @@ completion_milestone: winning-ending
 rooms:
   end-credits: 88
 flags:
+  spoke-to-red-edison: { bank: scumm_bit_bytes, index: 11, mask: 0x40 } # Bit 94, r016-l201.
+  asked-red-edison-why-he-looked-familiar: { bank: scumm_bit_bytes, index: 11, mask: 0x80 } # Bit 95, r016-l201.
+  asked-red-edison-about-ben-franklin: { bank: scumm_bit_bytes, index: 12, mask: 0x01 } # Bit 96, r016-l201.
+  told-red-edison-about-the-other-inventor: { bank: scumm_bit_bytes, index: 12, mask: 0x02 } # Bit 97, r016-l201.
+  looked-into-doctor-freds-office: { bank: scumm_bit_bytes, index: 12, mask: 0x40 } # Bit 102, r028-o207.
+  read-aloud-from-the-textbook: { bank: scumm_bit_bytes, index: 13, mask: 0x01 } # Bit 104, r021-l202.
+  traded-the-keys-for-the-crowbar: { bank: scumm_bit_bytes, index: 6, mask: 0x80 } # Bit 55, r038-l203.
+  asked-to-enter-a-human-in-the-contest: { bank: scumm_bit_bytes, index: 10, mask: 0x01 } # Bit 80, r052-l202.
   flushed-an-item-through-time: { bank: scumm_bit_bytes, index: 11, mask: 0x02 } # Bit 89, room 61 script resource.
   showed-red-edison-the-battery-plans: { bank: scumm_bit_bytes, index: 0, mask: 0x80 } # Bit 7, room 16 local script 208.
   acquired-the-exploding-cigar: { bank: scumm_bit_bytes, index: 6, mask: 0x10 } # Bit 52, room 26 local script 202.
@@ -49,6 +57,18 @@ milestones:
   - id: flushed-an-item-through-time
     label: Flushed an item through time
     when: { flag: flushed-an-item-through-time }
+  - id: spoke-to-red-edison
+    label: Spoke to Red Edison
+    when: { flag: spoke-to-red-edison }
+  - id: asked-red-edison-why-he-looked-familiar
+    label: Asked Red Edison why he looked familiar
+    when: { flag: asked-red-edison-why-he-looked-familiar }
+  - id: asked-red-edison-about-ben-franklin
+    label: Asked Red Edison about Ben Franklin
+    when: { flag: asked-red-edison-about-ben-franklin }
+  - id: told-red-edison-about-the-other-inventor
+    label: Told Red Edison about the other inventor
+    when: { flag: told-red-edison-about-the-other-inventor }
   - id: showed-red-edison-the-battery-plans
     label: Showed Red Edison the battery plans
     when: { flag: showed-red-edison-the-battery-plans }
@@ -61,6 +81,15 @@ milestones:
   - id: picked-up-the-brush
     label: Picked up the brush
     when: { flag: picked-up-the-brush }
+  - id: looked-into-doctor-freds-office
+    label: Looked into Doctor Fred's office
+    when: { flag: looked-into-doctor-freds-office }
+  - id: read-aloud-from-the-textbook
+    label: Read aloud from the textbook
+    when: { flag: read-aloud-from-the-textbook }
+  - id: traded-the-keys-for-the-crowbar
+    label: Traded the keys for the crowbar
+    when: { flag: traded-the-keys-for-the-crowbar }
   - id: stored-wine
     label: Put the wine in the time capsule
     when: { flag: wine-in-time-capsule }
@@ -76,6 +105,9 @@ milestones:
   - id: put-the-mummy-on-roller-skates
     label: Put the mummy on roller skates
     when: { flag: put-the-mummy-on-roller-skates }
+  - id: asked-to-enter-a-human-in-the-contest
+    label: Asked to enter a human in the contest
+    when: { flag: asked-to-enter-a-human-in-the-contest }
   - id: disqualified-harold
     label: Disqualified Harold from the human show
     when: { flag: harold-disqualified }

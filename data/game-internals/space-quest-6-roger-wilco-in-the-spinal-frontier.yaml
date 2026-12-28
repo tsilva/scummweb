@@ -21,6 +21,20 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 }
 flags:
+  # points awards, by saved flag number and script.
+  took-the-data-cart: { bank: globals, index: 275, mask: 0x0008 } # 412, rm380
+  activated-the-scanner: { bank: globals, index: 276, mask: 0x0200 } # 422, rm380
+  bought-the-brandy: { bank: globals, index: 279, mask: 0x0200 } # 470, rm280
+  operated-the-keg-tap: { bank: globals, index: 278, mask: 0x0400 } # 453, rm310
+  took-sidneys-arm: { bank: globals, index: 278, mask: 0x0200 } # 454, rm430
+  received-sidneys-eye: { bank: globals, index: 278, mask: 0x0100 } # 455, rm430
+  picked-up-the-glue: { bank: globals, index: 278, mask: 0x0080 } # 456, rm490
+  picked-up-the-duct-tape: { bank: globals, index: 278, mask: 0x0040 } # 457, rm490
+  picked-up-the-hand-pump: { bank: globals, index: 278, mask: 0x0020 } # 458, rm490
+  took-the-callahan-moddie: { bank: globals, index: 278, mask: 0x0004 } # 461, rm510
+  took-the-crystal: { bank: globals, index: 278, mask: 0x0002 } # 462, dataCorderInset
+  took-the-number-three-cord: { bank: globals, index: 281, mask: 0x0400 } # 501, rm570
+  laid-down-the-board: { bank: globals, index: 278, mask: 0x0010 } # 459, rm550
   # points awards by script flag number and source.
   picked-up-the-tray: { bank: globals, index: 275, mask: 0x4000 } # 401, rm300
   made-the-connection: { bank: globals, index: 275, mask: 0x2000 } # 402, rm300
@@ -109,6 +123,12 @@ milestones:
   - id: poly-escape
     label: "Reached the rescue scene on Polysorbate LX"
     when: { any: [{ room: poly-escape }, { flag: took-forcefield-belt }, { flag: deactivated-forcefield }] }
+  - id: took-the-data-cart
+    label: Took the data cart
+    when: { flag: took-the-data-cart }
+  - id: activated-the-scanner
+    label: Activated the scanner
+    when: { flag: activated-the-scanner }
   - id: picked-up-the-tray
     label: Picked up the tray
     when: { flag: picked-up-the-tray }
@@ -145,6 +165,12 @@ milestones:
   - id: dragged-the-keg
     label: Dragged the keg
     when: { flag: dragged-the-keg }
+  - id: bought-the-brandy
+    label: Bought the brandy
+    when: { flag: bought-the-brandy }
+  - id: operated-the-keg-tap
+    label: Operated the keg tap
+    when: { flag: operated-the-keg-tap }
   - id: funeral
     label: "Reached the funeral"
     when: { any: [{ room: funeral }, { flag: funeral-41 }] }
@@ -157,6 +183,30 @@ milestones:
   - id: examined-beacon
     label: Checked the beacon on the Datacorder
     when: { flag: examined-beacon }
+  - id: took-sidneys-arm
+    label: Took Sidney's arm
+    when: { flag: took-sidneys-arm }
+  - id: received-sidneys-eye
+    label: Received Sidney's eye
+    when: { flag: received-sidneys-eye }
+  - id: picked-up-the-glue
+    label: Picked up the glue
+    when: { flag: picked-up-the-glue }
+  - id: picked-up-the-duct-tape
+    label: Picked up the duct tape
+    when: { flag: picked-up-the-duct-tape }
+  - id: picked-up-the-hand-pump
+    label: Picked up the hand pump
+    when: { flag: picked-up-the-hand-pump }
+  - id: took-the-callahan-moddie
+    label: Took the Callahan moddie
+    when: { flag: took-the-callahan-moddie }
+  - id: took-the-crystal
+    label: Took the crystal
+    when: { flag: took-the-crystal }
+  - id: took-the-number-three-cord
+    label: Took the number three cord
+    when: { flag: took-the-number-three-cord }
   - id: got-eva-suit
     label: Collected the EVA suit
     when: { flag: got-eva-suit }
@@ -184,6 +234,9 @@ milestones:
   - id: rang-the-bell
     label: Rang the bell
     when: { flag: rang-the-bell }
+  - id: laid-down-the-board
+    label: Laid down the board
+    when: { flag: laid-down-the-board }
   - id: climbed-into-the-file-room
     label: Climbed into the file room
     when: { flag: climbed-into-the-file-room }

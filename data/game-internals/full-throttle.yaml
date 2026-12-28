@@ -21,6 +21,16 @@ rooms:
 variables:
   ending-script: { bank: running_scripts, index: 439 }
 flags:
+  asked-the-bartender-where-the-gang-went: { bank: scumm_bit_bytes, index: 8, mask: 0x08 } # Bit 67, r007-l2010.
+  asked-the-bartender-who-knocked-ben-out: { bank: scumm_bit_bytes, index: 8, mask: 0x10 } # Bit 68, r007-l2010.
+  asked-the-bartender-about-the-keys: { bank: scumm_bit_bytes, index: 8, mask: 0x20 } # Bit 69, r007-l2010.
+  asked-maureen-her-name: { bank: scumm_bit_bytes, index: 5, mask: 0x04 } # Bit 42, r017-l2003.
+  told-maureen-about-the-need-to-leave-town: { bank: scumm_bit_bytes, index: 5, mask: 0x20 } # Bit 45, r017-l2003.
+  discussed-payment-for-the-bike-repairs: { bank: scumm_bit_bytes, index: 5, mask: 0x40 } # Bit 46, r017-l2003.
+  asked-about-uncle-petes-mink-ranch: { bank: scumm_bit_bytes, index: 38, mask: 0x02 } # Bit 305, r007-l2009.
+  learned-about-the-demolition-derby: { bank: scumm_bit_bytes, index: 15, mask: 0x02 } # Bit 121, r054-l2020.
+  asked-about-the-origins-of-the-smash-a-torium: { bank: scumm_bit_bytes, index: 15, mask: 0x04 } # Bit 122, r054-l2020.
+  asked-about-the-contents-of-the-souvenir-hat: { bank: scumm_bit_bytes, index: 15, mask: 0x10 } # Bit 124, r054-l2020.
   asked-maureen-about-replacement-forks: { bank: scumm_bit_bytes, index: 9, mask: 0x04 } # Bit 74, room 17 local script 2003.
   learned-about-the-fuel-tower: { bank: scumm_bit_bytes, index: 9, mask: 0x08 } # Bit 75, room 17 local script 2003.
   asked-about-the-missing-torch: { bank: scumm_bit_bytes, index: 9, mask: 0x10 } # Bit 76, room 17 local script 2003.
@@ -31,6 +41,24 @@ flags:
   loaded-will: { bank: scumm_bit_bytes, index: 39, mask: 0x01 } # Bit 312, r065 local 2002.
   ripburger-defeated: { bank: scumm_bit_bytes, index: 34, mask: 0x80 } # Bit 279, r174 local 2001.
 milestones:
+  - id: asked-the-bartender-where-the-gang-went
+    label: Asked the bartender where the gang went
+    when: { flag: asked-the-bartender-where-the-gang-went }
+  - id: asked-the-bartender-who-knocked-ben-out
+    label: Asked the bartender who knocked Ben out
+    when: { flag: asked-the-bartender-who-knocked-ben-out }
+  - id: asked-the-bartender-about-the-keys
+    label: Asked the bartender about the keys
+    when: { flag: asked-the-bartender-about-the-keys }
+  - id: asked-maureen-her-name
+    label: Asked Maureen her name
+    when: { flag: asked-maureen-her-name }
+  - id: told-maureen-about-the-need-to-leave-town
+    label: Told Maureen about the need to leave town
+    when: { flag: told-maureen-about-the-need-to-leave-town }
+  - id: discussed-payment-for-the-bike-repairs
+    label: Discussed payment for the bike repairs
+    when: { flag: discussed-payment-for-the-bike-repairs }
   - id: asked-maureen-about-replacement-forks
     label: Asked Maureen about replacement forks
     when: { flag: asked-maureen-about-replacement-forks }
@@ -51,6 +79,9 @@ milestones:
     when: { flag: delivered-welding-torch }
   # Both paths through g118 converge in room 43 and retire these two items.
   # Their owners start at 255 and become 1 on pickup. Skipping g281 can bypass bit 143.
+  - id: asked-about-uncle-petes-mink-ranch
+    label: Asked about Uncle Pete's Mink Ranch
+    when: { flag: asked-about-uncle-petes-mink-ranch }
   - id: mink-ranch
     label: Reached the mink ranch
     when:
@@ -59,6 +90,15 @@ milestones:
         - all:
             - { bank: object_owners, index: 523, equals: 0 }
             - { bank: object_owners, index: 119, equals: 0 }
+  - id: learned-about-the-demolition-derby
+    label: Learned about the demolition derby
+    when: { flag: learned-about-the-demolition-derby }
+  - id: asked-about-the-origins-of-the-smash-a-torium
+    label: Asked about the origins of the Smash-A-Torium
+    when: { flag: asked-about-the-origins-of-the-smash-a-torium }
+  - id: asked-about-the-contents-of-the-souvenir-hat
+    label: Asked about the contents of the souvenir hat
+    when: { flag: asked-about-the-contents-of-the-souvenir-hat }
   - id: corleys-will
     label: Reached Corley’s will
     when: { room: corleys-will }

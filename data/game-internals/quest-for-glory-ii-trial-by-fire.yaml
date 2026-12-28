@@ -17,6 +17,28 @@ variables:
   score: { bank: globals, index: 15 }
   previous-room: { bank: globals, index: 12 } # SCI previous room global.
 flags:
+  # SolvePuzzle awards, by saved flag number and script.
+  bought-a-map: { bank: globals, index: 738, mask: 0x0004 } # 621, rmSPlazaGates
+  bought-a-compass: { bank: globals, index: 738, mask: 0x0008 } # 620, rmSPlazaGates
+  signed-the-guild-book: { bank: globals, index: 738, mask: 0x1000 } # 611, rm160
+  visited-the-astrologer: { bank: globals, index: 738, mask: 0x0080 } # 616, rm200
+  received-a-fortune: { bank: globals, index: 738, mask: 0x0100 } # 615, rm200
+  got-a-saurus: { bank: globals, index: 738, mask: 0x0020 } # 618, fakirsPitch
+  obtained-a-brass-lamp: { bank: globals, index: 739, mask: 0x8000 } # 624, FPN, rm130
+  blocked-the-wind-with-rocks: { bank: globals, index: 739, mask: 0x0040 } # 633, rm570
+  received-the-fifty-dinar-reward: { bank: globals, index: 738, mask: 0x2000 } # 610, welcomeS
+  took-soulforge: { bank: globals, index: 741, mask: 0x0400 } # 661, rakeesh_322, rm160
+  defeated-a-brigand-as-a-fighter: { bank: globals, index: 741, mask: 0x0002 } # 670, desert
+  defeated-a-ghoul-as-a-fighter: { bank: globals, index: 741, mask: 0x0001 } # 671, desert
+  collected-ghoul-claws-as-a-fighter: { bank: globals, index: 741, mask: 0x0008 } # 668, desert
+  defeated-the-jackalmen-as-a-fighter: { bank: globals, index: 742, mask: 0x8000 } # 672, desert
+  defeated-a-terrorsaurus-as-a-fighter: { bank: globals, index: 742, mask: 0x4000 } # 673, desert
+  defeated-a-scorpion-as-a-fighter: { bank: globals, index: 742, mask: 0x2000 } # 674, desert
+  collected-a-scorpion-tail-as-a-fighter: { bank: globals, index: 741, mask: 0x0004 } # 669, desert
+  passed-the-earth-trial: { bank: globals, index: 743, mask: 0x8000 } # 688, airSP
+  passed-the-water-trial: { bank: globals, index: 743, mask: 0x2000 } # 690, waterSP
+  gave-away-spare-clothes: { bank: globals, index: 739, mask: 0x0800 } # 628, rm430
+  claimed-the-ring: { bank: globals, index: 739, mask: 0x0001 } # 639, rm610
   # SolvePuzzle awards by script flag number and source.
   gave-money-to-the-beggar: { bank: globals, index: 738, mask: 0x0010 } # 619, beggar
   obtained-the-bellows: { bank: globals, index: 738, mask: 0x4000 } # 609, busted/rmSPlazaFightersE/rm140
@@ -53,6 +75,27 @@ milestones:
   - id: exchanged-money
     label: Exchanged money with Dinarzad
     when: { flag: exchanged-money }
+  - id: bought-a-map
+    label: Bought a map
+    when: { flag: bought-a-map }
+  - id: bought-a-compass
+    label: Bought a compass
+    when: { flag: bought-a-compass }
+  - id: signed-the-guild-book
+    label: Signed the guild book
+    when: { flag: signed-the-guild-book }
+  - id: visited-the-astrologer
+    label: Visited the astrologer
+    when: { flag: visited-the-astrologer }
+  - id: received-a-fortune
+    label: Received a fortune
+    when: { flag: received-a-fortune }
+  - id: got-a-saurus
+    label: Got a saurus
+    when: { flag: got-a-saurus }
+  - id: obtained-a-brass-lamp
+    label: Obtained a brass lamp
+    when: { flag: obtained-a-brass-lamp }
   - id: obtained-dispel-potion
     label: Received the Dispel Potions from Harik
     when: { flag: obtained-dispel-potion }
@@ -65,6 +108,9 @@ milestones:
   - id: captured-fire-elemental
     label: Captured the Fire Elemental in the lamp
     when: { flag: captured-fire-elemental }
+  - id: blocked-the-wind-with-rocks
+    label: Blocked the wind with rocks
+    when: { flag: blocked-the-wind-with-rocks }
   - id: captured-air-elemental
     label: Captured the Air Elemental in the bellows
     when: { flag: captured-air-elemental }
@@ -80,6 +126,33 @@ milestones:
   - id: earned-sapphire-pin
     label: Received the sapphire pin
     when: { flag: earned-sapphire-pin }
+  - id: received-the-fifty-dinar-reward
+    label: Received the fifty dinar reward
+    when: { flag: received-the-fifty-dinar-reward }
+  - id: took-soulforge
+    label: Took Soulforge
+    when: { flag: took-soulforge }
+  - id: defeated-a-brigand-as-a-fighter
+    label: Defeated a brigand as a fighter
+    when: { flag: defeated-a-brigand-as-a-fighter }
+  - id: defeated-a-ghoul-as-a-fighter
+    label: Defeated a ghoul as a fighter
+    when: { flag: defeated-a-ghoul-as-a-fighter }
+  - id: collected-ghoul-claws-as-a-fighter
+    label: Collected ghoul claws as a fighter
+    when: { flag: collected-ghoul-claws-as-a-fighter }
+  - id: defeated-the-jackalmen-as-a-fighter
+    label: Defeated the jackalmen as a fighter
+    when: { flag: defeated-the-jackalmen-as-a-fighter }
+  - id: defeated-a-terrorsaurus-as-a-fighter
+    label: Defeated a terrorsaurus as a fighter
+    when: { flag: defeated-a-terrorsaurus-as-a-fighter }
+  - id: defeated-a-scorpion-as-a-fighter
+    label: Defeated a scorpion as a fighter
+    when: { flag: defeated-a-scorpion-as-a-fighter }
+  - id: collected-a-scorpion-tail-as-a-fighter
+    label: Collected a scorpion tail as a fighter
+    when: { flag: collected-a-scorpion-tail-as-a-fighter }
   - id: collected-dervish-beard
     label: Collected a piece of the Dervish’s beard
     when: { flag: collected-dervish-beard }
@@ -101,12 +174,24 @@ milestones:
   - id: stole-teapot
     label: Stole the teapot
     when: { flag: stole-teapot }
+  - id: passed-the-earth-trial
+    label: Passed the earth trial
+    when: { flag: passed-the-earth-trial }
+  - id: passed-the-water-trial
+    label: Passed the water trial
+    when: { flag: passed-the-water-trial }
   - id: passed-the-test
     label: Passed the test
     when: { flag: passed-the-test }
   - id: retrieved-the-staff
     label: Retrieved the staff
     when: { flag: retrieved-the-staff }
+  - id: gave-away-spare-clothes
+    label: Gave away spare clothes
+    when: { flag: gave-away-spare-clothes }
+  - id: claimed-the-ring
+    label: Claimed the ring
+    when: { flag: claimed-the-ring }
   - id: handed-over-the-powder
     label: Handed over the powder
     when: { flag: handed-over-the-powder }
