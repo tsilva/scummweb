@@ -65,11 +65,12 @@ test("only sealed public image copies leave the prebuilt artifact", async t => {
   const { sha256Of, writeReleaseObject } = await import("../scripts/public-release-publication.mjs");
   const output = await mkdtemp(join(tmpdir(), "scummweb-images-"));
   t.after(() => rm(output, { recursive: true, force: true }));
+  const fixture = source => Buffer.from("fixture for " + source);
   const files = [];
   const config = join(output, "config.json");
   const overrides = { "game-progress/v1.mjs": {} };
   for (const source of publicImages) {
-    const data = await readFile(join("public", source));
+    const data = fixture(source);
     const sha256 = sha256Of(data);
     const file = { source, sha256, sourceSha256: sha256, size: data.length, ...publicReleaseAsset("/" + source, sha256) };
     const path = join(output, "static", source);
@@ -86,7 +87,7 @@ test("only sealed public image copies leave the prebuilt artifact", async t => {
   await writeFile(join(output, last.key), "wrong bytes");
   await assert.rejects(run, /Changed publication/);
   await access(join(output, "static", files[0].source));
-  await writeFile(join(output, last.key), await readFile(join("public", last.source)));
+  await writeFile(join(output, last.key), fixture(last.source));
   await assert.rejects(() => externalizeImages(output, output, [...files.slice(0,-1), {...last, url:"https://example.org"}]), /Mismatched/);
   assert.equal(await run(), files.reduce((total, file) => total + file.size, 0));
   const result = JSON.parse(await readFile(config, "utf8"));
