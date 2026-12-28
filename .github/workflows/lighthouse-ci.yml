@@ -22,7 +22,7 @@ jobs:
   # Scoring runs separately. Full and storage-only releases both check
   # the two canonical pages after purging their cached HTML.
   audit:
-    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b
+    uses: tsilva/.github/.github/workflows/daily-lighthouse.yml@5f2a5338a36d1bbe3b7f60af10b939336aa99f0d
     with:
       shared-browser: true
       url: https://scummweb.tsilva.eu/

@@ -108,7 +108,7 @@ test("an inconsistent count during upload is retried but never authorizes public
 test("the classifier follows the registered observer and both hosted publisher steps share the reviewed pin", () => {
   const revision = jobs.handoff.steps[0].uses.split("@")[1];
   assert.match(revision, /^[0-9a-f]{40}$/);
-  assert.equal(revision, "e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b");
+  assert.equal(revision, "5f2a5338a36d1bbe3b7f60af10b939336aa99f0d");
   const publisher = "e7832a2bc5ea79017e7bd51fa776a5fdfdc9ac7b";
   for (const [file, job, id] of [
     ["production-delivery", "changes", "diff"],
