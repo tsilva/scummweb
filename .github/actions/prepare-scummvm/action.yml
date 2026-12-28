@@ -43,11 +43,11 @@ runs:
     # Pin its exact main cache and all non-shell inputs, including the R2 receipt.
     - name: Restore the published engine for a shell-only change
       id: published
-      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == 'b569ed4d69bd7f9fe8cea1edc7d205ce43ffc7d0b37eb5505b3da376fb16a634'
+      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == '1a26ed2df2396e4880b269fcd03aaec0c4cb677b7786db4e93131bf4c2c142ca'
       uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: dist
-        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-b01b423b94c82f348f3bf17928c007c21d23cf1415ccd08d4da367e3658819c2
+        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-47aca69bb7c6dd12147666176931817462ff45ba2733ba6c9e648920de1fd360
 
     - name: Validate and stage the cached bundle
       if: steps.runtime.outputs.cache-hit == 'true' || steps.published.outputs.cache-hit == 'true'
