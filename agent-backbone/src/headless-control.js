@@ -16,14 +16,14 @@ export function scheduleActions(actions, frame, canvas, ratio, state = inputStat
   const queue = [];
   let ms = 0;
   const add = (...input) => queue.push({ ms, input });
+  const move = (at, x, y, round) => queue.push({ ms: at, x, y, input: ['move',
+    round(x * canvas.width / ratio / frame.width), round(y * canvas.height / ratio / frame.height)] });
   for (const action of actions) {
     if (action.type === 'gesture') {
       for (const event of action.queue) {
         const [kind, x, y] = event.input;
-        const input = kind === 'move'
-          ? ['move', Math.round(x * canvas.width / ratio / frame.width), Math.round(y * canvas.height / ratio / frame.height)]
-          : event.input;
-        queue.push({ ms: ms + event.ms, input });
+        if (kind === 'move') move(ms + event.ms, x, y, Math.round);
+        else queue.push({ ms: ms + event.ms, input: event.input });
       }
       ms += action.ms;
       continue;
@@ -32,8 +32,7 @@ export function scheduleActions(actions, frame, canvas, ratio, state = inputStat
     if (action.type === 'mouse' || action.type === 'keyboard') {
       const events = transitions(state, action);
       for (const event of events) {
-        if (event.type === 'move') add('move', Math.floor(event.x * canvas.width / ratio / frame.width),
-          Math.floor(event.y * canvas.height / ratio / frame.height));
+        if (event.type === 'move') move(ms, event.x, event.y, Math.floor);
         else if (event.type === 'button') add('button', event.code, Number(event.down));
         else add('key', keyCode(event.key), Number(event.down));
       }
@@ -41,8 +40,7 @@ export function scheduleActions(actions, frame, canvas, ratio, state = inputStat
       continue;
     }
     if (action.type === 'move' || action.type === 'click') {
-      add('move', Math.floor(action.x * canvas.width / ratio / frame.width),
-        Math.floor(action.y * canvas.height / ratio / frame.height));
+      move(ms, action.x, action.y, Math.floor);
       ms += 16;
       if (action.type === 'move') continue;
     }
@@ -79,13 +77,26 @@ export function controller({ port, signal, warmup, sample, shouldStop, witness, 
   const inputs = [];
   const state = inputState();
   const frames = history && frameHistory();
+  const pointer = [];
+  let x, y, buttons = 0;
   let origin, skipOpening = history?.startup;
   let tick = 0, start, preview, pending = { queue: [], ms: warmup };
   return {
     inputs,
     drive() {
-      while (pending.queue.length && pending.queue[0].ms <= performance.now() - start)
-        inputs.push(pending.queue.shift().input);
+      while (pending.queue.length && pending.queue[0].ms <= performance.now() - start) {
+        const event = pending.queue.shift();
+        inputs.push(event.input);
+        // Timestamp actual dispatch, retaining the screenshot coordinates before SDL scaling.
+        if (origin === undefined) continue;
+        const [kind, code, down] = event.input;
+        if (kind === 'move') ({ x, y } = event);
+        else if (kind === 'button') {
+          const bit = code === 3 ? 2 : code === 2 ? 4 : 1;
+          buttons = down ? buttons | bit : buttons & ~bit;
+        } else continue;
+        if (x !== undefined) pointer.push({ at: performance.now() - origin, x, y, buttons });
+      }
       witness?.step(inputs);
     },
     stopping() {
@@ -107,7 +118,7 @@ export function controller({ port, signal, warmup, sample, shouldStop, witness, 
       const before = process.hrtime.bigint();
       const frame = surface.capture();
       port.postMessage({ ...frame, tick, ...checkpoint?.(),
-        ...(origin !== undefined && { history: frames.bounds() }),
+        ...(origin !== undefined && { history: frames.bounds(), pointer: pointer.splice(0) }),
         ...(fixture && { fixture }), ...(witness && { native: witness.freeze() }),
         ...(sample && { evaluation: sample(), stop }), captureMs: Number(process.hrtime.bigint() - before) / 1e6 });
       fixture = undefined;

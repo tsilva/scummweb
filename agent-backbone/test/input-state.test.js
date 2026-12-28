@@ -66,3 +66,35 @@ test('a matching tick parks before the next scheduled release and cannot resume'
     } finally { port1.close(); port2.close(); }
   }
 });
+
+test('history returns only mouse events actually dispatched, in game time and screenshot coordinates', t => {
+  let now = 400;
+  t.mock.method(performance, 'now', () => now);
+  const { port1, port2 } = new MessageChannel();
+  const signal = new Int32Array(new SharedArrayBuffer(4));
+  const session = controller({ port: port2, signal, warmup: 0, history: true },
+    { capture: () => frame, raw: () => ({ ...frame, rgb: Buffer.alloc(3) }) }, { width: 1280, height: 960 }, 2);
+  function park(next) {
+    port1.postMessage(next);
+    Atomics.store(signal, 0, 1);
+    session.stopping();
+    return receiveMessageOnPort(port1).message.pointer;
+  }
+  try {
+    assert.deepEqual(park([{ type: 'gesture', ms: 100, queue: [
+      { ms: 0, input: ['move', 10, 25] }, { ms: 10, input: ['button', 3, 1] },
+      { ms: 13, input: ['button', 2, 1] }, { ms: 20, input: ['move', 90, 50] },
+      { ms: 70, input: ['button', 3, 0] }, { ms: 80, input: ['button', 2, 0] },
+      { ms: 90, input: ['key', 4, 1] }
+    ] }]), []);
+    for (const ms of [3, 16, 29, 75, 100]) { now = 400 + ms; session.drive(); }
+    assert.deepEqual(session.inputs[0], ['move', 20, 60]);
+    assert.deepEqual(park([{ type: 'wait', ms: 5 }]), [
+      { at: 3, x: 10, y: 25, buttons: 0 }, { at: 16, x: 10, y: 25, buttons: 2 },
+      { at: 16, x: 10, y: 25, buttons: 6 }, { at: 29, x: 90, y: 50, buttons: 6 },
+      { at: 75, x: 90, y: 50, buttons: 4 }, { at: 100, x: 90, y: 50, buttons: 0 }
+    ]);
+    now += 10;
+    assert.deepEqual(park('finish'), []);
+  } finally { port1.close(); port2.close(); }
+});

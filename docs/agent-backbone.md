@@ -256,3 +256,10 @@ at most six times during the step, at least 125 virtual milliseconds apart.
 It never waits for the viewer. Preview messages cannot resolve a step,
 advance the game or enter the agent observation history. The return value
 remains the normal turn observation. Virtual time pauses during agent inference.
+
+With history enabled, each parked frame also returns a private `pointer` array
+of dispatched mouse changes since the preceding frame. Each entry contains
+`at` (game milliseconds since the opening view), screenshot-pixel `x` and `y`,
+and `buttons` (left 1, right 2, middle 4, combined after dispatch). Preserve
+array order at equal times. This display data excludes keyboard input and
+future scheduled events. Keep it separate from player observations.
