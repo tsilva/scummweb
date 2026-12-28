@@ -77,6 +77,23 @@ runs:
         output-directory: ${{ github.workspace }}/.vercel/output
         next-server-source: ${{ runner.temp }}/sentry-next-server
 
+    - name: Read the triggering CI attempt's runtime proof
+      if: github.event_name == 'workflow_run'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        name: runtime-proof-${{ github.sha }}-${{ github.event.workflow_run.run_attempt }}
+        run-id: ${{ github.event.workflow_run.id }}
+        github-token: ${{ github.token }}
+        path: ${{ runner.temp }}/runtime-proof
+
+    - name: Require the exact tested runtime before packaging
+      if: github.event_name == 'workflow_run'
+      shell: bash
+      env:
+        CI_RUN_ID: ${{ github.event.workflow_run.id }}
+        CI_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+      run: node scripts/runtime-handoff.mjs check .vercel/output/static "$RUNNER_TEMP/runtime-proof/runtime-proof.json"
+
     - name: Stage application assets and check the runtime manifest
       env:
         SCUMMVM_ASSET_VERSION: ${{ github.sha }}
@@ -88,8 +105,14 @@ runs:
           '') node scripts/externalize-runtime.mjs ;;
           *) echo "Invalid SCUMMWEB_IMMUTABLE_CATALOG rollout setting" >&2; exit 1 ;;
         esac
-        runtime_manifest=$(jq -er '.manifestSha256 | select(test("^[a-f0-9]{64}$"))' .vercel/output/static/runtime-storage.json)
-        diff <(jq -S . .vercel/output/static/runtime-storage.json) <(jq -S . "data/runtime-publications/$runtime_manifest.json")
+        # Both packaging paths require a matching durable publication before removing bytes.
+        node --input-type=module -e '
+          import assert from "node:assert/strict";
+          import { readFile } from "node:fs/promises";
+          import { publicationByDigest } from "./scripts/runtime-publication.mjs";
+          const file = JSON.parse(await readFile(".vercel/output/static/runtime-storage.json"));
+          assert.deepEqual(file, await publicationByDigest(file.manifestSha256));
+        '
 
     - name: Verify immutable release assets on Cloudflare
       if: inputs.promote != 'true' && inputs.assets == 'true'

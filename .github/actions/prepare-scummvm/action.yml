@@ -9,8 +9,7 @@ runs:
       shell: bash
       run: |
         # Hash paths, modes and blob IDs from the checkout, before runtime outputs are generated.
-        base=(
-          data/runtime-storage.json
+        inputs=(
           .agents/skills/scummweb_upgrade-scummvm/references/patches.json
           .agents/skills/scummweb_upgrade-scummvm/scripts/upgrade_check.py
           LICENSE app/save-backups/filesystem.mjs branding/scummvm-logo-master.png
@@ -28,44 +27,27 @@ runs:
           scummvm-shell/games.json scummvm-shell/index.html scummvm-shell/launcher
           scummvm-shell/logo-nav.png scummvm-shell/manifest.json scummvm-shell/scummvm.ini
         )
-        base_digest=$(git ls-files --stage -z -- "${base[@]}" | sha256sum)
-        digest=$(git ls-files --stage -z -- "${base[@]}" web-shell .github/actions/prepare-scummvm/action.yml | sha256sum)
-        printf 'digest=%s\nbase=%s\n' "${digest%% *}" "${base_digest%% *}" >> "$GITHUB_OUTPUT"
+        digest=$(git ls-files --stage -z -- "${inputs[@]}" web-shell .github/actions/prepare-scummvm/action.yml | sha256sum)
+        printf 'digest=%s\n' "${digest%% *}" >> "$GITHUB_OUTPUT"
 
     - name: Restore the runtime for these build inputs
       id: runtime
       uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
       with:
         path: dist
-        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
+        key: scummvm-runtime-v3-${{ runner.os }}-${{ runner.arch }}-${{ steps.inputs.outputs.digest }}
 
-    # The verified Linux engine was built before its R2 receipt changed the cache key.
-    # Pin its exact main cache and all non-shell inputs, including the R2 receipt.
-    - name: Restore the published engine for a shell-only change
-      id: published
-      if: steps.runtime.outputs.cache-hit != 'true' && steps.inputs.outputs.base == '1a26ed2df2396e4880b269fcd03aaec0c4cb677b7786db4e93131bf4c2c142ca'
-      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-      with:
-        path: dist
-        key: scummvm-runtime-v2-${{ runner.os }}-${{ runner.arch }}-47aca69bb7c6dd12147666176931817462ff45ba2733ba6c9e648920de1fd360
-
+    # Web shell sources are also in the source ZIP. Never mix revisions.
     - name: Validate and stage the cached bundle
-      if: steps.runtime.outputs.cache-hit == 'true' || steps.published.outputs.cache-hit == 'true'
+      if: steps.runtime.outputs.cache-hit == 'true'
       shell: bash
       run: |
         node scripts/manage_scummvm_assets.mjs validate dist
-        if [[ "${{ steps.published.outputs.cache-hit }}" == true ]]; then
-          # Compiled glue is part of the source offer but is served outside R2's engine manifest.
-          echo '051e2a1f3184b49c1dc4f38aa6a602f882d7b70d96e64ee9f392726d5318db33  dist/scummvm.js' | sha256sum -c -
-          node --input-type=module -e 'import { publishedRuntime } from "./scripts/externalize-runtime.mjs"; await publishedRuntime("dist")'
-        fi
+        python3 -B scripts/check-runtime-source.py dist
         node scripts/manage_scummvm_assets.mjs sync dist scummvm-shell
-        if [[ "${{ steps.published.outputs.cache-hit }}" == true ]]; then
-          bash scripts/build_scummvm_web.sh --shell-only
-        fi
 
     - name: Install native build utilities
-      if: steps.runtime.outputs.cache-hit != 'true' && steps.published.outputs.cache-hit != 'true'
+      if: steps.runtime.outputs.cache-hit != 'true'
       shell: bash
       run: |
         packages=()
@@ -78,7 +60,7 @@ runs:
 
     - name: Prepare patched native source and cache keys
       id: native
-      if: steps.runtime.outputs.cache-hit != 'true' && steps.published.outputs.cache-hit != 'true'
+      if: steps.runtime.outputs.cache-hit != 'true'
       shell: bash
       run: |
         ./scripts/build_scummvm_web.sh --prepare-source
@@ -128,6 +110,7 @@ runs:
           ccache --zero-stats
         fi
         node scripts/manage_scummvm_assets.mjs ensure
+        python3 -B scripts/check-runtime-source.py scummvm-shell
         if [[ -n "$SCUMMVM_BUILD_CACHE_KEY" ]]; then ccache --show-stats; fi
 
     - name: Save the pinned toolchain and codecs from main

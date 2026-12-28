@@ -4,6 +4,7 @@ import { readFile, readdir, rename, stat, unlink, writeFile } from "node:fs/prom
 import { basename, join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { getPublicReleaseUrl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
+import { publicationByDigest } from "./runtime-publication.mjs";
 import { walkPublicFiles } from "./prepare-public-site-assets.mjs";
 
 const site = "https://scummweb.tsilva.eu";
@@ -60,17 +61,28 @@ function receipt(assets) {
   };
 }
 
-// Export only validated bundles that still need public verification.
-export async function runtimeNeedsPublication(directory, published) {
-  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
-  return !isDeepStrictEqual(receipt(await runtimePlan(directory)), verified);
+export async function runtimeManifest(directory) {
+  const assets = await runtimePlan(directory);
+  return { version: 1, ...receipt(assets), assets };
+}
+
+export async function runtimeNeedsPublication(directory, published, request) {
+  const plan = await runtimeManifest(directory);
+  if (published) return !isDeepStrictEqual(receipt(plan.assets), published);
+  const existing = await publicationByDigest(plan.manifestSha256, { request, allowMissing: true });
+  if (!existing) return true;
+  assert.deepEqual(existing, plan, "Conflicting runtime publication");
+  return false;
 }
 
 // Verify once per content-addressed runtime. Hosted runners can receive a
 // browser challenge from Cloudflare even when all objects are available.
 export async function verifyPublicRuntime(directory, request = fetch) {
-  const assets = await runtimePlan(directory);
-  // No changes until all public objects, including the matching source, pass.
+  return verifyPublicAssets(await runtimePlan(directory), request);
+}
+
+// Also used by the release skill after validating a proof against its durable receipt.
+export async function verifyPublicAssets(assets, request = fetch) {
   for (let i = 0; i < assets.length; i += 4) {
     await Promise.all(assets.slice(i, i + 4).map((asset) => verify(asset, request)));
   }
@@ -244,11 +256,15 @@ async function pinRuntimeUrls(directory, assets, addPublicFile) {
 
 // Call after the bundle validator has checked the actual bytes against source-info.json.
 export async function publishedRuntime(directory, published) {
-  const assets = await runtimePlan(directory);
-  const verified = published ?? await readJson(new URL("../data/runtime-storage.json", import.meta.url));
-  assert.deepEqual(receipt(assets), verified,
-    "Runtime differs from the verified R2 publication. Publish and verify the new bundle before deployment.");
-  return { assets, verified };
+  const plan = await runtimeManifest(directory);
+  const verified = receipt(plan.assets);
+  if (published) {
+    assert.deepEqual(verified, published, "Runtime differs from the verified R2 publication.");
+  } else {
+    assert.deepEqual(await publicationByDigest(plan.manifestSha256), plan,
+      "Runtime differs from the verified R2 publication.");
+  }
+  return { assets: plan.assets, verified };
 }
 
 export async function externalizeRuntime(output = ".vercel/output", published, addPublicFile) {
@@ -307,12 +323,9 @@ export async function externalizeRuntime(output = ".vercel/output", published, a
 if (import.meta.main) {
   if (process.argv[2] === "--verify-public" && process.argv.length === 4) {
     const verified = await verifyPublicRuntime(process.argv[3]);
-    const assets = await runtimePlan(process.argv[3]);
-    assert.deepEqual(receipt(assets), verified, "Runtime changed during verification");
-    const publication = new URL(`../data/runtime-publications/${verified.manifestSha256}.json`, import.meta.url);
-    await writeFile(publication, JSON.stringify({ version: 1, ...verified, assets }, null, 2) + "\n");
-    await writeFile(new URL("../data/runtime-storage.json", import.meta.url), JSON.stringify(verified, null, 2) + "\n");
-    console.log(`Verified ${verified.files} public R2 objects and recorded their manifest digest.`);
+    const { verified: stored } = await publishedRuntime(process.argv[3]);
+    assert.deepEqual(verified, stored, "Runtime changed during verification");
+    console.log(`Verified ${verified.files} public R2 objects against ${stored.manifestSha256}.`);
   } else {
     assert.equal(process.argv.length, 2, "Usage: externalize-runtime.mjs [--verify-public BUNDLE]");
     const { files, bytes } = await externalizeRuntime();

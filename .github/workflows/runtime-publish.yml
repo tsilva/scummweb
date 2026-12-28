@@ -1,0 +1,152 @@
+name: Publish immutable ScummVM runtime
+
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        type: string
+        required: true
+      manifest:
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  id-token: write
+
+jobs:
+  publish:
+    if: >-
+      github.repository_id == '1194484994' && github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.workflow_ref == 'tsilva/scummweb/.github/workflows/ci.yml@refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment:
+      name: Production
+      deployment: false
+    steps:
+      - name: Require a single artifact and manifest
+        env:
+          ID: ${{ inputs.artifact-id }}
+          MANIFEST: ${{ inputs.manifest }}
+        run: '[[ "$ID" =~ ^[1-9][0-9]*$ && "$MANIFEST" =~ ^[a-f0-9]{64}$ ]]'
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/runtime
+
+      # This job has no checkout and executes no code from the artifact.
+      - name: Publish missing objects and seal the verified public manifest
+        id: publish
+        env:
+          MANIFEST: ${{ inputs.manifest }}
+        shell: bash
+        run: |
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { createHash } from "node:crypto";
+          import { appendFile, readFile } from "node:fs/promises";
+          const env = process.env;
+          const root = env.RUNNER_TEMP + "/runtime/";
+          const worker = "https://scummweb-runtime-publisher.eng-tiago-silva.workers.dev";
+          const cdn = "https://games.scummweb.tsilva.eu";
+          const site = "https://scummweb.tsilva.eu";
+          const hash = data => createHash("sha256").update(data).digest("hex");
+          const mime = key => key.endsWith(".zip") ? "application/zip" : "application/wasm";
+          const proof = JSON.parse(await readFile(root + "runtime-proof.json"));
+          const { publication: plan, sha, run, attempt, glue } = proof;
+          assert.equal(sha, env.GITHUB_SHA);
+          assert.equal(run, env.GITHUB_RUN_ID);
+          assert.equal(attempt, env.GITHUB_RUN_ATTEMPT);
+          assert.equal(hash(await readFile(root + "scummvm.js")), glue);
+          const { assets, manifestSha256: digest } = plan;
+          assert.equal(plan.origin, cdn);
+          assert.equal(digest, env.MANIFEST);
+          assert.equal(hash(JSON.stringify(assets)), digest);
+          assert(assets.length >= 3 && assets.length <= 256 && assets.length === plan.files);
+          const bytes = async item => {
+            const data = await readFile(root + item.path);
+            assert.equal(data.length, item.size);
+            assert.equal(hash(data), item.sha);
+            return data;
+          };
+          for (const item of assets) {
+            assert(/^(?:scummvm\.wasm|data\/plugins\/lib[a-z0-9_]+\.so|doc\/scummvm-source\.zip)$/.test(item.path));
+            assert(/^[a-f0-9]{64}$/.test(item.sha) && item.size > 0 && item.size <= 64 * 1024 * 1024);
+            assert.equal(item.key, "runtime/" + item.sha + "-" + item.path.split("/").pop().replace(/\.so$/, ".wasm"));
+            await bytes(item);
+          }
+          const get = (url, options) => fetch(url, { ...options, redirect: "error", signal: AbortSignal.timeout(90000) });
+          const oidc = new URL(env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          oidc.searchParams.set("audience", worker);
+          let value, refreshAt = 0;
+          async function send(key, body, type = "application/json") {
+            if (Date.now() >= refreshAt) {
+              const token = await get(oidc, { headers: { Authorization: "Bearer " + env.ACTIONS_ID_TOKEN_REQUEST_TOKEN } });
+              assert.equal(token.status, 200);
+              value = (await token.json()).value;
+              assert(value);
+              refreshAt = Date.now() + 180000;
+            }
+            const response = await get(worker + "/" + key, { method: key === "check" ? "POST" : "PUT", body,
+              headers: { Authorization: "Bearer " + value, "Content-Type": type,
+                "X-Commit": sha, "X-Run": run, "X-Attempt": attempt } });
+            assert(key === "check" ? response.status === 200 : [201, 204].includes(response.status),
+              "Runtime publisher returned " + response.status + " for " + key);
+            return response;
+          }
+          const missing = new Set();
+          for (let i = 0; i < assets.length; i += 24) {
+            const group = assets.slice(i, i + 24);
+            const result = await (await send("check", JSON.stringify(group))).json();
+            assert(Array.isArray(result.missing));
+            for (const index of result.missing) {
+              assert(Number.isInteger(index) && group[index]);
+              missing.add(group[index]);
+            }
+          }
+          async function verify(item) {
+            const response = await get(cdn + "/" + item.key, { headers: { Origin: site } });
+            assert.equal(response.status, 200, "CDN verification failed for " + item.key);
+            assert([site, "*"].includes(response.headers.get("access-control-allow-origin")));
+            assert.equal(response.headers.get("content-type")?.split(";")[0], mime(item.key));
+            const cache = response.headers.get("cache-control") ?? "";
+            assert(/\bimmutable\b/i.test(cache) && /(?:^|,)\s*max-age=31536000(?:,|$)/i.test(cache));
+            assert(!/\b(?:no-cache|no-store|private)\b/i.test(cache));
+            const hasher = createHash("sha256");
+            let size = 0;
+            for await (const chunk of response.body) {
+              size += chunk.length;
+              assert(size <= item.size);
+              hasher.update(chunk);
+            }
+            assert.equal(size, item.size);
+            assert.equal(hasher.digest("hex"), item.sha);
+          }
+          const reused = assets.filter(item => !missing.has(item));
+          for (let i = 0; i < reused.length; i += 4) await Promise.all(reused.slice(i, i + 4).map(verify));
+          let uploaded = 0;
+          for (const item of missing) {
+            const result = await send(item.key, await bytes(item), mime(item.key));
+            if (result.status === 201) uploaded++;
+            await verify(item);
+          }
+          const engine = assets.filter(x => x.path.endsWith(".so")).sort((a,b) => b.size - a.size)[0];
+          const range = await get(cdn + "/" + engine.key, { headers: { Origin: site, Range: "bytes=0-3" } });
+          assert.equal(range.status, 206);
+          assert.equal(range.headers.get("content-range"), "bytes 0-3/" + engine.size);
+          assert([site, "*"].includes(range.headers.get("access-control-allow-origin")));
+          assert.deepEqual([...new Uint8Array(await range.arrayBuffer())], [0, 97, 115, 109]);
+          const key = "runtime/manifests/" + digest + ".json";
+          await send(key, JSON.stringify(plan));
+          const stored = await get(cdn + "/" + key);
+          assert.equal(stored.status, 200);
+          assert.equal(stored.headers.get("content-type")?.split(";")[0], "application/json");
+          assert(/\bimmutable\b/i.test(stored.headers.get("cache-control")));
+          assert.deepEqual(await stored.json(), plan);
+          await appendFile(env.GITHUB_STEP_SUMMARY, JSON.stringify({ sha, run, attempt, digest,
+            verified: assets.length, uploaded, reused: assets.length - uploaded }) + "\n");
+          JS

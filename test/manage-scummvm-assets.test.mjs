@@ -65,7 +65,7 @@ test("runtime cache keys ignore browser tools and change with tracked runtime in
       env: { ...process.env, GITHUB_OUTPUT: output },
     });
     const digest = fs.readFileSync(output, "utf8");
-    assert.match(digest, /^digest=[a-f0-9]{64}\nbase=[a-f0-9]{64}\n$/);
+    assert.match(digest, /^digest=[a-f0-9]{64}\n$/);
     return Object.fromEntries(digest.trim().split("\n").map(line => line.split("=")));
   }
 
@@ -84,17 +84,15 @@ test("runtime cache keys ignore browser tools and change with tracked runtime in
   git("add", "--", "web-shell");
   const shell = fingerprint();
   assert.notEqual(shell.digest, before.digest);
-  assert.equal(shell.base, before.base);
 
   writeFile(path.join(directory, pin), "next runtime version");
   git("add", "--", pin);
   const engine = fingerprint();
   assert.notEqual(engine.digest, shell.digest);
-  assert.notEqual(engine.base, shell.base);
 
   writeFile(path.join(directory, "data/runtime-storage.json"), "new receipt");
   git("add", "--", "data/runtime-storage.json");
-  assert.notEqual(fingerprint().base, engine.base);
+  assert.equal(fingerprint().digest, engine.digest, "publication receipts are not build inputs");
 });
 
 test("asset manager sync reuses unchanged files, repairs changes and removes stale paths", (t) => {

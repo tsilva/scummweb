@@ -471,20 +471,40 @@ After rendering static landings, the prebuilt job measures the static files
 and routing configuration before and after packaging. These logical byte
 counts exclude functions and provider-specific storage accounting.
 
-The [packaging step](../scripts/externalize-runtime.mjs) reads the verified
-`source-info.json` in the prebuilt output. It matches the ordered paths, object
-keys, SHA-256 checksums and sizes against the [public verification receipt](../data/runtime-storage.json).
-This avoids downloading the runtime on every deployment and keeps the CDN's
-bot protection enabled. The public check fetches the engines, the main
-WebAssembly module and the matching source ZIP from
-`https://games.scummweb.tsilva.eu/runtime/`. Each object name starts with its
-full SHA-256 followed by a hyphen and the filename. Store engine side modules
-with a `.wasm` extension so they have the WebAssembly media type.
+A trusted main push publishes the tested Linux runtime in the same CI run.
+[CI](../.github/workflows/ci.yml) validates the source offer, compiled JavaScript,
+Wasm, plugins and matching source ZIP. Its small `runtime-proof-<sha>-<attempt>`
+artifact records the full ordered manifest, loader checksum, commit, run and
+attempt for 30 days. Runtime cache keys derive from the indexed build inputs
+including the shell, which also ships in the source archive. A cache miss uses
+the normal native build with compiler caches. Receipts never change cache keys.
 
-The publication check verifies every public response's status, type,
-cross-origin access, immutable caching, length and SHA-256. It also checks a
-byte range on the largest engine. Only a matching receipt allows the job to
-remove files from Vercel's prebuilt output.
+The lookup first checks historical manifests in Git, then
+`https://games.scummweb.tsilva.eu/runtime/manifests/<manifestSha256>.json`.
+A valid exact match skips the runtime upload. Only an explicit missing object
+starts publication. Other errors and conflicting receipts fail the build.
+CI exports a changed managed bundle as `scummvm-runtime-<sha>-<attempt>` for
+three days. The [runtime publisher](../.github/workflows/runtime-publish.yml)
+runs only after the application, generated assets, snapshot scan and dependency
+checks succeed. It downloads that artifact by ID without checking out or
+executing application code. Pull requests and merge groups have no publisher.
+
+The publisher checks existing keys against authenticated storage metadata
+and hashes their public responses before writing. It conditionally creates
+only absent `runtime/<sha256>-<filename>` objects. Plugin names end in `.wasm`
+on R2. The public check requires correct bytes, size, type, cross-origin access,
+one-year immutable caching and a valid range on the largest engine. Only then
+can the publisher store and reread the immutable manifest. A failed publication
+blocks CI. Partial uploads can be reused by a subsequent verified attempt.
+
+Automatic delivery restores the triggering CI proof with read-only Actions
+access. It matches the staged bundle and loader to the exact SHA, run and
+attempt. Both automatic and owner-dispatched packaging require successful
+exact-commit CI and an independently matching publication before removing the
+runtime bytes from the prebuilt output. The [packaging step](../scripts/externalize-runtime.mjs)
+requires the same ordered paths, keys, sizes and checksums. No mutable latest
+receipt or second Git push is involved.
+
 The prebuilt job embeds the verified R2 URLs in the player and cloud
 save frames. The player preloads the pinned WebAssembly module and uses the
 same map for engine downloads, including range reads. Each open frame keeps
@@ -494,48 +514,45 @@ and bookmarks.
 The JavaScript, plugin index, source page, checksums and license notices stay
 on the application origin. The delivery job needs no bucket credentials.
 
-On a runtime cache miss, the preparation action can reuse the exact published
-engine cache for changes confined to the browser shell. It matches the tracked
-non-shell inputs and storage receipt, validates the bundle, checks the compiled
-JavaScript and R2 manifest, then runs the shell-only build. A missing cache or
-changed base takes the full build path. A checksum mismatch stops the job.
-When publishing another engine, update the cache key, base fingerprint and
-compiled JavaScript checksum together from the verified Actions build.
+### Runtime publisher setup
 
-After the generated asset tests pass on a main push, CI compares the validated
-runtime with the current receipt. A mismatch exports the managed public files
-as `scummvm-runtime-<commit>-<attempt>` for three days. The export job has no
-bucket credentials. Check that the CI run succeeded for the intended main
-commit and attempt, then download and validate that exact artifact in an empty
-directory.
+Provision the dedicated
+[Worker](../cloudflare/runtime-publisher.mjs) using the reviewed
+[Worker configuration](../cloudflare/wrangler.runtime.toml). After all build,
+test and scan checks pass, verify the original Actions artifact digest and
+compare all three files in `runtime-publisher-<sha>-<attempt>` with the reviewed
+main commit. Deploy those ES modules without rebundling through the approved
+Cloudflare administration route. CI has no Worker administration permission.
+This setup is required once and again for reviewed Worker changes. If the
+first publisher job already stopped, rerun the entire CI workflow on that
+commit after setup.
+The `RUNTIME` R2 binding points to `scummvm-games`. The Worker hostname must be
+`scummweb-runtime-publisher.eng-tiago-silva.workers.dev`. Keep the site asset
+publisher, game ZIP and artwork routes separate. Never give GitHub a bucket key.
 
-```sh
-gh run download "$RUN_ID" --name "scummvm-runtime-$COMMIT-$ATTEMPT" --dir "$BUNDLE"
-node scripts/manage_scummvm_assets.mjs validate "$BUNDLE"
-```
+The Worker verifies GitHub OIDC for the repository and owner IDs, Production
+environment, hosted runner, main push, exact CI caller, reusable publisher,
+commit, run and attempt. It accepts authenticated metadata checks for up to
+24 exact entries, conditional creates of runtime objects up to 64 MiB each,
+and canonical manifests up to 128 KiB. It provides no listing, data download,
+overwrite or delete route. Keep public GET and range access on the games
+hostname. Do not cache misses or challenges. Require a 401 for a well-formed
+unauthenticated check and a 404 outside the runtime paths before enabling use.
+A negative probe alone cannot establish that the binding and signed writes work.
 
-Publish only missing keys from that bundle before promotion. Preserve existing
-objects for older releases. Set
-`application/wasm` or `application/zip`, use long-lived immutable caching
-and allow cross-origin GET and byte ranges from the production site.
-Cloudflare caches successful versioned Wasm and ZIP downloads under
-`/runtime/` for a year and sets immutable browser caching on those responses.
-
-Run `node scripts/externalize-runtime.mjs --verify-public BUNDLE` against the
-matching validated bundle and commit the updated receipt with the runtime.
-A missing or invalid object prevents receipt generation. An unpublished
-runtime stops staging before deployment. Recheck public availability after
-promotion, since the receipt records verification at publication time.
+Follow the [release skill](../.agents/skills/scummweb_build-release/references/runtime-publication.md)
+for rollout, verification and recovery. The optional
+`node scripts/externalize-runtime.mjs --verify-public BUNDLE` check is read-only.
 
 ### Runtime cleanup reports
 
 Each deployment records its exact object keys in `/runtime-storage.json`.
 The release job records the manifest digest in Vercel deployment metadata as
 `scummwebRuntimeManifest` and verifies it on the immutable deployment ID.
-The scan matches that digest to the corresponding immutable manifest in
-`data/runtime-publications/`. Keep previous manifest files when updating the
-current receipt. This lets scans verify retained deployments even if their
-URLs require Vercel Authentication. The initial deployments are recorded by
+The scan resolves that digest from the historical `data/runtime-publications/`
+files or the public R2 manifest and validates all entries. Preserve both for
+retained deployments and rollback, including URLs behind Vercel Authentication.
+Missing or inconsistent manifests stop the scan. The initial deployments are recorded by
 verified deployment ID and commit in `legacy-deployments.json`.
 
 Use `node scripts/plan-runtime-cleanup.mjs INVENTORY [PREVIOUS_REPORT|-] [GRACE_DAYS]`

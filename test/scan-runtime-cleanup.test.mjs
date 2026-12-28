@@ -23,7 +23,7 @@ test("the broker inventory preserves old rollbacks and shared runtime objects", 
 test("incomplete, malformed or unknown references stop the scan", async () => {
   for (const invalid of [undefined, [], {}, { dpl_other: "bundled" }, { dpl_other: "../bad" },
     { bad: publication.manifestSha256 }, { dpl_missing: "0".repeat(64) }]) {
-    await assert.rejects(collectRuntimeInventory({ references: invalid }));
+    await assert.rejects(collectRuntimeInventory({ references: invalid, request: async () => new Response(null, { status: 404 }) }));
   }
 });
 

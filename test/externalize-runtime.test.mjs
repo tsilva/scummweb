@@ -72,6 +72,27 @@ test("CI exports a changed runtime even when its size and file count match the p
   assert.equal(await runtimeNeedsPublication(directory, { ...published, manifestSha256: sha("previous") }), true);
 });
 
+test("packaging cannot remove bytes or reach submission without the exact public receipt", async t => {
+  const { output, file, request } = fixture(t);
+  const directory = join(output, "static");
+  const receipt = await verifyPublicRuntime(directory, request);
+  const publication = { version: 1, ...receipt, assets: await runtimePlan(directory) };
+  let response = () => new Response(null, { status: 404 });
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.equal(url, receipt.origin + "/runtime/manifests/" + receipt.manifestSha256 + ".json");
+    assert.equal(options.redirect, "error");
+    return response();
+  });
+  await assert.rejects(externalizeRuntime(output), /Missing runtime publication/);
+  response = () => Response.json({ ...publication, bytes: 42 });
+  await assert.rejects(externalizeRuntime(output));
+  assert(!existsSync(file("runtime-storage.json")));
+  for (const path of paths) assert(existsSync(file(path)));
+  response = () => Response.json(publication);
+  await externalizeRuntime(output);
+  assert.deepEqual(JSON.parse(readFileSync(file("runtime-storage.json"))), publication);
+});
+
 test("only verified binaries and source leave the artifact, with exact public redirects", async (t) => {
   const { output, config, file, request } = fixture(t);
   const plan = await runtimePlan(join(output, "static"));

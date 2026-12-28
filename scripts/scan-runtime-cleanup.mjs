@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { readFile, writeFile } from "node:fs/promises";
 import { planRuntimeCleanup } from "./plan-runtime-cleanup.mjs";
+import { publicationByDigest } from "./runtime-publication.mjs";
 
 const project = "prj_I5MH0YVxKnamBHxfmq46QAVANJkt";
 const publications = new URL("../data/runtime-publications/", import.meta.url);
 const readJson = async (path) => JSON.parse(await readFile(path, "utf8"));
 
-export async function collectRuntimeInventory({ references, observedAt }) {
+export async function collectRuntimeInventory({ references, observedAt, request }) {
   assert.ok(references && typeof references === "object" && !Array.isArray(references),
     "Missing broker inventory");
   const entries = Object.entries(references);
@@ -23,7 +24,7 @@ export async function collectRuntimeInventory({ references, observedAt }) {
     }
     assert.match(manifestSha256, /^[a-f0-9]{64}$/, "Unknown manifest");
     if (!manifests.has(manifestSha256)) {
-      const manifest = await readJson(new URL(manifestSha256 + ".json", publications));
+      const manifest = await publicationByDigest(manifestSha256, { request });
       assert.equal(manifest.manifestSha256, manifestSha256);
       manifests.set(manifestSha256, manifest);
     }

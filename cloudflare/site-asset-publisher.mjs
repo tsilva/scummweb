@@ -10,7 +10,14 @@ function decode(value) {
 }
 const parse = (value) => JSON.parse(new TextDecoder().decode(decode(value)));
 
-export async function authorized(token, request = (url, options) => globalThis.fetch(url, options),
+export function authorized(token, ...args) {
+  return verifyActionsToken(token, {
+    audience, caller: "production-delivery.yml", workflow: "public-asset-publish.yml",
+    events: ["workflow_run", "workflow_dispatch"],
+  }, ...args);
+}
+
+export async function verifyActionsToken(token, policy, request = (url, options) => globalThis.fetch(url, options),
   now = Math.floor(Date.now() / 1000),
   report = (checks) => console.warn("scummweb-oidc-check", checks)) {
   const deny = (checks) => {
@@ -26,15 +33,16 @@ export async function authorized(token, request = (url, options) => globalThis.f
     if (alg !== "RS256" || typeof kid !== "string" || claims.iss !== issuer ||
         claims.repository_id !== "1194484994" || claims.repository_owner_id !== "26742") return false;
     const checks = {
-      audience: claims.aud === audience,
+      audience: claims.aud === policy.audience,
       repository: claims.repository === "tsilva/scummweb",
       branch: claims.ref === "refs/heads/main",
       environment: claims.environment === "Production",
       runner: claims.runner_environment === "github-hosted",
-      event: ["workflow_run", "workflow_dispatch"].includes(claims.event_name),
-      caller: claims.workflow_ref === "tsilva/scummweb/.github/workflows/production-delivery.yml@refs/heads/main",
+      event: policy.events.includes(claims.event_name),
+      caller: claims.workflow_ref === `tsilva/scummweb/.github/workflows/${policy.caller}@refs/heads/main`,
       sha: /^[a-f0-9]{40}$/.test(claims.sha) && claims.job_workflow_sha === claims.sha,
-      workflow: claims.job_workflow_ref === "tsilva/scummweb/.github/workflows/public-asset-publish.yml@refs/heads/main",
+      workflow: claims.job_workflow_ref === `tsilva/scummweb/.github/workflows/${policy.workflow}@refs/heads/main`,
+      identity: !policy.matches || policy.matches(claims),
       lifetime: Number.isInteger(claims.exp) && Number.isInteger(claims.iat) && Number.isInteger(claims.nbf) &&
         claims.exp > now && claims.iat <= now + 30 && claims.nbf <= now + 30 && claims.exp - claims.iat <= 900,
     };

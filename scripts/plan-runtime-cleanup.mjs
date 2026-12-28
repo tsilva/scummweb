@@ -10,7 +10,7 @@ const digest = /^[a-f0-9]{64}$/;
 const pathPattern = /^(?:scummvm\.wasm|data\/plugins\/lib[a-z0-9_]+\.so|doc\/scummvm-source\.zip)$/;
 const keyPattern = /^runtime\/[a-f0-9]{64}-(?:(?:scummvm|lib[a-z0-9_]+)\.wasm|scummvm-source\.zip)$/;
 
-function keysFromManifest(manifest, expectedHash) {
+export function keysFromManifest(manifest, expectedHash) {
   assert.ok(digest.test(expectedHash), "Missing trusted deployment manifest hash");
   assert.ok(manifest?.version === 1 && manifest.origin === origin && Array.isArray(manifest.assets) && manifest.assets.length > 0,
     "Missing or invalid deployment runtime manifest");

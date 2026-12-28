@@ -1,0 +1,16 @@
+name = "scummweb-runtime-publisher"
+main = "runtime-publisher.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+preview_urls = false
+no_bundle = true
+preserve_file_names = true
+
+[[rules]]
+type = "ESModule"
+globs = ["site-asset-publisher.mjs"]
+fallthrough = false
+
+[[r2_buckets]]
+binding = "RUNTIME"
+bucket_name = "scummvm-games"
