@@ -1,6 +1,6 @@
 ---
 name: scummweb_build-release
-description: Build, deploy or verify ScummWEB through its existing CI-gated Vercel Production delivery workflow.
+description: Build, deploy or verify ScummWEB through CI-gated Vercel Production delivery. Publish changed ScummVM runtimes to R2 and recover from a runtime receipt mismatch.
 ---
 
 # scummweb: Build Release
@@ -76,6 +76,28 @@ Keep the snapshot through exact-commit deployment and live verification, and
 longer while needed for an active handoff or recovery. Remove completed,
 task-owned snapshots through the normal artifact-cleanup policy.
 
+## Check runtime publication before pushing
+
+Run this read-only check from the repository root against the prepared candidate.
+Use the snapshot path instead when releasing from a preserved bundle. For
+recovery of an already pushed SHA, start with its existing CI run.
+
+```sh
+node .agents/skills/scummweb_build-release/scripts/runtime-check.mjs plan scummvm-shell
+```
+
+The local result is a forecast. A local build can differ from Linux CI even
+with identical inputs. Never publish local binaries or infer the upload list
+from this forecast. The site asset publisher does not publish `runtime/`.
+
+- If `needsPublication` is false and build inputs are unchanged, follow normal
+  delivery. A failed validation requires investigation.
+- If it is true, build inputs changed or delivery is blocked, read
+  [Runtime publication](references/runtime-publication.md) before pushing.
+  Explain that a changed Linux runtime normally needs a source push and a
+  second push with the verified receipt. A push-only request does not authorize
+  R2 writes. For an authorized release, carry both stages through verification.
+
 ## Publish and verify
 
 Use [$private-skills_push](/Users/tsilva/.agents/skills/private-skills_push/SKILL.md)
@@ -84,14 +106,19 @@ destination. Reconcile the published README description after the push.
 Ordinary website deployments have no version tag or GitHub Release and publish
 no release notes. Any requested outbound message retains draft approval.
 
-The main push triggers `CI`; successful exact-commit CI triggers
-`Production delivery`. Monitor both workflows for the pushed full SHA.
-Do not bypass them with a direct Vercel deployment. Stop at a failed gate,
-inspect its logs and preserve evidence. After an authorized repair, the documented
-manual Production delivery dispatch is available only with successful
-exact-commit CI.
+Each main push triggers `CI` and successful exact-commit CI triggers
+`Production delivery`. Monitor both for each pushed full SHA. If CI exports
+`scummvm-runtime-<sha>-<attempt>` or packaging reports `Runtime differs from
+the verified R2 publication`, follow [Runtime publication](references/runtime-publication.md).
+The first delivery can stop before staging. Keep that gate intact and resolve
+the mismatch within the authorized release. For other failures, stop at the
+failed gate, inspect its logs and preserve evidence. Never bypass delivery
+with a direct Vercel deployment. Manual dispatch after an authorized repair
+requires successful exact-commit CI.
 
 Confirm the intended Vercel project/team, deployment SHA, Production READY state
-and `scummweb.tsilva.eu` alias. Replay the affected public flow in Brave and close
-task tabs. Report the commit, workflow links and verified live URL; distinguish
-pushed, deployed and browser-verified states.
+and `scummweb.tsilva.eu` alias. For a runtime publication complete the
+[live runtime checks](references/runtime-publication.md#verify-the-promoted-release).
+Replay the affected public flow in Brave and close task tabs. Report commits,
+workflow links, publication outcome and verified live URL. Distinguish pushed,
+deployed and browser-verified states.
