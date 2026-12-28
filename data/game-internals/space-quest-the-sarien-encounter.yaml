@@ -26,10 +26,25 @@ flags:
   read-cartridge: { bank: flag_bytes, index: 22, mask: 0x08 } # 179, logic 31
   recovered-cartridge: { bank: flag_bytes, index: 22, mask: 0x10 } # 180, logic 31
   disabled-force-field: { bank: flag_bytes, index: 26, mask: 0x01 } # 208, logic 50
+# Only permanent inventory entries use 255 alone. Logic 31 drops the cartridge
+# on insertion and records the read with flag 179. Opening the kit yields both
+# a knife and a flask, so count the action once using the retained knife.
 milestones:
   - id: heard-scientist
     label: Heard the scientist’s cartridge clue
     when: { bank: flag_bytes, index: 6, mask: 0x0008, equals: 0x0008 } # Flag 51, logic 1
+  - id: took-cartridge
+    label: Retrieved the data cartridge from the library
+    when:
+      any:
+        - { bank: object_locations, index: 0, equals: 255 } # Logic 1 or 31
+        - { flag: read-cartridge }
+  - id: found-keycard
+    label: Took the Arcada keycard
+    when: { bank: object_locations, index: 5, equals: 255 } # Logic 3
+  - id: found-translator
+    label: Took the translation gadget
+    when: { bank: object_locations, index: 3, equals: 255 } # Logic 9
   - id: used-keycard
     label: Used the Arcada keycard
     when: { bank: flag_bytes, index: 19, mask: 0x0002, equals: 0x0002 } # Flag 153, logic 7
@@ -43,6 +58,18 @@ milestones:
   - id: reached-kerona
     label: Reached Kerona
     when: { room: kerona-crash-site }
+  - id: collected-glass
+    label: Collected broken glass at the crash site
+    when: { bank: object_locations, index: 6, equals: 255 } # Logic 30
+  - id: opened-survival-kit
+    label: Opened the survival kit
+    when: { bank: object_locations, index: 12, equals: 255 } # Logic 0
+  - id: took-plant
+    label: Tore off a piece of the Kerona plant
+    when: { bank: object_locations, index: 19, equals: 255 } # Logic 19, 22 or 23
+  - id: activated-translator
+    label: Switched on the translation gadget
+    when: { bank: flag_bytes, index: 19, mask: 0x04, equals: 0x04 } # Flag 154, logic 0
   - id: reached-rock-arch
     label: Reached the rock arch on Kerona
     when: { flag: reached-rock-arch }
@@ -52,6 +79,9 @@ milestones:
   - id: defeated-orat
     label: Defeated Orat
     when: { bank: flag_bytes, index: 9, mask: 0x0008, equals: 0x0008 } # Flag 75, logic 24
+  - id: passed-acid-drops
+    label: Reached the far side of the acid cavern
+    when: { bank: flag_bytes, index: 22, mask: 0x04, equals: 0x04 } # Flag 178, logic 27
   - id: read-cartridge
     label: Loaded the data cartridge in the Kerona console
     implies: [reached-kerona]
@@ -64,6 +94,14 @@ milestones:
     label: "Reached Ulence Flats"
     implies: [reached-kerona]
     when: { room: ulence-flats }
+  - id: met-salesman
+    label: Met the used spaceship salesman
+    implies: [ulence-flats]
+    when: { bank: flag_bytes, index: 6, mask: 0x10, equals: 0x10 } # Flag 52, logic 34 or 37
+  - id: found-buckazoids
+    label: Found five buckazoids in the sand
+    implies: [ulence-flats]
+    when: { bank: flag_bytes, index: 9, mask: 0x02, equals: 0x02 } # Flag 73, logic 38
   - id: bought-ship
     label: Bought a used spaceship
     when: { bank: flag_bytes, index: 9, mask: 0x0004, equals: 0x0004 } # Flag 74, logic 37
@@ -81,16 +119,37 @@ milestones:
     label: Reached the Deltaur
     implies: [deltaur-sighting]
     when: { room: deltaur-approach }
+  - id: wore-jetpack
+    label: Put on the jetpack outside the Deltaur
+    implies: [reached-deltaur]
+    when: { bank: flag_bytes, index: 21, mask: 0x80, equals: 0x80 } # Flag 175, logic 0
   - id: used-vent
     label: Crawled through a ventilation shaft
     when: { bank: flag_bytes, index: 25, mask: 0x0001, equals: 0x0001 } # Flag 200, logic 121
   - id: entered-from-vent
     label: Entered the room from the vent in the next compartment
     when: { bank: flag_bytes, index: 25, mask: 0x0002, equals: 0x0002 } # Flag 201, logic 53
+  - id: found-sarien-id
+    label: Found the Sarien ID card in the uniform
+    when: { bank: object_locations, index: 14, equals: 255 } # Logic 0
+  - id: signed-out-pulseray
+    label: Signed out a pulseray
+    when: { bank: object_locations, index: 15, equals: 255 } # Logic 51
+  - id: found-remote
+    label: Retrieved the guard’s remote control
+    when: { bank: object_locations, index: 17, equals: 255 } # Logic 50
+  - id: answered-guard
+    label: Answered the Sarien guard’s question about King’s Quest II
+    implies: [reached-deltaur]
+    when: { bank: flag_bytes, index: 25, mask: 0x40, equals: 0x40 } # Flag 206, logic 122
   - id: disabled-force-field
     label: Disabled the Star Generator’s force field
     implies: [reached-deltaur]
     when: { flag: disabled-force-field }
+  - id: reached-launch-bay
+    label: Reached the Deltaur’s shuttle launch bay
+    implies: [reached-deltaur]
+    when: { bank: flag_bytes, index: 25, mask: 0x08, equals: 0x08 } # Flag 203, logic 62
   - id: winning-ending
     label: Reached the Xenon awards ceremony
     implies: [deltaur-escape, reached-deltaur]

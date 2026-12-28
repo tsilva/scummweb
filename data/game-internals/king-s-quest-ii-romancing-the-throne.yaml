@@ -12,9 +12,13 @@ completion_milestone: winning-ending
 rooms:
   neptune-palace: 51
   wedding: 107
-  tower-entrance: 90 # Logic 90 describes the tower door.
-  valanice-room: 92 # Logic 92 shows Valanice in the room at the top of the tower.
+  tower-entrance: 93 # Logic 83 opens the tower door into 93. The stairs continue through 92 and 91.
+  tower-stairs: 92
+  lion-landing: 91
+  valanice-room: 90 # Logic 91 leads past the lion to Valanice in 90.
 variables:
+  genie-gifts: { bank: vars, index: 87 } # Logic 0 advances once for each gift, even when Graham later uses it.
+  lion-state: { bank: vars, index: 75 } # Logic 91. States 4 and 5 belong to the fatal attack.
   score: { bank: vars, index: 3 }
   max-score: { bank: vars, index: 7 }
 flags:
@@ -25,8 +29,10 @@ flags:
   # Logic 51 opens the clam by waving or returning the trident. Flag 97 alone
   # also means Graham wrongly gave the trident to the mermaid in logic 15.
   opened-neptune-clam: { bank: flag_bytes, index: 11, mask: 0x80 }
-  read-second-riddle: { bank: flag_bytes, index: 8, mask: 0x08 } # Flag 67, logic 42.
-  read-third-riddle: { bank: flag_bytes, index: 16, mask: 0x40 } # Flag 134, logic 42.
+  # Logic 42 sets 67, 134 and 75 in door order. These unlock encounters in 15, 20 and 32.
+  read-first-riddle: { bank: flag_bytes, index: 8, mask: 0x08 }
+  read-second-riddle: { bank: flag_bytes, index: 16, mask: 0x40 }
+  read-third-riddle: { bank: flag_bytes, index: 9, mask: 0x08 }
   opened-second-door: { bank: flag_bytes, index: 10, mask: 64 } # Flag 86. Logic 42 completes the second opening animation.
   opened-third-door: { bank: flag_bytes, index: 10, mask: 128 } # Flag 87. Logic 42 opens the portal to room 80.
   took-basket: { bank: flag_bytes, index: 7, mask: 0x02 } # 57, logic 3
@@ -86,9 +92,21 @@ milestones:
   - id: obtained-lamp
     label: Obtained the magic lamp
     when: { flag: obtained-lamp }
+  - id: received-carpet
+    label: Received the genie’s magic carpet
+    when: { variable: genie-gifts, between: [1, 3] }
+  - id: received-sword
+    label: Received the genie’s sword
+    when: { variable: genie-gifts, between: [2, 3] }
+  - id: received-bridle
+    label: Received the genie’s leather bridle
+    when: { variable: genie-gifts, equals: 3 }
   - id: took-net
     label: Picked up the fishing net
     when: { flag: took-net }
+  - id: read-first-riddle
+    label: Read the riddle on the first magic door
+    when: { flag: read-first-riddle }
   - id: got-trident
     label: Acquired the trident
     when: { flag: got-trident }
@@ -179,9 +197,15 @@ milestones:
     label: "Opened the third magic door"
     implies: [opened-second-door]
     when: { flag: opened-third-door }
+  - id: opened-bottle
+    label: Removed the cloth from the bottle
+    when: { bank: object_locations, index: 65, equals: 255 } # Logic 0 keeps the empty bottle
   - id: got-amulet
     label: Picked up the amulet
     when: { bank: flag_bytes, index: 15, mask: 0x0004, equals: 0x0004 } # Flag 122, logic 78
+  - id: overcame-lion
+    label: Overcame the lion guarding Valanice’s door
+    when: { variable: lion-state, one_of: [2, 3] } # Asleep or dead.
   - id: winning-ending
     label: Married Valanice
     when:
@@ -191,7 +215,7 @@ milestones:
 observations:
   - id: tower-entrance
     label: "Reached Valanice’s tower"
-    when: { room: tower-entrance }
+    when: { any: [{ room: tower-entrance }, { room: tower-stairs }, { room: lion-landing }] }
   - id: valanice-room
     label: "Reached Valanice"
     implies: [tower-entrance]

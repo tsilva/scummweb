@@ -74,7 +74,7 @@ The status is read-only. Routine metadata checks keep **Saves up to date** and
 its checkmark visible after verification. Before verification, the status shows
 **Syncing saves…** or **Connected**. A completed new save shows
 **Preparing saves…** while being queued. Actual backup uploads, downloads and
-local restoration show **Syncing saves…**, with an inline activity line such as
+local restoration show a spinner beside **Sync progress**, with an activity line such as
 **42% · Beneath a Steel Sky · Downloading**. The percentage measures bytes for the
 current backup, rather than elapsed time or the entire account. An incoming backup
 advances as its bytes are received. Publication counts the uploaded bytes and the

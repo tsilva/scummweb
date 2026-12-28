@@ -28,7 +28,12 @@ flags:
   returned-to-normal-size: { bank: flag_bytes, index: 26, mask: 0x80 } # 215, logic 87
   aborted-clone-launch: { bank: flag_bytes, index: 14, mask: 8 } # Flag 115. Logic 86 awards points, sets the flag and writes variable 144 = 2.
   entered-sleep-chamber: { bank: flag_bytes, index: 24, mask: 32 } # Flag 197. Logic 93 awards points for using the chamber.
+# These inventory objects start at zero and have no scripted DROP or PUT.
+# The berries, plunger and toilet paper can be consumed, so use their awards.
 milestones:
+  - id: used-watch-communicator
+    label: Used the wristwatch communicator
+    when: { bank: flag_bytes, index: 25, mask: 0x02, equals: 0x02 } # Flag 201, logic 2 awards the first press of C.
   - id: got-supporter
     label: Took the athletic supporter
     when: { bank: flag_bytes, index: 7, mask: 0x0002, equals: 0x0002 } # Flag 57, logic 3
@@ -41,21 +46,40 @@ milestones:
   - id: silenced-beacon
     label: Silenced the wrecked hovercraft’s beacon
     when: { bank: flag_bytes, index: 10, mask: 0x0010, equals: 0x0010 } # Flag 84, logic 10
+  - id: got-keycard
+    label: Obtained a shuttle keycard
+    when: { bank: object_locations, index: 36, equals: 255 } # Logic 10 or 45
   - id: got-spore
     label: Collected a spore
     when: { bank: flag_bytes, index: 25, mask: 0x0004, equals: 0x0004 } # Flag 202, logic 20
   - id: picked-berries
     label: Picked the red berries
     when: { bank: flag_bytes, index: 25, mask: 0x0008, equals: 0x0008 } # Flag 203, logic 21
+  - id: got-whistle
+    label: Picked up the whistle
+    when: { bank: object_locations, index: 26, equals: 255 } # Logic 20
   - id: used-berries
     label: Applied the berries
     when: { bank: flag_bytes, index: 24, mask: 0x0080, equals: 0x0080 } # Flag 199, logic 0
+  - id: felled-tree
+    label: Turned the dead tree into a bridge across the fissure
+    when: { bank: flag_bytes, index: 10, mask: 0x02, equals: 0x02 } # Flag 81, logic 16
   - id: dived-underwater
     label: Dived beneath the swamp
     when: { flag: dived-underwater }
+  - id: reached-gem-cave
+    label: Reached the glowing gem’s cave
+    when: { bank: flag_bytes, index: 11, mask: 0x10, equals: 0x10 } # Flag 92, logic 27
+  - id: dived-from-cave
+    label: Dived back underwater from the gem cave
+    implies: [reached-gem-cave]
+    when: { bank: flag_bytes, index: 25, mask: 0x20, equals: 0x20 } # Flag 205, logic 27
   - id: used-spore
     label: Used the spore against the hunter
     when: { flag: used-spore }
+  - id: got-cage-key
+    label: Reached through the bars and took the cage key
+    when: { bank: object_locations, index: 34, equals: 255 } # Logic 19
   - id: recruited-boulder-help
     label: Asked the pink creatures to move the boulder
     when: { flag: recruited-boulder-help }
@@ -81,17 +105,52 @@ milestones:
     label: Approached Vohaul’s asteroid
     implies: [labion-landing]
     when: { room: asteroid-approach }
+  - id: left-vehicle-bay
+    label: Reached a side chamber of the vehicle bay
+    implies: [approached-asteroid]
+    when: { bank: flag_bytes, index: 12, mask: 0x40, equals: 0x40 } # Flag 102, logic 50 or 51
+  - id: got-plunger
+    label: Took the plunger from the janitorial closet
+    implies: [approached-asteroid]
+    when: { bank: flag_bytes, index: 26, mask: 0x04, equals: 0x04 } # Flag 210, logic 62
+  - id: escaped-acid-trap
+    label: Survived the retracting floor above the acid
+    implies: [got-plunger]
+    when: { bank: flag_bytes, index: 26, mask: 0x08, equals: 0x08 } # Flag 211, logic 66
+  - id: got-glass-cutter
+    label: Took the glass cutter
+    when: { bank: object_locations, index: 32, equals: 255 } # Logic 72
+  - id: got-toilet-paper
+    label: Collected toilet paper from the dispenser
+    implies: [approached-asteroid]
+    when: { bank: flag_bytes, index: 26, mask: 0x40, equals: 0x40 } # Flag 214, logic 76
+  - id: found-lighter
+    label: Found the lighter in the discarded overalls
+    implies: [approached-asteroid]
+    when: { bank: flag_bytes, index: 26, mask: 0x20, equals: 0x20 } # Flag 213, logic 83
+  - id: picked-up-lighter
+    label: Picked up the lighter
+    when: { bank: object_locations, index: 33, equals: 255 } # Logic 83
   - id: got-basket
     label: Picked up the wastebasket
     when: { bank: flag_bytes, index: 13, mask: 0x0020, equals: 0x0020 } # Flag 109, logic 83
   - id: reached-clone-controls
     label: Reached the clone launch controls
     implies: [approached-asteroid]
-    when: { room: clone-launch-controls }
+    # Vohaul intercepts Roger in 86 before firing the beam. The jar comes later.
+    when: { any: [{ room: clone-launch-controls }, { bank: flag_bytes, index: 13, mask: 0x80, equals: 0x80 }] }
   - id: vohaul-jar
     label: "Reached the inside of Vohaul’s jar"
-    implies: [approached-asteroid]
+    implies: [reached-clone-controls]
     when: { room: vohaul-jar }
+  - id: disconnected-life-support
+    label: Disconnected Vohaul’s life support
+    implies: [vohaul-jar]
+    when: { bank: flag_bytes, index: 14, mask: 0x01, equals: 0x01 } # Flag 112, logic 88
+  - id: witnessed-launch
+    label: Saw Vohaul activate the clone launch
+    implies: [disconnected-life-support]
+    when: { bank: flag_bytes, index: 14, mask: 0x04, equals: 0x04 } # Flag 114, logic 87
   - id: returned-to-normal-size
     label: Returned to normal size after escaping the jar
     implies: [vohaul-jar]
@@ -100,6 +159,13 @@ milestones:
     label: "Stopped the clone launch"
     implies: [reached-clone-controls]
     when: { flag: aborted-clone-launch }
+  - id: got-oxygen-mask
+    label: Took the oxygen mask from its box
+    when: { bank: object_locations, index: 39, equals: 255 } # Logic 90
+  - id: boarded-escape-pod
+    label: Boarded an emergency escape pod
+    implies: [approached-asteroid]
+    when: { bank: flag_bytes, index: 14, mask: 0x10, equals: 0x10 } # Flag 116, logic 56
   - id: entered-sleep-chamber
     label: "Entered the escape pod’s sleep chamber"
     implies: [approached-asteroid]

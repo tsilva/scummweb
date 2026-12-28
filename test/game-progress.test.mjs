@@ -1133,7 +1133,7 @@ test('Sierra maps match their edition and distinguish the winning branches', asy
     await t.test(`${game_id} ending room ${ending}`, () => {
       const tracker = trackerFor(slug);
       const banks = engine_id === 'agi'
-        ? { vars: Array(256).fill(0), flag_bytes: Array(32).fill(0) }
+        ? { vars: Array(256).fill(0), flag_bytes: Array(32).fill(0), object_locations: Array(256).fill(0) }
         : { globals: Array(800).fill(0) };
       if (game_id === 'pq4') banks.puzzle_flags = Array(8).fill(0);
       if (game_id === 'kq4sci') banks.globals[160] = 1;
@@ -1262,6 +1262,19 @@ test('AGI milestones distinguish reused bits and partial endings', async t => {
       [58, {}, { 13: 0xa0 }, ['passed-snake', 'took-cave-key']],
       [51, {}, { 12: 2 }, ['reached-neptune']],
       [2, {}, { 11: 128 }, ['reached-neptune', 'opened-neptune-clam']],
+      [15, {}, { 8: 8 }, ['read-first-riddle']],
+      [20, {}, { 16: 64 }, ['read-second-riddle']],
+      [32, {}, { 9: 8 }, ['read-third-riddle']],
+      [56, { 87: 1 }, {}, ['received-carpet']],
+      [56, { 87: 2 }, {}, ['received-carpet', 'received-sword']],
+      [56, { 87: 3 }, {}, ['received-carpet', 'received-sword', 'received-bridle']],
+      [91, { 75: 4 }, {}, ['tower-entrance']], // The lion is attacking.
+      [90, { 75: 2 }, {}, ['overcame-lion', 'tower-entrance', 'valanice-room']],
+      [90, { 75: 3 }, {}, ['overcame-lion', 'tower-entrance', 'valanice-room']],
+      [93, {}, {}, ['tower-entrance']],
+      [92, {}, {}, ['tower-entrance']],
+      [91, {}, {}, ['tower-entrance']],
+      [90, {}, {}, ['tower-entrance', 'valanice-room']],
       [42, {}, { 10: 128 }, ['opened-first-door', 'opened-second-door', 'opened-third-door']],
     ]],
     ['gold-rush', 'goldrush', 'a1d4de3e75c2688c1e2ca2634ffc3bd8', [
@@ -1277,6 +1290,11 @@ test('AGI milestones distinguish reused bits and partial endings', async t => {
     ]],
     ['king-s-quest-iii-to-heir-is-human', 'kq3', '8ab343306df0e2d98f136be4e8cfd0ef', [
       [78, { 128: 20 }, { 28: 8 }, ['pirate-ship']],
+      [86, {}, { 24: 32 }, []], // The mice and treehouse both use flag 197.
+      [8, {}, { 14: 8 }, ['caught-spider']],
+      [83, {}, { 25: 16 }, ['escaped-hold']],
+      [62, {}, { 6: 48, 21: 64 }, ['reached-beach', 'entered-mountain-caves', 'crossed-mountains']],
+      [73, {}, { 23: 32, 24: 64 }, ['gnome-celebrated', 'entered-castle']],
       [43, {}, { 19: 0x20 }, ['prepared-invisibility']],
       [43, {}, { 19: 0x01 }, ['prepared-flying']],
       [8, { 128: 20 }, { 19: 8, 28: 8 }, ['prepared-cat-cookie', 'defeated-manannan']],
@@ -1286,10 +1304,26 @@ test('AGI milestones distinguish reused bits and partial endings', async t => {
     ['space-quest-the-sarien-encounter', 'sq1', '0b216d931e95750f1f4837d6a4b821e5', [
       [12, {}, {}, []], // Failed escape into space.
       [30, {}, {}, ['reached-kerona']],
+      [29, {}, { 19: 4, 22: 4 }, ['activated-translator', 'passed-acid-drops']],
+      [39, {}, { 6: 16, 9: 2 }, ['reached-kerona', 'ulence-flats', 'met-salesman', 'found-buckazoids']],
+      [61, {}, { 21: 128, 25: 72 }, ['reached-kerona', 'ulence-flats', 'deltaur-sighting', 'reached-deltaur',
+        'wore-jetpack', 'answered-guard', 'reached-launch-bay']],
       [50, {}, { 26: 1 }, ['reached-kerona', 'ulence-flats', 'deltaur-sighting', 'reached-deltaur', 'disabled-force-field']],
     ]],
     ['space-quest-ii-chapter-ii-vohaul-s-revenge', 'sq2', '28add5125484302d213911df60d2aded', [
       [46, {}, {}, []], // The cockpit is accessible before launch.
+      [3, {}, { 25: 2 }, ['used-watch-communicator']],
+      [28, {}, { 10: 2, 11: 16 }, ['felled-tree', 'reached-gem-cave']],
+      [28, {}, { 25: 32 }, ['reached-gem-cave', 'dived-from-cave']],
+      [52, {}, { 12: 64 }, ['labion-landing', 'approached-asteroid', 'left-vehicle-bay']],
+      [70, {}, { 26: 108 }, ['labion-landing', 'approached-asteroid', 'got-plunger', 'escaped-acid-trap',
+        'got-toilet-paper', 'found-lighter']],
+      [86, {}, { 13: 128 }, ['labion-landing', 'approached-asteroid', 'reached-clone-controls']],
+      [88, {}, { 14: 1 }, ['labion-landing', 'approached-asteroid', 'reached-clone-controls', 'vohaul-jar',
+        'disconnected-life-support']],
+      [89, {}, { 14: 4 }, ['labion-landing', 'approached-asteroid', 'reached-clone-controls', 'vohaul-jar',
+        'disconnected-life-support', 'witnessed-launch']],
+      [56, {}, { 14: 16 }, ['labion-landing', 'approached-asteroid', 'boarded-escape-pod']],
       [48, {}, {}, ['labion-landing', 'approached-asteroid']],
       [95, {}, { 8: 16 }, []], // The hidden cheat command reaches room 95.
       [93, { 96: 11, 144: 0 }, { 24: 32 }, ['labion-landing', 'approached-asteroid', 'entered-sleep-chamber']],
@@ -1328,7 +1362,7 @@ test('AGI milestones distinguish reused bits and partial endings', async t => {
           room_id, sample_time_ms: 1, banks: {
             vars: Object.assign(Array(256).fill(0), vars),
             flag_bytes: Object.assign(Array(32).fill(0), flags),
-            object_locations: game_id === 'mh2' ? sanFranciscoInventory() : Array(32).fill(0),
+            object_locations: game_id === 'mh2' ? sanFranciscoInventory() : Array(256).fill(0),
           },
         });
         assert.deepEqual(detections(tracker), reached);
@@ -1518,6 +1552,30 @@ test('A spent receipt and installed module retain their acquisition evidence', (
   assert.deepEqual(readState('manhunter-new-york', {
     object_locations: Array(32).fill(0), flag_bytes, vars: Array(256).fill(0),
   }).reached, ['got-module-a', 'installed-module-a']);
+});
+
+test('AGI inventory milestones survive consumption only with independent evidence', () => {
+  function fromSave(slug, held, flags = {}) {
+    const object_locations = Array(100).fill(0);
+    for (const id of held) object_locations[id] = 255;
+    return readState(slug, {
+      vars: Array(256).fill(0), object_locations,
+      flag_bytes: Object.assign(Array(32).fill(0), flags),
+    }, 0).reached;
+  }
+  const kq2 = 'king-s-quest-ii-romancing-the-throne';
+  assert.deepEqual(fromSave(kq2, [64]), []); // Full bottle.
+  assert.deepEqual(fromSave(kq2, [65]), ['opened-bottle']);
+  const sq1 = 'space-quest-the-sarien-encounter';
+  assert.deepEqual(fromSave(sq1, [0, 3, 5]), ['took-cartridge', 'found-keycard', 'found-translator']);
+  assert.deepEqual(fromSave(sq1, [], { 22: 8 }), ['took-cartridge', 'reached-kerona', 'read-cartridge']);
+  assert.deepEqual(fromSave(sq1, [6, 11, 12, 19, 22]), ['collected-glass', 'opened-survival-kit', 'took-plant']);
+  assert.deepEqual(fromSave(sq1, [14, 15, 17]), ['found-sarien-id', 'signed-out-pulseray', 'found-remote']);
+  const sq2 = 'space-quest-ii-chapter-ii-vohaul-s-revenge';
+  assert.deepEqual(fromSave(sq2, [26, 34, 36]), ['got-keycard', 'got-whistle', 'got-cage-key']);
+  assert.deepEqual(fromSave(sq2, [], { 26: 32 }), ['labion-landing', 'approached-asteroid', 'found-lighter']);
+  assert.deepEqual(fromSave(sq2, [32, 33, 39], { 26: 32 }), ['labion-landing', 'approached-asteroid',
+    'got-glass-cutter', 'found-lighter', 'picked-up-lighter', 'got-oxygen-mask']);
 });
 
 test('Laura Bow recovers independent notebook clues across flag words', () => {

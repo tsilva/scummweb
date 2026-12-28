@@ -213,13 +213,26 @@ test("Dropbox sync shows separate overall and file progress", async () => {
   const progress = nodes(tree).find(({ type }) => type === "progress");
   assert.equal(progress.props["aria-label"], "Sync progress");
   assert.equal(progress.props.value, 26);
+  assert.doesNotMatch(text(tree), /Syncing saves/);
   assert.match(text(tree), /26% · About 30 sec left.*42% · Beneath a Steel Sky/);
 });
 
-test("syncing before the first named game has no placeholder row", async () => {
+test("estimating sync shows one spinner beside the progress label and no placeholder row", async () => {
   const { tree } = await row({ phase: "syncing", transferProgress: null });
-  assert.match(text(tree), /Syncing saves/);
+  const label = nodes(tree).find(node => node.type === "span" && text(node) === "Sync progress");
+  const spinners = nodes(tree).filter(({ props }) => props?.className === "dropbox-spinner");
+  assert.equal(spinners.length, 1);
+  assert.equal(label.props.children[0], spinners[0]);
+  assert.match(text(tree), /Estimating…/);
+  assert.doesNotMatch(text(tree), /Syncing saves/);
   assert.equal(nodes(tree).some(({ props }) => props?.className === "dropbox-progress"), false);
+});
+
+test("completed sync keeps the checkmark and progress without a spinner", async () => {
+  const { tree } = await row({ phase: "connected", verified: true, overallProgress: { percentage: 100 } });
+  assert.match(text(tree), /Saves up to date.*Sync progress.*100%/);
+  assert.ok(nodes(tree).some(({ props }) => props?.className === "dropbox-check"));
+  assert.equal(nodes(tree).some(({ props }) => props?.className === "dropbox-spinner"), false);
 });
 
 async function settingsFixture({ needsGame = false, markMerged = false, readSources, browserGlobals = {}, empty = false,

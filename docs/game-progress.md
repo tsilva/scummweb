@@ -63,6 +63,12 @@ the initialized table from zero-filled memory at startup and in the museum
 tour. Dragon History keeps a location unlocked through each phase of its
 map animation, so revealing it counts once.
 
+For AGI games, check the edition’s initial object locations and every script
+that can move an item. In Space Quest I, the keycard stays in inventory after
+use. The cartridge leaves inventory when inserted into the console, so its
+pickup also checks the saved read flag. In King’s Quest II, the genie’s gift
+counter records all three gifts even after Graham gives up the sword.
+
 In Mixed-Up Mother Goose, AGI flags 50 through 67 identify the individual
 rhymes in any order. Deluxe keeps a separate record of requests and pickups.
 It can credit finding the mouse before hearing the clock’s request.

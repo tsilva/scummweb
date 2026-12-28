@@ -50,9 +50,11 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
   const offline = !online && connected && !reconnect && !disconnecting;
   const busy = !offline && ["connecting", "preparing", "syncing", "disconnecting"].includes(phase);
   const upToDate = !offline && phase === "connected" && state.verified;
-  const transfer = !offline && phase === "syncing" ? state.transferProgress : null;
-  const overall = !offline && (phase === "syncing" ? state.overallProgress ?? estimatingSaveProgress
-    : upToDate && state.overallProgress?.percentage === 100 ? state.overallProgress : null);
+  const syncing = !offline && phase === "syncing";
+  const transfer = syncing ? state.transferProgress : null;
+  const overall = syncing ? state.overallProgress ?? estimatingSaveProgress
+    : upToDate && state.overallProgress?.percentage === 100 ? state.overallProgress : null;
+  const spinner = busy && <LoaderCircle size={18} className="dropbox-spinner" aria-hidden="true" />;
   let label = labels[phase] || (state.checking ? labels.syncing : "Connected");
   if (offline) label = "Offline · New saves stay on this device";
   if (upToDate) label = "Saves up to date";
@@ -98,11 +100,11 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
     <div>
       <h3>Dropbox sync</h3>
       <div role="status">
-        <p className="dropbox-status" data-state={offline || reconnect || phase === "waiting" ? "attention" : phase}>
-          {busy && <LoaderCircle size={18} className="dropbox-spinner" aria-hidden="true" />}
+        {!syncing && <p className="dropbox-status" data-state={offline || reconnect || phase === "waiting" ? "attention" : phase}>
+          {spinner}
           {upToDate && <Check size={16} className="dropbox-check" aria-hidden="true" />}
           {label}
-        </p>
+        </p>}
         {description && <p>{description}
           {phase === "disconnected" && configured && online && (
             <> <a href="/privacy#dropbox-sync">Privacy details</a></>
@@ -115,7 +117,7 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
             : "Reconnect Dropbox later to access those saves."}
         </p>}
       </div>
-      <SaveOperationProgress label="Sync progress" progress={overall} />
+      <SaveOperationProgress label="Sync progress" labelIcon={syncing && spinner} progress={overall} />
       {transfer?.title && <SaveTransferProgress activity={transfer} />}
     </div>
     <div className="dropbox-actions">

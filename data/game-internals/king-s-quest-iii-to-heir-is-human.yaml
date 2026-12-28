@@ -70,6 +70,9 @@ milestones:
   - id: lowered-ladder
     label: Lowered the rope ladder
     when: { bank: flag_bytes, index: 14, mask: 0x0001, equals: 0x0001 } # Flag 112, logic 22
+  - id: caught-spider
+    label: Caught the spider guarding the cave
+    when: { bank: flag_bytes, index: 14, mask: 0x08, equals: 0x08 } # Flag 115, logic 14
   - id: prepared-animal-language
     label: Prepared the spell to understand animals
     when: { flag: prepared-animal-language }
@@ -94,6 +97,20 @@ milestones:
   - id: got-shovel
     label: Acquired the shovel
     when: { flag: got-shovel }
+  # The region changes in 48 and 61 clear higher map bits, preserving 52 and then 53.
+  # Flag 197 is shared by the treehouse and the mice in the hold. It proves neither alone.
+  - id: escaped-hold
+    label: Climbed out of the pirates’ cargo hold
+    when: { bank: flag_bytes, index: 25, mask: 0x10, equals: 0x10 } # Flag 204, logic 85
+  - id: reached-beach
+    label: Reached the beach below the mountains
+    when: { bank: flag_bytes, index: 6, mask: 0x10, equals: 0x10 } # Flag 52, logic 48
+  - id: entered-mountain-caves
+    label: Entered the dark mountain caves
+    when: { bank: flag_bytes, index: 21, mask: 0x40, equals: 0x40 } # Flag 174, logic 57
+  - id: crossed-mountains
+    label: Crossed the mountains into Daventry
+    when: { bank: flag_bytes, index: 6, mask: 0x20, equals: 0x20 } # Flag 53, logic 61
   - id: eluded-snowman
     label: Eluded the abominable snowman
     when: { bank: flag_bytes, index: 21, mask: 0x0008, equals: 0x0008 } # Flag 171, logic 57
@@ -104,6 +121,12 @@ milestones:
   - id: untied-rosella
     label: "Freed Rosella"
     when: { all: [{ flag: untied-rosella }, { flag: defeated-dragon }] }
+  - id: gnome-celebrated
+    label: Heard the gnome celebrate the rescue
+    when: { bank: flag_bytes, index: 23, mask: 0x20, equals: 0x20 } # Flag 189, logic 69
+  - id: entered-castle
+    label: Entered the castle hall with Rosella
+    when: { bank: flag_bytes, index: 24, mask: 0x40, equals: 0x40 } # Flag 198, logic 73
   - id: winning-ending
     label: Reached the royal family’s ending
     when:
