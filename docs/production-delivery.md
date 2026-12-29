@@ -721,8 +721,36 @@ verify temporary redirects, image types and manifest links. Invalidate stale
 negative responses for the retired paths on promotion or rollback.
 
 The robots policy asks Meta-WebIndexer and ClaudeBot to avoid duplicate player
-and query URLs. Game pages and the sitemap remain available. Link preview and
-ordinary search agents use the general policy.
+and query URLs and the three retired game manifests. Game pages and the sitemap
+remain available. Link preview and ordinary search agents use the general policy.
+
+### Legacy asset Worker
+
+The separate `scummweb-legacy-assets` Worker handles anonymous GET and HEAD
+requests for three retired manifests and 28 launcher WebPs. The root manifest,
+player, privacy endpoint and unknown paths stay outside its routes. Queries,
+cookies, authorization, range and framework requests keep origin behavior.
+
+After preparing the site, run `node --test test/runtime-legacy-worker.test.mjs`.
+Run `node scripts/prepare-legacy-worker.mjs NEW_DIRECTORY` from the release
+checkout. The command checks the transformed manifest, icons and artwork against
+their public CDN bytes and compares the redirects with the Vercel fallback.
+Use a fresh private output directory outside the checkout. Review the generated
+`wrangler.json` against current zone routes. Stop on conflicts or unverified
+objects. Keep development URLs, preview URLs, logging and bindings disabled.
+
+Verify the promoted origin redirects first. With separate Worker approval,
+run `wrangler deploy --config NEW_DIRECTORY/wrangler.json` in the owning
+account. Check each public URL for a 307, the exact immutable Location,
+`Cache-Control: no-cache` and `X-Scummweb-Legacy: edge`. Confirm cookie and
+query probes omit the marker and `/manifest.json` still returns 200.
+Compare requests on the same paths in Vercel after a full traffic window.
+
+Before changing the manifest, its icons or existing destinations, detach
+the affected Worker routes so the site release and any rollback control
+their targets. Review the new manifest digest in the generator. Regenerate
+and verify before reattaching. To revert the Worker, detach only its exact
+routes and confirm the origin responses. Preserve the privacy Worker.
 
 ### Public images and player cache verification
 

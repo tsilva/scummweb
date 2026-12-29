@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { artworkObjectUrl } from "../lib/artwork-storage.mjs";
 import { publicReleaseAsset } from "../lib/public-release-assets.mjs";
 import { DEFAULT_GAMES_ORIGIN } from "../lib/site-config.mjs";
+import { retiredManifests } from "../lib/retired-manifests.mjs";
 
 // Exact retired input hashes only. Current images are addressed by their own digest.
 const pastCards = new Map([
@@ -19,7 +20,11 @@ export function pastCardPath(path) {
   return old && old !== match[2] ? path.replace(match[2], old) : null;
 }
 
-const artwork = [
+export const retiredArtwork = [
+  "/launcher/responsive/msastrochicken-scummweb-generated-2026-11-06-r1-hero-640.webp",
+  "/launcher/responsive/putt-putt-travels-through-time-scummweb-generated-2026-11-07-r1-hero-640.webp",
+  "/launcher/optimized/drascula-shot-2.webp",
+  "/launcher/responsive/indiana-jones-and-the-fate-of-atlantis-demo-shot-3-480.webp",
   "/launcher/responsive/retro-local-road-shot-480.webp",
   "/launcher/responsive/retro-local-road-shot-640.webp",
   "/launcher/responsive/retro-made-rodney-shot-320.webp",
@@ -47,11 +52,7 @@ const artwork = [
 ];
 
 const aliases = [
-  ["manifest.json", [
-    "/beneath-a-steel-sky/manifest.json",
-    "/broken-sword-2-5-the-return-of-the-templars/manifest.json",
-    "/drascula-the-vampire-strikes-back/manifest.json",
-  ]],
+  ["manifest.json", retiredManifests],
   ["brand/web-seo/apple-touch-icon.png", ["/apple-touch-icon.png", "/apple-touch-icon-precomposed.png"]],
 ];
 
@@ -70,7 +71,7 @@ export function legacyAssetRoutes(files) {
     assert.equal(file.url, publicReleaseAsset("/" + name, file.sha256).url);
     return redirect(paths, file.url);
   });
-  for (const path of artwork) {
+  for (const path of retiredArtwork) {
     const url = artworkObjectUrl(path);
     assert.ok(url?.startsWith(DEFAULT_GAMES_ORIGIN + "/artwork/"), "Missing artwork: " + path);
     routes.push(redirect([path], url));

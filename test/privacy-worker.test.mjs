@@ -32,6 +32,8 @@ test("only the two identified indexers skip duplicate entry points", () => {
   for (const rule of rules.slice(0, 2)) {
     assert.equal(rule.allow, "/");
     assert.ok(rule.disallow.includes("/*/play$"));
+    assert.ok(rule.disallow.includes("/beneath-a-steel-sky/manifest.json$"));
+    assert.ok(!rule.disallow.includes("/manifest.json$"));
     assert.ok(!rule.disallow.includes("/"));
   }
 });
