@@ -727,28 +727,34 @@ remain available. Link preview and ordinary search agents use the general policy
 ### Legacy asset Worker
 
 The separate `scummweb-legacy-assets` Worker handles anonymous GET and HEAD
-requests for three retired manifests and 28 launcher WebPs. The root manifest,
-player, privacy endpoint and unknown paths stay outside its routes. Queries,
+requests for three retired manifests, 34 launcher WebPs and the exact
+`/opengraph-image` path. Game-specific cards, the trailing slash variant,
+root manifest, player, privacy endpoint and unknown paths stay outside its routes. Queries,
 cookies, authorization, range and framework requests keep origin behavior.
 
 After preparing the site, run `node --test test/runtime-legacy-worker.test.mjs`.
 Run `node scripts/prepare-legacy-worker.mjs NEW_DIRECTORY` from the release
-checkout. The command checks the transformed manifest, icons and artwork against
+checkout. The command checks the transformed manifest, icons, root preview and artwork against
 their public CDN bytes and compares the redirects with the Vercel fallback.
 Use a fresh private output directory outside the checkout. Review the generated
 `wrangler.json` against current zone routes. Stop on conflicts or unverified
 objects. Keep development URLs, preview URLs, logging and bindings disabled.
 
-Verify the promoted origin redirects first. With separate Worker approval,
-run `wrangler deploy --config NEW_DIRECTORY/wrangler.json` in the owning
-account. Check each public URL for a 307, the exact immutable Location,
+Verify new origin redirects after promotion. With separate Worker approval,
+upload a version with `wrangler versions upload --config NEW_DIRECTORY/wrangler.json`
+and deploy the reviewed version with
+`wrangler versions deploy VERSION_ID@100% --config NEW_DIRECTORY/wrangler.json`.
+Manage routes separately. Preserve the existing mappings and attach only the
+approved additions from the generated list, using Fail open so the origin can
+serve them at the request limit. No wildcard routes or domain changes are needed.
+Check each public URL for a 307, the exact immutable Location,
 `Cache-Control: no-cache` and `X-Scummweb-Legacy: edge`. Confirm cookie and
 query probes omit the marker and `/manifest.json` still returns 200.
 Compare requests on the same paths in Vercel after a full traffic window.
 
-Before changing the manifest, its icons or existing destinations, detach
+Before changing the manifest, its icons, the preview or other existing destinations, detach
 the affected Worker routes so the site release and any rollback control
-their targets. Review the new manifest digest in the generator. Regenerate
+their targets. Review the affected pinned digests in the generator. Regenerate
 and verify before reattaching. To revert the Worker, detach only its exact
 routes and confirm the origin responses. Preserve the privacy Worker.
 

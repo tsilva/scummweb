@@ -62,6 +62,7 @@ export async function externalizeSocialCards(output, files, extraRoutes = []) {
 }
 
 // The manifest and game progress module have separate compatibility contracts.
+export const previewImage = "brand/web-seo/og-image-1200x630.jpg";
 export const publicImages = [
   "brand/icon/icon-1024.png",
   "brand/in-app-browser-doorway.webp",
@@ -76,7 +77,7 @@ export const publicImages = [
   "brand/web-seo/favicon/favicon-48.png",
   "brand/web-seo/favicon/favicon.ico",
   "brand/web-seo/favicon/favicon.svg",
-  "brand/web-seo/og-image-1200x630.jpg",
+  previewImage,
   "favicon.ico",
   "favicon.svg",
   "logo-nav.png",
@@ -85,6 +86,15 @@ export const publicImages = [
   "scummvm-512.png",
   "scummvm-maskable-512.png"
 ];
+
+export function publicImageRoute(source, url) {
+  const aliases = source === previewImage ? "|/opengraph-image/?" : "";
+  return {
+    src: "^(?:/" + source.replaceAll(".", "\\.") + aliases + ")$",
+    status: 307,
+    headers: { Location: url, "Cache-Control": "no-cache" },
+  };
+}
 
 export async function externalizeImages(output, directory, files) {
   const configPath = join(output, "config.json");
@@ -105,12 +115,7 @@ export async function externalizeImages(output, directory, files) {
     assert.ok(file.sha256 === digest && file.sourceSha256 === digest && file.size === data.length &&
       file.url === url && file.key === key, "Mismatched image: " + source);
     assert.equal(sha256Of(await readFile(join(directory, key))), digest, "Changed publication: " + source);
-    const aliases = source === "brand/web-seo/og-image-1200x630.jpg" ? "|/opengraph-image/?" : "";
-    redirects.push({
-      src: "^(?:/" + source.replaceAll(".", "\\.") + aliases + ")$",
-      status: 307,
-      headers: { Location: url, "Cache-Control": "no-cache" },
-    });
+    redirects.push(publicImageRoute(source, url));
     bytes += data.length;
   }
   config.routes.unshift(...redirects);

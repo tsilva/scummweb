@@ -21,6 +21,12 @@ export function pastCardPath(path) {
 }
 
 export const retiredArtwork = [
+  "/launcher/responsive/neverhood-scummweb-generated-2026-11-05-r1-hero-640.webp",
+  "/launcher/responsive/kyra2-scummweb-generated-2026-11-05-r2-hero-1280.webp",
+  "/launcher/responsive/lsl7-scummweb-generated-2026-11-05-r1-hero-1280.webp",
+  "/launcher/responsive/myst-scummweb-generated-2026-11-06-r1-cover-480.webp",
+  "/launcher/gk1-scummweb-generated-2026-11-06-r1-hero.webp",
+  "/launcher/lsl7-scummweb-generated-2026-11-05-r1-hero.webp",
   "/launcher/responsive/msastrochicken-scummweb-generated-2026-11-06-r1-hero-640.webp",
   "/launcher/responsive/putt-putt-travels-through-time-scummweb-generated-2026-11-07-r1-hero-640.webp",
   "/launcher/optimized/drascula-shot-2.webp",

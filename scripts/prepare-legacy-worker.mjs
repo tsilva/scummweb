@@ -8,9 +8,11 @@ import { DEFAULT_GAMES_ORIGIN, DEFAULT_SITE_URL } from "../lib/site-config.mjs";
 import { legacyAssetRoutes, retiredArtwork } from "./legacy-asset-routes.mjs";
 import { preparePublicSiteAssets } from "./prepare-public-site-assets.mjs";
 import { verifyPublicReleaseAsset } from "./public-release-publication.mjs";
+import { previewImage, publicImageRoute } from "./verify-public-release-assets.mjs";
 
-// Changing the manifest or its icons requires a coordinated Worker rollout.
+// Changing these files or the manifest icons requires a coordinated Worker rollout.
 const manifestHash = "0537bd62b1fb76f0365cb697b2455f45c0bd296c2ffd146248d4629775f76596";
+const previewHash = "64d093a31605192c5dc322bbd9e6ce98e0c65a89e84bb3d68ba24b1e1d1897de";
 
 export async function workerEntries(verify = verifyPublicReleaseAsset) {
   const temp = await mkdtemp(join(tmpdir(), "scummweb-legacy-"));
@@ -27,6 +29,10 @@ export async function workerEntries(verify = verifyPublicReleaseAsset) {
     }
 
     const entries = retiredManifests.map(path => [path, manifest.url]);
+    const preview = files.find(file => file.source === previewImage);
+    assert.equal(preview?.sha256, previewHash, "Review the Worker before changing the social preview");
+    await verify(preview);
+    entries.push(["/opengraph-image", preview.url]);
     assert.equal(artworkStorage.published, true);
     for (const path of retiredArtwork) {
       const { sha256, bytes, contentType } = artworkStorage.files[path];
@@ -38,9 +44,10 @@ export async function workerEntries(verify = verifyPublicReleaseAsset) {
       entries.push([path, url]);
     }
     const routes = legacyAssetRoutes(files);
+    routes.push(publicImageRoute(previewImage, preview.url));
     assert.equal(new Map(entries).size, entries.length);
     return entries.map(([path, target]) => {
-      assert.match(path, /^\/(?:[a-z0-9-]+\/manifest\.json|launcher\/(?:(?:responsive|optimized)\/)?[a-z0-9-]+\.webp)$/);
+      assert.match(path, /^\/(?:opengraph-image|[a-z0-9-]+\/manifest\.json|launcher\/(?:(?:responsive|optimized)\/)?[a-z0-9-]+\.webp)$/);
       const matches = routes.filter(route => new RegExp(route.src).test(path));
       assert.equal(matches.length, 1);
       assert.equal(matches[0].headers.Location, target);

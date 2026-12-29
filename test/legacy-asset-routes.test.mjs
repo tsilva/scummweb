@@ -11,7 +11,7 @@ const matches = (routes, path) => routes.filter(route => new RegExp(route.src).t
 test("retired paths use exact published targets without masking unrelated 404s", () => {
   const files = [file("manifest.json"), file("brand/web-seo/apple-touch-icon.png")];
   const routes = legacyAssetRoutes(files);
-  assert.equal(routes.length, 30);
+  assert.equal(routes.length, 36);
   assert.equal(matches(routes, "/beneath-a-steel-sky/manifest.json")[0].headers.Location, files[0].url);
   assert.equal(matches(routes, "/apple-touch-icon-precomposed.png")[0].headers.Location, files[1].url);
   const old = "/launcher/responsive/pajama-sam-2-publisher-portrait-cover-320.webp";
@@ -37,7 +37,7 @@ test("known former card revisions share the current exact redirect", () => {
 test("retired launcher artwork redirects only exact paths to matching R2 objects", () => {
   const routes = legacyAssetRoutes([file("manifest.json"), file("brand/web-seo/apple-touch-icon.png")]);
   const images = routes.filter(route => route.headers.Location.includes("/artwork/"));
-  assert.equal(images.length, 28);
+  assert.equal(images.length, 34);
   for (const route of images) {
     const path = new URL(route.headers.Location).pathname.split("/").at(-1);
     const candidates = ["/launcher/" + path, "/launcher/responsive/" + path, "/launcher/optimized/" + path];
@@ -57,6 +57,12 @@ test("retired launcher artwork redirects only exact paths to matching R2 objects
     "/launcher/responsive/msastrochicken-scummweb-generated-2026-11-06-r1-hero-640.webp",
     "/launcher/responsive/putt-putt-travels-through-time-scummweb-generated-2026-11-07-r1-hero-640.webp",
     "/launcher/optimized/drascula-shot-2.webp",
+    "/launcher/responsive/neverhood-scummweb-generated-2026-11-05-r1-hero-640.webp",
+    "/launcher/responsive/kyra2-scummweb-generated-2026-11-05-r2-hero-1280.webp",
+    "/launcher/responsive/lsl7-scummweb-generated-2026-11-05-r1-hero-1280.webp",
+    "/launcher/responsive/myst-scummweb-generated-2026-11-06-r1-cover-480.webp",
+    "/launcher/gk1-scummweb-generated-2026-11-06-r1-hero.webp",
+    "/launcher/lsl7-scummweb-generated-2026-11-05-r1-hero.webp",
     "/launcher/responsive/indiana-jones-and-the-fate-of-atlantis-demo-shot-3-480.webp",
   ]) {
     assert.equal(matches(routes, path)[0].headers.Location, artworkObjectUrl(path));
