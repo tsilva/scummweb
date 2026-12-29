@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
-import { materializeStaticLandings } from "../scripts/materialize-static-landings.mjs";
+import { materializeStaticLandings, routePatterns } from "../scripts/materialize-static-landings.mjs";
 import { describePublicReleaseFile } from "../scripts/public-release-publication.mjs";
 import { externalizeSocialCards, socialCardRoutes } from "../scripts/verify-public-release-assets.mjs";
 
@@ -86,8 +86,8 @@ test("publishes static HTML and navigation payloads without duplicating identica
   assert.deepEqual(config.overrides["index.rsc"], { contentType: "text/x-component" });
   const filesystem = config.routes.findIndex(({ handle }) => handle === "filesystem");
   const alias = `${landing}.segments/_full.segment.rsc`;
-  assert.equal(config.routes[filesystem + 1].dest, "/index.rsc");
-  assert.match(alias, new RegExp(config.routes[filesystem + 1].src));
+  const matches = config.routes.slice(filesystem + 1).filter(route => route.src && new RegExp(route.src).test(alias));
+  assert.deepEqual(matches.map(route => route.dest), ["/index.rsc"]);
   const pageSegment = `${landing}.segments/$d$gameSlug/__PAGE__.segment.rsc`;
   assert.ok(config.routes.slice(0, filesystem).some((route) =>
     route.headers?.["x-nextjs-postponed"] === "2" && new RegExp(route.src).test(pageSegment)));
@@ -157,4 +157,31 @@ test("card redirects stay specific to the verified object and original aliases",
     assert.throws(() => socialCardRoutes([{ ...aliases[0], ...change }], cards), /Unexpected social-card alias/);
   }
   assert.throws(() => socialCardRoutes(aliases, [{ ...cards[0], url: cards[1].url }]), /Unexpected social-card URL/);
+});
+
+test("route groups keep the exact HTML, navigation and player path sets and one capture", () => {
+  const games = Array.from({ length: 350 }, (_, n) => "example-adventure-" + n);
+  const pages = games.flatMap(slug => [slug, slug + "/play"]);
+  const paths = pages.flatMap(page => [page, page + ".rsc", page + ".segments/$d$gameSlug/__PAGE__.segment.rsc"]);
+  paths.push("index", "compatibility.rsc", "unique.segments/only+here.segment.rsc");
+  const patterns = routePatterns(paths);
+  assert.ok(patterns.length <= 6);
+  assert.ok(patterns.every(pattern => pattern.length <= 2500));
+  const compiled = patterns.map(pattern => new RegExp(pattern));
+  for (const path of paths) {
+    assert.equal(compiled.filter(re => re.test("/" + path)).length, 1, path);
+  }
+  for (const missing of ["index.rsc", "compatibility", "unique", "unknown", "example-adventure-1/play/",
+    "example-adventure-0Xrsc", "example-adventure-1.segments/only+here.segment.rsc",
+    "unique.segments/onlyhere.segment.rsc", "api/privacy-prompt", "scummvm.html"]) {
+    assert.ok(!compiled.some(re => re.test("/" + missing)), missing);
+  }
+  const full = routePatterns(pages, "\\.segments/_full\\.segment\\.rsc").map(src => new RegExp(src));
+  for (const page of pages) {
+    const path = "/" + page + ".segments/_full.segment.rsc";
+    const matches = full.filter(re => re.test(path));
+    assert.equal(matches.length, 1);
+    assert.equal(path.replace(matches[0], "/$1.rsc"), "/" + page + ".rsc");
+  }
+  assert.deepEqual(routePatterns([]), []);
 });

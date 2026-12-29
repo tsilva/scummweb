@@ -37,6 +37,13 @@ export async function preparePublicSiteAssets(directory, output, socialCards) {
 
   for (const name of rootFiles) await add(name);
   await add("game-progress/v1.mjs");
+  // The runtime publisher already includes these bytes. Make the same
+  // content addresses available when Next renders links before staging.
+  for await (const name of walkPublicFiles(directory, "launcher/notices")) {
+    if (/^launcher\/notices\/[\w-]+\.txt$/.test(name)) {
+      hashes["/" + name] = sha256Of(await readFile(join(directory, name)));
+    }
+  }
   for await (const name of walkPublicFiles(directory, "brand")) {
     if (staticTypes.test(name)) await add(name);
   }

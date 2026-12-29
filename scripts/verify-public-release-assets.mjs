@@ -134,6 +134,17 @@ async function catalogFiles() {
   }));
 }
 
+export function verifyNoticeLinks(hashes, objects) {
+  const staged = new Map(objects.map(asset => [asset.key, asset]));
+  for (const [path, hash] of Object.entries(hashes)) {
+    if (!path.startsWith("/launcher/notices/")) continue;
+    const { key, url } = publicReleaseAsset(path, hash);
+    const file = staged.get(key);
+    assert.ok(file?.url === url && file.sha256 === hash && file.contentType === "text/plain" &&
+      file.cacheControl === immutableCacheControl, "Missing or changed notice: " + path);
+  }
+}
+
 async function stageRelease(output, directory) {
   const objects = [];
   const full = process.env.SCUMMWEB_IMMUTABLE_CATALOG === "all";
@@ -162,6 +173,7 @@ async function stageRelease(output, directory) {
     };
     await externalizeRuntime(output, undefined, full ? addRuntimeFile : undefined);
     if (full) {
+      verifyNoticeLinks(JSON.parse(process.env.SCUMMWEB_PUBLIC_FILE_HASHES), objects);
       const imageBytes = await externalizeImages(output, directory, siteFiles);
       console.log("Matched public image bytes removed behind exact redirects:", imageBytes);
       // The pinned shared workflow appends Next files after this base plan.

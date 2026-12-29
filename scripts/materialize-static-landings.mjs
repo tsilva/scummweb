@@ -9,21 +9,45 @@ const configSuffix = ".prerender-config.json";
 const navigationHeaders = new Set(["vary", "x-nextjs-prerender", "x-nextjs-stale-time", "x-nextjs-postponed"]);
 const readJson = (file) => JSON.parse(readFileSync(file, "utf8"));
 
-function routePatterns(paths, suffix = "") {
-  const patterns = [];
-  let alternatives = [];
-  let length = 0;
+const literal = path => path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Group only slugs with identical sets of literal tails. A missing segment
+// on one page must never acquire a header or an alias from a different page.
+export function routePatterns(paths, suffix = "") {
+  const bySlug = new Map();
   for (const path of paths) {
-    const source = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    if (length + source.length > 2500 && alternatives.length) {
-      patterns.push(`^/(${alternatives.join("|")})${suffix}$`);
-      alternatives = [];
-      length = 0;
-    }
-    alternatives.push(source);
-    length += source.length + 1;
+    const slug = path.match(/^[a-z0-9-]+/)[0];
+    if (!bySlug.has(slug)) bySlug.set(slug, new Set());
+    bySlug.get(slug).add(literal(path.slice(slug.length)));
   }
-  if (alternatives.length) patterns.push(`^/(${alternatives.join("|")})${suffix}$`);
+  const groups = new Map();
+  for (const [slug, tails] of bySlug) {
+    const tail = tails.size === 1 ? [...tails][0] : `(?:${[...tails].sort().join("|")})`;
+    if (!groups.has(tail)) groups.set(tail, []);
+    groups.get(tail).push(slug);
+  }
+
+  // Capture the complete page for /$1.rsc, excluding the fixed suffix.
+  const patterns = [];
+  const wrap = source => `^/(${source})${suffix}$`;
+  let batch = "";
+  for (const [tail, slugs] of groups) {
+    let names = "";
+    for (const slug of slugs) {
+      const next = names ? names + "|" + slug : slug;
+      if (wrap(batch + "(?:" + next + ")" + tail).length > 2500) {
+        assert.ok(batch || names, "Oversized static route pattern");
+        patterns.push(wrap(names ? batch + "(?:" + names + ")" + tail : batch.slice(0, -1)));
+        batch = "";
+        names = slug;
+      } else {
+        names = next;
+      }
+    }
+    batch += "(?:" + names + ")" + tail + "|";
+  }
+  if (batch) patterns.push(wrap(batch.slice(0, -1)));
+  assert.ok(patterns.every(pattern => pattern.length <= 2500), "Oversized static route pattern");
   return patterns;
 }
 

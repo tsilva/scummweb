@@ -1,4 +1,5 @@
 import { getVersionedSiteAssetPath } from "./asset-paths.js";
+import { getPublicReleaseUrl } from "../lib/public-release-assets.mjs";
 import retroGameArtwork from "./retro-game-artwork.json" with { type: "json" };
 
 const importedAdventureGames = [
@@ -741,7 +742,7 @@ export function getGamePresentation(game, importedArt) {
     eyebrow: art.eyebrow || art.genre,
     familyId: game.familyId || (game.engineId && (game.gameId || game.target)
       ? `${game.engineId}:${game.gameId || game.target}` : null),
-    infoHref: game.readmeHref || null,
+    infoHref: game.readmeHref ? (getPublicReleaseUrl(game.readmeHref) ?? game.readmeHref) : null,
     screenshots,
     summary:
       art.summary ||

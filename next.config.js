@@ -116,6 +116,10 @@ const nextConfig = {
       value: `<${assetConfig.sourceOfferPage}>; rel="describedby", </doc/COPYING>; rel="license"`,
     };
     return [
+      {
+        source: "/robots.txt",
+        headers: [{ key: "Cloudflare-CDN-Cache-Control", value: "public, max-age=86400" }],
+      },
       ...(artworkStorage.published ? [{
         source: "/",
         headers: [{ key: "Link", value: `<${artworkStorage.origin}>; rel=preconnect` }],

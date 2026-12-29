@@ -59,6 +59,11 @@ test("hosting headers hint published artwork and cache exact runtime versions", 
   const artwork = module.exports.headers().find(({ source }) => source === "/launcher/:path*");
   assert.equal(artwork.has[0].value, "dpl-another-app-deployment");
   assert.ok(!module.exports.headers().some(({ source }) => source === "/data/:path*"), "runtime data requires its exact content fingerprint");
+  const crawlerRules = module.exports.headers().filter(({ headers }) =>
+    headers.some(({ key }) => key === "Cloudflare-CDN-Cache-Control"));
+  assert.equal(crawlerRules.length, 1);
+  assert.equal(crawlerRules[0].source, "/robots.txt");
+  assert.equal(crawlerRules[0].headers[0].value, "public, max-age=86400");
   const homepage = module.exports.headers().find(({ source }) => source === "/");
   assert.equal(homepage.headers[0].key, "Link");
   assert.equal(homepage.headers[0].value, "<https://artwork.example.test>; rel=preconnect");

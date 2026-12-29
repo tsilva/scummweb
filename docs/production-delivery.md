@@ -137,6 +137,13 @@ matches their HTML and navigation payloads against the Next.js build and
 preserves the separate Next.js navigation routes. The legacy bucket player
 continues to use ISR.
 
+The packager groups game slugs only when they have the same literal path
+suffixes for the same headers or alias destination. Each pattern is anchored
+and bounded to 2,500 characters. The full-segment rewrite captures the entire
+page name, including any `/play` suffix. Keep the filesystem boundary and
+Next.js header checks in place. Run
+`node --test test/materialize-static-landings.test.mjs` after routing changes.
+
 The standalone [secret-scanning workflow](../.github/workflows/secret-scanning.yml)
 calls the shared scanner on `tsilva/.github` `main` for every branch push. It
 scans commits reachable from the pushed tip and absent from the previous tip.
@@ -244,6 +251,15 @@ imports and version skew protection. CSS uses each font's SHA-256 as its
 Any existing key with different bytes stops the release. Preserve every
 key referenced by a retained manifest, including shared Next paths. The
 publisher is never on the visitor request path.
+
+With the full rollout, Readme / License links use the immutable text files
+already published with the runtime. Preparation hashes the local notices
+before rendering. Staging must match each pinned URL, digest, content type
+and cache policy against the runtime publication. Keep the same-origin
+`/launcher/notices/` files for old links and builds without the hash map.
+After preparation run `node --test test/runtime-notice-links.test.mjs`.
+Verify that a game page links to the hashed notice and that a second request
+to that URL returns a Cloudflare HIT with the same bytes as the local file.
 
 With the full rollout, the player document stays on the app origin for
 legacy handoffs, frame messaging and browser storage. Packaging extracts
@@ -719,6 +735,11 @@ origin requests when they reach Vercel.
 Test with `node --test test/legacy-asset-routes.test.mjs`. After promotion,
 verify temporary redirects, image types and manifest links. Invalidate stale
 negative responses for the retired paths on promotion or rollback.
+
+The generated public `/robots.txt` requests a one-day Cloudflare lifetime.
+The hostname purge on promotion and rollback covers it. Verify the current
+rules and check two anonymous GETs for a warm HIT in the same location.
+This header does not change browser lifetimes or apply to personalized data.
 
 The robots policy asks Meta-WebIndexer and ClaudeBot to avoid duplicate player
 and query URLs and the three retired game manifests. Game pages and the sitemap
