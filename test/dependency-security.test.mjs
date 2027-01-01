@@ -59,12 +59,13 @@ test("all formerly vulnerable runtime families resolve only to fixed versions", 
   }
 
   const minimumFixedVersions = [
-    ["brace-expansion", "5.0.12"],
+    ["brace-expansion", "5.1.6"],
     ["fast-uri", "3.1.9"],
-    ["minimatch", "11.0.10"],
+    ["glob", "15.0.20"],
+    ["minimatch", "11.0.31"],
     ["nanoid", "3.3.19"],
     ["terser", "5.51.3"],
-    ["ws", "8.23.0"],
+    ["ws", "8.23.4"],
   ];
 
   for (const [name, minimum] of minimumFixedVersions) {
