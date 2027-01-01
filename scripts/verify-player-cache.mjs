@@ -1,9 +1,15 @@
 import assert from "node:assert/strict";
 import {setTimeout as sleep} from "node:timers/promises";
-const url = "https://scummweb.tsilva.eu/beneath-a-steel-sky/play";
+const landing = "https://scummweb.tsilva.eu/beneath-a-steel-sky";
 
 export async function verifyPlayerCache(runId, request = fetch, pause = sleep) {
   assert.match(runId, /^[1-9]\d*$/, "Supply the numeric Production delivery run ID");
+  for (const url of [landing, landing + "/play"]) {
+    await verifyPage(url, runId, request, pause);
+  }
+}
+
+async function verifyPage(url, runId, request, pause) {
   const probe = (headers = {}, suffix = "") => request(url + suffix, {
     redirect: "error", headers, signal: AbortSignal.timeout(10000),
   });
@@ -22,7 +28,7 @@ export async function verifyPlayerCache(runId, request = fetch, pause = sleep) {
       break;
     }
   }
-  assert(hit, "No Cloudflare HIT for the promoted player shell");
+  assert(hit, "No Cloudflare HIT for the promoted page " + url);
   for (const [headers, suffix] of [[{}, "?cache-check=1"], [{cookie:"probe=1"}],
     [{rsc:"1"}], [{"user-agent":"Instagram 312.0.0"}]]) {
     const response = await probe(headers, suffix);
@@ -36,5 +42,5 @@ export async function verifyPlayerCache(runId, request = fetch, pause = sleep) {
 
 if (import.meta.main) {
   await verifyPlayerCache(process.argv[2] ?? "");
-  console.log("Verified player HTML, release identity and private bypasses.");
+  console.log("Verified landing and player HTML, release identity and private bypasses.");
 }

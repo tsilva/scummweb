@@ -6,8 +6,8 @@ import { workerEntries } from "../scripts/prepare-legacy-worker.mjs";
 test("the Worker serves only verified, exact anonymous asset redirects", async () => {
   const checked = new Set();
   const entries = await workerEntries(file => checked.add(file.url));
-  assert.equal(checked.size, 39); // Three icons, one manifest, one preview and 34 WebPs.
-  assert.equal(entries.length, 38);
+  assert.equal(checked.size, 166); // Three icons, one manifest, one preview and 161 images.
+  assert.equal(entries.length, 165);
   assert.match(new Map(entries).get("https://scummweb.tsilva.eu/opengraph-image"),
     /^https:\/\/games\.scummweb\.tsilva\.eu\/site-assets\/([0-9a-f]{64})\/brand\/web-seo\/og-image-1200x630\.jpg\?v=\1$/);
   const worker = legacyWorker(entries, request => request);

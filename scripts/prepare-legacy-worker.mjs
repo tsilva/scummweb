@@ -38,7 +38,7 @@ export async function workerEntries(verify = verifyPublicReleaseAsset) {
       const { sha256, bytes, contentType } = artworkStorage.files[path];
       const url = artworkObjectUrl(path);
       assert.match(sha256, /^[a-f0-9]{64}$/);
-      assert.equal(contentType, "image/webp");
+      assert.equal(contentType, path.endsWith(".png") ? "image/png" : "image/webp");
       assert.equal(url, DEFAULT_GAMES_ORIGIN + "/artwork/" + sha256 + "/" + path.split("/").at(-1));
       await verify({ url, sha256, size: bytes, contentType });
       entries.push([path, url]);
@@ -47,7 +47,7 @@ export async function workerEntries(verify = verifyPublicReleaseAsset) {
     routes.push(publicImageRoute(previewImage, preview.url));
     assert.equal(new Map(entries).size, entries.length);
     return entries.map(([path, target]) => {
-      assert.match(path, /^\/(?:opengraph-image|[a-z0-9-]+\/manifest\.json|launcher\/(?:(?:responsive|optimized)\/)?[a-z0-9-]+\.webp)$/);
+      assert.match(path, /^\/(?:opengraph-image|[a-z0-9-]+\/manifest\.json|launcher\/(?:(?:responsive|optimized)\/)?[a-z0-9-]+\.(?:webp|png))$/);
       const matches = routes.filter(route => new RegExp(route.src).test(path));
       assert.equal(matches.length, 1);
       assert.equal(matches[0].headers.Location, target);

@@ -4,7 +4,7 @@ import { mkdir, readFile, realpath, unlink, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { describePublicReleaseFile, sha256Of, verifyPublicReleaseAsset, writeReleaseObject } from "./public-release-publication.mjs";
 import { immutableCacheControl, publicReleaseAsset } from "../lib/public-release-assets.mjs";
-import { legacyAssetRoutes, pastCardPath } from "./legacy-asset-routes.mjs";
+import { imageRedirectHeaders, legacyAssetRoutes, pastCardPath } from "./legacy-asset-routes.mjs";
 
 const catalogMime = "application/json; charset=utf-8";
 
@@ -35,7 +35,7 @@ export function socialCardRoutes(routes, cards) {
   const redirects = Array.from(targets.values(), ({ url, paths }) => ({
     src: "^(?:" + paths.join("|") + ")$",
     status: 307,
-    headers: { Location: url, "Cache-Control": "no-cache" },
+    headers: imageRedirectHeaders(url),
   }));
   return [...redirects, ...remaining];
 }
@@ -92,7 +92,7 @@ export function publicImageRoute(source, url) {
   return {
     src: "^(?:/" + source.replaceAll(".", "\\.") + aliases + ")$",
     status: 307,
-    headers: { Location: url, "Cache-Control": "no-cache" },
+    headers: source === previewImage ? imageRedirectHeaders(url) : { Location: url, "Cache-Control": "no-cache" },
   };
 }
 

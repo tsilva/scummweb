@@ -727,11 +727,18 @@ Roll back by detaching this single route. If
 changing the policy, review and release both implementations together.
 
 The static packager maps exact retired card, artwork, manifest and touch-icon
-paths to verified assets. For additional launcher WebPs, confirm the exact old
+paths to verified assets. For additional launcher WebP or PNG files, confirm the exact old
 path still resolves in the published artwork manifest and verify the CDN
 response type, size and digest before adding it to `scripts/legacy-asset-routes.mjs`.
 Keep other paths as genuine 404s. The temporary redirects still count as
 origin requests when they reach Vercel.
+
+For verified launcher images, game social cards and the root preview, the
+fallback redirects ask Cloudflare for a one-day lifetime. The browser still
+revalidates. Eligibility depends on the zone rules. Keep the hostname purge on
+both promotion and rollback. Check the Location against the verified object,
+then check a second anonymous GET for a cache hit on eligible image paths.
+Do not apply the image policy to manifests, private data or player responses.
 Test with `node --test test/legacy-asset-routes.test.mjs`. After promotion,
 verify temporary redirects, image types and manifest links. Invalidate stale
 negative responses for the retired paths on promotion or rollback.
@@ -747,11 +754,13 @@ remain available. Link preview and ordinary search agents use the general policy
 
 ### Legacy asset Worker
 
-The separate `scummweb-legacy-assets` Worker handles anonymous GET and HEAD
-requests for three retired manifests, 34 launcher WebPs and the exact
+The `scummweb-legacy-assets` generator verifies anonymous GET and HEAD
+redirects for three retired manifests, 154 launcher WebPs, seven PNGs and the exact
 `/opengraph-image` path. Game-specific cards, the trailing slash variant,
 root manifest, player, privacy endpoint and unknown paths stay outside its routes. Queries,
 cookies, authorization, range and framework requests keep origin behavior.
+The generated list is independent of route activation. Site releases alone
+use the Vercel fallback on any paths without an attached Worker route.
 
 After preparing the site, run `node --test test/runtime-legacy-worker.test.mjs`.
 Run `node scripts/prepare-legacy-worker.mjs NEW_DIRECTORY` from the release
@@ -789,6 +798,7 @@ Origin-only builds retain the files. A failed CDN check blocks staging.
 
 After a successful promotion and hostname purge, run
 `node scripts/verify-player-cache.mjs RUN_ID` with the numeric Production delivery
-run ID. The read-only check requests a public player shell. It requires the promoted run marker, a Cloudflare hit and
+run ID. The read-only check checks both the game landing page and public
+player shell. Each requires the promoted run marker, a Cloudflare hit and
 browser revalidation. Query, cookie, React component and in-app browser probes
 must bypass the shared HTML cache. This check never launches a game.

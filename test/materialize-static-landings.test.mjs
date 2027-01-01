@@ -126,7 +126,9 @@ test("removes staged social-card copies and redirects direct URLs and Next.js al
   const config = JSON.parse(readFileSync(configPath, "utf8"));
   const redirects = config.routes.filter(({ status }) => status === 307);
   assert.equal(redirects.length, 1);
-  assert.deepEqual(redirects[0].headers, { Location: asset.url, "Cache-Control": "no-cache" });
+  assert.deepEqual(redirects[0].headers, {
+    Location: asset.url, "Cache-Control": "no-cache", "Cloudflare-CDN-Cache-Control": "public, max-age=86400",
+  });
   const pattern = new RegExp(redirects[0].src);
   for (const path of ["/" + source, landing + "/social-card.png", landing + "/opengraph-image", landing + "/opengraph-image/"]) {
     assert.match(path, pattern);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { artworkObjectUrl } from "../lib/artwork-storage.mjs";
-import { legacyAssetRoutes } from "../scripts/legacy-asset-routes.mjs";
+import { legacyAssetRoutes, retiredArtwork } from "../scripts/legacy-asset-routes.mjs";
 import { socialCardRoutes } from "../scripts/verify-public-release-assets.mjs";
 import { publicReleaseAsset } from "../lib/public-release-assets.mjs";
 
@@ -11,7 +11,8 @@ const matches = (routes, path) => routes.filter(route => new RegExp(route.src).t
 test("retired paths use exact published targets without masking unrelated 404s", () => {
   const files = [file("manifest.json"), file("brand/web-seo/apple-touch-icon.png")];
   const routes = legacyAssetRoutes(files);
-  assert.equal(routes.length, 36);
+  assert.equal(routes.length, retiredArtwork.length + 2);
+  assert.ok(!routes[0].headers["Cloudflare-CDN-Cache-Control"]);
   assert.equal(matches(routes, "/beneath-a-steel-sky/manifest.json")[0].headers.Location, files[0].url);
   assert.equal(matches(routes, "/apple-touch-icon-precomposed.png")[0].headers.Location, files[1].url);
   const old = "/launcher/responsive/pajama-sam-2-publisher-portrait-cover-320.webp";
@@ -34,10 +35,27 @@ test("known former card revisions share the current exact redirect", () => {
   assert.equal(matches(routes, old.replace("1e8e", "ffff")).length, 0);
 });
 
+test("retired social previews resolve only for their exact historic version", () => {
+  for (const [slug, digest] of [
+    ["beneath-a-steel-sky", "5f752d1fd44010106f0ba7f6933c04bd8c82d22c44ddf4b81c2cc26f5a165c57"],
+    ["grim-fandango-demo", "ddb60a337d56f287f28248a9d0dbf32e30d06c033a1ce6dac6cf013e397f8ff3"],
+  ]) {
+    const current = file("social-cards/" + slug + "-" + "a".repeat(64) + ".jpg");
+    const routes = socialCardRoutes([], [current]);
+    const old = "/social-cards/" + slug + "-" + digest + ".jpg";
+    const [redirect] = matches(routes, old);
+    assert.equal(redirect.headers.Location, current.url);
+    assert.equal(redirect.headers["Cloudflare-CDN-Cache-Control"], "public, max-age=86400");
+    assert.equal(matches(routes, old.replace(digest, "f".repeat(64))).length, 0);
+  }
+});
+
 test("retired launcher artwork redirects only exact paths to matching R2 objects", () => {
   const routes = legacyAssetRoutes([file("manifest.json"), file("brand/web-seo/apple-touch-icon.png")]);
   const images = routes.filter(route => route.headers.Location.includes("/artwork/"));
-  assert.equal(images.length, 34);
+  assert.equal(images.length, 161);
+  assert.equal(new Set(retiredArtwork).size, images.length);
+  assert.equal(retiredArtwork.filter(p => p.endsWith(".png")).length, 7);
   for (const route of images) {
     const path = new URL(route.headers.Location).pathname.split("/").at(-1);
     const candidates = ["/launcher/" + path, "/launcher/responsive/" + path, "/launcher/optimized/" + path];
@@ -48,7 +66,8 @@ test("retired launcher artwork redirects only exact paths to matching R2 objects
     assert.equal(route.status, 307);
     assert.equal(route.headers.Location, artworkObjectUrl(name));
     assert.equal(route.headers["Cache-Control"], "no-cache");
-    for (const invalid of [name + ".bak", name.replace(".webp", "Xwebp"), name + "/"]) {
+    assert.equal(route.headers["Cloudflare-CDN-Cache-Control"], "public, max-age=86400");
+    for (const invalid of [name + ".bak", name.replace(".", "X"), name + "/"]) {
       assert.deepEqual(matches(routes, invalid), []);
     }
   }
