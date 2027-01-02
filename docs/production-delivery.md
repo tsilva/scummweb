@@ -235,7 +235,9 @@ match the deployment to the build and upload steps in its staging job.
 
 ## Worker build evidence
 
-Dispatch [Build Worker candidates](../.github/workflows/worker-build.yml) as the owner after push CI passes on the current main commit. The job has read-only GitHub permissions and no deployment credentials. It records the repository, commit, CI run and attempt, build run and attempt, per-file hashes, artifact ID and archive digest. The runtime package includes its imported authorization module. The legacy package requires successful public asset verification for every generated redirect. Keep storage bindings and routes isolated across the four Workers.
+Dispatch [Build Worker candidates](../.github/workflows/worker-build.yml) as the owner after push CI passes on the current main commit. The job has read-only GitHub permissions and no deployment credentials. It records the repository, commit, CI run and attempt, build run and attempt, per-file hashes, artifact ID and archive digest. Choose `publishers-and-privacy` for the site publisher, runtime publisher and privacy prompt. The runtime package includes its imported authorization module.
+
+Choose `legacy-redirects` separately for the redirect Worker. Every public asset must pass verification before the job can produce that package. A challenged response blocks the legacy package. Use only a successful run for the selected target and exact commit. Keep storage bindings and routes isolated across the four Workers.
 
 This workflow stops after packaging. For a separately authorized release, the trusted publisher must independently verify provenance, artifact bytes, active version, compatible rollback and bindings before changing traffic. Record the deployed version and live checks. A successful build alone leaves the Worker unchanged.
 

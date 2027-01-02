@@ -1,6 +1,14 @@
 name: Build Worker candidates
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Build the publisher and privacy modules or independently verify legacy redirects
+        required: true
+        type: choice
+        options:
+          - publishers-and-privacy
+          - legacy-redirects
 permissions: {}
 concurrency:
   group: worker-candidates
@@ -49,24 +57,33 @@ jobs:
           workspace-filters: scummweb
       - name: Test and package the reviewed modules
         env:
+          TARGET: ${{ inputs.target }}
           CI_SOURCE: ${{ steps.verify.outputs.ci }}
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/workers"
           mkdir "$out"
-          # Stage just the tracked shell inputs used by the legacy Worker.
-          mkdir -p public/launcher
-          cp scummvm-shell/{favicon.ico,favicon.svg,logo-nav.png,logo.svg,scummvm-192.png,scummvm-512.png,scummvm-maskable-512.png,manifest.json} public/
-          cp -R scummvm-shell/launcher/notices public/launcher/
-          node scripts/generate-game-progress.mjs
-          node --test test/privacy-worker.test.mjs test/site-asset-publisher.test.mjs test/runtime-publication.test.mjs test/runtime-legacy-worker.test.mjs
-          mkdir "$out/scummweb-runtime-publisher" "$out/scummweb-site-asset-publisher" "$out/scummweb-privacy-prompt"
-          cp cloudflare/{runtime-publisher.mjs,site-asset-publisher.mjs,wrangler.runtime.toml} "$out/scummweb-runtime-publisher/"
-          cp cloudflare/site-asset-publisher.mjs "$out/scummweb-site-asset-publisher/"
-          cp cloudflare/privacy-prompt.mjs "$out/scummweb-privacy-prompt/"
-          node scripts/prepare-legacy-worker.mjs "$out/scummweb-legacy-assets"
-          test -s "$out/scummweb-legacy-assets/index.mjs"
-          test -s "$out/scummweb-legacy-assets/wrangler.json"
+          case "$TARGET" in
+            publishers-and-privacy)
+              node --test test/privacy-worker.test.mjs test/site-asset-publisher.test.mjs test/runtime-publication.test.mjs
+              mkdir "$out/scummweb-runtime-publisher" "$out/scummweb-site-asset-publisher" "$out/scummweb-privacy-prompt"
+              cp cloudflare/{runtime-publisher.mjs,site-asset-publisher.mjs,wrangler.runtime.toml} "$out/scummweb-runtime-publisher/"
+              cp cloudflare/site-asset-publisher.mjs "$out/scummweb-site-asset-publisher/"
+              cp cloudflare/privacy-prompt.mjs "$out/scummweb-privacy-prompt/"
+              ;;
+            legacy-redirects)
+              # Stage just the tracked shell inputs used by the legacy Worker.
+              mkdir -p public/launcher
+              cp scummvm-shell/{favicon.ico,favicon.svg,logo-nav.png,logo.svg,scummvm-192.png,scummvm-512.png,scummvm-maskable-512.png,manifest.json} public/
+              cp -R scummvm-shell/launcher/notices public/launcher/
+              node scripts/generate-game-progress.mjs
+              node --test test/runtime-legacy-worker.test.mjs
+              node scripts/prepare-legacy-worker.mjs "$out/scummweb-legacy-assets"
+              test -s "$out/scummweb-legacy-assets/index.mjs"
+              test -s "$out/scummweb-legacy-assets/wrangler.json"
+              ;;
+            *) exit 1 ;;
+          esac
           cd "$out"
           for module in */*.mjs; do node --check "$module"; done
           printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$CI_SOURCE" "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > SOURCE
@@ -78,7 +95,7 @@ jobs:
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: workers-${{ github.sha }}-${{ github.run_attempt }}
+          name: workers-${{ inputs.target }}-${{ github.sha }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/workers/
           if-no-files-found: error
           retention-days: 7
