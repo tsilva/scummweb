@@ -233,6 +233,12 @@ The reusable delivery workflow records `prebuiltCommit`, `prebuiltRun`, and
 promotion. RepoMan uses those fields to find the GitHub Actions attempt and
 match the deployment to the build and upload steps in its staging job.
 
+## Worker build evidence
+
+Dispatch [Build Worker candidates](../.github/workflows/worker-build.yml) as the owner after push CI passes on the current main commit. The job has read-only GitHub permissions and no deployment credentials. It records the repository, commit, CI run and attempt, build run and attempt, per-file hashes, artifact ID and archive digest. The runtime package includes its imported authorization module. The legacy package requires successful public asset verification for every generated redirect. Keep storage bindings and routes isolated across the four Workers.
+
+This workflow stops after packaging. For a separately authorized release, the trusted publisher must independently verify provenance, artifact bytes, active version, compatible rollback and bindings before changing traffic. Record the deployed version and live checks. A successful build alone leaves the Worker unchanged.
+
 ## Immutable public assets
 
 The GitHub Actions repository variable `SCUMMWEB_IMMUTABLE_CATALOG` controls the

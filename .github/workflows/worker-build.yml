@@ -1,0 +1,86 @@
+name: Build Worker candidates
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: worker-candidates
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: >-
+      github.repository == 'tsilva/scummweb' && github.repository_id == '1194484994' &&
+      github.repository_owner_id == '26742' && github.actor_id == '26742' &&
+      github.triggering_actor == 'tsilva' && github.run_attempt == '1' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Require successful push CI on the current main commit
+        id: verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo=repos/tsilva/scummweb
+          test "$(gh api "$repo/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          ci=$(gh api "$repo/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push" |
+            jq -er --arg sha "$GITHUB_SHA" '.workflow_runs | max_by(.run_number) |
+              select(.head_sha==$sha and .head_branch=="main" and .event=="push" and
+                .repository.id==1194484994 and .head_repository.id==1194484994 and
+                .path==".github/workflows/ci.yml" and .status=="completed" and .conclusion=="success") |
+              "\(.id)/\(.run_attempt)"')
+          [[ "$ci" =~ ^[0-9]+/[0-9]+$ ]]
+          echo "ci=$ci" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/scummvm-shell/data/
+            !/scummvm-shell/scummvm.js
+      - uses: tsilva/.github/.github/actions/setup-node-pnpm@80d3ba6db89ed975a3c9abe44798f1b35bcf8113
+        with:
+          node-version: "22"
+          workspace-filters: scummweb
+      - name: Test and package the reviewed modules
+        env:
+          CI_SOURCE: ${{ steps.verify.outputs.ci }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/workers"
+          mkdir "$out"
+          node --test test/privacy-worker.test.mjs test/site-asset-publisher.test.mjs test/runtime-publication.test.mjs test/runtime-legacy-worker.test.mjs
+          mkdir "$out/scummweb-runtime-publisher" "$out/scummweb-site-asset-publisher" "$out/scummweb-privacy-prompt"
+          cp cloudflare/{runtime-publisher.mjs,site-asset-publisher.mjs,wrangler.runtime.toml} "$out/scummweb-runtime-publisher/"
+          cp cloudflare/site-asset-publisher.mjs "$out/scummweb-site-asset-publisher/"
+          cp cloudflare/privacy-prompt.mjs "$out/scummweb-privacy-prompt/"
+          node scripts/prepare-legacy-worker.mjs "$out/scummweb-legacy-assets"
+          test -s "$out/scummweb-legacy-assets/index.mjs"
+          test -s "$out/scummweb-legacy-assets/wrangler.json"
+          cd "$out"
+          for module in */*.mjs; do node --check "$module"; done
+          printf '%s\n' "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$CI_SOURCE" "$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT" > SOURCE
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$RUNNER_TEMP/worker-checksums"
+          mv "$RUNNER_TEMP/worker-checksums" SHA256SUMS
+          sha256sum --check SHA256SUMS
+          cat SOURCE SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain the checked build for independent verification
+        id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: workers-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/workers/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Record artifact identity
+        env:
+          PACKAGE_ID: ${{ steps.upload.outputs.artifact-id }}
+          SHA256: ${{ steps.upload.outputs.artifact-digest }}
+        run: |
+          [[ "$PACKAGE_ID" =~ ^[0-9]+$ && "$SHA256" =~ ^(sha256:)?[0-9a-f]{64}$ ]]
+          echo "Artifact $PACKAGE_ID ($SHA256)" >> "$GITHUB_STEP_SUMMARY"
