@@ -14,7 +14,14 @@ import { previewImage, publicImageRoute } from "./verify-public-release-assets.m
 const manifestHash = "0537bd62b1fb76f0365cb697b2455f45c0bd296c2ffd146248d4629775f76596";
 const previewHash = "64d093a31605192c5dc322bbd9e6ce98e0c65a89e84bb3d68ba24b1e1d1897de";
 
-export async function workerEntries(verify = verifyPublicReleaseAsset) {
+export function verifyLegacyAsset(asset, request = fetch) {
+  return verifyPublicReleaseAsset(asset, (url, options) => request(url, {
+    ...options,
+    headers: { ...options.headers, "User-Agent": "production-delivery" },
+  }));
+}
+
+export async function workerEntries(verify = verifyLegacyAsset) {
   const temp = await mkdtemp(join(tmpdir(), "scummweb-legacy-"));
   try {
     const { files } = await preparePublicSiteAssets("public", temp, { cards: {} });

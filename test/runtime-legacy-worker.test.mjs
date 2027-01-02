@@ -2,7 +2,18 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { legacyWorker } from "../cloudflare/legacy-assets.mjs";
 import { retiredArtwork } from "../scripts/legacy-asset-routes.mjs";
-import { workerEntries } from "../scripts/prepare-legacy-worker.mjs";
+import { verifyLegacyAsset, workerEntries } from "../scripts/prepare-legacy-worker.mjs";
+
+test("the legacy build identifies the delivery client and rejects CDN challenges", async () => {
+  const asset = { url: "https://games.scummweb.tsilva.eu/manifest.json" };
+  await assert.rejects(verifyLegacyAsset(asset, async (url, options) => {
+    assert.equal(url, asset.url);
+    assert.equal(options.headers["User-Agent"], "production-delivery");
+    assert.equal(options.headers.Origin, "https://scummweb.tsilva.eu");
+    assert.equal(options.redirect, "error");
+    return new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
+  }), /Cloudflare challenged verification/);
+});
 
 test("the Worker serves only verified, exact anonymous asset redirects", async () => {
   const checked = new Set();
