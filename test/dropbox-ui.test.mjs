@@ -24,6 +24,7 @@ async function component(path, imports, react, browserGlobals = {}) {
     require: (name) => name === "react" ? react : name === "react/jsx-runtime" ? nativeRequire(name) : imports[name] });
   return compiled.exports.default;
 }
+const dropboxIcon = { __esModule: true, default: await component("../app/home-shell/dropbox-icon.js", {}) };
 const SaveTransferProgress = await component("../app/home-shell/save-transfer-progress.js", {
   "../cloud/transfer-progress.mjs": transfers,
 });
@@ -66,11 +67,13 @@ test("the featured card requests a metadata check and cancels it when it leaves"
   assert.equal(signal.aborted, true);
 });
 
-for (const phase of ["waiting", "reconnect"]) {
+for (const phase of ["waiting", "reconnect", "connected"]) {
   test(`${phase} sync coordinator starts after a Dropbox connection on a plain URL`, async () => {
     let connected = false, state = null, starts = 0, stops = 0, unsubscribes = 0;
     const effects = [], listeners = new Map();
     const Sync = await component("../app/dropbox-save-sync.js", {
+      "lucide-react": nativeRequire("lucide-react"),
+      "./home-shell/dropbox-icon": dropboxIcon,
       "./dropbox/bridge.mjs": { dropboxEnabled: () => connected },
       "./dropbox/runtime.mjs": {
         getDropboxState: () => ({ phase, activityWaiting: true }),
@@ -90,9 +93,20 @@ for (const phase of ["waiting", "reconnect"]) {
     assert.equal(starts, 1);
     if (phase === "waiting") {
       assert.equal(render(), "");
-    } else {
+    } else if (phase === "reconnect") {
       assert.match(render(), /class="dropbox-sync-warning" role="status"/);
-      assert.match(render(), /Reconnect Dropbox/);
+      assert.match(render(), /class="dropbox-icon"/);
+      const shortcut = nodes(Sync()).find(node => node.type === "button");
+      assert.match(text(shortcut), /Reconnect Dropbox.*Settings/);
+      assert.equal(shortcut.props["aria-controls"], "site-settings");
+      const opener = new EventTarget();
+      let opened = false;
+      opener.addEventListener("scummweb:open-dropbox-settings", event => { opened = event.bubbles; });
+      shortcut.props.onClick({ currentTarget: opener });
+      assert.ok(opened);
+    } else {
+      assert.match(render(), /Play activity is waiting/);
+      assert.doesNotMatch(render(), /<button/);
     }
     cleanup();
     assert.equal(stops, 1);
@@ -106,6 +120,7 @@ async function row(state, { online = true, configured = true, evicted = false, c
   let cursor = 0;
   const Icon = () => null;
   const Row = await component("../app/home-shell/dropbox-row.js", {
+    "./dropbox-icon": dropboxIcon,
     "lucide-react": { Check: Icon, LoaderCircle: Icon },
     "../dropbox/runtime.mjs": { getDropboxState: () => state, subscribeDropbox() {}, dropboxConfigured: () => configured,
       async connectDropbox() { calls.push("connect"); }, async disconnectDropbox() { calls.push("disconnect"); },
@@ -179,14 +194,15 @@ test("offline saves supersede up-to-date and in-progress cloud statuses", async 
 });
 
 test("expired authorization offers reconnect and keeps that status visible offline", async () => {
-  const { tree, calls } = await row({ phase: "reconnect" });
-  assert.match(text(tree), /Dropbox needs to be reconnected/);
-  await button(tree, "Reconnect Dropbox").props.onClick();
+  const { tree, calls } = await row({ phase: "reconnect", message: "Reconnect Dropbox to sync your saves." });
+  const status = nodes(tree).find(({ props }) => props?.role === "status");
+  assert.equal(text(status), "Reconnect to sync your saves");
+  await button(tree, "Reconnect").props.onClick();
   assert.deepEqual(calls, ["connect"]);
   const offline = await row({ phase: "reconnect" }, { online: false });
-  assert.match(text(offline.tree), /Dropbox needs to be reconnected/);
+  assert.match(text(offline.tree), /Reconnect to sync your saves/);
   assert.match(text(offline.tree), /Go online to reconnect Dropbox/);
-  assert.equal(button(offline.tree, "Reconnect Dropbox").props.disabled, true);
+  assert.equal(button(offline.tree, "Reconnect").props.disabled, true);
 });
 
 for (const [stage, direction, expected] of [
@@ -246,7 +262,7 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
   let connected = false;
   let cursor = 0, refCursor = 0, writes = 0;
   const refs = [];
-  const state = ["saves", "", "", readSources ? null : data];
+  const state = [, "", "", readSources ? null : data];
   const effects = [], downloadEffects = [];
   const imported = { destination, hash: "imported", files: [{ path: "custom.001" }] };
   const imports = [];
@@ -309,12 +325,18 @@ async function settingsFixture({ needsGame = false, markMerged = false, readSour
     setTransfer(transfer) { props.transfer = transfer; } };
   return { browser, calls, effects, downloadEffects, imports, merges, exportScopes, connectDropbox() { connected = true; },
     setOnline(value) { online = value; },
-    setCurrent(set) { currentActive = set; currentRevision = "newer-revision"; }, writes: () => writes, render() { cursor = 0; refCursor = 0; return View(props); } };
+    setCurrent(set) { currentActive = set; currentRevision = "newer-revision"; }, writes: () => writes,
+    render(initialSection = "saves") { cursor = 0; refCursor = 0; return View({ ...props, initialSection }); } };
 }
 
-test("Saved games includes the Dropbox row without a preview wrapper", async () => {
+test("the shortcut opens Saved games with Dropbox first, while regular Settings starts collapsed", async () => {
   const fixture = await settingsFixture();
-  assert.ok(nodes(fixture.render()).some(node => node.type === "dropbox-row"));
+  const saves = tree => nodes(tree).find(node => node.props?.id === "settings-saves");
+  assert.equal(saves(fixture.render("")).props.hidden, true);
+  const shortcut = await settingsFixture();
+  const section = saves(shortcut.render("saves"));
+  assert.equal(section.props.hidden, false);
+  assert.equal(section.props.children[0].type, "dropbox-row");
 });
 
 const submitExport = tree => button(tree, "Export saves").props.onClick();

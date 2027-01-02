@@ -160,6 +160,7 @@ export const retiredArtwork = [
   "/launcher/responsive/putt-putt-travels-through-time-scummweb-generated-2026-11-07-r1-hero-640.webp",
   "/launcher/optimized/drascula-shot-2.webp",
   "/launcher/responsive/indiana-jones-and-the-fate-of-atlantis-demo-shot-3-480.webp",
+  "/launcher/responsive/sheila-rae-the-brave-scummweb-generated-2026-11-07-r1-hero-1280.webp",
   "/launcher/responsive/retro-local-road-shot-480.webp",
   "/launcher/responsive/retro-local-road-shot-640.webp",
   "/launcher/responsive/retro-made-rodney-shot-320.webp",

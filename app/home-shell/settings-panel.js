@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { LoaderCircle, Settings, X } from "lucide-react";
 import { loadSharedCatalog } from "./shared-catalog.mjs";
 
@@ -15,7 +15,8 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
   const dialog = useRef(null);
   const trigger = useRef(null);
   const working = useRef(false);
-  const [open, setOpen] = useState(false);
+  const [destination, setDestination] = useState(null);
+  const open = destination !== null;
   const [transfer, setTransfer] = useState(null);
   const [SettingsContent, setSettingsContent] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -24,6 +25,7 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
     if (!open) return;
     const panel = dialog.current;
     const button = trigger.current;
+    const opener = destination.opener;
     const actions = button.parentElement;
 
     function alignCloseButton() {
@@ -44,12 +46,19 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
       window.removeEventListener("resize", alignCloseButton);
       panel.close();
       document.body.style.overflow = overflow;
-      trigger.current?.focus({ preventScroll: true });
+      (opener.isConnected ? opener : button).focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [destination]);
 
-  function showSettings() {
-    setOpen(true);
+  useLayoutEffect(() => {
+    if (!destination?.dropbox || !SettingsContent) return;
+    const row = dialog.current.querySelector(".dropbox-settings");
+    const target = row.querySelector("[data-reconnect]:enabled") ?? row.querySelector("h3");
+    target.focus();
+  }, [destination, SettingsContent]);
+
+  function showSettings(opener, dropbox = false) {
+    setDestination({ opener, dropbox });
     if (SettingsContent) return;
     setLoadFailed(false);
     void Promise.all([
@@ -61,8 +70,14 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
     );
   }
 
+  const showDropbox = useEffectEvent(event => showSettings(event.target, true));
+  useLayoutEffect(() => {
+    window.addEventListener("scummweb:open-dropbox-settings", showDropbox);
+    return () => window.removeEventListener("scummweb:open-dropbox-settings", showDropbox);
+  }, []);
+
   function close() {
-    if (!working.current) setOpen(false);
+    if (!working.current) setDestination(null);
   }
 
   const loadingIndicator = <SettingsSpinner className="settings-loader" size={28}>Loading settings…</SettingsSpinner>;
@@ -70,7 +85,7 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
 
   return <>
     <button ref={trigger} type="button" className="nav-icon-link settings-trigger" aria-label="Settings" title="Settings" aria-haspopup="dialog" aria-expanded={open}
-      aria-controls="site-settings" onClick={showSettings}>
+      aria-controls="site-settings" onClick={event => showSettings(event.currentTarget)}>
       <Settings className="icon" aria-hidden="true" />
     </button>
     <dialog ref={dialog} id="site-settings" className="settings-drawer" aria-labelledby="settings-title"
@@ -81,7 +96,8 @@ export default function SettingsPanel({ catalog, catalogUrl, ...props }) {
         </header>
         <div className="settings-body">
           {open && (Content
-            ? <Content {...props} catalog={catalogUrl ? SettingsContent.games : catalog} working={working} transfer={transfer} setTransfer={setTransfer} />
+            ? <Content {...props} initialSection={destination.dropbox ? "saves" : ""}
+              catalog={catalogUrl ? SettingsContent.games : catalog} working={working} transfer={transfer} setTransfer={setTransfer} />
             : loadFailed
               ? <p className="settings-status" role="alert">Could not load settings. Reload this page to try again.</p>
               : loadingIndicator)}

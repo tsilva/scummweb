@@ -22,13 +22,13 @@ const exportStageLabels = {
   finish: "Finishing ZIP…",
 };
 
-export default function SettingsContent({ catalog, officialUrl, scummvmVersion, sourceInfoDate, working, transfer, setTransfer }) {
+export default function SettingsContent({ catalog, officialUrl, scummvmVersion, sourceInfoDate, working, transfer, setTransfer, initialSection = "" }) {
   const picker = useRef(null);
   const exportLink = useRef(null);
   const pendingImport = useRef(null);
   const exportControl = useRef(null);
   const initialReadStarted = useRef(false);
-  const [section, setSection] = useState("");
+  const [section, setSection] = useState(initialSection);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [data, setData] = useState(null);

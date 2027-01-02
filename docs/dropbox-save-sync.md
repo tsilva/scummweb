@@ -134,8 +134,9 @@ shows progress across the current pass. Routine metadata checks keep their quiet
 status.
 
 When the browser goes offline, Settings shows **Offline · New saves stay on this device**
-and sync resumes automatically on reconnect. **Reconnect Dropbox** is available
-when Dropbox requires sign-in again. For other save sync failures, Settings
+and sync resumes automatically on reconnect. When Dropbox requires sign-in again,
+select the **Reconnect Dropbox** banner to open **Settings → Saved games → Dropbox sync**.
+Choose **Reconnect** there to sign in. For other save sync failures, Settings
 shows **Saves waiting to sync** with details. Unsynced saves stay on the device.
 If Dropbox runs out of space, Settings explains that your saves are still on
 this device. Free up Dropbox storage to resume syncing. **Export saves** can

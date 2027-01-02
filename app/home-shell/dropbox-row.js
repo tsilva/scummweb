@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Check, LoaderCircle } from "lucide-react";
+import DropboxIcon from "./dropbox-icon";
 import { connectDropbox, disconnectDropbox, dropboxConfigured, getDropboxState, hasEvictedDropboxSaves, subscribeDropbox } from "../dropbox/runtime.mjs";
 import SaveTransferProgress from "./save-transfer-progress";
 import SaveOperationProgress from "./save-operation-progress";
@@ -9,7 +10,7 @@ import { estimatingSaveProgress } from "../save-backups/operation-progress.mjs";
 
 const labels = {
   disconnected: "New saves are stored on this device.", connecting: "Connecting…", disconnecting: "Disconnecting…",
-  preparing: "Preparing saves…", syncing: "Syncing saves…", reconnect: "Dropbox needs to be reconnected",
+  preparing: "Preparing saves…", syncing: "Syncing saves…",
   waiting: "Saves waiting to sync",
 };
 
@@ -28,12 +29,6 @@ function isOnline() {
 
 export function useBrowserOnline() {
   return useSyncExternalStore(subscribeConnectivity, isOnline, () => true);
-}
-
-function DropboxIcon() {
-  return <svg className="dropbox-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="m6 2 6 4-6 4-6-4 6-4Zm12 0 6 4-6 4-6-4 6-4ZM6 10l6 4-6 4-6-4 6-4Zm12 0 6 4-6 4-6-4 6-4ZM6 19l6-4 6 4-6 4-6-4Z" />
-  </svg>;
 }
 
 export default function DropboxRow({ canExportDropbox = false } = {}) {
@@ -70,7 +65,10 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
     description = "Go online to reconnect Dropbox.";
   }
 
-  const message = !busy && (notice || (!offline && state.message));
+  let message = !busy && (notice || (!offline && state.message));
+  if (reconnect && (!message || message === "Reconnect Dropbox to sync your saves.")) {
+    message = "Reconnect to sync your saves";
+  }
   useEffect(() => setNotice(""), [state.phase, state.message]);
   useEffect(() => {
     if (state.phase === "disconnected") setConfirmDisconnect(false);
@@ -98,9 +96,9 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
   return <div className="settings-action-block dropbox-settings">
     <DropboxIcon />
     <div>
-      <h3>Dropbox sync</h3>
+      <h3 tabIndex={-1}>Dropbox sync</h3>
       <div role="status">
-        {!syncing && <p className="dropbox-status" data-state={offline || reconnect || phase === "waiting" ? "attention" : phase}>
+        {!syncing && !reconnect && <p className="dropbox-status" data-state={offline || phase === "waiting" ? "attention" : phase}>
           {spinner}
           {upToDate && <Check size={16} className="dropbox-check" aria-hidden="true" />}
           {label}
@@ -121,8 +119,8 @@ export default function DropboxRow({ canExportDropbox = false } = {}) {
       {transfer?.title && <SaveTransferProgress activity={transfer} />}
     </div>
     <div className="dropbox-actions">
-      {showConnect && <button type="button" className="secondary-button" aria-label={reconnect ? undefined : "Connect Dropbox"}
-        disabled={busy || !configured || !online} onClick={connect}>{reconnect ? "Reconnect Dropbox" : "Connect"}</button>}
+      {showConnect && <button type="button" className="secondary-button" data-reconnect={reconnect || undefined} aria-label={reconnect ? undefined : "Connect Dropbox"}
+        disabled={busy || !configured || !online} onClick={connect}>{reconnect ? "Reconnect" : "Connect"}</button>}
       {connected && confirmDisconnect && <button type="button" className="secondary-button"
         disabled={disconnecting} onClick={() => setConfirmDisconnect(false)}>Keep connected</button>}
       {connected && <button type="button" className="secondary-button" aria-label="Disconnect Dropbox"

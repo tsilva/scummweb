@@ -15,6 +15,12 @@ test("retired paths use exact published targets without masking unrelated 404s",
   assert.ok(!routes[0].headers["Cloudflare-CDN-Cache-Control"]);
   assert.equal(matches(routes, "/beneath-a-steel-sky/manifest.json")[0].headers.Location, files[0].url);
   assert.equal(matches(routes, "/apple-touch-icon-precomposed.png")[0].headers.Location, files[1].url);
+  const recovered = "/launcher/responsive/sheila-rae-the-brave-scummweb-generated-2026-11-07-r1-hero-1280.webp";
+  assert.equal(matches(routes, recovered)[0].headers.Location, artworkObjectUrl(recovered));
+  for (const suffix of [".bak", "/", ".jpg"]) assert.deepEqual(matches(routes, recovered + suffix), []);
+  for (const probe of ["/.well-known/assetlinks.json", "/.well-known/traffic-advice", "/about", "/contact"]) {
+    assert.deepEqual(matches(routes, probe), []);
+  }
   const old = "/launcher/responsive/pajama-sam-2-publisher-portrait-cover-320.webp";
   assert.match(matches(routes, old)[0].headers.Location, /^https:\/\/games\.scummweb\.tsilva\.eu\/artwork\//);
   for (const path of [old + "x", "/unknown/manifest.json", "/apple-touch-iconXpng", "/manifest.json"]) {
@@ -53,7 +59,7 @@ test("retired social previews resolve only for their exact historic version", ()
 test("retired launcher artwork redirects only exact paths to matching R2 objects", () => {
   const routes = legacyAssetRoutes([file("manifest.json"), file("brand/web-seo/apple-touch-icon.png")]);
   const images = routes.filter(route => route.headers.Location.includes("/artwork/"));
-  assert.equal(images.length, 161);
+  assert.equal(images.length, 162);
   assert.equal(new Set(retiredArtwork).size, images.length);
   assert.equal(retiredArtwork.filter(p => p.endsWith(".png")).length, 7);
   for (const route of images) {

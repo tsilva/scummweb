@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { dropboxEnabled } from "./dropbox/bridge.mjs";
+import DropboxIcon from "./home-shell/dropbox-icon";
 
 export default function DropboxSaveSync() {
   const [state, setState] = useState(null);
@@ -22,7 +24,18 @@ export default function DropboxSaveSync() {
     return () => { stopped = true; cleanup?.(); unsubscribe?.(); window.removeEventListener("scummweb:dropbox-connection", start); window.removeEventListener("storage", start); };
   }, []);
   if (state?.phase === "waiting") return null;
-  const warning = state?.phase === "reconnect" ? "Reconnect Dropbox in Settings to protect your latest saves."
-    : state?.activityWaiting ? "Play activity is waiting to sync with Dropbox." : null;
-  return warning ? <aside className="dropbox-sync-warning" role="status">{warning}</aside> : null;
+  if (state?.phase === "reconnect") {
+    return <aside className="dropbox-sync-warning" role="status">
+      <button type="button" className="dropbox-reconnect" aria-haspopup="dialog" aria-controls="site-settings"
+        onClick={event => event.currentTarget.dispatchEvent(new Event("scummweb:open-dropbox-settings", { bubbles: true }))}>
+        <DropboxIcon />
+        <span><strong>Reconnect Dropbox</strong>Sync your latest saves</span>
+        <span className="dropbox-settings-link">Settings <ChevronRight size={18} aria-hidden="true" /></span>
+      </button>
+      <span className="dropbox-sync-message">Reconnect Dropbox in Settings to protect your latest saves.</span>
+    </aside>;
+  }
+  return state?.activityWaiting ? <aside className="dropbox-sync-warning" role="status">
+    <span className="dropbox-sync-message">Play activity is waiting to sync with Dropbox.</span>
+  </aside> : null;
 }

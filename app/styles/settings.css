@@ -27,7 +27,49 @@
 }
 @keyframes settings-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .dropbox-spinner, .settings-spinner > svg, .settings-export-spinner { animation: none; } }
-.dropbox-sync-warning { position: fixed; bottom: max(1rem, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); z-index: 200; max-width: min(32rem, 90vw); background: #24221e; color: #f1d5ac; border: 1px solid #76634a; padding: .65rem 1rem; font-size: .8125rem; pointer-events: none; }
+.dropbox-sync-warning {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 200;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  font-size: .8125rem;
+  pointer-events: none;
+}
+.dropbox-sync-message { display: block; padding: .65rem 1rem; color: #f1d5ac; background: #24221e; border: 1px solid #76634a; }
+/* The player and standalone pages have no Settings drawer. */
+body:not(:has(#site-settings)) .dropbox-reconnect,
+body:has(#site-settings) .dropbox-reconnect + .dropbox-sync-message { display: none; }
+body:has(#site-settings[open]) .dropbox-sync-warning { opacity: 0; }
+.dropbox-reconnect {
+  display: flex;
+  align-items: center;
+  gap: .85rem;
+  width: 100%;
+  padding: .75rem .875rem;
+  background: #1c2028;
+  border: 1px solid #58677f;
+  border-radius: .75rem;
+  box-shadow: 0 6px 24px #0008;
+  color: #c8d0de;
+  font: inherit;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.dropbox-reconnect .dropbox-icon { width: 2.5rem; height: 2.5rem; padding: .5rem; border-radius: .5rem; color: white; background: #06f; }
+.dropbox-reconnect strong { display: block; color: white; font-size: .9375rem; }
+.dropbox-settings-link { display: flex; align-items: center; gap: .2rem; margin-left: .5rem; color: #a4caff; font-weight: 650; }
+.dropbox-reconnect:is(:hover, :focus-visible) { background: #252f40; border-color: #9dc5ff; }
+.dropbox-reconnect:focus-visible { outline: 2px solid white; outline-offset: 3px; }
+.dropbox-reconnect:active { background: #121b2b; }
+@media (max-width: 24rem) {
+  .dropbox-reconnect { gap: .55rem; padding: .65rem; }
+  .dropbox-settings-link { margin-left: 0; font-size: 0; gap: 0; }
+}
 .settings-drawer { position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0; width: min(38rem, 100%); max-width: 100%; height: 100dvh; max-height: 100dvh; border: 0; border-left: 1px solid #343434; background: #191919; color: var(--ink); font-size: .875rem; overflow: hidden; -webkit-user-select: none; user-select: none; transform: translateX(100%); transition: transform 240ms cubic-bezier(.2, .8, .2, 1), display 240ms allow-discrete, overlay 240ms allow-discrete; }
 .settings-drawer[open] { transform: translateX(0); }
 .settings-drawer:focus { outline: none; }
