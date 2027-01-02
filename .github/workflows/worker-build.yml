@@ -54,6 +54,11 @@ jobs:
           set -euo pipefail
           out="$RUNNER_TEMP/workers"
           mkdir "$out"
+          # Stage just the tracked shell inputs used by the legacy Worker.
+          mkdir -p public/launcher
+          cp scummvm-shell/{favicon.ico,favicon.svg,logo-nav.png,logo.svg,scummvm-192.png,scummvm-512.png,scummvm-maskable-512.png,manifest.json} public/
+          cp -R scummvm-shell/launcher/notices public/launcher/
+          node scripts/generate-game-progress.mjs
           node --test test/privacy-worker.test.mjs test/site-asset-publisher.test.mjs test/runtime-publication.test.mjs test/runtime-legacy-worker.test.mjs
           mkdir "$out/scummweb-runtime-publisher" "$out/scummweb-site-asset-publisher" "$out/scummweb-privacy-prompt"
           cp cloudflare/{runtime-publisher.mjs,site-asset-publisher.mjs,wrangler.runtime.toml} "$out/scummweb-runtime-publisher/"
