@@ -1,0 +1,33 @@
+name: Release scummweb-legacy-assets
+on:
+  workflow_dispatch:
+    inputs:
+      promote:
+        description: Stage and promote after verification (off for read-only checks)
+        type: boolean
+        default: false
+      reviewed_sha256:
+        description: Required for promotion. Use the verified package digest from the read-only run.
+        type: string
+        default: ''
+permissions: {}
+concurrency:
+  group: release-scummweb-legacy-assets
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'tsilva/scummweb' && github.repository_id == '1194484994' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      github.actor_id == '26742' && github.triggering_actor == 'tsilva'
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: tsilva/.github/.github/workflows/application-worker.yml@e9aa967c9a35fde7030eec5528556f3c641aef9f
+    with:
+      worker: scummweb-legacy-assets
+      revision: e9aa967c9a35fde7030eec5528556f3c641aef9f
+      promote: ${{ inputs.promote }}
+      reviewed_sha256: ${{ inputs.reviewed_sha256 }}

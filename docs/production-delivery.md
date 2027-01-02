@@ -233,6 +233,14 @@ The reusable delivery workflow records `prebuiltCommit`, `prebuiltRun`, and
 promotion. RepoMan uses those fields to find the GitHub Actions attempt and
 match the deployment to the build and upload steps in its staging job.
 
+## Worker releases
+
+Use [scummweb-runtime-publisher](../.github/workflows/release-runtime.yml), [scummweb-site-asset-publisher](../.github/workflows/release-site-assets.yml), [scummweb-privacy-prompt](../.github/workflows/release-privacy.yml), [scummweb-legacy-assets](../.github/workflows/release-redirects.yml).
+
+The owner dispatches the pinned application workflow on main after successful push CI. Leave promotion off to build without deployment credentials, verify the artifact and check the active version, bindings and public behavior. Review the source commit, package and module digests, previous version and run attempt. For a separately approved release at the same commit, enable promotion and supply the verified package SHA-256 without its prefix. Keep the prior version for rollback and verify the service after promotion.
+
+The trusted publisher reads only the registered script's Individual Workers Editor key from the dedicated Worker deployment project. The caller cannot select a credential or destination. Manage routes and migrations separately.
+
 ## Worker build evidence
 
 Dispatch [Build Worker candidates](../.github/workflows/worker-build.yml) as the owner after push CI passes on the current main commit. The job has read-only GitHub permissions and no deployment credentials. It records the repository, commit, CI run and attempt, build run and attempt, per-file hashes, artifact ID and archive digest. Choose `publishers-and-privacy` for the site publisher, runtime publisher and privacy prompt. The runtime package includes its imported authorization module.
@@ -778,10 +786,8 @@ Use a fresh private output directory outside the checkout. Review the generated
 `wrangler.json` against current zone routes. Stop on conflicts or unverified
 objects. Keep development URLs, preview URLs, logging and bindings disabled.
 
-Verify new origin redirects after promotion. With separate Worker approval,
-upload a version with `wrangler versions upload --config NEW_DIRECTORY/wrangler.json`
-and deploy the reviewed version with
-`wrangler versions deploy VERSION_ID@100% --config NEW_DIRECTORY/wrangler.json`.
+Verify new origin redirects after promotion. Release through the registered
+legacy redirect workflow after reviewing its independently generated package.
 Manage routes separately. Preserve the existing mappings and attach only the
 approved additions from the generated list, using Fail open so the origin can
 serve them at the request limit. No wildcard routes or domain changes are needed.
