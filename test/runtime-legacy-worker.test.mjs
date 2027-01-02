@@ -8,11 +8,18 @@ test("the legacy build identifies the delivery client and rejects CDN challenges
   const asset = { url: "https://games.scummweb.tsilva.eu/manifest.json" };
   await assert.rejects(verifyLegacyAsset(asset, async (url, options) => {
     assert.equal(url, asset.url);
-    assert.equal(options.headers["User-Agent"], "production-delivery");
+    assert.equal(options.headers["User-Agent"], "ScummWEB-Release-Verification/1.0 (+https://github.com/tsilva/scummweb)");
     assert.equal(options.headers.Origin, "https://scummweb.tsilva.eu");
     assert.equal(options.redirect, "error");
     return new Response(null, { status: 403, headers: { "cf-mitigated": "challenge" } });
   }), /Cloudflare challenged verification/);
+});
+
+test("the legacy asset check rejects an unknown origin and unexpected response", async () => {
+  const asset = { url: "https://games.scummweb.tsilva.eu/manifest.json" };
+  assert.throws(() => verifyLegacyAsset({ url: "https://example.org/manifest.json" }), /Unregistered/);
+  await assert.rejects(verifyLegacyAsset(asset, async () =>
+    new Response(null, { status: 302, headers: { location: asset.url } })), /Expected 200/);
 });
 
 test("the Worker serves only verified, exact anonymous asset redirects", async () => {

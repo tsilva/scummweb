@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { get } from "node:https";
+import { Readable } from "node:stream";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { artworkObjectUrl, artworkStorage } from "../lib/artwork-storage.mjs";
@@ -14,10 +16,26 @@ import { previewImage, publicImageRoute } from "./verify-public-release-assets.m
 const manifestHash = "0537bd62b1fb76f0365cb697b2455f45c0bd296c2ffd146248d4629775f76596";
 const previewHash = "64d093a31605192c5dc322bbd9e6ce98e0c65a89e84bb3d68ba24b1e1d1897de";
 
-export function verifyLegacyAsset(asset, request = fetch) {
+// Use the same identified HTTPS client as the fleet's public release probes.
+// A redirect or challenge must reach the validator without a second request.
+function readAsset(url, { headers, signal }) {
+  return new Promise((resolve, reject) => {
+    get(url, { headers, signal }, response => {
+      const status = response.statusCode;
+      if (status !== 200) response.destroy();
+      resolve(new Response(status === 200 ? Readable.toWeb(response) : null,
+        { status, headers: response.headers }));
+    }).on("error", reject);
+  });
+}
+
+export function verifyLegacyAsset(asset, request = readAsset) {
+  const target = new URL(asset.url);
+  assert.ok(target.origin === DEFAULT_GAMES_ORIGIN && !target.username && !target.password && !target.hash,
+    "Unregistered legacy asset URL");
   return verifyPublicReleaseAsset(asset, (url, options) => request(url, {
     ...options,
-    headers: { ...options.headers, "User-Agent": "production-delivery" },
+    headers: { ...options.headers, "User-Agent": "ScummWEB-Release-Verification/1.0 (+https://github.com/tsilva/scummweb)" },
   }));
 }
 
